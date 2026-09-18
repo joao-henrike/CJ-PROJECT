@@ -1,0 +1,20 @@
+{
+  "name": "accounts-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "API de contas e transferencias do Banco Aurora - MVP Projeto Integrador IV",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "pg": "^8.12.0",
+    "jsonwebtoken": "^9.0.2",
+    "prom-client": "^15.1.3"
+  },
+  "devDependencies": {
+    "supertest": "^7.0.0"
+  }
+}
