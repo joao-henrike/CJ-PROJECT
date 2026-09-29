@@ -206,9 +206,10 @@
 
   <!-- ============================ LOGIN ============================ -->
   <div id="login-view">
-    <div class="wrap">
+    <div class="wrap" id="login-wrap">
       <a href="/" class="wordmark-link"><span class="wordmark">Banco Aurora</span></a>
       <p class="tagline">ambiente simulado — Projeto Integrador IV</p>
+
       <form id="login-form">
         <label for="username">Usuário</label>
         <input id="username" type="text" autocomplete="username" placeholder="cliente1" required />
@@ -217,7 +218,36 @@
         <button type="submit">Entrar</button>
       </form>
       <div id="login-msg" class="msg"></div>
-      <p class="hint">Usuários de teste: cliente1 a cliente5 — senha teste123 (dados fictícios).</p>
+
+      <div id="oauth-error-msg" class="msg err" style="margin-top:14px"></div>
+
+      <div style="display:flex;align-items:center;gap:10px;margin:18px 0;color:var(--muted-2);font-size:12px;">
+        <div style="flex:1;height:1px;background:var(--hairline)"></div>ou<div style="flex:1;height:1px;background:var(--hairline)"></div>
+      </div>
+      <a href="/api/auth/google" class="btn ghost block">Entrar com Google</a>
+
+      <p class="hint">
+        Usuários de teste: cliente1 a cliente5 — senha teste123 (dados fictícios).<br>
+        Não tem conta? <a id="show-signup" href="#" style="color:var(--ivory)">Cadastre-se</a>.
+      </p>
+    </div>
+
+    <!-- Cadastro (formulario simples — o layout desta tela sera refeito depois) -->
+    <div class="wrap hidden" id="signup-wrap" style="margin-top:32px;padding-top:28px;border-top:1px solid var(--hairline)">
+      <p class="wordmark" style="font-size:16px">Criar conta</p>
+      <form id="signup-form" style="margin-top:16px">
+        <label for="signup-fullname">Nome completo</label>
+        <input id="signup-fullname" type="text" required />
+        <label for="signup-document">CPF (opcional, fictício)</label>
+        <input id="signup-document" type="text" placeholder="000.000.000-00" />
+        <label for="signup-username">Usuário</label>
+        <input id="signup-username" type="text" required />
+        <label for="signup-password">Senha (mín. 8 caracteres)</label>
+        <input id="signup-password" type="password" required minlength="8" />
+        <button type="submit">Criar conta</button>
+      </form>
+      <div id="signup-msg" class="msg"></div>
+      <p class="hint"><a id="show-login" href="#" style="color:var(--ivory)">Já tenho conta — voltar ao login</a></p>
     </div>
   </div>
 

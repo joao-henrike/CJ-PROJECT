@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0a0d18" />
+<title>Banco Aurora — Minha conta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230b0e1a%27/%3E%3Ccircle cx=%2722%27 cy=%278%27 r=%2711%27 fill=%27url(%23g)%27/%3E%3Cdefs%3E%3ClinearGradient id=%27g%27 x1=%270%27 y1=%270%27 x2=%271%27 y2=%271%27%3E%3Cstop offset=%270%27 stop-color=%27%23ffd37a%27/%3E%3Cstop offset=%271%27 stop-color=%27%23ff8a65%27/%3E%3C/linearGradient%3E%3C/defs%3E%3C/svg%3E" />
+<link rel="stylesheet" href="styles.css">
+<style>
+  /* ======================= LOGIN (preservado) ======================= */
+  #login-view { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 32px 24px; }
+  #login-view .wrap { width: 100%; max-width: 420px; position: relative; z-index: 1; }
+  #login-view .wordmark-link { display: block; margin-bottom: 2px; }
+  #login-view .wordmark { font-size: 22px; }
+  #login-view .tagline { color: var(--muted); font-size: 12px; margin: 0 0 32px; }
+  #login-form label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  #login-form input {
+    width: 100%; padding: 11px 0; margin-bottom: 22px;
+    background: transparent; border: none; border-bottom: 1px solid var(--hairline-2);
+    color: var(--ivory); font-family: inherit; font-size: 16px;
+  }
+  #login-form input:focus { outline: none; border-bottom-color: var(--dawn-2); }
+  #login-form input::placeholder { color: var(--muted-2); }
+  #login-form button { width: 100%; }
+  #login-view .hint { color: var(--muted-2); font-size: 12px; margin-top: 20px; line-height: 1.6; }
+
+  /* ========================== APP SHELL ============================ */
+  #app-view { position: relative; z-index: 1; min-height: 100dvh; }
+
+  /* -- sidebar: só no desktop -- */
+  .sidebar { display: none; }
+
+  /* -- topo (mobile) -- */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 20px 8px;
+  }
+  .topbar .wordmark { font-size: 17px; }
+  .topbar a.exit { color: var(--muted-2); font-size: 12.5px; text-decoration: none; }
+  .topbar a.exit:hover { color: var(--ivory); }
+
+  main.main { padding: 0 20px calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 28px); }
+
+  /* -- saldo -- */
+  .hero { padding: 18px 0 26px; }
+  .hero .label { color: var(--muted); font-size: 13px; margin: 0 0 9px; }
+  .hero .figure {
+    font-family: 'Fraunces', Georgia, serif; font-optical-sizing: auto; font-weight: 500;
+    font-size: 40px; line-height: 1; letter-spacing: -0.02em; margin: 0 0 9px;
+    font-variant-numeric: tabular-nums;
+  }
+  .hero .account { color: var(--muted-2); font-size: 13px; margin: 0; }
+  .hero .rule { width: 42px; margin-top: 18px; }
+
+  /* -- views -- */
+  .view { padding-bottom: 8px; }
+  .view-head { margin-bottom: 22px; }
+  .view-head h2 { font-size: 21px; margin: 0 0 5px; }
+  .view-head p { color: var(--muted); font-size: 13.5px; margin: 0; line-height: 1.55; }
+  .form-narrow { max-width: 400px; }
+
+  /* -- atalhos -- */
+  .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-bottom: 30px; }
+  .quick a {
+    background: var(--ink-2); border: 1px solid var(--hairline); border-radius: 11px;
+    padding: 15px 12px; text-decoration: none; color: var(--ivory);
+    font-size: 13px; font-weight: 600; text-align: center;
+  }
+  .quick a:hover { border-color: var(--hairline-2); }
+  .quick a i { display: block; font-style: normal; font-size: 17px; margin-bottom: 7px; }
+
+  /* -- lista de transações -- */
+  .tx-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 2px; }
+  .tx-head h3 { font-size: 12.5px; color: var(--muted); font-weight: 500; margin: 0; letter-spacing: .02em; }
+  .tx-head a { font-size: 12.5px; color: var(--muted-2); text-decoration: none; }
+  .tx-head a:hover { color: var(--ivory); }
+
+  ul.tx { list-style: none; margin: 0; padding: 0; }
+  ul.tx li { border-top: 1px solid var(--hairline); }
+  ul.tx li button.row {
+    display: flex; align-items: center; gap: 13px; width: 100%;
+    padding: 15px 0; background: transparent; border: none; border-radius: 0;
+    text-align: left; color: inherit; font-size: inherit; font-weight: 400;
+  }
+  ul.tx li button.row:hover { background: rgba(255,255,255,.02); }
+  .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+  .dot.in { background: var(--mint); }
+  .dot.out { background: var(--violet); }
+  .dot.failed { background: var(--err); }
+  .tx-main { flex: 1; min-width: 0; }
+  .tx-title { font-size: 14px; margin: 0 0 3px; font-weight: 500; }
+  .tx-meta { font-size: 12px; color: var(--muted-2); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tx-amount { font-size: 14.5px; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 500; }
+  .tx-amount.in { color: var(--mint); }
+  .tx-amount.failed { color: var(--muted-2); text-decoration: line-through; }
+  .empty { color: var(--muted-2); font-size: 13.5px; padding: 24px 0; border-top: 1px solid var(--hairline); margin: 0; }
+
+  /* -- filtros / paginação -- */
+  .filters { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .chip {
+    padding: 8px 15px; font-size: 12.5px; font-weight: 600; border-radius: 999px;
+    background: transparent; color: var(--muted); border: 1px solid var(--hairline-2);
+  }
+  .chip.active { background: var(--ivory); color: var(--ink); border-color: var(--ivory); }
+  .pager { display: flex; align-items: center; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
+  .pager button { padding: 10px 16px; font-size: 13px; }
+  .pager .count { color: var(--muted-2); font-size: 12.5px; }
+
+  /* -- confirmação de transferência -- */
+  .confirm-card {
+    background: var(--ink-2); border: 1px solid var(--hairline);
+    border-radius: 12px; padding: 24px; max-width: 400px; margin-bottom: 20px;
+  }
+  .confirm-card .amount {
+    font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 32px;
+    margin: 0 0 20px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+  }
+  .kv { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid var(--hairline); }
+  .kv dt { color: var(--muted); font-size: 13px; margin: 0; }
+  .kv dd { margin: 0; font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+  .confirm-actions { display: flex; gap: 10px; max-width: 400px; }
+  .confirm-actions button { flex: 1; }
+
+  /* -- comprovante -- */
+  .receipt {
+    background: var(--ink-2); border: 1px solid var(--hairline);
+    border-radius: 12px; padding: 28px 24px; max-width: 440px;
+  }
+  .receipt .top { text-align: center; padding-bottom: 20px; }
+  .receipt .top .amount {
+    font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 34px;
+    margin: 12px 0 10px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+  }
+  .receipt dl { margin: 0; }
+  .back-link {
+    display: inline-block; color: var(--muted); font-size: 13px;
+    text-decoration: none; margin-bottom: 18px;
+  }
+  .back-link:hover { color: var(--ivory); }
+
+  /* -- perfil -- */
+  dl.profile { margin: 0; border-top: 1px solid var(--hairline); max-width: 440px; }
+  dl.profile div { display: flex; justify-content: space-between; gap: 18px; padding: 15px 0; border-bottom: 1px solid var(--hairline); }
+  dl.profile dt { color: var(--muted); font-size: 13.5px; margin: 0; }
+  dl.profile dd { margin: 0; font-size: 13.5px; text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* -- barra inferior (mobile) -- */
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    display: flex; height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    background: rgba(10,13,24,.92);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--hairline);
+  }
+  .tabbar a {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; text-decoration: none; color: var(--muted-2); font-size: 10.5px; font-weight: 600;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tabbar a i { font-style: normal; font-size: 17px; line-height: 1; }
+  .tabbar a.active { color: var(--ivory); }
+  .tabbar a.active i { filter: drop-shadow(0 0 7px rgba(255,211,122,.5)); }
+
+  /* ======================= DESKTOP (>= 860px) ======================= */
+  @media (min-width: 860px) {
+    #app-view { display: grid; grid-template-columns: var(--sidebar-w) 1fr; }
+
+    .tabbar { display: none; }
+    .topbar { display: none; }
+
+    .sidebar {
+      display: flex; flex-direction: column;
+      border-right: 1px solid var(--hairline);
+      padding: 30px 20px; min-height: 100dvh;
+      position: sticky; top: 0; align-self: start; height: 100dvh;
+    }
+    .sidebar .wordmark { font-size: 19px; margin-bottom: 40px; padding: 0 10px; }
+    .sidebar nav { display: flex; flex-direction: column; gap: 3px; flex: 1; }
+    .sidebar nav a {
+      display: flex; align-items: center; gap: 12px;
+      padding: 11px 12px; border-radius: 9px; text-decoration: none;
+      color: var(--muted); font-size: 14px; font-weight: 600;
+    }
+    .sidebar nav a i { font-style: normal; font-size: 15px; width: 18px; text-align: center; }
+    .sidebar nav a:hover { color: var(--ivory); background: rgba(255,255,255,.03); }
+    .sidebar nav a.active { color: var(--ink); background: var(--ivory); }
+    .sidebar .foot { border-top: 1px solid var(--hairline); padding-top: 16px; }
+    .sidebar .foot .who { color: var(--muted); font-size: 12.5px; margin: 0 0 8px; padding: 0 12px; }
+    .sidebar .foot a { color: var(--muted-2); font-size: 12.5px; text-decoration: none; padding: 0 12px; cursor: pointer; }
+    .sidebar .foot a:hover { color: var(--ivory); }
+
+    main.main { padding: 44px 48px 64px; max-width: 800px; }
+    .hero { padding: 0 0 34px; }
+    .hero .figure { font-size: 50px; }
+    .view-head h2 { font-size: 25px; }
+    .quick { max-width: 520px; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- ============================ LOGIN ============================ -->
+  <div id="login-view">
+    <div class="wrap" id="login-wrap">
+      <a href="/" class="wordmark-link"><span class="wordmark">Banco Aurora</span></a>
+      <p class="tagline">ambiente simulado — Projeto Integrador IV</p>
+
+      <form id="login-form">
+        <label for="username">Usuário</label>
+        <input id="username" type="text" autocomplete="username" placeholder="cliente1" required />
+        <label for="password">Senha</label>
+        <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" required />
+        <button type="submit">Entrar</button>
+      </form>
+      <div id="login-msg" class="msg"></div>
+
+      <div id="oauth-error-msg" class="msg err" style="margin-top:14px"></div>
+
+      <div style="display:flex;align-items:center;gap:10px;margin:18px 0;color:var(--muted-2);font-size:12px;">
+        <div style="flex:1;height:1px;background:var(--hairline)"></div>ou<div style="flex:1;height:1px;background:var(--hairline)"></div>
+      </div>
+      <a href="/api/auth/google" class="btn ghost block">Entrar com Google</a>
+
+      <p class="hint">
+        Usuários de teste: cliente1 a cliente5 — senha teste123 (dados fictícios).<br>
+        Não tem conta? <a id="show-signup" href="#" style="color:var(--ivory)">Cadastre-se</a>.
+      </p>
+    </div>
+
+    <!-- Cadastro (formulario simples — o layout desta tela sera refeito depois) -->
+    <div class="wrap hidden" id="signup-wrap" style="margin-top:32px;padding-top:28px;border-top:1px solid var(--hairline)">
+      <p class="wordmark" style="font-size:16px">Criar conta</p>
+      <form id="signup-form" style="margin-top:16px">
+        <label for="signup-fullname">Nome completo</label>
+        <input id="signup-fullname" type="text" required />
+        <label for="signup-document">CPF (opcional, fictício)</label>
+        <input id="signup-document" type="text" placeholder="000.000.000-00" />
+        <label for="signup-username">Usuário</label>
+        <input id="signup-username" type="text" required />
+        <label for="signup-password">Senha (mín. 8 caracteres)</label>
+        <input id="signup-password" type="password" required minlength="8" />
+        <button type="submit">Criar conta</button>
+      </form>
+      <div id="signup-msg" class="msg"></div>
+      <p class="hint"><a id="show-login" href="#" style="color:var(--ivory)">Já tenho conta — voltar ao login</a></p>
+    </div>
+  </div>
+
+  <!-- ============================= APP ============================= -->
+  <div id="app-view" class="hidden">
+
+    <!-- navegação lateral (desktop) -->
+    <aside class="sidebar">
+      <a href="/" class="wordmark-link"><span class="wordmark">Banco Aurora</span></a>
+      <nav>
+        <a href="#/inicio"     data-route="inicio"><i aria-hidden="true">◈</i>Início</a>
+        <a href="#/transferir" data-route="transferir"><i aria-hidden="true">↗</i>Transferir</a>
+        <a href="#/pagar"      data-route="pagar"><i aria-hidden="true">▤</i>Pagar</a>
+        <a href="#/extrato"    data-route="extrato"><i aria-hidden="true">≡</i>Extrato</a>
+        <a href="#/perfil"     data-route="perfil"><i aria-hidden="true">◎</i>Perfil</a>
+      </nav>
+      <div class="foot">
+        <p class="who" id="customer-name-desk"></p>
+        <a class="logout-link">Sair da conta</a>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- topo (mobile) -->
+      <header class="topbar">
+        <a href="/" class="wordmark-link"><span class="wordmark">Banco Aurora</span></a>
+        <a class="exit logout-link">sair</a>
+      </header>
+
+      <section class="hero">
+        <p class="label">Saldo disponível</p>
+        <p class="figure gold" id="balance-value">—</p>
+        <p class="account" id="account-number"></p>
+        <div class="rule"></div>
+      </section>
+
+      <!-- Início -->
+      <section class="view hidden" id="view-inicio">
+        <div class="quick">
+          <a href="#/transferir"><i aria-hidden="true">↗</i>Transferir</a>
+          <a href="#/pagar"><i aria-hidden="true">▤</i>Pagar</a>
+          <a href="#/extrato"><i aria-hidden="true">≡</i>Extrato</a>
+        </div>
+        <div class="tx-head">
+          <h3>Movimentações recentes</h3>
+          <a href="#/extrato">ver tudo</a>
+        </div>
+        <ul class="tx" id="recent-tx"></ul>
+      </section>
+
+      <!-- Transferir -->
+      <section class="view hidden" id="view-transferir">
+        <div class="view-head">
+          <h2 class="serif">Transferir</h2>
+          <p>Envie para qualquer conta Aurora. Você confirma o destinatário antes de concluir.</p>
+        </div>
+
+        <form id="transfer-form" class="form-narrow">
+          <div class="field">
+            <label for="dest-account">Conta ou chave Pix</label>
+            <input id="dest-account" type="text" placeholder="00002-2, CPF ou e-mail" required />
+          </div>
+          <div class="field">
+            <label for="transfer-amount">Valor (R$)</label>
+            <input id="transfer-amount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="150,00" required />
+          </div>
+          <button type="submit" class="block">Continuar</button>
+          <div id="transfer-msg" class="msg"></div>
+        </form>
+
+        <div id="transfer-confirm" class="hidden">
+          <div class="confirm-card">
+            <p class="amount gold" id="confirm-amount"></p>
+            <dl style="margin:0">
+              <div class="kv"><dt>Para</dt><dd id="confirm-holder"></dd></div>
+              <div class="kv"><dt>Conta</dt><dd id="confirm-account"></dd></div>
+              <div class="kv"><dt>Quando</dt><dd>Agora</dd></div>
+            </dl>
+          </div>
+          <div class="confirm-actions">
+            <button type="button" class="ghost" id="confirm-back">Voltar</button>
+            <button type="button" id="confirm-send">Confirmar</button>
+          </div>
+          <div id="confirm-msg" class="msg"></div>
+        </div>
+      </section>
+
+      <!-- Pagar -->
+      <section class="view hidden" id="view-pagar">
+        <div class="view-head">
+          <h2 class="serif">Pagar conta</h2>
+          <p>Boletos e concessionárias, debitados diretamente da sua conta.</p>
+        </div>
+        <form id="payment-form" class="form-narrow">
+          <div class="field">
+            <label for="biller-name">Concessionária ou beneficiário</label>
+            <input id="biller-name" type="text" placeholder="Companhia de Energia" required />
+          </div>
+          <div class="field">
+            <label for="payment-amount">Valor (R$)</label>
+            <input id="payment-amount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="89,90" required />
+          </div>
+          <button type="submit" class="block">Confirmar pagamento</button>
+          <div id="payment-msg" class="msg"></div>
+        </form>
+      </section>
+
+      <!-- Extrato -->
+      <section class="view hidden" id="view-extrato">
+        <div class="view-head">
+          <h2 class="serif">Extrato</h2>
+          <p>Todo o histórico da conta, incluindo tentativas que não foram concluídas.</p>
+        </div>
+        <div class="filters">
+          <button type="button" class="chip active" data-kind="">Tudo</button>
+          <button type="button" class="chip" data-kind="transfer">Transferências</button>
+          <button type="button" class="chip" data-kind="payment">Pagamentos</button>
+        </div>
+        <ul class="tx" id="statement-tx"></ul>
+        <div class="pager">
+          <button type="button" class="ghost" id="prev-page">Anterior</button>
+          <button type="button" class="ghost" id="next-page">Próxima</button>
+          <span class="count" id="page-count"></span>
+        </div>
+      </section>
+
+      <!-- Comprovante -->
+      <section class="view hidden" id="view-comprovante">
+        <a class="back-link" id="receipt-back" href="#/extrato">← voltar</a>
+        <div class="receipt" id="receipt-body"></div>
+      </section>
+
+      <!-- Perfil -->
+      <section class="view hidden" id="view-perfil">
+        <div class="view-head">
+          <h2 class="serif">Perfil</h2>
+          <p>Dados do titular e da conta.</p>
+        </div>
+        <dl class="profile" id="profile-list"></dl>
+
+        <div class="tx-head" style="margin-top:32px">
+          <h3>Suas chaves Pix</h3>
+        </div>
+        <ul class="tx" id="pix-keys-list"></ul>
+      </section>
+    </main>
+
+    <!-- navegação inferior (mobile) -->
+    <nav class="tabbar">
+      <a href="#/inicio"     data-route="inicio"><i aria-hidden="true">◈</i>Início</a>
+      <a href="#/transferir" data-route="transferir"><i aria-hidden="true">↗</i>Transferir</a>
+      <a href="#/pagar"      data-route="pagar"><i aria-hidden="true">▤</i>Pagar</a>
+      <a href="#/extrato"    data-route="extrato"><i aria-hidden="true">≡</i>Extrato</a>
+      <a href="#/perfil"     data-route="perfil"><i aria-hidden="true">◎</i>Perfil</a>
+    </nav>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

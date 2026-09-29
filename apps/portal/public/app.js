@@ -478,7 +478,85 @@ el('next-page').addEventListener('click', () => {
   }
 });
 
+/* --------------------------- cadastro / Google ---------------------------- */
+
+el('show-signup').addEventListener('click', (e) => {
+  e.preventDefault();
+  clearMsg('login-msg');
+  el('login-wrap').classList.add('hidden');
+  el('signup-wrap').classList.remove('hidden');
+});
+
+el('show-login').addEventListener('click', (e) => {
+  e.preventDefault();
+  clearMsg('signup-msg');
+  el('signup-wrap').classList.add('hidden');
+  el('login-wrap').classList.remove('hidden');
+});
+
+el('signup-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  clearMsg('signup-msg');
+  const btn = e.target.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  try {
+    const data = await api('/api/auth/signup', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: el('signup-fullname').value.trim(),
+        documentId: el('signup-document').value.trim() || undefined,
+        username: el('signup-username').value.trim(),
+        password: el('signup-password').value,
+      }),
+    });
+    state.token = data.token;
+    state.customerName = data.customer.fullName;
+    sessionStorage.setItem('bankToken', state.token);
+    sessionStorage.setItem('bankCustomerName', state.customerName);
+    el('signup-form').reset();
+    enterApp();
+  } catch (err) {
+    showMsg('signup-msg', err.message, 'err');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+/**
+ * Depois do redirect do Google, o auth-service manda de volta pra
+ * /app.html#token=...&name=... (sucesso) ou /app.html?oauth_error=... (falha).
+ * Aqui a gente captura isso ANTES de decidir se mostra login ou app.
+ */
+function consumeOAuthRedirect() {
+  if (location.hash.startsWith('#token=')) {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const token = params.get('token');
+    const name = params.get('name');
+    if (token) {
+      state.token = token;
+      state.customerName = name || '';
+      sessionStorage.setItem('bankToken', token);
+      sessionStorage.setItem('bankCustomerName', state.customerName);
+      history.replaceState(null, '', location.pathname);
+      return true;
+    }
+  }
+
+  const query = new URLSearchParams(location.search);
+  const oauthError = query.get('oauth_error');
+  if (oauthError) {
+    const messages = {
+      state_invalido: 'Sessão de login expirou, tente novamente.',
+      falha_ao_autenticar: 'Não foi possível concluir o login com Google.',
+    };
+    showMsg('oauth-error-msg', messages[oauthError] || 'Login com Google cancelado ou indisponível.', 'err');
+    history.replaceState(null, '', location.pathname);
+  }
+  return false;
+}
+
 /* ---------------------------- inicialização ------------------------------ */
 
+const cameFromGoogle = consumeOAuthRedirect();
 if (state.token) enterApp();
 else showLogin();
