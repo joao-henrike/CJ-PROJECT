@@ -18,6 +18,20 @@
   usa `/balance/me` (não `/balance/:id`) para eliminar qualquer superfície de
   IDOR (não há como um cliente "adivinhar" o id de conta de outro cliente).
 
+## Cadastro e login com Google
+
+- Senha de cadastro local exige mínimo de 8 caracteres; CPF, quando
+  informado, passa por validação de dígito verificador antes de ser aceito.
+- `/signup` não tem rate limiting (mesmo gap já citado para `/login`) — um
+  script poderia criar centenas de contas fictícias em sequência. Mitigação
+  real ficaria para Sprint 2/3 (rate limiting por IP, CAPTCHA, ou exigir
+  e-mail confirmado).
+- O `state` do OAuth é um JWT assinado com o mesmo segredo da aplicação, de
+  curta duração (5 min) — evita que alguém force um login/cadastro por CSRF,
+  sem precisar de sessão no servidor.
+- `GOOGLE_CLIENT_SECRET` segue a mesma regra de todo segredo neste projeto:
+  só em variável de ambiente, nunca no repositório.
+
 ## Chaves Pix e resolução de identificador
 
 `/transfers` e `/lookup` aceitam tanto número de conta quanto chave Pix no
@@ -42,6 +56,13 @@ formada ou coincidente engane a classificação.
   autenticação por chave (nunca senha) e desabilitar login root direto —
   regra do manual do projeto, não implementada neste repositório porque
   depende da infraestrutura de nuvem escolhida pela equipe.
+
+## Incidente simulado (Sprint 2)
+
+Execução completa, com MTTD/MTTR reais medidos via Prometheus, em
+`docs/incidente-simulado.md` — indisponibilidade do `accounts-api` (MTTD
+40,2s, MTTR 10,1s, sem perda de dado) e um segundo cenário de pico de
+autenticação maliciosa, desenhado e com script pronto para reprodução.
 
 ## Backlog de casos de teste ofensivo (Sprint 2 — "ANALISAR")
 

@@ -47,11 +47,11 @@ async function login(username, useWrongPassword) {
   return { ok: res.ok, body };
 }
 
-async function transfer(token, destAccountNumber, amountCents) {
+async function transfer(token, destIdentifier, amountCents) {
   const res = await fetch(`${GATEWAY_URL}/api/accounts/transfers`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ destAccountNumber, amountCents }),
+    body: JSON.stringify({ destIdentifier, amountCents }),
   });
   return { ok: res.ok, body: await res.json().catch(() => ({})) };
 }

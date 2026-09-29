@@ -78,7 +78,10 @@ Todas passam pelo gateway; nenhuma aceita a conta de origem vinda do cliente.
 
 | Método | Rota (via gateway) | Serviço | Auth | O que faz |
 |---|---|---|---|---|
-| POST | `/api/auth/login` | auth-service | — | Valida credenciais e emite JWT |
+| POST | `/api/auth/login` | auth-service | — | Valida credenciais (login local) e emite JWT |
+| POST | `/api/auth/signup` | auth-service | — | Cadastra cliente novo (nome, CPF opcional, usuário, senha) e já retorna token |
+| GET | `/api/auth/google` | auth-service | — | Inicia o login com Google (redireciona para o Google) |
+| GET | `/api/auth/google/callback` | auth-service | — | Callback do Google; cria cliente no primeiro login e redireciona ao app com o token |
 | GET | `/api/accounts/me` | accounts-api | JWT | Perfil do titular + dados da conta |
 | GET | `/api/accounts/balance/me` | accounts-api | JWT | Saldo da conta do titular |
 | GET | `/api/accounts/transactions` | accounts-api | JWT | Extrato paginado (`limit`, `offset`, `kind`) |
@@ -143,15 +146,112 @@ controles para alimentá-los.
 ambiente funcional completo, dashboard v0.1 com KPIs iniciais, logs
 centralizados, alertas básicos testáveis, tráfego sintético contínuo.
 
+**Entregue nesta rodada (parte do Sprint 2 — Analisar):**
+cenário de incidente simulado e executado (indisponibilidade do
+accounts-api, MTTD/MTTR reais medidos via Prometheus — ver
+`docs/incidente-simulado.md`), com achados já convertidos em recomendações
+de risco.
+
 **Ainda não entregue (Sprint 2 — Analisar):**
-baseline de comportamento normal, testes de vulnerabilidade reais, registro
-formal de riscos com probabilidade/impacto, KRIs adicionais, dashboard v0.2.
+baseline formal de comportamento normal ao longo do tempo, testes de
+vulnerabilidade adicionais, registro de riscos completo com
+probabilidade/impacto formal, KRIs adicionais, dashboard v0.2, execução
+real (não só desenhada) do Incidente 2.
 
 **Ainda não entregue (Sprint 3 — Integrar e Comunicar):**
 casos de uso de detecção documentados, conformidade/gaps de controle,
 dashboard v1.0 com as 5 visões obrigatórias completas, relatório
 técnico-executivo, defesa em banca.
 
+
+## Cadastro e login com Google
+
+- **`/signup`**: cria `customers` + `users` + `accounts` numa única transação
+  atômica (função `provisionNewCustomer`, reaproveitada pelo login Google).
+  Conta nova começa com **saldo zero** (realista — banco não presenteia
+  dinheiro na abertura de conta) e número de conta sequencial
+  (`account_number_seq`, migração `003_signup_oauth.sql`).
+- **CPF é opcional** e, quando informado, validado pelo algoritmo de dígito
+  verificador (módulo 11) — mesma regra usada por qualquer sistema brasileiro
+  real. Login via Google não coleta CPF neste MVP (seria uma etapa de
+  "completar cadastro" numa aplicação real, por exigência de KYC).
+- **Login com Google** segue o fluxo OAuth2 Authorization Code padrão. O
+  parâmetro `state` é um JWT de curta duração (5 min) assinado com o mesmo
+  `JWT_SECRET` — protege contra CSRF sem precisar de sessão/cookie no
+  servidor, mantendo a API 100% stateless. `auth_provider` (`local`/`google`)
+  e `google_sub` no schema garantem, com `CHECK` constraints, que uma conta
+  sempre tem as credenciais certas para o tipo de login que usa.
+- **Sem credenciais Google configuradas**, `/google` e `/google/callback`
+  respondem `501` em vez de derrubar o serviço — login local e cadastro
+  continuam funcionando normalmente. Ver `infra/.env.example` para o passo a
+  passo de como obter `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` no Google
+  Cloud Console.
+
+## Arquitetura de redundância (revisão pós-MVP)
+
+A pedido explícito, a arquitetura foi reforçada para ter redundância real,
+não só um monólito por trás de um proxy:
+
+- **Separação física frontend/backend**: `apps/frontend/` (só interface) e
+  `apps/backend/{auth-service,accounts-api,payments-service}/` (só lógica
+  de negócio) — nenhum código compartilhado entre eles, cada um com seu
+  próprio Dockerfile e ciclo de vida.
+- **Réplicas reais**: `frontend`, `auth-service`, `accounts-api` e
+  `payments-service` sobem com `deploy.replicas` (2 réplicas de base cada,
+  accounts-api pode chegar a 6). Se uma réplica cair, as outras continuam
+  servindo — sem esse serviço específico ficar fora do ar.
+- **Load balancing dinâmico de verdade**: o `nginx.conf` do gateway não usa
+  mais um `upstream {}` estático (que resolve o DNS uma vez, no início, e
+  nunca mais). Usa `resolver 127.0.0.11` (DNS interno do Docker) combinado
+  com `proxy_pass` via variável — isso força o Nginx a reconsultar quais
+  réplicas estão vivas a cada 10s, e distribuir requisições entre todas
+  elas.
+- **Auto-scaler real** (`apps/autoscaler/`): não é um serviço decorativo —
+  a cada 20s, consulta o Prometheus pela taxa de requisições por réplica de
+  cada serviço e, se ultrapassar o limiar, executa
+  `docker compose up --scale` de verdade (via Docker-outside-of-Docker). Ver
+  `apps/autoscaler/README.md` para o mecanismo e uma limitação conhecida
+  (não builda imagens, só escala as que já existem).
+- **Kubernetes documentado como evolução** (`k8s/` +
+  `docs/kubernetes-migration.md`): os mesmos conceitos (réplicas, load
+  balancing, auto-scaling), só que usando os mecanismos nativos do
+  cluster (`Deployment`, `Service`, `HorizontalPodAutoscaler`, `Ingress`)
+  em vez de peças montadas à mão. Pensado para o Container Cluster da
+  Binario Cloud, que o próprio manual do curso recomenda.
+
+**O que não é redundante, de propósito**: o `db` (Postgres) continua sendo
+uma única instância — replicação real de banco relacional (Patroni ou
+operador equivalente) é um projeto à parte, fora do escopo deste MVP. Isso
+está registrado como limitação conhecida, não escondido.
+
+**Verificação — o que foi testado de verdade e o que não foi**
+
+- **Auto-scaler — verificado com dado real.** Rodei o `index.js` de verdade
+  contra um Prometheus real (v2.53.0, mesma versão do compose) coletando
+  métricas de um `accounts-api` real, com um `docker` CLI-espião no lugar do
+  Docker (não há Docker no ambiente onde desenvolvi). Confirmado: lê o RPS
+  real do Prometheus (`bank_http_requests_total`), lê o número de réplicas
+  pela saída de `docker compose ps --format json`, decide corretamente
+  (não escala com tráfego baixo; escala com limiar excedido) e monta o
+  comando exato: `docker compose -f ... up -d --scale accounts-api=3
+  --no-recreate accounts-api`. **Não foi testado**: o efeito real desse
+  comando sobre um daemon Docker de verdade — só que o comando é o certo.
+- **Load balancing dinâmico do Nginx — sintaxe validada, roteamento ao vivo
+  não reconfirmado nesta rodada.** `nginx -t` passa. O padrão (`resolver`
+  + `proxy_pass` com variável) é o documentado pelo próprio Nginx para
+  resolver DNS dinamicamente; o roteamento equivalente (com config
+  estática) foi testado exaustivamente antes. Durante os testes descobri
+  que os travamentos que eu tinha no ambiente de desenvolvimento eram por
+  eu invocar `nginx` fora do Docker sem `daemon off;` — a imagem oficial
+  `nginx:alpine` já roda com `daemon off;` por padrão, então isso **nunca
+  foi um risco pro projeto**, só pro meu jeito de testar.
+- **Gateway redundante — adicionado, com um limite honesto.** Agora existem
+  `gateway` (porta 8080) e `gateway-standby` (porta 8090), ambos com
+  healthcheck real (`/gateway-health`). Isso dá **failover manual** e um
+  ponto de partida para DNS round-robin — mas o Compose sozinho não
+  consegue expor as duas instâncias numa única URL sempre-no-ar; isso
+  exige um balanceador de camada 4 na frente (ou Kubernetes, onde o
+  Ingress faz exatamente isso). Não estou vendendo isso como HA completo.
 
 ## Testes automatizados
 
@@ -185,6 +285,6 @@ JWT_SECRET=qualquer_coisa BILLERS_ACCOUNT_NUMBER=BILLERS-0 \
   npm test
 ```
 
-Estado nesta entrega: **33/33 testes passando** (8 auth-service + 25
+Estado nesta entrega: **54/54 testes passando** (29 auth-service — incluindo CPF, cadastro e OAuth do Google com credenciais fictícias — + 25 accounts-api) (8 auth-service + 25
 accounts-api), validado em rodada limpa (banco recriado do zero antes de
 rodar) para garantir que não há dependência de estado entre testes.

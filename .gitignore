@@ -1,0 +1,16 @@
+# Segredos — nunca versionar
+infra/.env
+*.env
+!*.env.example
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Dados locais / volumes montados manualmente (se houver)
+evidence/*
+!evidence/.gitkeep
+
+# SO / editores
+.DS_Store
+*.swp

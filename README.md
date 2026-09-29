@@ -38,23 +38,54 @@ volumes/dados).
 | cAdvisor | http://localhost:8081 | — |
 | Postgres (debug, ex.: DBeaver/psql) | `localhost:5433` | valores definidos em `infra/.env` |
 
+Além dos titulares de teste, a tela de login tem **"Cadastre-se"** — cria uma
+conta nova de verdade (nome, CPF opcional, usuário, senha), com saldo zero.
+E tem **"Entrar com Google"**, que fica desativado até você configurar
+`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`/`GOOGLE_CALLBACK_URL` no `.env` —
+o passo a passo de como conseguir essas credenciais está comentado no
+próprio `infra/.env.example`.
+
 Assim que o ambiente sobe, o serviço `load-generator` já começa a gerar
 login/transferência/pagamento sintéticos automaticamente — o dashboard no
 Grafana deve começar a mostrar dados em poucos minutos, sem precisar de
 nenhuma ação manual.
 
+## Redundância e escalabilidade
+
+`frontend`, `auth-service`, `accounts-api` e `payments-service` sobem com
+múltiplas réplicas (`deploy.replicas` no compose) atrás de um load balancer
+dinâmico de verdade (Nginx com resolução DNS do Docker a cada 10s — não um
+upstream fixo). Um auto-scaler próprio (`apps/autoscaler/`) observa a taxa
+de requisições no Prometheus e ajusta o número de réplicas automaticamente.
+Detalhes e limitações conhecidas em `docs/architecture.md` e
+`apps/autoscaler/README.md`.
+
+Para produção real (ou quando o Container Cluster da Binario Cloud estiver
+disponível), `k8s/` tem os manifests Kubernetes equivalentes — mesma ideia,
+mecanismos nativos do cluster. Guia completo em
+`docs/kubernetes-migration.md`.
+
 ## Estrutura do repositório
 
 ```
 projeto-integrador/
-├── infra/            # docker-compose.yml + .env.example
-├── apps/             # codigo dos servicos simulados (gateway, portal, apis, load-generator)
-├── db/               # schema + seed fictício do Postgres
-├── monitoring/       # Prometheus, regras de alerta, Alertmanager, provisioning do Grafana
-├── logging/          # Loki + Promtail
-├── security/         # regras de seguranca do laboratorio e backlog de testes ofensivos
-├── docs/             # arquitetura e diagrama de conexoes
-└── evidence/         # evidencias tecnicas autorizadas (prints, exports) - a preencher pela equipe
+├── infra/                  # docker-compose.yml + .env.example
+├── apps/
+│   ├── frontend/            # UNICO container de front-end
+│   ├── backend/              # 3 servicos de API, cada um seu proprio container
+│   │   ├── auth-service/
+│   │   ├── accounts-api/
+│   │   └── payments-service/
+│   ├── gateway/              # config do Nginx (load balancer dinamico)
+│   ├── autoscaler/           # auto-scaler real (le Prometheus, escala via Docker)
+│   └── load-generator/
+├── k8s/                     # manifests Kubernetes (evolucao documentada)
+├── db/                      # schema + seed fictício do Postgres (3 migracoes)
+├── monitoring/              # Prometheus, regras de alerta, Alertmanager, Grafana
+├── logging/                 # Loki + Promtail
+├── security/                # regras de seguranca e backlog de testes ofensivos
+├── docs/                    # arquitetura, incidente simulado, guia de K8s
+└── evidence/                # evidencias tecnicas (inclui timeline real do incidente)
 ```
 
 ## O que este MVP entrega (Sprint 1)
@@ -70,7 +101,10 @@ projeto-integrador/
       tendência histórica no dashboard)
 - [x] Documentação de arquitetura e regras de segurança
 - [x] Chave Pix (CPF/e-mail) como alternativa ao número de conta
-- [x] Suíte de testes automatizados (33 testes: auth-service + accounts-api, incluindo concorrência/atomicidade)
+- [x] Cadastro de novos clientes (saldo zero, numeração de conta automática)
+- [x] Login com Google (OAuth2, opcional — funciona sem, se não configurado)
+- [x] Suíte de testes automatizados (54 testes: auth-service + accounts-api, incluindo concorrência/atomicidade e CSRF do OAuth)
+- [x] Incidente simulado com MTTD/MTTR reais (ver `docs/incidente-simulado.md`)
 
 ## O que ainda falta (Sprints 2 e 3)
 

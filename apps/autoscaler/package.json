@@ -1,0 +1,11 @@
+{
+  "name": "autoscaler",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Auto-scaler baseado em metricas reais do Prometheus - Banco Aurora",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {}
+}
