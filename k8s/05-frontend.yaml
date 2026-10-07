@@ -9,6 +9,8 @@ spec:
   template:
     metadata: { labels: { app: frontend } }
     spec:
+      imagePullSecrets:
+        - name: ghcr-pull
       containers:
         - name: frontend
           image: SEU_REGISTRY/banco-aurora-frontend:latest
