@@ -16,6 +16,8 @@ spec:
   template:
     metadata: { labels: { app: auth-service } }
     spec:
+      imagePullSecrets:
+        - name: ghcr-pull
       containers:
         - name: auth-service
           image: SEU_REGISTRY/banco-aurora-auth-service:latest
