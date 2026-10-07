@@ -87,6 +87,13 @@ jobs:
             find "$dir" -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check 2>&1 | tee -a ci-logs/node.log || status=1
             if [ ! -f "$dir/package-lock.json" ]; then
               echo "ERRO: package-lock.json ausente em $dir" | tee -a ci-logs/node.log
+              mkdir -p ci-logs/generated-lockfiles
+              if npm install --package-lock-only --ignore-scripts --no-audit --no-fund --prefix "$dir" 2>&1 | tee -a ci-logs/node.log; then
+                cp "$dir/package-lock.json" "ci-logs/generated-lockfiles/$(echo "$dir" | tr '/' '_')-package-lock.json"
+                echo "INFO: lockfile gerado somente para evidência/remediação; o gate continua bloqueado até o arquivo ser versionado." | tee -a ci-logs/node.log
+              else
+                echo "ERRO: não foi possível gerar lockfile em $dir" | tee -a ci-logs/node.log
+              fi
               status=1
             else
               npm ci --ignore-scripts --prefix "$dir" 2>&1 | tee -a ci-logs/node.log || status=1
