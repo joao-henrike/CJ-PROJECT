@@ -23,7 +23,7 @@ def serve(
     configure_logging(service, settings.log_level)
     uvicorn.run(
         app_factory(settings),
-        host="0.0.0.0",  # noqa: S104 - o contêiner precisa escutar em todas as interfaces
+        host="0.0.0.0",
         port=settings.port,
         log_config=None,  # logs já configurados em JSON acima
         log_level="warning",
