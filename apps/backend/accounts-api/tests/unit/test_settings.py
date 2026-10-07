@@ -5,7 +5,7 @@ import unittest
 from unittest import mock
 
 HAS_PYDANTIC_SETTINGS = importlib.util.find_spec("pydantic_settings") is not None
-BASE_ENV = {"DB_USER": "bank_admin", "DB_PASSWORD": "senha-do-banco", "DB_NAME": "banco_aurora", "JWT_SECRET": "s" * 40}
+BASE_ENV = {"DB_USER": "bank_admin", "DB_PASSWORD": "p" * 40, "DB_NAME": "banco_aurora", "JWT_SECRET": "j" * 40}
 
 
 def load(env: dict[str, str]):
