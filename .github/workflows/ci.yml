@@ -15,44 +15,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  autofix:
-    name: 00 - Formatação e lockfiles
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    permissions:
-      contents: write
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.head_ref }}
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - name: Corrigir formato e gerar lockfiles
-        run: |
-          set -euo pipefail
-          python -m pip install --upgrade pip ruff
-          (cd apps/backend && ruff format .)
-          for dir in apps/frontend apps/load-generator apps/autoscaler apps/portal; do
-            npm install --package-lock-only --ignore-scripts --no-audit --no-fund --prefix "$dir"
-          done
-      - name: Commitar correções mecânicas
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add apps/backend apps/frontend/package-lock.json apps/load-generator/package-lock.json apps/autoscaler/package-lock.json apps/portal/package-lock.json
-          if git diff --cached --quiet; then
-            echo "Nenhuma correção mecânica pendente."
-            exit 0
-          fi
-          git commit -m "ci: aplicar formatacao Ruff e versionar lockfiles"
-          git push origin "HEAD:${{ github.head_ref }}"
-
   quality:
     name: 01 - Qualidade e testes
     runs-on: ubuntu-latest
