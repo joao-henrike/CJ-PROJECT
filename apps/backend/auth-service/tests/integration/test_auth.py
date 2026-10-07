@@ -61,7 +61,7 @@ def test_post_signup_rejeita_username_duplicado_409(client):
     username = unique_username()
     assert signup(client, fullName="Primeiro", username=username).status_code == 201
 
-    second = signup(client, fullName="Segundo", username=username, password="outraSenha123")
+    second = signup(client, fullName="Segundo", username=username, password="t" * 16)
     assert second.status_code == 409
     assert second.json() == {"error": "nome de usuario ja esta em uso"}
 
