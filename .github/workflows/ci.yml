@@ -110,7 +110,7 @@ jobs:
         run: |
           mkdir -p ci-logs
           set -o pipefail
-          docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.27.2 detect --source=/repo --no-banner --redact --exit-code 1 2>&1 | tee ci-logs/gitleaks.log
+          docker run --rm -v "$PWD:/repo:ro" -v "$PWD/ci-logs:/reports" zricethezav/gitleaks:v8.27.2 detect --source=/repo --no-banner --redact --report-format json --report-path /reports/gitleaks.json --exit-code 1 2>&1 | tee ci-logs/gitleaks.log
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
