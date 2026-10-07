@@ -4,12 +4,11 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, 'ci-cd/**']
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: banco-aurora-${{ github.workflow }}-${{ github.ref }}
@@ -17,7 +16,7 @@ concurrency:
 
 jobs:
   quality:
-    name: Qualidade e testes unitários
+    name: 01 - Qualidade e testes
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,88 +26,132 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Instalar dependências Python
+      - name: Dependências Python
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install \
-            -r apps/backend/auth-service/requirements-dev.txt \
-            -r apps/backend/accounts-api/requirements-dev.txt \
-            -r apps/backend/payments-service/requirements-dev.txt
+          mkdir -p ci-logs
+          set -o pipefail
+          python -m pip install --upgrade pip 2>&1 | tee ci-logs/pip.log
+          python -m pip install -r apps/backend/auth-service/requirements-dev.txt -r apps/backend/accounts-api/requirements-dev.txt -r apps/backend/payments-service/requirements-dev.txt 2>&1 | tee ci-logs/install.log
       - name: Ruff
         run: |
-          cd apps/backend
-          ruff check .
-          ruff format --check .
-      - name: Testes unitários
+          set -o pipefail
+          (cd apps/backend && ruff check . && ruff format --check .) 2>&1 | tee ci-logs/ruff.log
+      - name: Unitários
         run: |
-          cd apps/backend
-          PYTHONPATH=common:auth-service:accounts-api:payments-service \
-            python -m pytest \
-              common/tests \
-              auth-service/tests/unit \
-              accounts-api/tests/unit \
-              payments-service/tests/unit \
-              -q
-      - name: Validação estrutural
-        run: bash scripts/ci/static-validate.sh
+          set -o pipefail
+          (cd apps/backend && PYTHONPATH=common:auth-service:accounts-api:payments-service python -m pytest common/tests auth-service/tests/unit accounts-api/tests/unit payments-service/tests/unit -q) 2>&1 | tee ci-logs/unit.log
+      - name: Validação estática
+        run: bash scripts/ci/static-validate.sh 2>&1 | tee ci-logs/static.log
+      - name: Evidências
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-quality-logs
+          path: ci-logs/
 
   integration:
-    name: Integração PostgreSQL efêmero
-    needs: quality
+    name: 02 - Integração PostgreSQL
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Testes de integração
+      - name: Testes integrados
         run: |
-          docker compose -f infra/docker-compose.test.yml \
-            up --build --abort-on-container-exit --exit-code-from backend-tests
+          mkdir -p ci-logs
+          set -o pipefail
+          docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests 2>&1 | tee ci-logs/integration.log
       - name: Cleanup
         if: always()
+        run: docker compose -f infra/docker-compose.test.yml down -v --remove-orphans
+      - name: Evidências
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-integration-logs
+          path: ci-logs/
+
+  node:
+    name: 03 - Node e reprodutibilidade
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Sintaxe, lockfiles e auditoria
         run: |
-          docker compose -f infra/docker-compose.test.yml \
-            down -v --remove-orphans
+          mkdir -p ci-logs
+          set -o pipefail
+          status=0
+          for dir in apps/frontend apps/load-generator apps/autoscaler apps/portal; do
+            echo "===== $dir =====" | tee -a ci-logs/node.log
+            find "$dir" -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check 2>&1 | tee -a ci-logs/node.log || status=1
+            if [ ! -f "$dir/package-lock.json" ]; then
+              echo "ERRO: package-lock.json ausente em $dir" | tee -a ci-logs/node.log
+              status=1
+            else
+              npm ci --ignore-scripts --prefix "$dir" 2>&1 | tee -a ci-logs/node.log || status=1
+            fi
+            npm audit --omit=dev --audit-level=high --prefix "$dir" 2>&1 | tee -a ci-logs/node.log || status=1
+          done
+          exit "$status"
+      - name: Evidências
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-node-logs
+          path: ci-logs/
 
   security:
-    name: Segurança
-    needs: quality
+    name: 04 - Segurança
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Gitleaks
         run: |
-          docker run --rm \
-            -v "$PWD:/repo:ro" \
-            zricethezav/gitleaks:v8.27.2 \
-            detect --source=/repo --no-banner --redact --exit-code 1
+          mkdir -p ci-logs
+          set -o pipefail
+          docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.27.2 detect --source=/repo --no-banner --redact --exit-code 1 2>&1 | tee ci-logs/gitleaks.log
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: pip-audit
         run: |
-          python -m pip install pip-audit==2.7.3
-          pip-audit \
-            -r apps/backend/auth-service/requirements.txt \
-            -r apps/backend/accounts-api/requirements.txt \
-            -r apps/backend/payments-service/requirements.txt
+          set -o pipefail
+          python -m pip install pip-audit==2.7.3 2>&1 | tee ci-logs/pip-audit-install.log
+          pip-audit -r apps/backend/auth-service/requirements.txt -r apps/backend/accounts-api/requirements.txt -r apps/backend/payments-service/requirements.txt 2>&1 | tee ci-logs/pip-audit.log
       - name: Trivy filesystem
         run: |
-          docker run --rm \
-            -v "$PWD:/src:ro" \
-            aquasec/trivy:0.57.1 \
-            fs --scanners vuln,misconfig \
-            --severity HIGH,CRITICAL \
-            --exit-code 1 \
-            --no-progress /src
+          set -o pipefail
+          docker run --rm -v "$PWD:/src:ro" aquasec/trivy:0.57.1 fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 --no-progress /src 2>&1 | tee ci-logs/trivy.log
+      - name: Hadolint
+        run: |
+          set -o pipefail
+          status=0
+          while IFS= read -r -d '' f; do
+            docker run --rm -i hadolint/hadolint:2.12.0-debian < "$f" 2>&1 | tee -a ci-logs/hadolint.log || status=1
+          done < <(find apps -type f \( -name Dockerfile -o -name 'Dockerfile.*' \) -print0)
+          exit "$status"
+      - name: Kubeconform
+        run: |
+          set -o pipefail
+          docker run --rm -v "$PWD:/work:ro" ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary /work/k8s/*.yaml 2>&1 | tee ci-logs/kubeconform.log
+      - name: Evidências
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-security-logs
+          path: ci-logs/
 
-  docker-build:
-    name: Build completo da stack
-    needs: [quality, integration, security]
+  docker:
+    name: 05 - Build completo
+    needs: [quality, integration, node, security]
+    if: always() && needs.quality.result == 'success' && needs.integration.result == 'success' && needs.node.result == 'success' && needs.security.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Criar ambiente CI
+      - name: Ambiente CI
         run: |
-          cat > infra/.env <<'EOF'
+          cat > infra/.env <<'ENV'
           POSTGRES_USER=bank_admin
           POSTGRES_PASSWORD=ci-only-password-123456789
           POSTGRES_DB=banco_aurora
@@ -119,109 +162,123 @@ jobs:
           GOOGLE_CLIENT_SECRET=
           GOOGLE_CALLBACK_URL=http://localhost:8080/api/auth/google/callback
           PORTAL_BASE_URL=http://localhost:8080
-          EOF
+          ENV
           chmod 600 infra/.env
-      - name: Validar Compose
-        run: |
-          docker compose --env-file infra/.env \
-            -f infra/docker-compose.yml config --quiet
-      - name: Build
-        run: |
-          docker compose --env-file infra/.env \
-            -f infra/docker-compose.yml build --pull --parallel
-
-  e2e:
-    name: Deploy efêmero + E2E + resiliência
-    needs: docker-build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Criar ambiente CI
-        run: |
-          cat > infra/.env <<'EOF'
-          POSTGRES_USER=bank_admin
-          POSTGRES_PASSWORD=ci-only-password-123456789
-          POSTGRES_DB=banco_aurora
-          JWT_SECRET=ci-only-jwt-secret-32-characters-minimum-123456
-          GRAFANA_ADMIN_USER=admin
-          GRAFANA_ADMIN_PASSWORD=ci-only-grafana-password-123456
-          GOOGLE_CLIENT_ID=
-          GOOGLE_CLIENT_SECRET=
-          GOOGLE_CALLBACK_URL=http://localhost:8080/api/auth/google/callback
-          PORTAL_BASE_URL=http://localhost:8080
-          EOF
-          chmod 600 infra/.env
-      - name: Deploy efêmero
-        run: |
-          docker compose --env-file infra/.env \
-            -f infra/docker-compose.yml up -d
-      - name: E2E, health checks e resiliência
-        run: bash scripts/ci/e2e-validate.sh
-      - name: Coletar evidências em falha
-        if: failure()
+      - name: Compose e build
         run: |
           mkdir -p ci-logs
-          docker compose --env-file infra/.env \
-            -f infra/docker-compose.yml ps > ci-logs/compose-ps.log || true
-          docker compose --env-file infra/.env \
-            -f infra/docker-compose.yml logs --no-color --tail=500 \
-            > ci-logs/compose-logs.log || true
+          set -o pipefail
+          docker compose --env-file infra/.env -f infra/docker-compose.yml config --quiet 2>&1 | tee ci-logs/compose-config.log
+          docker compose --env-file infra/.env -f infra/docker-compose.yml build --pull --parallel 2>&1 | tee ci-logs/build.log
+      - name: Evidências
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-docker-logs
+          path: ci-logs/
+
+  e2e:
+    name: 06 - Deploy efêmero e E2E
+    needs: docker
+    if: needs.docker.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ambiente CI
+        run: |
+          cat > infra/.env <<'ENV'
+          POSTGRES_USER=bank_admin
+          POSTGRES_PASSWORD=ci-only-password-123456789
+          POSTGRES_DB=banco_aurora
+          JWT_SECRET=ci-only-jwt-secret-32-characters-minimum-123456
+          GRAFANA_ADMIN_USER=admin
+          GRAFANA_ADMIN_PASSWORD=ci-only-grafana-password-123456
+          GOOGLE_CLIENT_ID=
+          GOOGLE_CLIENT_SECRET=
+          GOOGLE_CALLBACK_URL=http://localhost:8080/api/auth/google/callback
+          PORTAL_BASE_URL=http://localhost:8080
+          ENV
+          chmod 600 infra/.env
+      - name: Deploy
+        run: docker compose --env-file infra/.env -f infra/docker-compose.yml up -d
+      - name: E2E
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          COMPOSE_ENV_FILE=infra/.env bash scripts/ci/e2e-validate.sh 2>&1 | tee ci-logs/e2e.log
+      - name: Evidências em falha
+        if: failure()
+        run: |
+          docker compose --env-file infra/.env -f infra/docker-compose.yml ps > ci-logs/compose-ps.log 2>&1 || true
+          docker compose --env-file infra/.env -f infra/docker-compose.yml logs --no-color --tail=500 > ci-logs/compose-logs.log 2>&1 || true
       - name: Publicar evidências
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ci-e2e-evidences
+          name: ci-e2e-logs
           path: ci-logs/
       - name: Cleanup
         if: always()
-        run: |
-          docker compose --env-file infra/.env \
-            -f infra/docker-compose.yml down -v --remove-orphans
+        run: docker compose --env-file infra/.env -f infra/docker-compose.yml down -v --remove-orphans
 
-  gate:
-    name: Gate final
-    needs: [quality, integration, security, docker-build, e2e]
+  report:
+    name: 07 - Relatório Markdown
+    needs: [quality, integration, node, security, docker, e2e]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Bloquear se qualquer gate falhou
-        run: |
-          test "${{ needs.quality.result }}" = "success"
-          test "${{ needs.integration.result }}" = "success"
-          test "${{ needs.security.result }}" = "success"
-          test "${{ needs.docker-build.result }}" = "success"
-          test "${{ needs.e2e.result }}" = "success"
-          echo "GATE APROVADO"
-
-  publish:
-    name: Publicar imagens GHCR
-    needs: gate
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    steps:
       - uses: actions/checkout@v4
-      - uses: docker/login-action@v3
+      - name: Baixar logs
+        uses: actions/download-artifact@v4
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publicar imagens por SHA
+          pattern: ci-*-logs
+          path: ci-logs
+          merge-multiple: true
+        continue-on-error: true
+      - name: Gerar relatório
         env:
-          REGISTRY: ghcr.io/${{ github.repository_owner }}
-          TAG: ${{ github.sha }}
+          RESULTS_JSON: ${{ toJSON(needs) }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          docker build --pull -f apps/frontend/Dockerfile \
-            -t "$REGISTRY/banco-aurora-frontend:$TAG" apps/frontend
-          docker build --pull -f apps/backend/auth-service/Dockerfile \
-            -t "$REGISTRY/banco-aurora-auth-service:$TAG" apps/backend
-          docker build --pull -f apps/backend/accounts-api/Dockerfile \
-            -t "$REGISTRY/banco-aurora-accounts-api:$TAG" apps/backend
-          docker build --pull -f apps/backend/payments-service/Dockerfile \
-            -t "$REGISTRY/banco-aurora-payments-service:$TAG" apps/backend
-          docker push "$REGISTRY/banco-aurora-frontend:$TAG"
-          docker push "$REGISTRY/banco-aurora-auth-service:$TAG"
-          docker push "$REGISTRY/banco-aurora-accounts-api:$TAG"
-          docker push "$REGISTRY/banco-aurora-payments-service:$TAG"
+          python3 - <<'PY'
+          import json, os, pathlib, re
+          results = json.loads(os.environ["RESULTS_JSON"])
+          lines = ["# Relatório de validação CI/CD — Banco Aurora", "", "Execução: "+os.environ["RUN_URL"], "Commit: "+os.environ.get("GITHUB_SHA",""), "", "## Jobs", "", "| Job | Resultado |", "|---|---|"]
+          for name, data in results.items():
+              lines.append(f"| {name} | {data['result']} |")
+          lines += ["", "## Evidências de erro", ""]
+          rx = re.compile(r"(error|erro|fail|failed|fatal|traceback|exception|vulnerab|critical|high|invalid|denied|timeout|ausente)", re.I)
+          found = False
+          root = pathlib.Path("ci-logs")
+          if root.exists():
+              for p in sorted(root.rglob("*.log")):
+                  hits = [x for x in p.read_text(encoding="utf-8", errors="replace").splitlines() if rx.search(x)]
+                  if hits:
+                      found = True
+                      lines += [f"### {p}", "", chr(96)*3+"text", *hits[-200:], chr(96)*3, ""]
+          if not found:
+              lines += ["Nenhuma evidência textual de erro capturada.", ""]
+          lines += ["## Critério", "", "Falhas obrigatórias bloqueiam o gate. Correções devem ser justificadas por saída de ferramenta, contrato do projeto ou requisito técnico verificável."]
+          pathlib.Path("ci-validation-errors.md").write_text(chr(10).join(lines)+chr(10), encoding="utf-8")
+          PY
+      - name: Publicar relatório
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-validation-report
+          path: ci-validation-errors.md
+
+  gate:
+    name: 08 - Gate final
+    needs: [quality, integration, node, security, docker, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validar gates obrigatórios
+        run: |
+          test '${{ needs.quality.result }}' = success
+          test '${{ needs.integration.result }}' = success
+          test '${{ needs.node.result }}' = success
+          test '${{ needs.security.result }}' = success
+          test '${{ needs.docker.result }}' = success
+          test '${{ needs.e2e.result }}' = success
+          echo "GATE APROVADO"
