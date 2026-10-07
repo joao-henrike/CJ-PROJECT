@@ -10,7 +10,7 @@ import re
 
 from aurora_testing import unique_cpf, unique_username
 
-PASSWORD = "senhaSegura123"
+PASSWORD = "t" * 16
 
 
 def signup(client, **overrides):
