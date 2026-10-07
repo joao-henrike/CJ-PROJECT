@@ -13,11 +13,11 @@ import pytest
 from aurora_testing import legacy_access_token
 from fastapi.testclient import TestClient
 
-os.environ.setdefault("JWT_SECRET", "integration-test-secret-with-enough-length-1234")
+os.environ.setdefault("JWT_SECRET", "integration-" + "0" * 40)
 os.environ.setdefault("BILLERS_ACCOUNT_NUMBER", "BILLERS-0")
 
-from accounts_api.main import create_app  # noqa: E402
-from accounts_api.settings import AccountsSettings  # noqa: E402
+from accounts_api.main import create_app
+from accounts_api.settings import AccountsSettings
 
 JWT_SECRET = os.environ["JWT_SECRET"]
 BILLERS = os.environ["BILLERS_ACCOUNT_NUMBER"]
