@@ -1,0 +1,246 @@
+"""Casos de uso do auth-service: login, cadastro e login social com Google."""
+
+from aurora_common.errors import INTERNAL_ERROR_MESSAGE, AppError, error_message
+from aurora_common.jsonlog import log_event
+from aurora_common.netutil import encode_uri_component
+from aurora_common.security import InvalidTokenError, TokenService
+
+from auth_service.domain import MIN_PASSWORD_LENGTH, format_account_number, is_valid_cpf
+from auth_service.errors import DuplicateDocumentError, DuplicateUsernameError, InvalidPasswordError
+from auth_service.models import (
+    GoogleUser,
+    LoginResult,
+    NewCustomer,
+    ProvisionedCustomer,
+    SignupResult,
+)
+from auth_service.payloads import LoginData, SignupData
+from auth_service.ports import AuthDatabase, AuthMetrics, GoogleIdentityProvider, PasswordHasher
+
+# Limites das colunas (varchar) — antes, valores maiores estouravam como 500.
+MAX_FULL_NAME_LENGTH = 120
+MAX_USERNAME_LENGTH = 60
+MAX_DOCUMENT_LENGTH = 20
+
+GOOGLE_NOT_CONFIGURED = "login com Google nao configurado neste ambiente"
+USERNAME_TAKEN = "nome de usuario ja esta em uso"
+DOCUMENT_TAKEN = "CPF ja cadastrado"
+
+
+class AuthService:
+    def __init__(
+        self,
+        *,
+        db: AuthDatabase,
+        hasher: PasswordHasher,
+        tokens: TokenService,
+        metrics: AuthMetrics,
+        google: GoogleIdentityProvider | None,
+        portal_base_url: str,
+    ) -> None:
+        self._db = db
+        self._hasher = hasher
+        self._tokens = tokens
+        self._metrics = metrics
+        self._google = google
+        self._portal = portal_base_url.rstrip("/")
+
+    @property
+    def google_enabled(self) -> bool:
+        return self._google is not None
+
+    # ------------------------------------------------------------------- login
+    async def login(self, data: LoginData, ip: str | None) -> LoginResult:
+        if not data.username or not data.password:
+            log_event(
+                "login_attempt",
+                username=data.username or None,
+                result="failure",
+                reason="campos_ausentes",
+                ip=ip,
+            )
+            self._metrics.login_attempt("failure")
+            raise AppError(400, "username e password sao obrigatorios")
+
+        username, password = data.username, data.password
+        try:
+            async with self._db.repository() as repo:
+                user = await repo.find_local_user(username)
+            # Sempre executa um bcrypt (mesmo sem usuário): o tempo de resposta
+            # não revela se o username existe.
+            password_ok = await self._hasher.verify(password, user.password_hash if user else None)
+
+            if user is None or not password_ok:
+                log_event(
+                    "login_attempt",
+                    level="warn",
+                    username=username,
+                    result="failure",
+                    reason="credenciais_invalidas",
+                    ip=ip,
+                )
+                self._metrics.login_attempt("failure")
+                raise AppError(401, "credenciais invalidas")
+
+            token = self._tokens.issue_access_token(
+                user_id=user.id, customer_id=user.customer_id, username=username
+            )
+            log_event("login_attempt", username=username, result="success", ip=ip)
+            self._metrics.login_attempt("success")
+            return LoginResult(token=token, customer_id=user.customer_id, full_name=user.full_name)
+        except AppError:
+            raise
+        except Exception as exc:
+            log_event("login_error", level="error", username=username, error=error_message(exc))
+            raise AppError(500, INTERNAL_ERROR_MESSAGE) from exc
+
+    # ------------------------------------------------------------------ cadastro
+    async def signup(self, data: SignupData) -> SignupResult:
+        """Cria titular, conta (saldo zero) e credencial numa transação; já devolve o token."""
+        if not data.full_name or not data.username or not data.password:
+            # Sem métrica: o Node também não contava este caso.
+            raise AppError(400, "fullName, username e password sao obrigatorios")
+        full_name, username, password = data.full_name, data.username, data.password
+        self._validate_signup(data, full_name=full_name, username=username, password=password)
+
+        try:
+            async with self._db.repository() as repo:
+                if await repo.username_exists(username):
+                    raise self._signup_rejected(409, USERNAME_TAKEN)
+                if data.document_id and await repo.document_exists(data.document_id):
+                    raise self._signup_rejected(409, DOCUMENT_TAKEN)
+
+            # Fora do bloco acima: não segura uma conexão do pool durante o bcrypt.
+            password_hash = await self._hasher.hash(password)
+            created = await self._provision(
+                NewCustomer(
+                    full_name=full_name,
+                    auth_provider="local",
+                    document_id=data.document_id,
+                    username=username,
+                    password_hash=password_hash,
+                )
+            )
+            token = self._tokens.issue_access_token(
+                user_id=created.user_id, customer_id=created.customer_id, username=username
+            )
+            self._metrics.signup("local", "success")
+            log_event(
+                "signup", username=username, customerId=created.customer_id, provider="local", result="success"
+            )
+            return SignupResult(
+                token=token,
+                customer_id=created.customer_id,
+                full_name=full_name,
+                account_number=created.account_number,
+            )
+        except AppError:
+            raise
+        # Corrida entre a checagem acima e o INSERT: o banco é a palavra final (antes: 500).
+        except DuplicateUsernameError:
+            raise self._signup_rejected(409, USERNAME_TAKEN) from None
+        except DuplicateDocumentError:
+            raise self._signup_rejected(409, DOCUMENT_TAKEN) from None
+        except InvalidPasswordError:
+            raise self._signup_rejected(400, "senha invalida") from None
+        except Exception as exc:
+            self._metrics.signup("local", "failure")
+            log_event("signup_error", level="error", username=username, error=error_message(exc))
+            raise AppError(500, INTERNAL_ERROR_MESSAGE) from exc
+
+    def _validate_signup(self, data: SignupData, *, full_name: str, username: str, password: str) -> None:
+        if len(password) < MIN_PASSWORD_LENGTH:
+            raise self._signup_rejected(400, "a senha deve ter no minimo 8 caracteres")
+        document = data.document_id
+        if data.document_malformed or (
+            document and (len(document) > MAX_DOCUMENT_LENGTH or not is_valid_cpf(document))
+        ):
+            raise self._signup_rejected(400, "CPF invalido")
+        if len(full_name) > MAX_FULL_NAME_LENGTH:
+            raise self._signup_rejected(400, f"fullName deve ter no maximo {MAX_FULL_NAME_LENGTH} caracteres")
+        if len(username) > MAX_USERNAME_LENGTH:
+            raise self._signup_rejected(400, f"username deve ter no maximo {MAX_USERNAME_LENGTH} caracteres")
+
+    def _signup_rejected(self, status_code: int, message: str) -> AppError:
+        self._metrics.signup("local", "failure")
+        return AppError(status_code, message)
+
+    async def _provision(self, customer: NewCustomer) -> ProvisionedCustomer:
+        """Cria customer + user + account de forma atômica (signup local E 1º login Google)."""
+        async with self._db.repository() as repo, repo.transaction():
+            customer_id = await repo.insert_customer(customer.full_name, customer.document_id)
+            user_id = await repo.insert_user(
+                customer_id=customer_id,
+                username=customer.username,
+                password_hash=customer.password_hash,
+                auth_provider=customer.auth_provider,
+                google_sub=customer.google_sub,
+                email=customer.email,
+            )
+            account_number = format_account_number(await repo.next_account_sequence())
+            await repo.insert_account(customer_id, account_number)
+        return ProvisionedCustomer(
+            user_id=user_id, customer_id=customer_id, full_name=customer.full_name, account_number=account_number
+        )
+
+    # -------------------------------------------------------------------- Google
+    def google_authorization_url(self) -> str:
+        """URL do Google para onde `GET /google` redireciona (com `state` JWT de 5 min)."""
+        google = self._require_google(f"{GOOGLE_NOT_CONFIGURED} (faltam credenciais OAuth)")
+        return google.authorization_url(self._tokens.issue_state_token())
+
+    async def google_callback(self, *, code: str | None, state: str | None, error: str | None) -> str:
+        """Conclui o login e devolve a URL do portal para onde redirecionar (nunca levanta 5xx)."""
+        google = self._require_google(GOOGLE_NOT_CONFIGURED)
+
+        if error:
+            log_event("google_login", level="warn", result="failure", reason=error)
+            return self._portal_url(f"/app.html?oauth_error={encode_uri_component(error)}")
+
+        try:
+            self._tokens.verify_state_token(state)
+        except InvalidTokenError:
+            log_event("google_login", level="warn", result="failure", reason="state_invalido_ou_expirado")
+            return self._portal_url("/app.html?oauth_error=state_invalido")
+
+        try:
+            return await self._complete_google_login(google, code)
+        except Exception as exc:
+            log_event("google_login_error", level="error", error=error_message(exc))
+            return self._portal_url("/app.html?oauth_error=falha_ao_autenticar")
+
+    async def _complete_google_login(self, google: GoogleIdentityProvider, code: str | None) -> str:
+        if not code:
+            raise ValueError("parametro 'code' ausente no callback")
+        profile = await google.fetch_profile(code)
+        full_name = (profile.name or profile.email or "")[:MAX_FULL_NAME_LENGTH]
+        if not full_name:
+            raise ValueError("perfil do Google sem nome nem e-mail")
+
+        async with self._db.repository() as repo:
+            user = await repo.find_google_user(profile.sub)
+
+        is_new_account = user is None
+        if user is None:
+            created = await self._provision(
+                NewCustomer(full_name=full_name, auth_provider="google", google_sub=profile.sub, email=profile.email)
+            )
+            user = GoogleUser(id=created.user_id, customer_id=created.customer_id, full_name=created.full_name)
+
+        token = self._tokens.issue_access_token(user_id=user.id, customer_id=user.customer_id, username=profile.email)
+        if is_new_account:
+            self._metrics.signup("google", "success")
+        log_event("google_login", result="success", email=profile.email, newAccount=is_new_account)
+
+        # Token no *fragmento* da URL: não chega a logs de servidor nem a proxies.
+        return self._portal_url(
+            f"/app.html#token={encode_uri_component(token)}&name={encode_uri_component(user.full_name)}"
+        )
+
+    def _require_google(self, not_configured_message: str) -> GoogleIdentityProvider:
+        if self._google is None:
+            raise AppError(501, not_configured_message)
+        return self._google
+
+    def _portal_url(self, path_and_query: str) -> str:
+        return f"{self._portal}{path_and_query}"

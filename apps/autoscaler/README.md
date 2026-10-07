@@ -22,7 +22,7 @@ O autoscaler **nunca builda nem rebuilda** imagens — só escala serviços cuja
 imagem já existe (criada no `docker compose up -d --build` inicial que você
 roda manualmente). Isso é proposital: quando um contêiner com o socket do
 Docker montado pede pro daemon do *host* construir uma imagem, os caminhos
-de build context (`../apps/backend/accounts-api`) são resolvidos pelo
+de build context (`../apps/backend`) são resolvidos pelo
 daemon a partir do **filesystem do host**, não do filesystem interno deste
 contêiner — então um `--build` disparado daqui poderia falhar ou usar o
 caminho errado, dependendo da configuração exata do host. Ao restringir a

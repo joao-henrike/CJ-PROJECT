@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest==8.3.4        # runner de testes
+httpx==0.28.1        # exigido pelo TestClient do Starlette
+ruff==0.8.4          # lint + formatacao (configuracao em ../pyproject.toml)
+mypy==1.14.0         # checagem de tipos

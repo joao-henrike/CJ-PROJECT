@@ -1,0 +1,40 @@
+# Suite de testes do backend contra um Postgres EFEMERO (dados em memoria: sempre limpo).
+#
+#   docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests
+#   docker compose -f infra/docker-compose.test.yml down -v
+#
+# Nao usa o banco da demonstracao: os testes escrevem dados (transferencias de verdade).
+name: banco-aurora-tests
+
+services:
+  test-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: bank_admin
+      POSTGRES_PASSWORD: apenas_para_testes
+      POSTGRES_DB: banco_aurora_test
+    volumes:
+      - ../db/init:/docker-entrypoint-initdb.d:ro
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bank_admin -d banco_aurora_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  backend-tests:
+    build:
+      context: ../apps/backend
+      dockerfile: Dockerfile.test
+    depends_on:
+      test-db:
+        condition: service_healthy
+    environment:
+      DB_HOST: test-db
+      DB_PORT: "5432"
+      DB_USER: bank_admin
+      DB_PASSWORD: apenas_para_testes
+      DB_NAME: banco_aurora_test
+      JWT_SECRET: segredo-de-teste-somente-para-a-suite-1234567890
+      BILLERS_ACCOUNT_NUMBER: BILLERS-0

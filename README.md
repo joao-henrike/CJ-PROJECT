@@ -72,7 +72,8 @@ projeto-integrador/
 ├── infra/                  # docker-compose.yml + .env.example
 ├── apps/
 │   ├── frontend/            # UNICO container de front-end
-│   ├── backend/              # 3 servicos de API, cada um seu proprio container
+│   ├── backend/              # backend em Python (FastAPI): 3 servicos de API, cada um seu proprio container
+│   │   ├── common/           # lib interna compartilhada (logs, metricas, erros, JWT, DB) e helpers de teste
 │   │   ├── auth-service/
 │   │   ├── accounts-api/
 │   │   └── payments-service/
@@ -103,7 +104,8 @@ projeto-integrador/
 - [x] Chave Pix (CPF/e-mail) como alternativa ao número de conta
 - [x] Cadastro de novos clientes (saldo zero, numeração de conta automática)
 - [x] Login com Google (OAuth2, opcional — funciona sem, se não configurado)
-- [x] Suíte de testes automatizados (54 testes: auth-service + accounts-api, incluindo concorrência/atomicidade e CSRF do OAuth)
+- [x] Backend migrado de Node.js para Python/FastAPI, mantendo contratos, métricas e regras de negócio — decisões, diferenças e **estado da validação** em `docs/backend-python-migration.md`
+- [x] Suíte de testes automatizados do backend (os 54 testes originais portados 1:1 + testes novos; unitários e de integração, incluindo concorrência/atomicidade, ausência de deadlock e CSRF do OAuth)
 - [x] Incidente simulado com MTTD/MTTR reais (ver `docs/incidente-simulado.md`)
 
 ## O que ainda falta (Sprints 2 e 3)
@@ -115,22 +117,31 @@ preparação da defesa em banca.
 
 ## Rodando os testes automatizados
 
-`auth-service` e `accounts-api` têm suíte de testes de integração real
-(contra Postgres, sem mocks) — ver `docs/architecture.md#testes-automatizados`
-para o passo a passo completo. Resumo:
+O backend (Python) tem testes **unitários** (rápidos, sem banco: regras de
+negócio, validação, JWT, formatos) e de **integração** (contra Postgres de
+verdade, sem mocks de banco) — ver `docs/architecture.md#testes-automatizados`
+e `apps/backend/README.md`. A forma mais simples sobe um Postgres efêmero
+(dados em memória, sempre limpo) e roda tudo:
 
 ```bash
-psql -c "CREATE DATABASE banco_aurora_test"
-psql -d banco_aurora_test -f db/init/001_init.sql
-psql -d banco_aurora_test -f db/init/002_pix_keys.sql
-
-cd apps/accounts-api && npm install && \
-  JWT_SECRET=x BILLERS_ACCOUNT_NUMBER=BILLERS-0 DB_HOST=localhost DB_USER=bank_admin DB_PASSWORD=<senha> DB_NAME=banco_aurora_test \
-  npm test
+docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests
+docker compose -f infra/docker-compose.test.yml down -v
 ```
 
-**Nunca rode os testes contra o mesmo banco usado para demonstração** — eles
-criam transferências de verdade.
+Sem Docker (Python 3.12 e um Postgres de teste com **as 3** migrações aplicadas):
+
+```bash
+for f in db/init/*.sql; do psql -d banco_aurora_test -f "$f"; done
+
+cd apps/backend
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements-test.txt
+DB_HOST=localhost DB_USER=bank_admin DB_PASSWORD=<senha> DB_NAME=banco_aurora_test sh run-tests.sh
+```
+
+Sem as variáveis `DB_*`, os testes de integração são **pulados** (os unitários
+sempre rodam). **Nunca rode os testes contra o mesmo banco usado para
+demonstração** — eles criam transferências de verdade.
 
 ## Solução de problemas
 

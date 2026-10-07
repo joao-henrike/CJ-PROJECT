@@ -24,6 +24,10 @@ spec:
           env:
             - { name: DB_HOST, value: "db" }
             - { name: DB_PORT, value: "5432" }
+            - name: DB_USER
+              valueFrom: { configMapKeyRef: { name: banco-aurora-config, key: POSTGRES_USER } }
+            - name: DB_NAME
+              valueFrom: { configMapKeyRef: { name: banco-aurora-config, key: POSTGRES_DB } }
             - name: DB_PASSWORD
               valueFrom: { secretKeyRef: { name: banco-aurora-secrets, key: POSTGRES_PASSWORD } }
             - name: JWT_SECRET
@@ -76,6 +80,10 @@ spec:
           env:
             - { name: DB_HOST, value: "db" }
             - { name: DB_PORT, value: "5432" }
+            - name: DB_USER
+              valueFrom: { configMapKeyRef: { name: banco-aurora-config, key: POSTGRES_USER } }
+            - name: DB_NAME
+              valueFrom: { configMapKeyRef: { name: banco-aurora-config, key: POSTGRES_DB } }
             - name: DB_PASSWORD
               valueFrom: { secretKeyRef: { name: banco-aurora-secrets, key: POSTGRES_PASSWORD } }
             - name: JWT_SECRET
@@ -124,8 +132,6 @@ spec:
             - { name: PORT, value: "3000" }
             - { name: ACCOUNTS_API_URL, value: "http://accounts-api:3000" }
             - { name: BILLERS_ACCOUNT_NUMBER, value: "BILLERS-0" }
-            - name: JWT_SECRET
-              valueFrom: { secretKeyRef: { name: banco-aurora-secrets, key: JWT_SECRET } }
           resources:
             requests: { cpu: "100m", memory: "96Mi" }
             limits:   { cpu: "400m", memory: "192Mi" }

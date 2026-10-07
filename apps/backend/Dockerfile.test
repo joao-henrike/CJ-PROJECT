@@ -1,0 +1,23 @@
+# syntax=docker/dockerfile:1
+#
+# Imagem de TESTES do backend: dependencias dos 3 servicos + pytest. Contexto: apps/backend.
+# Uso normal: infra/docker-compose.test.yml (sobe um Postgres efemero junto).
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /src
+
+# O requirements-test.txt referencia os requirements de cada servico por caminho relativo.
+COPY requirements-test.txt ./
+COPY auth-service/requirements.txt auth-service/requirements.txt
+COPY accounts-api/requirements.txt accounts-api/requirements.txt
+COPY payments-service/requirements.txt payments-service/requirements.txt
+RUN pip install -r requirements-test.txt
+
+COPY . .
+
+CMD ["sh", "run-tests.sh"]

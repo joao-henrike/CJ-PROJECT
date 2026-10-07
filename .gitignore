@@ -3,9 +3,18 @@ infra/.env
 *.env
 !*.env.example
 
-# Node
+# Node (frontend, autoscaler e load-generator)
 node_modules/
 npm-debug.log*
+
+# Python (backend)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # Dados locais / volumes montados manualmente (se houver)
 evidence/*

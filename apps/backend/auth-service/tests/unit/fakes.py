@@ -1,0 +1,146 @@
+"""Dublês em memória para exercitar o `AuthService` sem Postgres, bcrypt ou Google."""
+
+from contextlib import asynccontextmanager
+from typing import Any
+
+from auth_service.errors import DuplicateDocumentError, DuplicateUsernameError, InvalidPasswordError
+from auth_service.models import GoogleProfile, GoogleUser, LocalUser
+
+
+class Store:
+    """O "banco": mesmas unicidades do schema real (username e document_id)."""
+
+    def __init__(self) -> None:
+        self.customers: dict[int, dict[str, Any]] = {}
+        self.users: dict[int, dict[str, Any]] = {}
+        self.accounts: list[dict[str, Any]] = []
+        self.sequence = 5            # o seed termina em 5; o próximo nextval é 6
+        self.fail_on: str | None = None   # método do repositório que deve falhar
+        self.force_duplicate: str | None = None  # "username" | "document": simula corrida no INSERT
+        self.opened_repositories = 0
+
+
+class FakeRepository:
+    def __init__(self, store: Store) -> None:
+        self.store = store
+
+    @asynccontextmanager
+    async def transaction(self):
+        snapshot = (dict(self.store.customers), dict(self.store.users), list(self.store.accounts))
+        try:
+            yield None
+        except BaseException:
+            self.store.customers, self.store.users, self.store.accounts = snapshot  # rollback
+            raise
+
+    def _maybe_fail(self, method: str) -> None:
+        if self.store.fail_on == method:
+            raise RuntimeError(f"falha injetada em {method}")
+
+    async def find_local_user(self, username: str) -> LocalUser | None:
+        self._maybe_fail("find_local_user")
+        for user_id, user in self.store.users.items():
+            if user["username"] == username and user["auth_provider"] == "local":
+                customer = self.store.customers[user["customer_id"]]
+                return LocalUser(user_id, user["password_hash"], user["customer_id"], customer["full_name"])
+        return None
+
+    async def find_google_user(self, google_sub: str) -> GoogleUser | None:
+        for user_id, user in self.store.users.items():
+            if user["google_sub"] == google_sub:
+                return GoogleUser(user_id, user["customer_id"], self.store.customers[user["customer_id"]]["full_name"])
+        return None
+
+    async def username_exists(self, username: str) -> bool:
+        return any(u["username"] == username for u in self.store.users.values())
+
+    async def document_exists(self, document_id: str) -> bool:
+        return any(c["document_id"] == document_id for c in self.store.customers.values())
+
+    async def insert_customer(self, full_name: str, document_id: str | None) -> int:
+        self._maybe_fail("insert_customer")
+        if document_id is not None and (
+            self.store.force_duplicate == "document" or self.document_taken(document_id)
+        ):
+            raise DuplicateDocumentError(document_id)
+        customer_id = len(self.store.customers) + 100
+        self.store.customers[customer_id] = {"full_name": full_name, "document_id": document_id}
+        return customer_id
+
+    def document_taken(self, document_id: str) -> bool:
+        return any(c["document_id"] == document_id for c in self.store.customers.values())
+
+    async def insert_user(self, *, customer_id: int, username: str | None, password_hash: str | None,
+                          auth_provider: str, google_sub: str | None, email: str | None) -> int:
+        if username is not None and (
+            self.store.force_duplicate == "username" or any(u["username"] == username for u in self.store.users.values())
+        ):
+            raise DuplicateUsernameError(username)
+        user_id = len(self.store.users) + 500
+        self.store.users[user_id] = {"customer_id": customer_id, "username": username, "password_hash": password_hash,
+                                     "auth_provider": auth_provider, "google_sub": google_sub, "email": email}
+        return user_id
+
+    async def next_account_sequence(self) -> int:
+        self.store.sequence += 1
+        return self.store.sequence
+
+    async def insert_account(self, customer_id: int, account_number: str) -> None:
+        self.store.accounts.append({"customer_id": customer_id, "number": account_number, "balance": 0})
+
+
+class FakeDatabase:
+    def __init__(self, store: Store) -> None:
+        self.store = store
+
+    @asynccontextmanager
+    async def repository(self):
+        self.store.opened_repositories += 1
+        yield FakeRepository(self.store)
+
+
+class FakeHasher:
+    """Hash legível ("hashed:<senha>") que também registra cada verificação."""
+
+    def __init__(self) -> None:
+        self.verify_calls: list[tuple[str, str | None]] = []
+        self.hash_calls: list[str] = []
+        self.reject_passwords: set[str] = set()
+
+    async def hash(self, password: str) -> str:
+        if password in self.reject_passwords:
+            raise InvalidPasswordError("senha invalida")
+        self.hash_calls.append(password)
+        return f"hashed:{password}"
+
+    async def verify(self, password: str, password_hash: str | None) -> bool:
+        self.verify_calls.append((password, password_hash))
+        return password_hash is not None and password_hash == f"hashed:{password}"
+
+
+class FakeGoogle:
+    def __init__(self, profile: GoogleProfile | None = None) -> None:
+        self.profile = profile or GoogleProfile(sub="google-sub-1", email="pessoa@gmail.com", name="Pessoa Google")
+        self.error: Exception | None = None
+        self.codes: list[str] = []
+
+    def authorization_url(self, state: str) -> str:
+        return f"https://accounts.google.com/o/oauth2/v2/auth?state={state}"
+
+    async def fetch_profile(self, code: str) -> GoogleProfile:
+        self.codes.append(code)
+        if self.error:
+            raise self.error
+        return self.profile
+
+
+class RecordingMetrics:
+    def __init__(self) -> None:
+        self.logins: list[str] = []
+        self.signups: list[tuple[str, str]] = []
+
+    def login_attempt(self, result: str) -> None:
+        self.logins.append(result)
+
+    def signup(self, provider: str, result: str) -> None:
+        self.signups.append((provider, result))

@@ -1,0 +1,31 @@
+# Configuração COMPARTILHADA das ferramentas de qualidade do backend.
+# Os serviços não são instalados como pacotes: rodam a partir do código-fonte com
+# PYTHONPATH (ver os Dockerfiles). Cada serviço tem o seu pyproject.toml só com o pytest.
+#
+#   pip install -r <servico>/requirements-dev.txt
+#   ruff check . && ruff format --check .
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["**/golden"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC", "S", "SIM", "RUF"]
+ignore = [
+    "S104",    # o contêiner precisa escutar em 0.0.0.0
+    "RUF001", "RUF002", "RUF003",  # texto em português: acentos e "–" são intencionais
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106", "E501", "B017"]
+"common/aurora_testing/**" = ["S311"]  # `random` só gera dados de teste
+
+[tool.ruff.lint.isort]
+known-first-party = ["aurora_common", "aurora_testing", "auth_service", "accounts_api", "payments_service"]
+
+[tool.mypy]
+python_version = "3.12"
+check_untyped_defs = true
+warn_unused_ignores = true
+ignore_missing_imports = true
