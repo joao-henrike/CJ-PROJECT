@@ -13,6 +13,7 @@ BCRYPT_ROUNDS = 10
 # `bcrypt>=5` passou a lançar erro; truncar aqui mantém as senhas já cadastradas válidas.
 _MAX_PASSWORD_BYTES = 72
 _BCRYPT_HASH_RE = re.compile(r"^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$")
+_BCRYPT_HASH_RE = re.compile(r"^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$")
 
 
 def _password_bytes(password: str) -> bytes:
