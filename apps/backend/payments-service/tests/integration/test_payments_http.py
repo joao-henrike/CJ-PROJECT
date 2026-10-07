@@ -31,7 +31,8 @@ class FakeAccountsApi:
 
 
 def build(accounts: FakeAccountsApi, **settings) -> TestClient:
-    config = PaymentsSettings(accounts_api_url="http://accounts-api:3000", billers_account_number="BILLERS-0", **settings)
+    settings.setdefault("billers_account_number", "BILLERS-0")
+    config = PaymentsSettings(accounts_api_url="http://accounts-api:3000", **settings)
     app = create_app(config, transport=httpx.MockTransport(accounts))
     return TestClient(app, raise_server_exceptions=False)
 
