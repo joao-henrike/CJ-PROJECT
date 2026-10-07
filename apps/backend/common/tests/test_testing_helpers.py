@@ -33,8 +33,8 @@ class HelpersTests(unittest.TestCase):
         self.assertEqual(len({unique_username() for _ in range(500)}), 500)
 
     def test_token_legado_decodifica_com_sub_numerico(self) -> None:
-        token = legacy_access_token(3, "cliente3", "segredo-longo-o-bastante-para-hs256-1234")
-        claims = jwt.decode(token, "segredo-longo-o-bastante-para-hs256-1234", algorithms=["HS256"],
+        token = legacy_access_token(3, "cliente3", "t" * 64)
+        claims = jwt.decode(token, "t" * 64, algorithms=["HS256"],
                             options={"verify_sub": False})
         self.assertEqual((claims["sub"], claims["customerId"], claims["username"]), (3, 3, "cliente3"))
         self.assertEqual(claims["exp"] - claims["iat"], 3600)
