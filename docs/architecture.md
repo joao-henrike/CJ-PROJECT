@@ -167,7 +167,7 @@ técnico-executivo, defesa em banca.
 ## Cadastro e login com Google
 
 - **`/signup`**: cria `customers` + `users` + `accounts` numa única transação
-  atômica (função `provisionNewCustomer`, reaproveitada pelo login Google).
+  atômica (`AuthService._provision`, reaproveitada pelo login Google).
   Conta nova começa com **saldo zero** (realista — banco não presenteia
   dinheiro na abertura de conta) e número de conta sequencial
   (`account_number_seq`, migração `003_signup_oauth.sql`).
@@ -255,9 +255,10 @@ está registrado como limitação conhecida, não escondido.
 
 ## Testes automatizados
 
-`auth-service` e `accounts-api` têm suíte de testes de integração real
-(`node --test` + `supertest`, sem mocks — contra Postgres de verdade), em
-`apps/<serviço>/test/`. Cobrem, entre outras coisas:
+Os três serviços do backend (Python) têm testes em `apps/backend/<serviço>/tests/`
+(`pytest`): `unit/` roda sem banco; `integration/` roda contra Postgres de
+verdade (sem mocks de banco), exceto o `payments-service`, cujo upstream
+(`accounts-api`) é simulado com `httpx.MockTransport`. Cobrem, entre outras coisas:
 
 - autenticação (login válido/inválido, token ausente/forjado);
 - transferência com sucesso, saldo insuficiente, conta/chave inexistente,
@@ -268,23 +269,23 @@ está registrado como limitação conhecida, não escondido.
   saldo — exatamente uma deve suceder (valida o `SELECT ... FOR UPDATE`);
 - extrato: filtro por tipo, paginação, e isolamento (cliente nunca vê
   transação alheia);
-- comprovante: dono e contraparte acessam, terceiro recebe 404 (não 403).
+- comprovante: dono e contraparte acessam, terceiro recebe 404 (não 403);
+- **sem deadlock** em transferências cruzadas simultâneas (A→B e B→A);
+- compatibilidade de tokens emitidos pelo backend antigo (`sub` numérico), formatos
+  de data/ids do JSON, rótulos das métricas e rejeição de entradas malformadas.
 
 Rodar (contra um banco de **teste dedicado**, nunca o usado para demonstração):
 
 ```bash
-# uma vez, para preparar o banco de teste
-createdb banco_aurora_test  # ou psql -c "CREATE DATABASE banco_aurora_test"
-psql -d banco_aurora_test -f db/init/001_init.sql
-psql -d banco_aurora_test -f db/init/002_pix_keys.sql
+# opção 1 — Postgres efêmero + todos os testes, num comando
+docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests
 
-# em cada servico
-cd apps/accounts-api && npm install
-JWT_SECRET=qualquer_coisa BILLERS_ACCOUNT_NUMBER=BILLERS-0 \
-  DB_HOST=localhost DB_PORT=5432 DB_USER=bank_admin DB_PASSWORD=<sua_senha> DB_NAME=banco_aurora_test \
-  npm test
+# opção 2 — local (Python 3.12 + um banco de teste com as 3 migrações aplicadas)
+for f in db/init/*.sql; do psql -d banco_aurora_test -f "$f"; done
+cd apps/backend && pip install -r requirements-test.txt
+DB_HOST=localhost DB_USER=bank_admin DB_PASSWORD=<sua_senha> DB_NAME=banco_aurora_test sh run-tests.sh
 ```
 
-Estado nesta entrega: **54/54 testes passando** (29 auth-service — incluindo CPF, cadastro e OAuth do Google com credenciais fictícias — + 25 accounts-api) (8 auth-service + 25
-accounts-api), validado em rodada limpa (banco recriado do zero antes de
-rodar) para garantir que não há dependência de estado entre testes.
+Os 54 testes de integração do backend antigo (22 `auth-service` + 7 OAuth + 25
+`accounts-api`) foram portados 1:1; a matriz de equivalência e o estado de
+validação desta migração estão em `docs/backend-python-migration.md`.

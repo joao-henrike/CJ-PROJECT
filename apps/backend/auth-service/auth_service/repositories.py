@@ -1,0 +1,126 @@
+"""Acesso ao PostgreSQL: SQL puro e sempre parametrizado."""
+
+from collections.abc import AsyncIterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from typing import Any
+
+from psycopg import AsyncConnection, errors
+from psycopg.rows import DictRow
+from psycopg_pool import AsyncConnectionPool
+
+from auth_service.errors import DuplicateDocumentError, DuplicateUsernameError
+from auth_service.models import GoogleUser, LocalUser
+
+_LOCAL_USER_SQL = """
+SELECT u.id, u.password_hash, u.customer_id, c.full_name
+  FROM users u
+  JOIN customers c ON c.id = u.customer_id
+ WHERE u.username = %s AND u.auth_provider = 'local'
+"""
+
+_GOOGLE_USER_SQL = """
+SELECT u.id, u.customer_id, c.full_name
+  FROM users u
+  JOIN customers c ON c.id = u.customer_id
+ WHERE u.google_sub = %s
+"""
+
+_INSERT_CUSTOMER_SQL = "INSERT INTO customers (full_name, document_id) VALUES (%s, %s) RETURNING id"
+
+_INSERT_USER_SQL = """
+INSERT INTO users (customer_id, username, password_hash, auth_provider, google_sub, email)
+VALUES (%s, %s, %s, %s, %s, %s)
+RETURNING id
+"""
+
+_INSERT_ACCOUNT_SQL = "INSERT INTO accounts (customer_id, account_number, balance_cents) VALUES (%s, %s, 0)"
+
+
+def _violates(error: errors.UniqueViolation, column: str) -> bool:
+    """A constraint violada é a da coluna `column`? (nomes padrão: users_username_key etc.)"""
+    return column in (error.diag.constraint_name or "")
+
+
+class PostgresAuthRepository:
+    """Implementa `AuthRepository` sobre uma conexão psycopg exclusiva."""
+
+    def __init__(self, conn: AsyncConnection[DictRow]) -> None:
+        self._conn = conn
+
+    def transaction(self) -> AbstractAsyncContextManager[Any]:
+        return self._conn.transaction()
+
+    # ------------------------------------------------------------------ leituras
+    async def find_local_user(self, username: str) -> LocalUser | None:
+        row = await self._one(_LOCAL_USER_SQL, (username,))
+        return LocalUser(**row) if row else None
+
+    async def find_google_user(self, google_sub: str) -> GoogleUser | None:
+        row = await self._one(_GOOGLE_USER_SQL, (google_sub,))
+        return GoogleUser(**row) if row else None
+
+    async def username_exists(self, username: str) -> bool:
+        return await self._one("SELECT id FROM users WHERE username = %s", (username,)) is not None
+
+    async def document_exists(self, document_id: str) -> bool:
+        return await self._one("SELECT id FROM customers WHERE document_id = %s", (document_id,)) is not None
+
+    # ------------------------------------------------------------------- escritas
+    async def insert_customer(self, full_name: str, document_id: str | None) -> int:
+        try:
+            row = await self._required(_INSERT_CUSTOMER_SQL, (full_name, document_id))
+        except errors.UniqueViolation as exc:
+            if _violates(exc, "document_id"):
+                raise DuplicateDocumentError(document_id) from exc
+            raise
+        return int(row["id"])
+
+    async def insert_user(
+        self,
+        *,
+        customer_id: int,
+        username: str | None,
+        password_hash: str | None,
+        auth_provider: str,
+        google_sub: str | None,
+        email: str | None,
+    ) -> int:
+        try:
+            row = await self._required(
+                _INSERT_USER_SQL, (customer_id, username, password_hash, auth_provider, google_sub, email)
+            )
+        except errors.UniqueViolation as exc:
+            if _violates(exc, "username"):
+                raise DuplicateUsernameError(username) from exc
+            raise
+        return int(row["id"])
+
+    async def next_account_sequence(self) -> int:
+        row = await self._required("SELECT nextval('account_number_seq') AS n", ())
+        return int(row["n"])
+
+    async def insert_account(self, customer_id: int, account_number: str) -> None:
+        await self._conn.execute(_INSERT_ACCOUNT_SQL, (customer_id, account_number))
+
+    # ------------------------------------------------------------------ auxiliares
+    async def _one(self, query: str, params: Any) -> DictRow | None:
+        cursor = await self._conn.execute(query, params)
+        return await cursor.fetchone()
+
+    async def _required(self, query: str, params: Any) -> DictRow:
+        row = await self._one(query, params)
+        if row is None:
+            raise RuntimeError("a consulta deveria retornar uma linha e nao retornou")
+        return row
+
+
+class PostgresAuthDatabase:
+    """Entrega um repositório com conexão do pool durante o bloco `async with`."""
+
+    def __init__(self, pool: AsyncConnectionPool) -> None:
+        self._pool = pool
+
+    @asynccontextmanager
+    async def repository(self) -> AsyncIterator[PostgresAuthRepository]:
+        async with self._pool.connection() as conn:
+            yield PostgresAuthRepository(conn)

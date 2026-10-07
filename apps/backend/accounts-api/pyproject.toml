@@ -1,0 +1,10 @@
+[project]
+name = "accounts-api"
+version = "1.0.0"
+description = "Banco Aurora - accounts-api (saldo, extrato, lookup e transferencias)"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = [".", "../common"]
+testpaths = ["tests"]
+addopts = "-ra"

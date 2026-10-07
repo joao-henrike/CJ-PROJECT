@@ -19,8 +19,8 @@ padrão.
 | Segredos | `infra/.env` | `Secret` (`k8s/01-secrets.example.yaml`) |
 | Banco de dados | contêiner único + volume | `StatefulSet` + `PersistentVolumeClaim` |
 
-A lógica de aplicação (os `app.js`/`index.js` de cada serviço) **não muda
-nada** — é o mesmo código, só a forma de orquestrar que troca. Isso é
+A lógica de aplicação (os pacotes Python de cada serviço em `apps/backend/*`)
+**não muda nada** — é o mesmo código, só a forma de orquestrar que troca. Isso é
 proposital: a separação em `apps/frontend/` e `apps/backend/*` já foi feita
 pensando nessa portabilidade.
 
@@ -29,9 +29,10 @@ pensando nessa portabilidade.
 1. **Publique as imagens num registry** (Docker Hub, GitHub Container
    Registry, ou o registry do próprio Binario Cloud):
    ```bash
-   docker build -t SEU_REGISTRY/banco-aurora-accounts-api:latest apps/backend/accounts-api
+   # backend Python: o contexto de build é apps/backend (a lib compartilhada fica fora da pasta do serviço)
+   docker build -f apps/backend/accounts-api/Dockerfile -t SEU_REGISTRY/banco-aurora-accounts-api:latest apps/backend
    docker push SEU_REGISTRY/banco-aurora-accounts-api:latest
-   # repita para auth-service, payments-service, frontend
+   # repita para auth-service e payments-service (o frontend segue: docker build apps/frontend)
    ```
 2. **Edite os manifests**: troque todo `SEU_REGISTRY/...` pelas imagens
    reais publicadas, e `SEU_DOMINIO` pela URL pública do cluster.

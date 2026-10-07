@@ -1,0 +1,10 @@
+[project]
+name = "auth-service"
+version = "1.0.0"
+description = "Banco Aurora - auth-service (login, cadastro e login com Google)"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = [".", "../common"]
+testpaths = ["tests"]
+addopts = "-ra"

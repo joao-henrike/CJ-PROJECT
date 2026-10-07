@@ -93,7 +93,9 @@ services:
   # ==========================================================================
 
   auth-service:
-    build: ../apps/backend/auth-service
+    build:
+      context: ../apps/backend
+      dockerfile: auth-service/Dockerfile
     environment:
       PORT: "3000"
       JWT_SECRET: "${JWT_SECRET}"
@@ -119,7 +121,9 @@ services:
     restart: unless-stopped
 
   accounts-api:
-    build: ../apps/backend/accounts-api
+    build:
+      context: ../apps/backend
+      dockerfile: accounts-api/Dockerfile
     environment:
       PORT: "3000"
       JWT_SECRET: "${JWT_SECRET}"
@@ -141,10 +145,11 @@ services:
     restart: unless-stopped
 
   payments-service:
-    build: ../apps/backend/payments-service
+    build:
+      context: ../apps/backend
+      dockerfile: payments-service/Dockerfile
     environment:
       PORT: "3000"
-      JWT_SECRET: "${JWT_SECRET}"
       ACCOUNTS_API_URL: "http://accounts-api:3000"
       BILLERS_ACCOUNT_NUMBER: "BILLERS-0"
     depends_on:
