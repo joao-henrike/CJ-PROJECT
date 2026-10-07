@@ -144,3 +144,52 @@ e então:
 - Falso positivo exige exceção específica e rastreável.
 - Segredo real nunca deve ser ignorado por conveniência.
 - Correção só é considerada concluída após nova execução com evidência.
+
+
+## 11. Evolução dos achados
+
+### 11.1 Gitleaks
+
+A segunda rodada reduziu os achados de 6 para 4 e a rodada seguinte terminou com nenhum leak encontrado. Os quatro últimos fixtures foram identificados por relatório estruturado e convertidos em valores sintéticos.
+
+Critério: Gitleaks retorna exit code 0.
+
+### 11.2 Segurança de dependências Python
+
+Uma rodada de auditoria registrou 23 vulnerabilidades em 2 pacotes: PyJWT 2.10.1 e Starlette 0.41.3. A correção aplicada atualizou a família para FastAPI 0.142.3, Pydantic 2.13.5 e PyJWT 2.15.1.
+
+FastAPI 0.142.3 foi publicado em 07/10/2026; PyJWT 2.15.1 foi publicado em 28/09/2026. A compatibilidade deve continuar sendo validada pela suíte e pelo pip-audit.
+
+### 11.3 Integração payments-service
+
+Falha observada: PaymentsSettings() recebeu billers_account_number duas vezes. O teste foi corrigido para fornecer uma única origem para o argumento.
+
+### 11.4 Qualidade Python
+
+Uma alteração intermediária gerou duplicação em passwords.py; a própria CI detectou o problema por Ruff. O arquivo foi normalizado.
+
+Na rodada seguinte, o lint Ruff informou All checks passed. A falha restante veio do formatter, que apontou 30 arquivos. Isso demonstra não conformidade de formatação, não um defeito funcional por si só.
+
+### 11.5 Node
+
+Os quatro projetos Node continuam sem package-lock.json versionado. A CI conseguiu gerar lockfiles provisórios e npm audit retornou found 0 vulnerabilities para os quatro diretórios. O gate mantém a ausência dos lockfiles como bloqueio de reprodutibilidade.
+
+## 12. Estado de correção
+
+| Controle | Estado | Evidência |
+|---|---|---|
+| Gitleaks | Corrigido | no leaks found |
+| bcrypt | Corrigido no código | validação de input e hash malformado |
+| payments-service | Corrigido | argumento duplicado removido |
+| PyJWT/Starlette | Corrigido por upgrade | versões vulneráveis substituídas |
+| Ruff lint | Passa na última rodada concluída | All checks passed |
+| Ruff format | Pendente | 30 arquivos reportados |
+| Node lockfiles | Pendente | 4 lockfiles gerados, não versionados |
+| Integração completa | Pendente | nova rodada necessária após upgrades |
+| E2E/Deploy efêmero | Pendente | condicionado aos gates anteriores |
+| GHCR | Protegido | publicação só após gate em main |
+| Kubernetes | Protegido | environment production e K8S_DEPLOY_ENABLED=true |
+
+## 13. Política de fechamento
+
+Nenhum item é concluído definitivamente apenas pela alteração. O fechamento exige nova execução do workflow e evidência de success no job correspondente.
