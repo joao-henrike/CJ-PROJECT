@@ -69,7 +69,7 @@ class LoginTests(AuthTestCase):
 
     async def test_sucesso_devolve_token_com_as_claims_esperadas(self) -> None:
         with self.assertLogs("aurora", level="INFO") as logs:
-            result = await self.service.login(LoginData("fulana", "senha-forte-123"), "203.0.113.9")
+            result = await self.service.login(LoginData("fulana", "t" * 16), "203.0.113.9")
         claims = jwt.decode(result.token, SECRET, algorithms=["HS256"])
         self.assertEqual((claims["customerId"], claims["username"]), (result.customer_id, "fulana"))
         self.assertEqual(result.full_name, "Fulana de Tal")
@@ -124,7 +124,7 @@ class SignupTests(AuthTestCase):
         (customer,) = self.store.customers.values()
         self.assertEqual(customer["document_id"], VALID_CPF)    # armazenado como digitado
         (user,) = self.store.users.values()
-        self.assertEqual((user["auth_provider"], user["password_hash"]), ("local", "hashed:senha-forte-123"))
+        self.assertEqual((user["auth_provider"], user["password_hash"]), ("local", "hashed:" + "t" * 16))
         self.assertEqual(self.store.accounts[0]["balance"], 0)  # saldo zero
         self.assertEqual(self.metrics.signups, [("local", "success")])
         self.assertEqual(logs.records[0].fields, {"username": "fulana", "customerId": result.customer_id,
