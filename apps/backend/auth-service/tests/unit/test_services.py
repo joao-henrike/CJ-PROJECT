@@ -20,7 +20,7 @@ VALID_CPF = "111.444.777-35"
 
 
 def signup_data(**overrides) -> SignupData:
-    base = {"full_name": "Fulana de Tal", "username": "fulana", "password": "senha-forte-123",
+    base = {"full_name": "Fulana de Tal", "username": "fulana", "password": "t" * 16,
             "document_id": None, "document_malformed": False}
     return SignupData(**{**base, **overrides})
 
