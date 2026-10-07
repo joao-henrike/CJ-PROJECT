@@ -14,7 +14,7 @@ from aurora_common.security import (
     parse_bearer_token,
 )
 
-SECRET = "segredo-de-teste-com-mais-de-trinta-e-dois-caracteres"
+SECRET = "test-" + "0" * 48
 
 
 def node_token(payload: dict, alg: str = "HS256") -> str:
