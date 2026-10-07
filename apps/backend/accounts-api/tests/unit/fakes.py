@@ -29,8 +29,11 @@ class Ledger:
 
     def __init__(self) -> None:
         self.customers = {
-            1: "Cliente Teste Um", 2: "Cliente Teste Dois", 3: "Cliente Teste Tres",
-            4: "Cliente Teste Quatro", 6: "Sistema de Pagamentos (Billers)",
+            1: "Cliente Teste Um",
+            2: "Cliente Teste Dois",
+            3: "Cliente Teste Tres",
+            4: "Cliente Teste Quatro",
+            6: "Sistema de Pagamentos (Billers)",
         }
         # id -> (customer_id, número, saldo)
         self.accounts: dict[int, dict[str, Any]] = {
@@ -41,8 +44,10 @@ class Ledger:
             6: {"customer_id": 6, "number": BILLERS, "balance": 0, "status": "active"},
         }
         self.pix_keys = [
-            (2, "cpf", "000.000.002-02"), (2, "email", "cliente2@aurora.test"),
-            (1, "email", "cliente1@aurora.test"), (1, "random", "aaaa-bbbb"),
+            (2, "cpf", "000.000.002-02"),
+            (2, "email", "cliente2@aurora.test"),
+            (1, "email", "cliente1@aurora.test"),
+            (1, "random", "aaaa-bbbb"),
         ]
         self.transactions: list[dict[str, Any]] = []
         self.locks: dict[int, asyncio.Lock] = {}
@@ -77,7 +82,7 @@ class FakeRepository:
             yield None
         except BaseException:
             self.ledger.accounts = snapshot[0]  # rollback
-            del self.ledger.transactions[snapshot[1]:]
+            del self.ledger.transactions[snapshot[1] :]
             raise
         finally:
             self._in_transaction = False
@@ -106,7 +111,13 @@ class FakeRepository:
         account = await self.find_account_by_customer(customer_id)
         if account is None or customer_id not in self.ledger.customers:
             return None
-        return Profile(customer_id, self.ledger.customers[customer_id], "000.000.00%d-0%d" % (customer_id, customer_id), EPOCH, account)
+        return Profile(
+            customer_id,
+            self.ledger.customers[customer_id],
+            "000.000.00%d-0%d" % (customer_id, customer_id),
+            EPOCH,
+            account,
+        )
 
     async def list_pix_keys(self, account_id: int) -> list[PixKey]:
         return [PixKey(t, v) for a, t, v in sorted(self.ledger.pix_keys, key=lambda k: (k[1], k[2])) if a == account_id]
@@ -120,12 +131,23 @@ class FakeRepository:
             rows = [t for t in rows if t["kind"] == kind]
         return sorted(rows, key=lambda t: (t["created_at"], t["id"]), reverse=True)
 
-    async def list_transactions(self, account_id: int, *, kind: str | None, limit: int, offset: int) -> list[StatementRow]:
+    async def list_transactions(
+        self, account_id: int, *, kind: str | None, limit: int, offset: int
+    ) -> list[StatementRow]:
         self._maybe_fail("list_transactions")
-        page = self._visible(account_id, kind)[offset: offset + limit]
+        page = self._visible(account_id, kind)[offset : offset + limit]
         return [
-            StatementRow(t["id"], t["kind"], t["status"], t["failure_reason"], t["amount"], t["created_at"],
-                         t["source"], self._number(t["source"]), self._number(t["dest"]))
+            StatementRow(
+                t["id"],
+                t["kind"],
+                t["status"],
+                t["failure_reason"],
+                t["amount"],
+                t["created_at"],
+                t["source"],
+                self._number(t["source"]),
+                self._number(t["dest"]),
+            )
             for t in page
         ]
 
@@ -135,11 +157,23 @@ class FakeRepository:
     async def find_receipt(self, transaction_id: int, account_id: int) -> ReceiptRow | None:
         for t in self._visible(account_id, None):
             if t["id"] == transaction_id:
+
                 def holder(acc_id: int | None) -> str | None:
                     return self.ledger.customers.get(self.ledger.accounts[acc_id]["customer_id"]) if acc_id else None
-                return ReceiptRow(t["id"], t["kind"], t["status"], t["failure_reason"], t["amount"], t["created_at"],
-                                  t["source"], self._number(t["source"]), holder(t["source"]),
-                                  self._number(t["dest"]), holder(t["dest"]))
+
+                return ReceiptRow(
+                    t["id"],
+                    t["kind"],
+                    t["status"],
+                    t["failure_reason"],
+                    t["amount"],
+                    t["created_at"],
+                    t["source"],
+                    self._number(t["source"]),
+                    holder(t["source"]),
+                    self._number(t["dest"]),
+                    holder(t["dest"]),
+                )
         return None
 
     async def resolve_account_id(self, identifier: str) -> int | None:
@@ -177,15 +211,31 @@ class FakeRepository:
         self._maybe_fail("credit")
         self.ledger.accounts[account_id]["balance"] += amount_cents
 
-    async def insert_transaction(self, *, source_account_id: int, dest_account_id: int, amount_cents: int,
-                                 kind: str, status: str, failure_reason: str | None = None) -> CreatedTransaction:
+    async def insert_transaction(
+        self,
+        *,
+        source_account_id: int,
+        dest_account_id: int,
+        amount_cents: int,
+        kind: str,
+        status: str,
+        failure_reason: str | None = None,
+    ) -> CreatedTransaction:
         self._maybe_fail("insert_transaction")
         tx_id = len(self.ledger.transactions) + 1
         created_at = self.ledger.tick()
-        self.ledger.transactions.append({
-            "id": tx_id, "source": source_account_id, "dest": dest_account_id, "amount": amount_cents,
-            "kind": kind, "status": status, "failure_reason": failure_reason, "created_at": created_at,
-        })
+        self.ledger.transactions.append(
+            {
+                "id": tx_id,
+                "source": source_account_id,
+                "dest": dest_account_id,
+                "amount": amount_cents,
+                "kind": kind,
+                "status": status,
+                "failure_reason": failure_reason,
+                "created_at": created_at,
+            }
+        )
         return CreatedTransaction(tx_id, created_at)
 
 

@@ -70,7 +70,9 @@ def test_json_malformado_retorna_400_em_json_e_corpo_grande_413(client):
 
 
 def test_content_type_diferente_de_json_cai_na_validacao_do_payload(client):
-    res = client.post("/transfers", headers={**auth(T1), "content-type": "text/plain"}, content=b'{"destIdentifier":"00002-2"}')
+    res = client.post(
+        "/transfers", headers={**auth(T1), "content-type": "text/plain"}, content=b'{"destIdentifier":"00002-2"}'
+    )
     assert res.status_code == 400
     assert res.json() == {"error": "destIdentifier e amountCents (inteiro positivo, em centavos) sao obrigatorios"}
 
@@ -127,15 +129,32 @@ def test_ids_e_valores_sao_numeros_json_nao_strings(client):
     balance = client.get("/balance/me", headers=auth(T1)).json()
     profile = client.get("/me", headers=auth(T1)).json()
     item = client.get("/transactions", headers=auth(T1)).json()["items"][0]
-    for value in (tx["transactionId"], tx["amountCents"], balance["id"], balance["balanceCents"],
-                  profile["customerId"], profile["account"]["id"], item["id"], item["amountCents"]):
+    for value in (
+        tx["transactionId"],
+        tx["amountCents"],
+        balance["id"],
+        balance["balanceCents"],
+        profile["customerId"],
+        profile["account"]["id"],
+        item["id"],
+        item["amountCents"],
+    ):
         assert type(value) is int, value
 
 
 def test_campos_nulos_continuam_presentes_no_json(client):
     item = client.get("/transactions", headers=auth(T1)).json()["items"][0]
     assert "failureReason" in item
-    assert set(item) == {"id", "direction", "kind", "status", "failureReason", "amountCents", "counterparty", "createdAt"}
+    assert set(item) == {
+        "id",
+        "direction",
+        "kind",
+        "status",
+        "failureReason",
+        "amountCents",
+        "counterparty",
+        "createdAt",
+    }
 
 
 def test_extrato_vem_do_mais_recente_para_o_mais_antigo(client):
@@ -150,15 +169,32 @@ def test_comprovante_de_pagamento_mostra_o_rotulo_de_billers(client):
     tx_id = transfer(client, T1, BILLERS, 100).json()["transactionId"]
     body = client.get(f"/transactions/{tx_id}", headers=auth(T1)).json()
     assert body["to"]["holderName"] == "Pagamento de contas"
-    assert list(body) == ["id", "direction", "kind", "status", "failureReason", "amountCents", "createdAt", "from", "to"]
+    assert list(body) == [
+        "id",
+        "direction",
+        "kind",
+        "status",
+        "failureReason",
+        "amountCents",
+        "createdAt",
+        "from",
+        "to",
+    ]
 
 
 # ------------------------------------------------------------------- parâmetros lenientes
 def test_limit_e_offset_invalidos_nunca_geram_erro(client):
     cases = [
-        ({"limit": "abc"}, 25, 0), ({"limit": "0"}, 25, 0), ({"limit": "500"}, 100, 0), ({"limit": "-3"}, 1, 0),
-        ({"offset": "-9"}, 25, 0), ({"offset": "abc"}, 25, 0), ({"limit": "3.7"}, 3, 0), ({"limit": "1e1"}, 10, 0),
-        ({"limit": "5", "offset": "2"}, 5, 2), ({"offset": "99999999999999999999"}, 25, 2**31 - 1),
+        ({"limit": "abc"}, 25, 0),
+        ({"limit": "0"}, 25, 0),
+        ({"limit": "500"}, 100, 0),
+        ({"limit": "-3"}, 1, 0),
+        ({"offset": "-9"}, 25, 0),
+        ({"offset": "abc"}, 25, 0),
+        ({"limit": "3.7"}, 3, 0),
+        ({"limit": "1e1"}, 10, 0),
+        ({"limit": "5", "offset": "2"}, 5, 2),
+        ({"offset": "99999999999999999999"}, 25, 2**31 - 1),
     ]
     for params, limit, offset in cases:
         res = client.get("/transactions", headers=auth(T1), params=params)
@@ -184,11 +220,11 @@ def test_pix_por_cpf_funciona_na_transferencia(client):
 # ----------------------------------------------------------------------------- métricas
 def test_contador_de_transferencias_acompanha_cada_desfecho(client):
     before = client.get("/metrics").text
-    assert transfer(client, T1, "00002-2", 10).status_code == 201                            # success
-    assert transfer(client, T4, "00001-1", 99_999_999).status_code == 422                    # failed (saldo)
-    assert transfer(client, T1, "00099-9", 10).status_code == 404                            # failed (inexistente)
-    assert transfer(client, T1, "00001-1", 10).status_code == 400                            # failed (mesma conta)
-    assert client.post("/transfers", headers=auth(T1), json={}).status_code == 400           # failed (payload)
+    assert transfer(client, T1, "00002-2", 10).status_code == 201  # success
+    assert transfer(client, T4, "00001-1", 99_999_999).status_code == 422  # failed (saldo)
+    assert transfer(client, T1, "00099-9", 10).status_code == 404  # failed (inexistente)
+    assert transfer(client, T1, "00001-1", 10).status_code == 400  # failed (mesma conta)
+    assert client.post("/transfers", headers=auth(T1), json={}).status_code == 400  # failed (payload)
     after = client.get("/metrics").text
 
     def delta(status: str) -> float:

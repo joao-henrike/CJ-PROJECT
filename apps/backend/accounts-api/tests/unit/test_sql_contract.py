@@ -53,15 +53,27 @@ class SqlContractTests(unittest.TestCase):
 
     def test_perfil_tem_as_colunas_lidas_pelo_repositorio(self) -> None:
         columns = set(select_columns(sql_constant("_PROFILE_SQL")))
-        for needed in ("customer_id", "full_name", "document_id", "customer_since",
-                       "account_id", "account_number", "balance_cents", "status"):
+        for needed in (
+            "customer_id",
+            "full_name",
+            "document_id",
+            "customer_since",
+            "account_id",
+            "account_number",
+            "balance_cents",
+            "status",
+        ):
             self.assertIn(needed, columns)
 
     def test_lookup_devolve_as_colunas_lidas(self) -> None:
-        self.assertTrue({"account_number", "status", "full_name"} <= set(select_columns(sql_constant("_LOOKUP_SQL").strip("() \n"))))
+        self.assertTrue(
+            {"account_number", "status", "full_name"} <= set(select_columns(sql_constant("_LOOKUP_SQL").strip("() \n")))
+        )
 
     def test_conta_e_trava_casam_com_seus_modelos(self) -> None:
-        self.assertEqual(set(select_columns(sql_constant("_ACCOUNT_BY_CUSTOMER_SQL"))), fields_of(models.AccountSummary))
+        self.assertEqual(
+            set(select_columns(sql_constant("_ACCOUNT_BY_CUSTOMER_SQL"))), fields_of(models.AccountSummary)
+        )
         self.assertEqual(set(select_columns(sql_constant("_LOCK_ACCOUNT_SQL"))), fields_of(models.LockedAccount))
 
     def test_toda_trava_de_linha_usa_for_update(self) -> None:
@@ -74,6 +86,7 @@ class SqlContractTests(unittest.TestCase):
         for call in re.findall(r"\.format\((.*?)\)", SOURCE):
             self.assertRegex(call, r"^kind_filter=_KIND_FILTER if kind is not None else \"\"$")
         self.assertNotRegex(SOURCE, r'\bf"[^"]*\b(SELECT|UPDATE|INSERT)\b')
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -92,10 +92,16 @@ def test_authorization_e_checado_antes_do_payload():
 def test_payload_invalido_retorna_400_e_nao_chama_o_accounts_api():
     accounts = FakeAccountsApi()
     invalid = [
-        {}, {"billerName": "Luz"}, {"amountCents": 100}, {"billerName": "", "amountCents": 100},
-        {"billerName": "Luz", "amountCents": 0}, {"billerName": "Luz", "amountCents": -1},
-        {"billerName": "Luz", "amountCents": 1.5}, {"billerName": "Luz", "amountCents": "100"},
-        {"billerName": 7, "amountCents": 100}, {"billerName": "x" * 121, "amountCents": 100},
+        {},
+        {"billerName": "Luz"},
+        {"amountCents": 100},
+        {"billerName": "", "amountCents": 100},
+        {"billerName": "Luz", "amountCents": 0},
+        {"billerName": "Luz", "amountCents": -1},
+        {"billerName": "Luz", "amountCents": 1.5},
+        {"billerName": "Luz", "amountCents": "100"},
+        {"billerName": 7, "amountCents": 100},
+        {"billerName": "x" * 121, "amountCents": 100},
     ]
     with build(accounts) as client:
         for body in invalid:
@@ -106,8 +112,12 @@ def test_payload_invalido_retorna_400_e_nao_chama_o_accounts_api():
 
 
 def test_status_e_mensagem_do_accounts_api_sao_repassados_ao_cliente():
-    for status, message in ((401, "token invalido ou expirado"), (404, "conta de origem ou destino nao encontrada"),
-                            (422, "saldo insuficiente"), (500, "erro interno")):
+    for status, message in (
+        (401, "token invalido ou expirado"),
+        (404, "conta de origem ou destino nao encontrada"),
+        (422, "saldo insuficiente"),
+        (500, "erro interno"),
+    ):
         accounts = FakeAccountsApi(lambda request, s=status, m=message: httpx.Response(s, json={"error": m}))
         with build(accounts) as client:
             res = pay(client)
@@ -148,8 +158,11 @@ def test_resposta_do_accounts_api_que_nao_e_json_retorna_502():
 def test_json_malformado_retorna_400_e_corpo_grande_413():
     with build(FakeAccountsApi()) as client:
         bad = client.post("/create", content=b"{", headers={**AUTH, "content-type": "application/json"})
-        big = client.post("/create", content=b'{"x":"' + b"a" * (101 * 1024) + b'"}',
-                          headers={**AUTH, "content-type": "application/json"})
+        big = client.post(
+            "/create",
+            content=b'{"x":"' + b"a" * (101 * 1024) + b'"}',
+            headers={**AUTH, "content-type": "application/json"},
+        )
     assert bad.status_code == 400
     assert (big.status_code, big.json()) == (413, {"error": "payload muito grande"})
 
@@ -164,10 +177,10 @@ def test_health_e_rotas_desconhecidas():
 
 def test_metricas_de_negocio_e_http():
     outcomes = [
-        (lambda r: httpx.Response(201, json=UPSTREAM_OK), AUTH, BODY),              # success
+        (lambda r: httpx.Response(201, json=UPSTREAM_OK), AUTH, BODY),  # success
         (lambda r: httpx.Response(422, json={"error": "saldo insuficiente"}), AUTH, BODY),  # failed (upstream)
-        (lambda r: httpx.Response(201, json=UPSTREAM_OK), {}, BODY),               # failed (401)
-        (lambda r: httpx.Response(201, json=UPSTREAM_OK), AUTH, {}),               # failed (400)
+        (lambda r: httpx.Response(201, json=UPSTREAM_OK), {}, BODY),  # failed (401)
+        (lambda r: httpx.Response(201, json=UPSTREAM_OK), AUTH, {}),  # failed (400)
     ]
     accounts = FakeAccountsApi()
     with build(accounts) as client:
@@ -177,6 +190,10 @@ def test_metricas_de_negocio_e_http():
         text = client.get("/metrics").text
     assert metric_value(text, "bank_payments_total", status="success") == 1
     assert metric_value(text, "bank_payments_total", status="failed") == 3
-    assert metric_value(text, "bank_http_requests_total", servico="payments-service", rota="/create",
-                        metodo="POST", status="201") == 1
+    assert (
+        metric_value(
+            text, "bank_http_requests_total", servico="payments-service", rota="/create", metodo="POST", status="201"
+        )
+        == 1
+    )
     assert metric_value(text, "bank_http_requests_total", rota="/create", status="422") == 1

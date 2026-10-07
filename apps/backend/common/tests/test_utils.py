@@ -12,9 +12,18 @@ from aurora_common.timefmt import to_js_iso
 class DurationTests(unittest.TestCase):
     def test_validas(self) -> None:
         cases = {
-            "1h": 3600, "30m": 1800, "7d": 604800, "90s": 90, "2 days": 172800,
-            "1.5h": 5400, "15 minutes": 900, "1w": 604800, "3600": 3600, " 1H ": 3600,
-            3600: 3600, 90.0: 90,
+            "1h": 3600,
+            "30m": 1800,
+            "7d": 604800,
+            "90s": 90,
+            "2 days": 172800,
+            "1.5h": 5400,
+            "15 minutes": 900,
+            "1w": 604800,
+            "3600": 3600,
+            " 1H ": 3600,
+            3600: 3600,
+            90.0: 90,
         }
         for raw, seconds in cases.items():
             with self.subTest(raw=raw):
@@ -65,8 +74,12 @@ class NetUtilTests(unittest.TestCase):
 
     def test_corpo_leniente_como_express(self) -> None:
         for content_type, raw in (
-            ("text/plain", b'{"a":1}'), (None, b'{"a":1}'), ("application/json", b""),
-            ("application/json", b"  "), ("application/json", b"[1,2]"), ("application/json", b"5"),
+            ("text/plain", b'{"a":1}'),
+            (None, b'{"a":1}'),
+            ("application/json", b""),
+            ("application/json", b"  "),
+            ("application/json", b"[1,2]"),
+            ("application/json", b"5"),
         ):
             with self.subTest(content_type=content_type, raw=raw):
                 self.assertEqual(json_object_from_body(content_type, raw), {})
@@ -110,7 +123,11 @@ class ErrorMessageTests(unittest.TestCase):
                 'duplicate key value violates unique constraint "customers_document_id_key"\n'
                 "DETAIL:  Key (document_id)=(111.444.777-35) already exists."
             )
-            self.diag = type("Diag", (), {"message_primary": 'duplicate key value violates unique constraint "customers_document_id_key"'})()
+            self.diag = type(
+                "Diag",
+                (),
+                {"message_primary": 'duplicate key value violates unique constraint "customers_document_id_key"'},
+            )()
 
     def test_erro_do_postgres_usa_so_a_mensagem_principal(self) -> None:
         from aurora_common.errors import error_message

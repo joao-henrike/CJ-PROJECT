@@ -62,7 +62,5 @@ async def google_login(service: Service) -> RedirectResponse:
 @router.get("/google/callback")
 async def google_callback(request: Request, service: Service) -> RedirectResponse:
     query = request.query_params
-    target = await service.google_callback(
-        code=query.get("code"), state=query.get("state"), error=query.get("error")
-    )
+    target = await service.google_callback(code=query.get("code"), state=query.get("state"), error=query.get("error"))
     return RedirectResponse(target, status_code=302)

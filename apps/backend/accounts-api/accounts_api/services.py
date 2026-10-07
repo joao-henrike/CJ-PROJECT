@@ -29,9 +29,7 @@ INSUFFICIENT_FUNDS_REASON = "saldo_insuficiente"
 
 
 class AccountsService:
-    def __init__(
-        self, db: AccountsDatabase, metrics: TransferMetrics, *, billers_account_number: str
-    ) -> None:
+    def __init__(self, db: AccountsDatabase, metrics: TransferMetrics, *, billers_account_number: str) -> None:
         self._db = db
         self._metrics = metrics
         self._billers = billers_account_number
@@ -54,9 +52,7 @@ class AccountsService:
                 pix_keys = await repo.list_pix_keys(profile.account.id)
         return ProfileView(profile=profile, pix_keys=pix_keys)
 
-    async def get_statement(
-        self, customer_id: int, *, limit: int, offset: int, kind: str | None
-    ) -> Statement:
+    async def get_statement(self, customer_id: int, *, limit: int, offset: int, kind: str | None) -> Statement:
         with internal_errors("transactions_query_error"):
             async with self._db.repository() as repo:
                 account = await repo.find_account_by_customer(customer_id)
@@ -108,9 +104,7 @@ class AccountsService:
         """Registra a tentativa com payload inválido e devolve o erro 400 a ser lançado."""
         self._metrics.record_transfer("failed")
         log_event("transfer_attempt", customerId=customer_id, result="failed", reason="payload_invalido")
-        return AppError(
-            400, "destIdentifier e amountCents (inteiro positivo, em centavos) sao obrigatorios"
-        )
+        return AppError(400, "destIdentifier e amountCents (inteiro positivo, em centavos) sao obrigatorios")
 
     async def transfer(self, customer_id: int, command: TransferCommand) -> TransferReceipt:
         """Transferência atômica entre a conta do titular e o destino (conta ou chave Pix)."""

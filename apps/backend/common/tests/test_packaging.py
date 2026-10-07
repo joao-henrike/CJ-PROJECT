@@ -28,9 +28,17 @@ INTERNAL_ROOTS = {
 }
 # import (módulo de topo) -> distribuição do PyPI. Import novo sem mapeamento faz o teste falhar de propósito.
 IMPORT_TO_DIST = {
-    "fastapi": "fastapi", "starlette": "fastapi", "uvicorn": "uvicorn", "pydantic": "pydantic",
-    "pydantic_settings": "pydantic-settings", "psycopg": "psycopg", "psycopg_pool": "psycopg-pool",
-    "jwt": "pyjwt", "bcrypt": "bcrypt", "httpx": "httpx", "prometheus_client": "prometheus-client",
+    "fastapi": "fastapi",
+    "starlette": "fastapi",
+    "uvicorn": "uvicorn",
+    "pydantic": "pydantic",
+    "pydantic_settings": "pydantic-settings",
+    "psycopg": "psycopg",
+    "psycopg_pool": "psycopg-pool",
+    "jwt": "pyjwt",
+    "bcrypt": "bcrypt",
+    "httpx": "httpx",
+    "prometheus_client": "prometheus-client",
 }
 
 
@@ -91,9 +99,12 @@ class DependencyClosureTests(unittest.TestCase):
             declared = declared_requirements(service)
             for top, importers in third_party.items():
                 with self.subTest(service=service, import_=top):
-                    self.assertIn(top, IMPORT_TO_DIST, f"{top} (importado por {sorted(importers)}): inclua no mapa do teste")
                     self.assertIn(
-                        IMPORT_TO_DIST[top], declared,
+                        top, IMPORT_TO_DIST, f"{top} (importado por {sorted(importers)}): inclua no mapa do teste"
+                    )
+                    self.assertIn(
+                        IMPORT_TO_DIST[top],
+                        declared,
                         f"{service} importa '{top}' ({sorted(importers)}) mas o requirements.txt não declara "
                         f"'{IMPORT_TO_DIST[top]}': a imagem quebraria na subida com ModuleNotFoundError",
                     )
@@ -147,7 +158,7 @@ class DockerfileTests(unittest.TestCase):
             with self.subTest(service=service):
                 self.assertIn(f'CMD ["python", "-m", "{package}"]', text)
                 self.assertTrue((BACKEND / service / package / "__main__.py").exists())
-                self.assertRegex(text, r"(?m)^USER app$")       # sem privilégios de root
+                self.assertRegex(text, r"(?m)^USER app$")  # sem privilégios de root
                 self.assertRegex(text, r"(?m)^FROM python:3\.12-slim$")
                 self.assertIn("PYTHONPATH=/app", text)
 

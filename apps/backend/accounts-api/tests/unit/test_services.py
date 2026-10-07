@@ -27,8 +27,10 @@ class ServiceTestCase(unittest.IsolatedAsyncioTestCase):
 class BalanceAndProfileTests(ServiceTestCase):
     async def test_saldo_do_titular(self) -> None:
         account = await self.service.get_balance(2)
-        self.assertEqual((account.id, account.account_number, account.balance_cents, account.status),
-                         (2, "00002-2", 250_000, "active"))
+        self.assertEqual(
+            (account.id, account.account_number, account.balance_cents, account.status),
+            (2, "00002-2", 250_000, "active"),
+        )
 
     async def test_titular_sem_conta_recebe_404(self) -> None:
         error = await self.failure_of(self.service.get_balance(99))
@@ -45,8 +47,9 @@ class BalanceAndProfileTests(ServiceTestCase):
     async def test_perfil_com_chaves_pix_ordenadas(self) -> None:
         view = await self.service.get_profile(2)
         self.assertEqual(view.profile.full_name, "Cliente Teste Dois")
-        self.assertEqual([(k.type, k.value) for k in view.pix_keys],
-                         [("cpf", "000.000.002-02"), ("email", "cliente2@aurora.test")])
+        self.assertEqual(
+            [(k.type, k.value) for k in view.pix_keys], [("cpf", "000.000.002-02"), ("email", "cliente2@aurora.test")]
+        )
 
     async def test_perfil_inexistente(self) -> None:
         error = await self.failure_of(self.service.get_profile(99))
@@ -61,10 +64,10 @@ class BalanceAndProfileTests(ServiceTestCase):
 
 class StatementTests(ServiceTestCase):
     async def asyncSetUp(self) -> None:
-        await self.transfer(1, "00002-2", 1000)           # #1 transfer
-        await self.transfer(1, BILLERS, 500)               # #2 payment
+        await self.transfer(1, "00002-2", 1000)  # #1 transfer
+        await self.transfer(1, BILLERS, 500)  # #2 payment
         await self.transfer(2, "cliente1@aurora.test", 300)  # #3 transfer de volta (via Pix)
-        with self.assertRaises(AppError):                   # #4 falha por saldo insuficiente (422)
+        with self.assertRaises(AppError):  # #4 falha por saldo insuficiente (422)
             await self.transfer(4, "00001-1", 99_999_999_00)
 
     async def test_direcao_contraparte_e_ordem_mais_recente_primeiro(self) -> None:
@@ -88,7 +91,9 @@ class StatementTests(ServiceTestCase):
         """Comportamento herdado do Node: a falha por saldo também entra no extrato do destino."""
         statement = await self.service.get_statement(1, limit=25, offset=0, kind=None)
         failed = next(i for i in statement.items if i.status == "failed")
-        self.assertEqual((failed.direction, failed.failure_reason, failed.counterparty), ("in", "saldo_insuficiente", "00004-4"))
+        self.assertEqual(
+            (failed.direction, failed.failure_reason, failed.counterparty), ("in", "saldo_insuficiente", "00004-4")
+        )
 
     async def test_extrato_so_contem_transacoes_do_titular(self) -> None:
         statement = await self.service.get_statement(3, limit=25, offset=0, kind=None)
@@ -102,8 +107,9 @@ class StatementTests(ServiceTestCase):
 class LookupAndReceiptTests(ServiceTestCase):
     async def test_lookup_por_numero_de_conta_mascara_o_nome(self) -> None:
         view = await self.service.lookup("00002-2")
-        self.assertEqual((view.account_number, view.holder_name, view.status),
-                         ("00002-2", "Cliente T**** D***", "active"))
+        self.assertEqual(
+            (view.account_number, view.holder_name, view.status), ("00002-2", "Cliente T**** D***", "active")
+        )
 
     async def test_lookup_por_chave_pix_email_e_cpf(self) -> None:
         for key in ("cliente2@aurora.test", "000.000.002-02"):
@@ -150,8 +156,17 @@ class TransferTests(ServiceTestCase):
         self.assertEqual(self.metrics.transfers, ["success"])
         record = logs.records[-1]
         self.assertEqual(record.event, "transfer_attempt")
-        self.assertEqual(record.fields, {"customerId": 1, "sourceAccountId": 1, "destAccountId": 2, "amountCents": 10_000,
-                                         "result": "success", "transactionId": receipt.transaction_id})
+        self.assertEqual(
+            record.fields,
+            {
+                "customerId": 1,
+                "sourceAccountId": 1,
+                "destAccountId": 2,
+                "amountCents": 10_000,
+                "result": "success",
+                "transactionId": receipt.transaction_id,
+            },
+        )
 
     async def test_pagamento_e_uma_transferencia_para_a_conta_de_billers(self) -> None:
         await self.transfer(2, BILLERS, 1500)
@@ -178,8 +193,17 @@ class TransferTests(ServiceTestCase):
         self.assertEqual((tx["status"], tx["failure_reason"], tx["kind"]), ("failed", "saldo_insuficiente", "transfer"))
         self.assertEqual(self.metrics.transfers, ["failed"])
         self.assertEqual(logs.records[0].levelname, "WARNING")
-        self.assertEqual(logs.records[0].fields, {"customerId": 4, "sourceAccountId": 4, "destIdentifier": "00001-1",
-                                                  "amountCents": 75_001, "result": "failed", "reason": "saldo_insuficiente"})
+        self.assertEqual(
+            logs.records[0].fields,
+            {
+                "customerId": 4,
+                "sourceAccountId": 4,
+                "destIdentifier": "00001-1",
+                "amountCents": 75_001,
+                "result": "failed",
+                "reason": "saldo_insuficiente",
+            },
+        )
 
     async def test_pode_transferir_exatamente_o_saldo(self) -> None:
         await self.transfer(4, "00001-1", 75_000)
@@ -191,8 +215,16 @@ class TransferTests(ServiceTestCase):
         self.assertEqual((error.status_code, error.message), (404, "conta de origem ou destino nao encontrada"))
         self.assertEqual(self.ledger.transactions, [])
         self.assertEqual(self.metrics.transfers, ["failed"])
-        self.assertEqual(logs.records[0].fields, {"customerId": 1, "destIdentifier": "99999-9", "amountCents": 100,
-                                                  "result": "failed", "reason": "conta_nao_encontrada"})
+        self.assertEqual(
+            logs.records[0].fields,
+            {
+                "customerId": 1,
+                "destIdentifier": "99999-9",
+                "amountCents": 100,
+                "result": "failed",
+                "reason": "conta_nao_encontrada",
+            },
+        )
         self.assertEqual(logs.records[0].levelname, "INFO")
 
     async def test_titular_sem_conta_de_origem(self) -> None:
@@ -203,7 +235,9 @@ class TransferTests(ServiceTestCase):
         for dest in ("00001-1", "cliente1@aurora.test"):
             with self.subTest(dest=dest):
                 error = await self.failure_of(self.transfer(1, dest, 100))
-                self.assertEqual((error.status_code, error.message), (400, "conta de origem e destino nao podem ser iguais"))
+                self.assertEqual(
+                    (error.status_code, error.message), (400, "conta de origem e destino nao podem ser iguais")
+                )
         self.assertEqual((self.ledger.transactions, self.metrics.transfers), ([], ["failed", "failed"]))
 
     async def test_mesma_conta_nao_gera_log_de_tentativa(self) -> None:
@@ -213,8 +247,10 @@ class TransferTests(ServiceTestCase):
     async def test_payload_invalido_conta_falha_e_loga(self) -> None:
         with self.assertLogs("aurora", level="INFO") as logs:
             error = self.service.reject_invalid_payload(1)
-        self.assertEqual((error.status_code, error.message),
-                         (400, "destIdentifier e amountCents (inteiro positivo, em centavos) sao obrigatorios"))
+        self.assertEqual(
+            (error.status_code, error.message),
+            (400, "destIdentifier e amountCents (inteiro positivo, em centavos) sao obrigatorios"),
+        )
         self.assertEqual(self.metrics.transfers, ["failed"])
         self.assertEqual(logs.records[0].fields, {"customerId": 1, "result": "failed", "reason": "payload_invalido"})
 
@@ -273,8 +309,8 @@ class ConcurrencyTests(ServiceTestCase):
             await asyncio.wait_for(asyncio.gather(naive(1, 2, "a"), naive(2, 1, "b")), timeout=0.3)
 
     async def test_contas_sao_sempre_travadas_em_ordem_crescente_de_id(self) -> None:
-        await self.transfer(4, "00001-1", 100)   # origem (4) > destino (1)
-        await self.transfer(1, "00004-4", 100)   # origem (1) < destino (4)
+        await self.transfer(4, "00001-1", 100)  # origem (4) > destino (1)
+        await self.transfer(1, "00004-4", 100)  # origem (1) < destino (4)
         locked_ids = [account_id for _, account_id in self.ledger.lock_events]
         self.assertEqual(locked_ids, [1, 4, 1, 4])
 

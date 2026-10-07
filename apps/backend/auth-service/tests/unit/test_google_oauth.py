@@ -26,7 +26,9 @@ class AuthorizationUrlTests(unittest.TestCase):
     def test_parametros_do_fluxo_authorization_code(self) -> None:
         url = build_authorization_url(client_id=CLIENT_ID, redirect_uri=CALLBACK, state="estado.jwt.assinado")
         parsed = urlparse(url)
-        self.assertEqual(f"{parsed.scheme}://{parsed.netloc}{parsed.path}", "https://accounts.google.com/o/oauth2/v2/auth")
+        self.assertEqual(
+            f"{parsed.scheme}://{parsed.netloc}{parsed.path}", "https://accounts.google.com/o/oauth2/v2/auth"
+        )
         query = parse_qs(parsed.query)
         self.assertEqual(query["client_id"], [CLIENT_ID])
         self.assertEqual(query["redirect_uri"], [CALLBACK])
@@ -48,8 +50,15 @@ class IdTokenVerifierTests(unittest.TestCase):
         self.now = int(time.time())
 
     def token(self, **overrides) -> str:
-        claims = {"iss": "https://accounts.google.com", "aud": CLIENT_ID, "sub": "1234567890",
-                  "email": "pessoa@gmail.com", "name": "Pessoa", "iat": self.now, "exp": self.now + 3600}
+        claims = {
+            "iss": "https://accounts.google.com",
+            "aud": CLIENT_ID,
+            "sub": "1234567890",
+            "email": "pessoa@gmail.com",
+            "name": "Pessoa",
+            "iat": self.now,
+            "exp": self.now + 3600,
+        }
         claims.update(overrides)
         return jwt.encode({k: v for k, v in claims.items() if v is not None}, self.private_pem, algorithm="RS256")
 
@@ -73,12 +82,15 @@ class IdTokenVerifierTests(unittest.TestCase):
             self.verifier.verify(self.token(iat=self.now - 7200, exp=self.now - 3600))
 
     def test_tolera_pequeno_desvio_de_relogio(self) -> None:
-        self.assertTrue(self.verifier.verify(self.token(iat=self.now - 3600, exp=self.now - 60)))   # expirou há 1 min
+        self.assertTrue(self.verifier.verify(self.token(iat=self.now - 3600, exp=self.now - 60)))  # expirou há 1 min
 
     def test_rejeita_assinatura_de_outra_chave(self) -> None:
         other_pem, _ = _keypair()
-        forged = jwt.encode({"iss": "https://accounts.google.com", "aud": CLIENT_ID, "sub": "1",
-                             "iat": self.now, "exp": self.now + 60}, other_pem, algorithm="RS256")
+        forged = jwt.encode(
+            {"iss": "https://accounts.google.com", "aud": CLIENT_ID, "sub": "1", "iat": self.now, "exp": self.now + 60},
+            other_pem,
+            algorithm="RS256",
+        )
         with self.assertRaises(jwt.InvalidSignatureError):
             self.verifier.verify(forged)
 
@@ -87,8 +99,11 @@ class IdTokenVerifierTests(unittest.TestCase):
         public_pem = self.public_key.public_bytes(
             serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
         )
-        forged = jwt.encode({"iss": "https://accounts.google.com", "aud": CLIENT_ID, "sub": "1",
-                             "iat": self.now, "exp": self.now + 60}, "segredo-qualquer", algorithm="HS256")
+        forged = jwt.encode(
+            {"iss": "https://accounts.google.com", "aud": CLIENT_ID, "sub": "1", "iat": self.now, "exp": self.now + 60},
+            "segredo-qualquer",
+            algorithm="HS256",
+        )
         with self.assertRaises(jwt.PyJWTError):
             self.verifier.verify(forged)
         self.assertTrue(public_pem)

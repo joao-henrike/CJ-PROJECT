@@ -4,12 +4,25 @@ import unittest
 from datetime import datetime, timezone
 
 from accounts_api.models import (
-    AccountSummary, LookupView, Party, PixKey, Profile, ProfileView, ReceiptView,
-    Statement, StatementItem, TransferReceipt,
+    AccountSummary,
+    LookupView,
+    Party,
+    PixKey,
+    Profile,
+    ProfileView,
+    ReceiptView,
+    Statement,
+    StatementItem,
+    TransferReceipt,
 )
 from accounts_api.payloads import TransferCommand, parse_transfer_payload
 from accounts_api.presenters import (
-    balance_json, lookup_json, profile_json, receipt_json, statement_json, transfer_json,
+    balance_json,
+    lookup_json,
+    profile_json,
+    receipt_json,
+    statement_json,
+    transfer_json,
 )
 
 WHEN = datetime(2026, 9, 15, 3, 29, 0, 123456, tzinfo=timezone.utc)
@@ -21,8 +34,8 @@ class TransferPayloadTests(unittest.TestCase):
         cases = [
             ({"destIdentifier": "00002-2", "amountCents": 100}, TransferCommand("00002-2", 100)),
             ({"destIdentifier": "a@b.c", "amountCents": 100.0}, TransferCommand("a@b.c", 100)),  # JSON "100.0"
-            ({"destIdentifier": "x", "amountCents": 1e2}, TransferCommand("x", 100)),             # JSON "1e2"
-            ({"destIdentifier": " ", "amountCents": 1}, TransferCommand(" ", 1)),                  # só espaço é truthy no JS
+            ({"destIdentifier": "x", "amountCents": 1e2}, TransferCommand("x", 100)),  # JSON "1e2"
+            ({"destIdentifier": " ", "amountCents": 1}, TransferCommand(" ", 1)),  # só espaço é truthy no JS
             ({"destIdentifier": "x", "amountCents": 2**63 - 1, "extra": "ignorado"}, TransferCommand("x", 2**63 - 1)),
         ]
         for body, expected in cases:
@@ -46,14 +59,16 @@ class PresenterTests(unittest.TestCase):
     account = AccountSummary(7, "00007-7", 12345, "active")
 
     def test_saldo(self) -> None:
-        self.assertEqual(list(balance_json(self.account).items()),
-                         [("id", 7), ("accountNumber", "00007-7"), ("balanceCents", 12345), ("status", "active")])
+        self.assertEqual(
+            list(balance_json(self.account).items()),
+            [("id", 7), ("accountNumber", "00007-7"), ("balanceCents", 12345), ("status", "active")],
+        )
 
     def test_perfil(self) -> None:
         view = ProfileView(Profile(3, "Fulana de Tal", None, WHEN, self.account), [PixKey("email", "f@t.com")])
         data = profile_json(view)
         self.assertEqual(list(data), ["customerId", "fullName", "documentId", "customerSince", "account", "pixKeys"])
-        self.assertIsNone(data["documentId"])                        # null é preservado, não omitido
+        self.assertIsNone(data["documentId"])  # null é preservado, não omitido
         self.assertEqual(data["customerSince"], WHEN_JSON)
         self.assertEqual(data["pixKeys"], [{"type": "email", "value": "f@t.com"}])
 
@@ -61,8 +76,10 @@ class PresenterTests(unittest.TestCase):
         item = StatementItem(5, "out", "payment", "failed", "saldo_insuficiente", 900, "BILLERS-0", WHEN)
         data = statement_json(Statement(total=11, limit=10, offset=10, items=[item]))
         self.assertEqual(list(data), ["total", "limit", "offset", "items"])
-        self.assertEqual(list(data["items"][0]),
-                         ["id", "direction", "kind", "status", "failureReason", "amountCents", "counterparty", "createdAt"])
+        self.assertEqual(
+            list(data["items"][0]),
+            ["id", "direction", "kind", "status", "failureReason", "amountCents", "counterparty", "createdAt"],
+        )
         self.assertEqual(data["items"][0]["createdAt"], WHEN_JSON)
 
     def test_extrato_com_falha_nula_continua_com_a_chave(self) -> None:
@@ -70,21 +87,35 @@ class PresenterTests(unittest.TestCase):
         self.assertIsNone(statement_json(Statement(1, 25, 0, [item]))["items"][0]["failureReason"])
 
     def test_lookup(self) -> None:
-        self.assertEqual(lookup_json(LookupView("00002-2", "Cliente T**** D***", "active")),
-                         {"accountNumber": "00002-2", "holderName": "Cliente T**** D***", "status": "active"})
+        self.assertEqual(
+            lookup_json(LookupView("00002-2", "Cliente T**** D***", "active")),
+            {"accountNumber": "00002-2", "holderName": "Cliente T**** D***", "status": "active"},
+        )
 
     def test_comprovante_usa_from_e_to(self) -> None:
-        view = ReceiptView(9, "out", "transfer", "success", None, 500, WHEN,
-                           Party("00001-1", "Cliente T**** U*"), Party("00002-2", "Cliente T**** D***"))
+        view = ReceiptView(
+            9,
+            "out",
+            "transfer",
+            "success",
+            None,
+            500,
+            WHEN,
+            Party("00001-1", "Cliente T**** U*"),
+            Party("00002-2", "Cliente T**** D***"),
+        )
         data = receipt_json(view)
-        self.assertEqual(list(data), ["id", "direction", "kind", "status", "failureReason", "amountCents",
-                                      "createdAt", "from", "to"])
+        self.assertEqual(
+            list(data), ["id", "direction", "kind", "status", "failureReason", "amountCents", "createdAt", "from", "to"]
+        )
         self.assertEqual(data["from"], {"accountNumber": "00001-1", "holderName": "Cliente T**** U*"})
 
     def test_transferencia(self) -> None:
         data = transfer_json(TransferReceipt(42, 7000, WHEN))
-        self.assertEqual(list(data.items()),
-                         [("transactionId", 42), ("status", "success"), ("amountCents", 7000), ("createdAt", WHEN_JSON)])
+        self.assertEqual(
+            list(data.items()),
+            [("transactionId", 42), ("status", "success"), ("amountCents", 7000), ("createdAt", WHEN_JSON)],
+        )
 
 
 if __name__ == "__main__":

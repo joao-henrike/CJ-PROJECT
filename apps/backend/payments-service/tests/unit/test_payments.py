@@ -20,7 +20,9 @@ class FakeAccounts:
         self.calls: list[dict[str, Any]] = []
 
     async def transfer(self, *, authorization: str, dest_identifier: str, amount_cents: int) -> UpstreamResponse:
-        self.calls.append({"authorization": authorization, "dest_identifier": dest_identifier, "amount_cents": amount_cents})
+        self.calls.append(
+            {"authorization": authorization, "dest_identifier": dest_identifier, "amount_cents": amount_cents}
+        )
         if self.error:
             raise self.error
         return self.response
@@ -52,13 +54,22 @@ class PaymentServiceTests(unittest.IsolatedAsyncioTestCase):
     async def test_sucesso_repassa_o_jwt_e_paga_para_a_conta_de_billers(self) -> None:
         with self.assertLogs("aurora", level="INFO") as logs:
             body = await self.service.create(AUTH, COMMAND)
-        self.assertEqual(self.accounts.calls, [{"authorization": AUTH, "dest_identifier": "BILLERS-0", "amount_cents": 4500}])
+        self.assertEqual(
+            self.accounts.calls, [{"authorization": AUTH, "dest_identifier": "BILLERS-0", "amount_cents": 4500}]
+        )
         self.assertEqual(list(body), ["transactionId", "status", "amountCents", "createdAt", "billerName"])
         self.assertEqual(body["billerName"], "Companhia de Água (fictícia)")
         self.assertEqual(self.metrics.payments, ["success"])
         self.assertEqual(logs.records[0].event, "payment_attempt")
-        self.assertEqual(logs.records[0].fields, {"billerName": "Companhia de Água (fictícia)", "amountCents": 4500,
-                                                  "result": "success", "transactionId": 77})
+        self.assertEqual(
+            logs.records[0].fields,
+            {
+                "billerName": "Companhia de Água (fictícia)",
+                "amountCents": 4500,
+                "result": "success",
+                "transactionId": 77,
+            },
+        )
 
     async def test_authorization_e_repassado_sem_alteracao(self) -> None:
         for header in ("Bearer abc", "bearer   abc", "Foo xyz", "abc"):
@@ -82,16 +93,21 @@ class PaymentServiceTests(unittest.IsolatedAsyncioTestCase):
     async def test_payload_invalido_400_com_log_e_metrica(self) -> None:
         with self.assertLogs("aurora", level="INFO") as logs:
             error = await self.failure_of(AUTH, None)
-        self.assertEqual((error.status_code, error.message),
-                         (400, "billerName e amountCents (inteiro positivo, em centavos) sao obrigatorios"))
+        self.assertEqual(
+            (error.status_code, error.message),
+            (400, "billerName e amountCents (inteiro positivo, em centavos) sao obrigatorios"),
+        )
         self.assertEqual(logs.records[0].fields, {"result": "failed", "reason": "payload_invalido"})
         self.assertEqual((self.metrics.payments, self.accounts.calls), (["failed"], []))
 
     # ------------------------------------------------------------ erros do upstream
     async def test_status_e_mensagem_do_accounts_api_sao_repassados(self) -> None:
         cases = [
-            (401, "token invalido ou expirado"), (404, "conta de origem ou destino nao encontrada"),
-            (422, "saldo insuficiente"), (400, "conta de origem e destino nao podem ser iguais"), (500, "erro interno"),
+            (401, "token invalido ou expirado"),
+            (404, "conta de origem ou destino nao encontrada"),
+            (422, "saldo insuficiente"),
+            (400, "conta de origem e destino nao podem ser iguais"),
+            (500, "erro interno"),
         ]
         for status, message in cases:
             with self.subTest(status=status):
@@ -121,8 +137,10 @@ class PaymentServiceTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((raised.status_code, raised.message), (502, "accounts-api indisponivel"))
                 self.assertEqual(self.metrics.payments, ["failed"])
                 self.assertEqual(logs.records[0].event, "payment_error")
-                self.assertEqual(logs.records[0].fields,
-                                 {"billerName": COMMAND.biller_name, "amountCents": 4500, "error": str(error)})
+                self.assertEqual(
+                    logs.records[0].fields,
+                    {"billerName": COMMAND.biller_name, "amountCents": 4500, "error": str(error)},
+                )
                 self.assertNotIn(str(error), raised.message)
 
     async def test_qualquer_2xx_e_sucesso_e_corpo_nao_objeto_vira_so_billername(self) -> None:
@@ -133,7 +151,15 @@ class PaymentServiceTests(unittest.IsolatedAsyncioTestCase):
 
 class UpstreamResponseTests(unittest.TestCase):
     def test_ok_cobre_apenas_2xx(self) -> None:
-        for status, ok in ((199, False), (200, True), (201, True), (299, True), (300, False), (404, False), (500, False)):
+        for status, ok in (
+            (199, False),
+            (200, True),
+            (201, True),
+            (299, True),
+            (300, False),
+            (404, False),
+            (500, False),
+        ):
             with self.subTest(status=status):
                 self.assertIs(UpstreamResponse(status, {}).ok, ok)
 
@@ -146,13 +172,20 @@ class PayloadTests(unittest.TestCase):
 
     def test_invalidos(self) -> None:
         bad = [
-            {}, {"billerName": "Luz"}, {"amountCents": 100},
-            {"billerName": "", "amountCents": 100}, {"billerName": None, "amountCents": 100},
-            {"billerName": 123, "amountCents": 100}, {"billerName": ["Luz"], "amountCents": 100},
+            {},
+            {"billerName": "Luz"},
+            {"amountCents": 100},
+            {"billerName": "", "amountCents": 100},
+            {"billerName": None, "amountCents": 100},
+            {"billerName": 123, "amountCents": 100},
+            {"billerName": ["Luz"], "amountCents": 100},
             {"billerName": "x" * 121, "amountCents": 100},
-            {"billerName": "Luz", "amountCents": 0}, {"billerName": "Luz", "amountCents": -5},
-            {"billerName": "Luz", "amountCents": 1.5}, {"billerName": "Luz", "amountCents": "100"},
-            {"billerName": "Luz", "amountCents": True}, {"billerName": "Luz", "amountCents": 2**63},
+            {"billerName": "Luz", "amountCents": 0},
+            {"billerName": "Luz", "amountCents": -5},
+            {"billerName": "Luz", "amountCents": 1.5},
+            {"billerName": "Luz", "amountCents": "100"},
+            {"billerName": "Luz", "amountCents": True},
+            {"billerName": "Luz", "amountCents": 2**63},
         ]
         for body in bad:
             with self.subTest(body=body):

@@ -55,9 +55,7 @@ def test_get_google_callback_com_state_forjado_invalido_retorna_redirect_de_erro
 
 
 def test_get_google_callback_com_state_expirado_ou_de_outro_segredo_retorna_redirect_de_erro(google_client):
-    state = jwt.encode(
-        {"purpose": "oauth_state", "exp": int(time.time()) + 300}, "segredo-errado", algorithm="HS256"
-    )
+    state = jwt.encode({"purpose": "oauth_state", "exp": int(time.time()) + 300}, "segredo-errado", algorithm="HS256")
     res = google_client.get("/google/callback", params={"code": "qualquer", "state": state})
     assert res.status_code == 302
     assert "oauth_error=state_invalido" in res.headers["location"]

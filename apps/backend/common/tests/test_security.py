@@ -53,9 +53,7 @@ class AccessTokenTests(unittest.TestCase):
     def test_aceita_token_legado_do_node(self) -> None:
         """Token de 1h emitido pelo Node antes da virada: sub numérico e iat presente."""
         now = int(time.time())
-        legacy = node_token(
-            {"sub": 3, "customerId": 3, "username": "cliente3", "iat": now, "exp": now + 3600}
-        )
+        legacy = node_token({"sub": 3, "customerId": 3, "username": "cliente3", "iat": now, "exp": now + 3600})
         self.assertEqual(self.tokens.verify_access_token(legacy).customer_id, 3)
 
     def test_tolera_iat_no_futuro_por_desvio_de_relogio(self) -> None:

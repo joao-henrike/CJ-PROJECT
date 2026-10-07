@@ -82,9 +82,7 @@ class AuthService:
                 self._metrics.login_attempt("failure")
                 raise AppError(401, "credenciais invalidas")
 
-            token = self._tokens.issue_access_token(
-                user_id=user.id, customer_id=user.customer_id, username=username
-            )
+            token = self._tokens.issue_access_token(user_id=user.id, customer_id=user.customer_id, username=username)
             log_event("login_attempt", username=username, result="success", ip=ip)
             self._metrics.login_attempt("success")
             return LoginResult(token=token, customer_id=user.customer_id, full_name=user.full_name)
@@ -125,9 +123,7 @@ class AuthService:
                 user_id=created.user_id, customer_id=created.customer_id, username=username
             )
             self._metrics.signup("local", "success")
-            log_event(
-                "signup", username=username, customerId=created.customer_id, provider="local", result="success"
-            )
+            log_event("signup", username=username, customerId=created.customer_id, provider="local", result="success")
             return SignupResult(
                 token=token,
                 customer_id=created.customer_id,

@@ -82,7 +82,7 @@ class HttpMetricsMiddlewareTests(unittest.IsolatedAsyncioTestCase):
         recorder = Recorder()
         app = HttpMetricsMiddleware(make_app(201, route_path="/lookup/{identifier}"), recorder)
         await call(app, make_scope("POST", "/lookup/abc"))
-        (route, method, status, seconds), = recorder.calls
+        ((route, method, status, seconds),) = recorder.calls
         self.assertEqual((route, method, status), ("/lookup/:identifier", "POST", 201))
         self.assertGreaterEqual(seconds, 0)
 

@@ -52,15 +52,8 @@ class BcryptPasswordHasher:
         except InvalidPasswordError:
             return False
 
-        valid_hash = bool(
-            password_hash is not None
-            and _BCRYPT_HASH_RE.fullmatch(password_hash)
-        )
-        target = (
-            password_hash.encode("ascii")
-            if valid_hash and password_hash is not None
-            else self._decoy_hash
-        )
+        valid_hash = bool(password_hash is not None and _BCRYPT_HASH_RE.fullmatch(password_hash))
+        target = password_hash.encode("ascii") if valid_hash and password_hash is not None else self._decoy_hash
 
         try:
             matches = bcrypt.checkpw(password_bytes, target)

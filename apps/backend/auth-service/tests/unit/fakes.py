@@ -14,8 +14,8 @@ class Store:
         self.customers: dict[int, dict[str, Any]] = {}
         self.users: dict[int, dict[str, Any]] = {}
         self.accounts: list[dict[str, Any]] = []
-        self.sequence = 5            # o seed termina em 5; o próximo nextval é 6
-        self.fail_on: str | None = None   # método do repositório que deve falhar
+        self.sequence = 5  # o seed termina em 5; o próximo nextval é 6
+        self.fail_on: str | None = None  # método do repositório que deve falhar
         self.force_duplicate: str | None = None  # "username" | "document": simula corrida no INSERT
         self.opened_repositories = 0
 
@@ -59,9 +59,7 @@ class FakeRepository:
 
     async def insert_customer(self, full_name: str, document_id: str | None) -> int:
         self._maybe_fail("insert_customer")
-        if document_id is not None and (
-            self.store.force_duplicate == "document" or self.document_taken(document_id)
-        ):
+        if document_id is not None and (self.store.force_duplicate == "document" or self.document_taken(document_id)):
             raise DuplicateDocumentError(document_id)
         customer_id = len(self.store.customers) + 100
         self.store.customers[customer_id] = {"full_name": full_name, "document_id": document_id}
@@ -70,15 +68,30 @@ class FakeRepository:
     def document_taken(self, document_id: str) -> bool:
         return any(c["document_id"] == document_id for c in self.store.customers.values())
 
-    async def insert_user(self, *, customer_id: int, username: str | None, password_hash: str | None,
-                          auth_provider: str, google_sub: str | None, email: str | None) -> int:
+    async def insert_user(
+        self,
+        *,
+        customer_id: int,
+        username: str | None,
+        password_hash: str | None,
+        auth_provider: str,
+        google_sub: str | None,
+        email: str | None,
+    ) -> int:
         if username is not None and (
-            self.store.force_duplicate == "username" or any(u["username"] == username for u in self.store.users.values())
+            self.store.force_duplicate == "username"
+            or any(u["username"] == username for u in self.store.users.values())
         ):
             raise DuplicateUsernameError(username)
         user_id = len(self.store.users) + 500
-        self.store.users[user_id] = {"customer_id": customer_id, "username": username, "password_hash": password_hash,
-                                     "auth_provider": auth_provider, "google_sub": google_sub, "email": email}
+        self.store.users[user_id] = {
+            "customer_id": customer_id,
+            "username": username,
+            "password_hash": password_hash,
+            "auth_provider": auth_provider,
+            "google_sub": google_sub,
+            "email": email,
+        }
         return user_id
 
     async def next_account_sequence(self) -> int:

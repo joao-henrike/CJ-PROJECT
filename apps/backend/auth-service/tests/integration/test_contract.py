@@ -116,9 +116,12 @@ def test_metricas_http_usam_a_rota_e_um_rotulo_fixo_para_404(client):
     client.post("/login", json={})
     client.get("/rota-aleatoria-abc123")
     text = client.get("/metrics").text
-    assert metric_value(
-        text, "bank_http_requests_total", servico="auth-service", rota="/login", metodo="POST", status="400"
-    ) >= 1
+    assert (
+        metric_value(
+            text, "bank_http_requests_total", servico="auth-service", rota="/login", metodo="POST", status="400"
+        )
+        >= 1
+    )
     assert metric_value(text, "bank_http_requests_total", rota="unmatched", status="404") >= 1
     assert "/rota-aleatoria-abc123" not in text, "path cru em label = cardinalidade ilimitada"
 

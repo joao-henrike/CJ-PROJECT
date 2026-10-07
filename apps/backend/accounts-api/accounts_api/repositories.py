@@ -162,9 +162,7 @@ class PostgresAccountsRepository:
         row = await self._one(_LOOKUP_SQL, {"identifier": identifier})
         if row is None:
             return None
-        return LookupRow(
-            account_number=row["account_number"], status=row["status"], full_name=row["full_name"]
-        )
+        return LookupRow(account_number=row["account_number"], status=row["status"], full_name=row["full_name"])
 
     async def resolve_account_id(self, identifier: str) -> int | None:
         direct = await self._one("SELECT id FROM accounts WHERE account_number = %s", (identifier,))

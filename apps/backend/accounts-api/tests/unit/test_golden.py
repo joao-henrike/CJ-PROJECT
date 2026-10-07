@@ -21,9 +21,7 @@ class MaskingGoldenTests(unittest.TestCase):
     def test_display_holder(self) -> None:
         for account_number, full_name, expected in GOLDEN["display_holder"]:
             with self.subTest(account_number=account_number, full_name=full_name):
-                self.assertEqual(
-                    display_holder(account_number, full_name, billers_account_number=BILLERS), expected
-                )
+                self.assertEqual(display_holder(account_number, full_name, billers_account_number=BILLERS), expected)
 
     def test_kind_for(self) -> None:
         for account_number, expected in GOLDEN["kind_for"]:

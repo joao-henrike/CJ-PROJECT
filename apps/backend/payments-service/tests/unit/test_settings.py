@@ -24,8 +24,9 @@ class PaymentsSettingsTests(unittest.TestCase):
 
     def test_variaveis(self) -> None:
         settings = load({"ACCOUNTS_API_URL": "http://x:1", "ACCOUNTS_API_TIMEOUT_SECONDS": "2.5", "PORT": "4003"})
-        self.assertEqual((settings.accounts_api_url, settings.accounts_api_timeout_seconds, settings.port),
-                         ("http://x:1", 2.5, 4003))
+        self.assertEqual(
+            (settings.accounts_api_url, settings.accounts_api_timeout_seconds, settings.port), ("http://x:1", 2.5, 4003)
+        )
 
     def test_prazo_fora_dos_limites_e_rejeitado(self) -> None:
         from pydantic import ValidationError

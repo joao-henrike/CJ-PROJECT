@@ -26,8 +26,8 @@ class LoadSettingsTests(unittest.TestCase):
         record = logs.records[0]
         self.assertEqual(record.event, "startup_error")
         problems = " ".join(record.fields["problems"])
-        self.assertIn("JWT_SECRET", problems)   # nome da variável que falta
-        self.assertIn("PORT", problems)         # e a que é inválida
+        self.assertIn("JWT_SECRET", problems)  # nome da variável que falta
+        self.assertIn("PORT", problems)  # e a que é inválida
         self.assertNotIn("valor-sensivel-que-nao-pode-vazar", str(record.fields))
 
     def test_log_level_e_normalizado_e_validado(self) -> None:
@@ -35,7 +35,10 @@ class LoadSettingsTests(unittest.TestCase):
 
         with mock.patch.dict("os.environ", {"LOG_LEVEL": " debug "}, clear=True):
             self.assertEqual(load_settings(ServiceSettings).log_level, "DEBUG")
-        with mock.patch.dict("os.environ", {"LOG_LEVEL": "banana"}, clear=True), self.assertLogs("aurora", level="CRITICAL") as logs:
+        with (
+            mock.patch.dict("os.environ", {"LOG_LEVEL": "banana"}, clear=True),
+            self.assertLogs("aurora", level="CRITICAL") as logs,
+        ):
             with self.assertRaises(SystemExit):
                 load_settings(ServiceSettings)
         self.assertIn("LOG_LEVEL", " ".join(logs.records[0].fields["problems"]))

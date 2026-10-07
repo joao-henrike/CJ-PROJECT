@@ -23,15 +23,10 @@ def mask_name(full_name: str) -> str:
     "Cliente Teste Um" -> "Cliente T**** U*"
     """
     parts = full_name.strip().split()
-    return " ".join(
-        word if index == 0 else word[0] + "*" * max(len(word) - 1, 1)
-        for index, word in enumerate(parts)
-    )
+    return " ".join(word if index == 0 else word[0] + "*" * max(len(word) - 1, 1) for index, word in enumerate(parts))
 
 
-def display_holder(
-    account_number: str | None, full_name: str | None, *, billers_account_number: str
-) -> str:
+def display_holder(account_number: str | None, full_name: str | None, *, billers_account_number: str) -> str:
     if account_number == billers_account_number:
         return BILLERS_HOLDER_LABEL
     return mask_name(full_name or SYSTEM_HOLDER_LABEL)

@@ -12,7 +12,7 @@ GOLDEN = json.loads((Path(__file__).parent / "golden" / "auth_golden.json").read
 class CpfGoldenTests(unittest.TestCase):
     def test_equivalente_ao_codigo_original_em_milhares_de_entradas(self) -> None:
         self.assertGreater(len(GOLDEN), 3000)
-        self.assertGreater(sum(1 for _, expected in GOLDEN if expected), 300)   # há positivos suficientes
+        self.assertGreater(sum(1 for _, expected in GOLDEN if expected), 300)  # há positivos suficientes
         mismatches = []
         for raw, expected in GOLDEN:
             value = None if raw == "__undefined__" else raw
@@ -42,13 +42,15 @@ class CpfTests(unittest.TestCase):
                 self.assertFalse(is_valid_cpf(raw))
 
     def test_digitos_de_outros_alfabetos_nao_contam(self) -> None:
-        self.assertFalse(is_valid_cpf("١١١٤٤٤٧٧٧٣٥"))   # dígitos árabe-índicos
+        self.assertFalse(is_valid_cpf("١١١٤٤٤٧٧٧٣٥"))  # dígitos árabe-índicos
 
 
 class AccountNumberTests(unittest.TestCase):
     def test_formato_sequencia_e_ultimo_digito(self) -> None:
-        self.assertEqual([format_account_number(n) for n in (6, 7, 10, 99999, 100000, 123456)],
-                         ["00006-6", "00007-7", "00010-0", "99999-9", "100000-0", "123456-6"])
+        self.assertEqual(
+            [format_account_number(n) for n in (6, 7, 10, 99999, 100000, 123456)],
+            ["00006-6", "00007-7", "00010-0", "99999-9", "100000-0", "123456-6"],
+        )
 
 
 if __name__ == "__main__":

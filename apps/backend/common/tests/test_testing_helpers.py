@@ -34,8 +34,7 @@ class HelpersTests(unittest.TestCase):
 
     def test_token_legado_decodifica_com_sub_numerico(self) -> None:
         token = legacy_access_token(3, "cliente3", "t" * 64)
-        claims = jwt.decode(token, "t" * 64, algorithms=["HS256"],
-                            options={"verify_sub": False})
+        claims = jwt.decode(token, "t" * 64, algorithms=["HS256"], options={"verify_sub": False})
         self.assertEqual((claims["sub"], claims["customerId"], claims["username"]), (3, 3, "cliente3"))
         self.assertEqual(claims["exp"] - claims["iat"], 3600)
         header = json.loads(base64.urlsafe_b64decode(token.split(".")[0] + "=="))

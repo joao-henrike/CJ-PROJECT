@@ -54,9 +54,6 @@ def load_settings(settings_cls: type[SettingsT]) -> SettingsT:
     try:
         return settings_cls()
     except ValidationError as exc:
-        problems = [
-            f"{'.'.join(str(part).upper() for part in error['loc'])}: {error['msg']}"
-            for error in exc.errors()
-        ]
+        problems = [f"{'.'.join(str(part).upper() for part in error['loc'])}: {error['msg']}" for error in exc.errors()]
         log_event("startup_error", level="fatal", reason="configuracao invalida", problems=problems)
         raise SystemExit(1) from exc

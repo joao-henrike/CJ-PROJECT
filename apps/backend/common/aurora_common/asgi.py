@@ -64,9 +64,7 @@ class HttpMetricsMiddleware:
             raise
         finally:
             if status_code is not None:
-                self._recorder.observe(
-                    route_label(scope), scope["method"], status_code, time.perf_counter() - started
-                )
+                self._recorder.observe(route_label(scope), scope["method"], status_code, time.perf_counter() - started)
 
 
 class _BodyTooLarge(Exception):

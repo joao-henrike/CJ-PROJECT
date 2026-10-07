@@ -47,9 +47,7 @@ class DbCheckTests(unittest.IsolatedAsyncioTestCase):
         pool = FlakyPool(failures=2)
         with self.assertLogs("aurora", level="INFO") as logs:
             await wait_for_db(pool, retries=5, delay_seconds=0)
-        self.assertEqual(
-            [r.event for r in logs.records], ["db_connect_retry", "db_connect_retry", "db_connected"]
-        )
+        self.assertEqual([r.event for r in logs.records], ["db_connect_retry", "db_connect_retry", "db_connected"])
         self.assertEqual(logs.records[0].fields, {"attempt": 1, "error": "connection refused"})
         self.assertEqual(logs.records[2].fields, {"attempt": 3})
         self.assertEqual(logs.records[0].levelname, "WARNING")  # 'warn' no JSON
