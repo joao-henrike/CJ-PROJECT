@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlparse
 import jwt
 from aurora_testing import legacy_access_token, metric_value, unique_username
 
-PASSWORD = "senhaSegura123"
+PASSWORD = "t" * 16
 JSON = {"content-type": "application/json"}
 
 
