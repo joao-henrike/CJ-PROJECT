@@ -14,7 +14,7 @@ from auth_service.payloads import LoginData, SignupData, parse_login_payload, pa
 from auth_service.services import AuthService
 from tests.unit.fakes import FakeDatabase, FakeGoogle, FakeHasher, RecordingMetrics, Store
 
-SECRET = "segredo-de-teste-com-mais-de-trinta-e-dois-caracteres"
+SECRET = "test-" + "0" * 48
 PORTAL = "http://localhost:8080"
 VALID_CPF = "111.444.777-35"
 
