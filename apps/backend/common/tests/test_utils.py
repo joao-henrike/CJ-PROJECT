@@ -83,10 +83,10 @@ class InternalErrorsTests(unittest.TestCase):
         with self.assertLogs("aurora", level="ERROR") as logs:
             with self.assertRaises(AppError) as ctx:
                 with internal_errors("balance_query_error", customerId=3):
-                    raise RuntimeError("senha do banco: hunter2")
+                    raise RuntimeError("senha do banco: " + "x" * 7)
         self.assertEqual((ctx.exception.status_code, ctx.exception.message), (500, "erro interno"))
         self.assertEqual(logs.records[0].event, "balance_query_error")
-        self.assertEqual(logs.records[0].fields, {"customerId": 3, "error": "senha do banco: hunter2"})
+        self.assertEqual(logs.records[0].fields, {"customerId": 3, "error": "senha do banco: " + "x" * 7})
 
     def test_erro_esperado_passa_intacto(self) -> None:
         with self.assertRaises(AppError) as ctx:
