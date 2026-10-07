@@ -9,14 +9,14 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
-os.environ.setdefault("JWT_SECRET", "integration-test-secret-with-enough-length-1234")
+os.environ.setdefault("JWT_SECRET", "integration-" + "0" * 40)
 
-from auth_service.main import create_app  # noqa: E402
-from auth_service.settings import AuthSettings  # noqa: E402
+from auth_service.main import create_app
+from auth_service.settings import AuthSettings
 
 GOOGLE_ENABLED = {
     "google_client_id": "teste-client-id.apps.googleusercontent.com",
-    "google_client_secret": "teste-client-secret-fake",
+    "google_client_secret": "test-" + "0" * 32,
     "google_callback_url": "http://localhost:8080/api/auth/google/callback",
     "portal_base_url": "http://localhost:8080",
 }
