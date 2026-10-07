@@ -282,3 +282,103 @@ jobs:
           test '${{ needs.docker.result }}' = success
           test '${{ needs.e2e.result }}' = success
           echo "GATE APROVADO"
+
+  publish:
+    name: 09 - Publicar imagens GHCR
+    needs: gate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.gate.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build e push por SHA
+        env:
+          REGISTRY: ghcr.io/${{ github.repository_owner }}
+          TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          docker build --pull -f apps/frontend/Dockerfile -t "$REGISTRY/banco-aurora-frontend:$TAG" apps/frontend
+          docker build --pull -f apps/backend/auth-service/Dockerfile -t "$REGISTRY/banco-aurora-auth-service:$TAG" apps/backend
+          docker build --pull -f apps/backend/accounts-api/Dockerfile -t "$REGISTRY/banco-aurora-accounts-api:$TAG" apps/backend
+          docker build --pull -f apps/backend/payments-service/Dockerfile -t "$REGISTRY/banco-aurora-payments-service:$TAG" apps/backend
+          for image in frontend auth-service accounts-api payments-service; do
+            docker push "$REGISTRY/banco-aurora-$image:$TAG"
+          done
+
+  deploy-k8s:
+    name: 10 - Deploy Kubernetes protegido
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.publish.result == 'success' && vars.K8S_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: latest
+      - name: Configurar kubeconfig
+        env:
+          KUBE_CONFIG_B64: ${{ secrets.KUBE_CONFIG_B64 }}
+        run: |
+          test -n "$KUBE_CONFIG_B64"
+          umask 077
+          printf '%s' "$KUBE_CONFIG_B64" | base64 --decode > "$RUNNER_TEMP/kubeconfig"
+          echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+      - name: Validar cluster
+        run: |
+          kubectl version --client
+          kubectl get nodes
+      - name: Criar namespace e recursos auxiliares
+        env:
+          GHCR_USERNAME: ${{ secrets.GHCR_USERNAME }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          kubectl apply -f k8s/00-namespace.yaml
+          kubectl create secret docker-registry ghcr-pull             --docker-server=ghcr.io             --docker-username="$GHCR_USERNAME"             --docker-password="$GHCR_TOKEN"             -n banco-aurora             --dry-run=client -o yaml | kubectl apply -f -
+          kubectl create configmap db-init-scripts             --from-file=db/init -n banco-aurora             --dry-run=client -o yaml | kubectl apply -f -
+          kubectl apply -f k8s/02-configmap.yaml
+          kubectl create secret generic banco-aurora-secrets             -n banco-aurora             --from-literal=POSTGRES_PASSWORD="$POSTGRES_PASSWORD"             --from-literal=JWT_SECRET="$JWT_SECRET"             --from-literal=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID"             --from-literal=GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET"             --dry-run=client -o yaml | kubectl apply -f -
+      - name: Renderizar imagens imutáveis
+        env:
+          REGISTRY: ghcr.io/${{ github.repository_owner }}
+          TAG: ${{ github.sha }}
+        run: |
+          mkdir -p rendered-k8s
+          sed             -e "s#SEU_REGISTRY/banco-aurora-auth-service:latest#$REGISTRY/banco-aurora-auth-service:$TAG#g"             -e "s#SEU_REGISTRY/banco-aurora-accounts-api:latest#$REGISTRY/banco-aurora-accounts-api:$TAG#g"             -e "s#SEU_REGISTRY/banco-aurora-payments-service:latest#$REGISTRY/banco-aurora-payments-service:$TAG#g"             k8s/04-backend-services.yaml > rendered-k8s/04-backend-services.yaml
+          sed             -e "s#SEU_REGISTRY/banco-aurora-frontend:latest#$REGISTRY/banco-aurora-frontend:$TAG#g"             k8s/05-frontend.yaml > rendered-k8s/05-frontend.yaml
+      - name: Dry-run server-side
+        run: |
+          kubectl apply --server-side --dry-run=server -f k8s/03-postgres.yaml
+          kubectl apply --server-side --dry-run=server -f rendered-k8s/04-backend-services.yaml
+          kubectl apply --server-side --dry-run=server -f rendered-k8s/05-frontend.yaml
+          kubectl apply --server-side --dry-run=server -f k8s/06-ingress.yaml
+      - name: Aplicar
+        run: |
+          kubectl apply -f k8s/03-postgres.yaml
+          kubectl apply -f rendered-k8s/04-backend-services.yaml
+          kubectl apply -f rendered-k8s/05-frontend.yaml
+          kubectl apply -f k8s/06-ingress.yaml
+      - name: Rollout e verificação
+        run: |
+          set -euo pipefail
+          kubectl rollout status statefulset/db -n banco-aurora --timeout=180s
+          kubectl rollout status deployment/auth-service -n banco-aurora --timeout=180s
+          kubectl rollout status deployment/accounts-api -n banco-aurora --timeout=180s
+          kubectl rollout status deployment/payments-service -n banco-aurora --timeout=180s
+          kubectl rollout status deployment/frontend -n banco-aurora --timeout=180s
+          kubectl get pods -n banco-aurora -o wide
+          kubectl get ingress -n banco-aurora
+
