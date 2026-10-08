@@ -1,6 +1,7 @@
 """Regras do payments-service, com um accounts-api falso."""
 
 import unittest
+from uuid import uuid4
 from typing import Any
 
 from aurora_common.errors import AppError
@@ -19,9 +20,23 @@ class FakeAccounts:
         self.error = error
         self.calls: list[dict[str, Any]] = []
 
-    async def transfer(self, *, authorization: str, dest_identifier: str, amount_cents: int) -> UpstreamResponse:
+    async def transfer(
+        self,
+        *,
+        authorization: str,
+        dest_identifier: str,
+        amount_cents: int,
+        idempotency_key: str,
+        idempotency_context: str,
+    ) -> UpstreamResponse:
         self.calls.append(
-            {"authorization": authorization, "dest_identifier": dest_identifier, "amount_cents": amount_cents}
+            {
+                "authorization": authorization,
+                "dest_identifier": dest_identifier,
+                "amount_cents": amount_cents,
+                "idempotency_key": idempotency_key,
+                "idempotency_context": idempotency_context,
+            }
         )
         if self.error:
             raise self.error
@@ -45,18 +60,34 @@ class PaymentServiceTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         self.build()
 
+    async def create(self, authorization=AUTH, command=COMMAND, *, idempotency_key=None):
+        return await self.service.create(
+            authorization,
+            command,
+            idempotency_key=idempotency_key or str(uuid4()),
+        )
+
     async def failure_of(self, *args) -> AppError:
         with self.assertRaises(AppError) as ctx:
-            await self.service.create(*args)
+            await self.create(*args)
         return ctx.exception
 
     # ------------------------------------------------------------------ sucesso
     async def test_sucesso_repassa_o_jwt_e_paga_para_a_conta_de_billers(self) -> None:
         with self.assertLogs("aurora", level="INFO") as logs:
-            body = await self.service.create(AUTH, COMMAND)
+            body = await self.create(AUTH, COMMAND)
+        self.assertEqual(len(self.accounts.calls), 1)
         self.assertEqual(
-            self.accounts.calls, [{"authorization": AUTH, "dest_identifier": "BILLERS-0", "amount_cents": 4500}]
+            self.accounts.calls[0]["authorization"], AUTH
         )
+        self.assertEqual(
+            self.accounts.calls[0]["dest_identifier"], "BILLERS-0"
+        )
+        self.assertEqual(
+            self.accounts.calls[0]["amount_cents"], 4500
+        )
+        self.assertEqual(len(self.accounts.calls[0]["idempotency_key"]), 36)
+        self.assertEqual(len(self.accounts.calls[0]["idempotency_context"]), 64)
         self.assertEqual(list(body), ["transactionId", "status", "amountCents", "createdAt", "billerName"])
         self.assertEqual(body["billerName"], "Companhia de Água (fictícia)")
         self.assertEqual(self.metrics.payments, ["success"])
@@ -74,7 +105,7 @@ class PaymentServiceTests(unittest.IsolatedAsyncioTestCase):
     async def test_authorization_e_repassado_sem_alteracao(self) -> None:
         for header in ("Bearer abc", "bearer   abc", "Foo xyz", "abc"):
             self.build()
-            await self.service.create(header, COMMAND)
+            await self.create(header, COMMAND)
             self.assertEqual(self.accounts.calls[0]["authorization"], header)
 
     # ---------------------------------------------------------- ordem das validações
@@ -145,7 +176,7 @@ class PaymentServiceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_qualquer_2xx_e_sucesso_e_corpo_nao_objeto_vira_so_billername(self) -> None:
         self.build(FakeAccounts(UpstreamResponse(200, ["inesperado"])))
-        self.assertEqual(await self.service.create(AUTH, COMMAND), {"billerName": COMMAND.biller_name})
+        self.assertEqual(await self.create(AUTH, COMMAND), {"billerName": COMMAND.biller_name})
         self.assertEqual(self.metrics.payments, ["success"])
 
 
