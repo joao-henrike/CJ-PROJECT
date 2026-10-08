@@ -32,9 +32,9 @@ volumes/dados).
 | Serviço | URL | Credenciais |
 |---|---|---|
 | Portal (app do banco) | http://localhost:8080 | `cliente1`…`cliente5` / `teste123` |
-| Grafana | http://localhost:3001 | valores definidos em `infra/.env` (`GRAFANA_ADMIN_USER`/`PASSWORD`) |
-| Prometheus | http://localhost:9090 | — |
-| Alertmanager | http://localhost:9093 | — |
+| Grafana | http://127.0.0.1:3001 | login definido em `infra/.env` (`GRAFANA_ADMIN_USER`/`GRAFANA_ADMIN_PASSWORD`) |
+| Prometheus | interno | sem porta publicada no host |
+| Alertmanager | interno | sem porta publicada no host |
 | cAdvisor | http://localhost:8081 | — |
 | Postgres (debug, ex.: DBeaver/psql) | `localhost:5433` | valores definidos em `infra/.env` |
 
