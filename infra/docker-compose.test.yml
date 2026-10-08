@@ -14,7 +14,7 @@ services:
       POSTGRES_PASSWORD: apenas_para_testes
       POSTGRES_DB: banco_aurora_test
     volumes:
-      - ../db/init:/docker-entrypoint-initdb.d:ro
+      - ../db/migrations:/docker-entrypoint-initdb.d:ro
     tmpfs:
       - /var/lib/postgresql/data
     healthcheck:
