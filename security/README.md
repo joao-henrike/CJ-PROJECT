@@ -47,6 +47,9 @@ formada ou coincidente engane a classificação.
   banco de dados de desenvolvimento — em produção/Sprint 2, criar um usuário
   de aplicação com `GRANT` restrito apenas às tabelas necessárias (princípio
   do menor privilégio).
+- O `accounts.status` é aplicado no caminho transacional: origem e destino são
+  lidos sob `SELECT ... FOR UPDATE` e qualquer conta diferente de `active` é
+  recusada antes de débito/crédito.
 - Não há rate limiting no `/api/auth/login` — é exatamente essa ausência que
   o cenário de "pico de autenticações malsucedidas" (Sprint 2) deve explorar
   e depois mitigar.
