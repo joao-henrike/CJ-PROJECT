@@ -1,5 +1,6 @@
 'use strict';
 
+const path = require('node:path');
 /**
  * Auto-scaler real para o Banco Aurora.
  *
@@ -9,19 +10,18 @@
  * ps`, não guardado em memória) e chama `docker compose ... up --scale`
  * de fato quando cruza os limiares configurados.
  *
- * Requer o socket do Docker montado (Docker-outside-of-Docker) e o CLI do
- * Docker + plugin compose instalados na imagem (ver Dockerfile). Só ajusta
- * réplicas de serviços cuja imagem já foi construída (nunca builda/rebuilda
- * — isso é intencional, ver README.md desta pasta).
+ * Executa no HOST, com o Docker CLI/Compose do operador. Não deve ser
+ * containerizado com acesso a /var/run/docker.sock, pois controlar o daemon
+ * Docker equivale a ter poder administrativo sobre o host.
  */
 
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
 
-const PROMETHEUS_URL = process.env.PROMETHEUS_URL || 'http://prometheus:9090';
-const COMPOSE_PROJECT_DIR = process.env.COMPOSE_PROJECT_DIR || '/workspace/infra';
-const COMPOSE_FILE = `${COMPOSE_PROJECT_DIR}/docker-compose.yml`;
+const PROMETHEUS_URL = process.env.PROMETHEUS_URL || 'http://127.0.0.1:9090';
+const COMPOSE_PROJECT_DIR = process.env.COMPOSE_PROJECT_DIR || path.resolve(process.cwd(), 'infra');
+const COMPOSE_FILE = path.join(COMPOSE_PROJECT_DIR, 'docker-compose.yml');
 const POLL_INTERVAL_MS = Number(process.env.POLL_INTERVAL_MS || 20000);
 const SCALE_UP_RPS_PER_REPLICA = Number(process.env.SCALE_UP_RPS_PER_REPLICA || 5);
 const SCALE_DOWN_RPS_PER_REPLICA = Number(process.env.SCALE_DOWN_RPS_PER_REPLICA || 1);
