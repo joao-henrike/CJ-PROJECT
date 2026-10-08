@@ -84,7 +84,7 @@ projeto-integrador/
 │   ├── autoscaler/           # auto-scaler real (le Prometheus, escala via Docker)
 │   └── load-generator/
 ├── k8s/                     # manifests Kubernetes (evolucao documentada)
-├── db/                      # schema + seed fictício do Postgres (3 migracoes)
+├── db/                      # migrations SQL versionadas + seed fictício do Postgres
 ├── monitoring/              # Prometheus, regras de alerta, Alertmanager, Grafana
 ├── logging/                 # Loki + Grafana Alloy
 ├── security/                # regras de seguranca e backlog de testes ofensivos
