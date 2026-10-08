@@ -59,6 +59,44 @@ class JsonLogTests(unittest.TestCase):
         log_event("x", reason="ação inválida")
         self.assertIn("ação inválida", self.handler.lines[0])
 
+    def test_campos_sensiveis_sao_redigidos_ou_pseudonimizados(self) -> None:
+        log_event(
+            "transfer_attempt",
+            username="cliente-secreto",
+            email="pessoa@exemplo.com",
+            ip="203.0.113.9",
+            customerId=42,
+            sourceAccountId=7,
+            destAccountId=8,
+            documentId="111.444.777-35",
+            fullName="Pessoa Real",
+            amountCents=12500,
+            destIdentifier="pessoa@exemplo.com",
+            token="jwt-secreto",
+        )
+        data = self.emitted()
+
+        for field in (
+            "documentId",
+            "fullName",
+            "amountCents",
+            "destIdentifier",
+            "token",
+        ):
+            self.assertEqual(data[field], "[REDACTED]")
+
+        for field, raw in (
+            ("username", "cliente-secreto"),
+            ("email", "pessoa@exemplo.com"),
+            ("ip", "203.0.113.9"),
+            ("customerId", 42),
+            ("sourceAccountId", 7),
+            ("destAccountId", 8),
+        ):
+            self.assertTrue(data[field].startswith("sha256:"))
+            self.assertNotIn(str(raw), data[field])
+
+
     def test_valor_gigante_e_truncado(self) -> None:
         log_event("x", username="a" * 100_000)
         value = self.emitted()["username"]
