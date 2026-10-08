@@ -1,6 +1,5 @@
 name: banco-aurora
-# ^ fixa o prefixo dos containers (banco-aurora-accounts-api-1, -2...) —
-#   o gateway e o autoscaler dependem desse nome ser previsivel.
+# ^ fixa o prefixo dos containers (banco-aurora-accounts-api-1, -2...).
 
 networks:
   bank_net:
@@ -162,33 +161,10 @@ services:
       - bank_net
     restart: unless-stopped
 
-  # ==========================================================================
-  # AUTO-SCALER — observa metricas reais do Prometheus e ajusta o numero de
-  # replicas via Docker Engine (nao e enfeite: chama "docker compose ... up
-  # --scale" de verdade). Ver apps/autoscaler/README.md.
-  # ==========================================================================
-
-  autoscaler:
-    build: ../apps/autoscaler
-    container_name: bank_autoscaler
-    environment:
-      PROMETHEUS_URL: "http://prometheus:9090"
-      COMPOSE_PROJECT_DIR: "/workspace/infra"
-      POLL_INTERVAL_MS: "20000"
-      SERVICES: "accounts-api:2:6,auth-service:2:4,payments-service:1:3,frontend:2:4"
-      # formato "servico:min:max", separado por virgula
-      SCALE_UP_RPS_PER_REPLICA: "5"
-      SCALE_DOWN_RPS_PER_REPLICA: "1"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ../:/workspace:ro
-    depends_on:
-      - prometheus
-    networks:
-      - bank_net
-      - observability_net
-    restart: unless-stopped
-
+  # AUTO-SCALER: executado fora do Compose, no host.
+  # O processo usa o Docker CLI do host e não recebe acesso ao Docker socket de
+  # nenhum container. Ver apps/autoscaler/README.md.
+  
   load-generator:
     build: ../apps/load-generator
     container_name: bank_load_generator
