@@ -22,10 +22,10 @@
 
 - Senha de cadastro local exige mínimo de 8 caracteres; CPF, quando
   informado, passa por validação de dígito verificador antes de ser aceito.
-- `/signup` não tem rate limiting (mesmo gap já citado para `/login`) — um
-  script poderia criar centenas de contas fictícias em sequência. Mitigação
-  real ficaria para Sprint 2/3 (rate limiting por IP, CAPTCHA, ou exigir
-  e-mail confirmado).
+- O gateway aplica rate limiting antes do auth-service: `POST /login` aceita em média 30 requisições/minuto por IP,
+  com burst de 10, e `POST /signup` 10/minuto, com burst de 5. Excesso retorna `429` e `Retry-After: 60`.
+  Isso reduz brute force e criação automatizada de contas antes do custo de bcrypt; proteção distribuída e controles
+  adicionais por identidade continuam como hardening posterior.
 - O `state` do OAuth é um JWT assinado com o mesmo segredo da aplicação, de curta
   duração (5 min), e é vinculado ao navegador por um cookie host-only, `HttpOnly`,
   `SameSite=Lax`, com consumo único. O callback só prossegue quando o `state`
