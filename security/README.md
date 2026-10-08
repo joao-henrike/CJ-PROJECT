@@ -26,9 +26,10 @@
   script poderia criar centenas de contas fictícias em sequência. Mitigação
   real ficaria para Sprint 2/3 (rate limiting por IP, CAPTCHA, ou exigir
   e-mail confirmado).
-- O `state` do OAuth é um JWT assinado com o mesmo segredo da aplicação, de
-  curta duração (5 min) — evita que alguém force um login/cadastro por CSRF,
-  sem precisar de sessão no servidor.
+- O `state` do OAuth é um JWT assinado com o mesmo segredo da aplicação, de curta
+  duração (5 min), e é vinculado ao navegador por um cookie host-only, `HttpOnly`,
+  `SameSite=Lax`, com consumo único. O callback só prossegue quando o `state`
+  retornado pelo Google coincide com o valor emitido para aquele navegador.
 - `GOOGLE_CLIENT_SECRET` segue a mesma regra de todo segredo neste projeto:
   só em variável de ambiente, nunca no repositório.
 
