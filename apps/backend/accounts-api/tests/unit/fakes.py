@@ -18,6 +18,7 @@ from accounts_api.models import (
     Profile,
     ReceiptRow,
     StatementRow,
+    IdempotencyRecord,
 )
 
 EPOCH = datetime(2026, 9, 1, 12, 0, 0, tzinfo=timezone.utc)
@@ -50,6 +51,8 @@ class Ledger:
             (1, "random", "aaaa-bbbb"),
         ]
         self.transactions: list[dict[str, Any]] = []
+        self.idempotency: dict[tuple[int, str, str], dict[str, Any]] = {}
+        self.idempotency_locks: dict[tuple[int, str, str], asyncio.Lock] = {}
         self.locks: dict[int, asyncio.Lock] = {}
         self.lock_events: list[tuple[str, int]] = []
         self.fail_on: str | None = None  # nome do método do repositório que deve falhar
@@ -71,24 +74,33 @@ class FakeRepository:
         self.ledger = ledger
         self.name = name
         self._held: list[int] = []
+        self._held_idempotency: list[asyncio.Lock] = []
         self._in_transaction = False
 
     # ------------------------------------------------------------------ transação
     @asynccontextmanager
     async def transaction(self):
-        snapshot = ({i: dict(a) for i, a in self.ledger.accounts.items()}, len(self.ledger.transactions))
+        snapshot = (
+            {i: dict(a) for i, a in self.ledger.accounts.items()},
+            len(self.ledger.transactions),
+            {k: dict(v) for k, v in self.ledger.idempotency.items()},
+        )
         self._in_transaction = True
         try:
             yield None
         except BaseException:
             self.ledger.accounts = snapshot[0]  # rollback
             del self.ledger.transactions[snapshot[1] :]
+            self.ledger.idempotency = snapshot[2]
             raise
         finally:
             self._in_transaction = False
             for account_id in self._held:
                 self.ledger.lock_for(account_id).release()
             self._held.clear()
+            for lock in self._held_idempotency:
+                lock.release()
+            self._held_idempotency.clear()
 
     def _maybe_fail(self, method: str) -> None:
         if self.ledger.fail_on == method:
