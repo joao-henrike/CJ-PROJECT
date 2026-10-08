@@ -65,7 +65,11 @@ async function transfer(token, destIdentifier, amountCents) {
 async function pay(token, billerName, amountCents) {
   const res = await fetch(`${GATEWAY_URL}/api/payments/create`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      'Idempotency-Key': randomUUID(),
+    },
     body: JSON.stringify({ billerName, amountCents }),
   });
   return { ok: res.ok, body: await res.json().catch(() => ({})) };
