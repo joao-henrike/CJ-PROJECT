@@ -12,6 +12,7 @@
   Docker `bank_net`.
 - A coleta de logs usa Grafana Alloy, não Promtail. O Alloy lê os arquivos `json-file` do Docker em modo somente leitura e não recebe `/var/run/docker.sock`.
 - O PostgreSQL não publica a porta no host. O acesso do plano transacional é somente por `db:5432` na rede Docker; para administração local, use `docker compose exec db` ou um encaminhamento controlado e temporário.
+- Prometheus, Alertmanager, node-exporter, cAdvisor e Loki não publicam portas no host. O Grafana é o único componente de observabilidade exposto para uso humano e fica limitado a `127.0.0.1:3001`, com acesso anônimo desativado.
 - O plano de observabilidade (`observability_net`) é uma rede separada do
   plano transacional — só o Prometheus tem uma perna nas duas, pelo motivo
   estritamente necessário de fazer scrape dos serviços do banco.
