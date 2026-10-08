@@ -30,12 +30,17 @@ async def health() -> JSONResponse:
 
 @router.post("/create")
 async def create_payment(request: Request, service: Service) -> JSONResponse:
+    authorization = request.headers.get("authorization")
+    if not authorization:
+        raise AppError(401, "token ausente")
+
     command = parse_payment_payload(await read_json_object(request))
     idempotency_key = parse_idempotency_key(request.headers.get("idempotency-key"))
     if idempotency_key is None:
         raise AppError(400, IDEMPOTENCY_KEY_REQUIRED_MESSAGE)
+
     body = await service.create(
-        request.headers.get("authorization"),
+        authorization,
         command,
         idempotency_key=idempotency_key,
     )
