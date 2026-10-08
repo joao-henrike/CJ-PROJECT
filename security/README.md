@@ -10,6 +10,7 @@
 - O gateway (Nginx) é o único ponto de entrada do plano transacional a partir
   da rede do host; os demais serviços só são alcançáveis dentro da rede
   Docker `bank_net`.
+- A coleta de logs usa Grafana Alloy, não Promtail. O Alloy lê os arquivos `json-file` do Docker em modo somente leitura e não recebe `/var/run/docker.sock`.
 - O plano de observabilidade (`observability_net`) é uma rede separada do
   plano transacional — só o Prometheus tem uma perna nas duas, pelo motivo
   estritamente necessário de fazer scrape dos serviços do banco.
