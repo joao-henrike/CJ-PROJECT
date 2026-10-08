@@ -3,11 +3,12 @@
 Toda leitura/escrita acontece sobre a conta do titular autenticado (derivada do
 JWT), nunca sobre um id informado pelo cliente — isso elimina IDOR por desenho.
 """
+from dataclasses import dataclass
 from datetime import datetime
 
 from aurora_common.errors import INTERNAL_ERROR_MESSAGE, AppError, error_message, internal_errors
-from aurora_common.jsonlog import log_event
 from aurora_common.idempotency import request_fingerprint
+from aurora_common.jsonlog import log_event
 
 from accounts_api.domain import display_holder, kind_for
 from accounts_api.models import (
