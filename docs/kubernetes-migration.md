@@ -75,6 +75,7 @@ pensando nessa portabilidade.
   Container Cluster da Binario Cloud isso normalmente já vem habilitado;
   em outro cluster, confirme com `kubectl top nodes` antes de aplicar os
   HPAs.
+- **O Ingress remove o prefixo público `/api/...` antes de encaminhar ao backend** via `nginx.ingress.kubernetes.io/rewrite-target: /$1`.
 - **TLS/HTTPS** não está configurado no Ingress — depende de como o
   Container Cluster expõe certificado (normalmente via annotation do
   ingress controller ou um `cert-manager`).
