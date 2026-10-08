@@ -89,6 +89,9 @@ Todas passam pelo gateway; nenhuma aceita a conta de origem vinda do cliente.
 | GET | `/api/accounts/lookup/:conta` | accounts-api | JWT | Confirma destinatário antes de transferir |
 | POST | `/api/accounts/transfers` | accounts-api | JWT | Transferência atômica (`destIdentifier` = nº da conta OU chave Pix) |
 | POST | `/api/payments/create` | payments-service | JWT | Pagamento (transferência para `BILLERS-0`) |
+Todas as operações financeiras `POST` exigem o cabeçalho `Idempotency-Key` (UUID recomendado). A mesma chave
+para o mesmo payload devolve o resultado anterior sem repetir o débito; reuso com payload/contexto diferente
+retorna `422`. A retenção da chave é de 24 horas.
 | GET | `/health`, `/metrics` | todos | — | Health check e métricas Prometheus |
 
 Decisões de segurança embutidas nessas rotas:
