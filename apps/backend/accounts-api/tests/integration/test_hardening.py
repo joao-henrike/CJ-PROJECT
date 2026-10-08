@@ -7,6 +7,7 @@ não interferir nos cenários de saldo baixo (T4).
 import os
 import re
 import time
+from uuid import uuid4
 from concurrent.futures import ThreadPoolExecutor
 
 import jwt
@@ -71,6 +72,45 @@ def test_transferencia_recusa_conta_de_destino_inativa(client):
         assert balance_of(client, T1) == before
     finally:
         set_account_status("00002-2", "active")
+
+
+def test_transferencia_repetida_com_mesma_idempotency_key_retorna_o_mesmo_transaction_id(client):
+    key = str(uuid4())
+    before = balance_of(client, T1)
+
+    first = transfer(client, T1, "00002-2", 100, idempotency_key=key)
+    second = transfer(client, T1, "00002-2", 100, idempotency_key=key)
+
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert second.json() == first.json()
+    assert balance_of(client, T1) == before - 100
+    visible = client.get("/transactions", headers=auth(T1), params={"limit": 100}).json()["items"]
+    assert sum(item["id"] == first.json()["transactionId"] for item in visible) == 1
+
+
+def test_reuso_da_mesma_idempotency_key_com_payload_diferente_retorna_422(client):
+    key = str(uuid4())
+    first = transfer(client, T1, "00002-2", 100, idempotency_key=key)
+    assert first.status_code == 201
+
+    second = transfer(client, T1, "00002-2", 200, idempotency_key=key)
+    assert second.status_code == 422
+    assert second.json() == {"error": "Idempotency-Key ja utilizada com outra operacao"}
+
+
+def test_duas_transferencias_concorrentes_com_a_mesma_idempotency_key_resultam_em_uma_so_operacao(client):
+    key = str(uuid4())
+    before = balance_of(client, T1)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(transfer, client, T1, "00002-2", 100, idempotency_key=key)
+        second = pool.submit(transfer, client, T1, "00002-2", 100, idempotency_key=key)
+        responses = [first.result(), second.result()]
+
+    assert [res.status_code for res in responses] == [201, 201]
+    assert responses[0].json() == responses[1].json()
+    assert balance_of(client, T1) == before - 100
 
 
 def test_valores_gigantes_ou_de_tipo_errado_retornam_400(client):
