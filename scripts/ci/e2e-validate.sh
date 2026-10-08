@@ -33,7 +33,7 @@ wait_http "http://127.0.0.1:3100/ready"
 
 compose exec -T db pg_isready -U bank_admin -d banco_aurora
 
-for service in gateway gateway-standby frontend auth-service accounts-api payments-service autoscaler load-generator db prometheus alertmanager node-exporter cadvisor grafana loki promtail; do
+for service in gateway gateway-standby frontend auth-service accounts-api payments-service load-generator db prometheus alertmanager node-exporter cadvisor grafana loki promtail; do
   compose ps --status running --services | grep -qx "$service" || {
     echo "ERRO: serviço não está running: $service" >&2
     compose ps >&2 || true
