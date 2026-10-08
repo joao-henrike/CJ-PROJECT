@@ -26,6 +26,8 @@ from accounts_api.ports import AccountsDatabase, AccountsRepository, TransferMet
 
 ACCOUNT_NOT_FOUND = "conta nao encontrada"
 INSUFFICIENT_FUNDS_REASON = "saldo_insuficiente"
+ACCOUNT_UNAVAILABLE_REASON = "conta_indisponivel"
+ACCOUNT_UNAVAILABLE_MESSAGE = "conta indisponivel para movimentacao"
 
 
 class AccountsService:
@@ -135,6 +137,25 @@ class AccountsService:
                 if locked is None:
                     raise self._account_not_found(customer_id, command)
                 locked_source, locked_dest = locked
+
+                if locked_source.status != "active" or locked_dest.status != "active":
+                    self._metrics.record_transfer("failed")
+                    blocked_role = "origem" if locked_source.status != "active" else "destino"
+                    blocked_status = locked_source.status if locked_source.status != "active" else locked_dest.status
+                    log_event(
+                        "transfer_attempt",
+                        level="warn",
+                        customerId=customer_id,
+                        sourceAccountId=locked_source.id,
+                        destAccountId=locked_dest.id,
+                        amountCents=command.amount_cents,
+                        result="failed",
+                        reason=ACCOUNT_UNAVAILABLE_REASON,
+                        accountRole=blocked_role,
+                        accountStatus=blocked_status,
+                    )
+                    raise AppError(409, ACCOUNT_UNAVAILABLE_MESSAGE)
+
                 kind = kind_for(locked_dest.account_number, billers_account_number=self._billers)
 
                 # O saldo só vale porque foi lido DEPOIS da trava da linha.
