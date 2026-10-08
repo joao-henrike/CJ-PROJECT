@@ -38,6 +38,8 @@ volumes/dados).
 | cAdvisor | http://localhost:8081 | — |
 | Postgres (debug, ex.: DBeaver/psql) | `localhost:5433` | valores definidos em `infra/.env` |
 
+As operações de transferência e pagamento exigem `Idempotency-Key`. Use uma chave nova para cada nova operação; em
+caso de retry do mesmo pedido, reutilize a mesma chave. A chave permanece válida por 24 horas.
 Além dos titulares de teste, a tela de login tem **"Cadastre-se"** — cria uma
 conta nova de verdade (nome, CPF opcional, usuário, senha), com saldo zero.
 E tem **"Entrar com Google"**, que fica desativado até você configurar
