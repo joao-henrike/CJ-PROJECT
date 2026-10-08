@@ -45,7 +45,7 @@ pensando nessa portabilidade.
 4. **Crie o ConfigMap dos scripts de inicialização do banco**:
    ```bash
    kubectl create namespace banco-aurora
-   kubectl create configmap db-init-scripts --from-file=db/init -n banco-aurora
+   kubectl create configmap db-migration-scripts --from-file=db/migrations -n banco-aurora
    ```
 5. **Aplique tudo, na ordem dos números do arquivo**:
    ```bash
