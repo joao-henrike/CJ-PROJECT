@@ -118,6 +118,30 @@ def test_post_transfers_sem_dest_identifier_retorna_400(client):
     assert res.status_code == 400
 
 
+def test_post_transfers_sem_idempotency_key_retorna_400(client):
+    res = client.post(
+        "/transfers",
+        headers=auth(T1),
+        json={"destIdentifier": "00002-2", "amountCents": 100},
+    )
+    assert (res.status_code, res.json()) == (
+        400,
+        {"error": "Idempotency-Key obrigatoria para esta operacao"},
+    )
+
+
+def test_post_transfers_aceita_idempotency_key_estruturada_entre_aspas(client):
+    key = "8e03978e-40d5-43e8-bc93-6894a57f9324"
+    headers = auth(T1)
+    headers["Idempotency-Key"] = f'"{key}"'
+    res = client.post(
+        "/transfers",
+        headers=headers,
+        json={"destIdentifier": "00002-2", "amountCents": 100},
+    )
+    assert res.status_code == 201
+
+
 def test_post_transfers_sem_token_retorna_401(client):
     res = client.post("/transfers", json={"destIdentifier": "00002-2", "amountCents": 100})
     assert res.status_code == 401
