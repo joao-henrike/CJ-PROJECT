@@ -4,11 +4,13 @@ Rodam depois de `test_accounts.py` (ordem alfabética) e usam T1/T5 (saldos alto
 não interferir nos cenários de saldo baixo (T4).
 """
 
+import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 
 import jwt
+import psycopg
 from aurora_common.security import TokenService
 from aurora_testing import legacy_access_token, metric_value, node_style_token
 
@@ -17,6 +19,21 @@ from tests.integration.conftest import BILLERS, JWT_SECRET, T1, T2, T4, T5, auth
 JSON = {"content-type": "application/json"}
 JS_ISO = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
 FAR = int(time.time()) + 3600
+
+
+def set_account_status(account_number: str, status: str) -> None:
+    with psycopg.connect(
+        host=os.environ.get("DB_HOST", "localhost"),
+        port=int(os.environ.get("DB_PORT", "5432")),
+        dbname=os.environ["DB_NAME"],
+        user=os.environ["DB_USER"],
+        password=os.environ["DB_PASSWORD"],
+    ) as conn:
+        conn.execute(
+            "UPDATE accounts SET status = %s WHERE account_number = %s",
+            (status, account_number),
+        )
+
 
 
 # ---------------------------------------------------------------- concorrência / deadlock
@@ -34,6 +51,28 @@ def test_transferencias_cruzadas_simultaneas_nao_geram_deadlock(client):
 
 
 # -------------------------------------------------------------- entrada extrema / tipos
+def test_transferencia_recusa_conta_de_origem_bloqueada(client):
+    before = balance_of(client, T1)
+    set_account_status("00001-1", "blocked")
+    try:
+        res = transfer(client, T1, "00002-2", 100)
+        assert (res.status_code, res.json()) == (409, {"error": "conta indisponivel para movimentacao"})
+        assert balance_of(client, T1) == before
+    finally:
+        set_account_status("00001-1", "active")
+
+
+def test_transferencia_recusa_conta_de_destino_inativa(client):
+    before = balance_of(client, T1)
+    set_account_status("00002-2", "inactive")
+    try:
+        res = transfer(client, T1, "00002-2", 100)
+        assert (res.status_code, res.json()) == (409, {"error": "conta indisponivel para movimentacao"})
+        assert balance_of(client, T1) == before
+    finally:
+        set_account_status("00002-2", "active")
+
+
 def test_valores_gigantes_ou_de_tipo_errado_retornam_400(client):
     for amount in (10**30, 2**63, 1.5, "100", True, None, [1], {"a": 1}):
         res = client.post("/transfers", headers=auth(T1), json={"destIdentifier": "00002-2", "amountCents": amount})
