@@ -3,14 +3,17 @@
 Toda leitura/escrita acontece sobre a conta do titular autenticado (derivada do
 JWT), nunca sobre um id informado pelo cliente — isso elimina IDOR por desenho.
 """
+from datetime import datetime
 
 from aurora_common.errors import INTERNAL_ERROR_MESSAGE, AppError, error_message, internal_errors
 from aurora_common.jsonlog import log_event
+from aurora_common.idempotency import request_fingerprint
 
 from accounts_api.domain import display_holder, kind_for
 from accounts_api.models import (
     AccountSummary,
     CreatedTransaction,
+    IdempotencyRecord,
     LockedAccount,
     LookupView,
     Party,
@@ -28,6 +31,17 @@ ACCOUNT_NOT_FOUND = "conta nao encontrada"
 INSUFFICIENT_FUNDS_REASON = "saldo_insuficiente"
 ACCOUNT_UNAVAILABLE_REASON = "conta_indisponivel"
 ACCOUNT_UNAVAILABLE_MESSAGE = "conta indisponivel para movimentacao"
+
+
+@dataclass(frozen=True, slots=True)
+class _TransferExecution:
+    result: TransferReceipt | AppError
+    replayed: bool
+    failure_reason: str | None = None
+    failure_role: str | None = None
+    failure_status: str | None = None
+    source_account_id: int | None = None
+    dest_account_id: int | None = None
 
 
 class AccountsService:
@@ -108,10 +122,68 @@ class AccountsService:
         log_event("transfer_attempt", customerId=customer_id, result="failed", reason="payload_invalido")
         return AppError(400, "destIdentifier e amountCents (inteiro positivo, em centavos) sao obrigatorios")
 
-    async def transfer(self, customer_id: int, command: TransferCommand) -> TransferReceipt:
-        """Transferência atômica entre a conta do titular e o destino (conta ou chave Pix)."""
+    async def transfer(
+        self,
+        customer_id: int,
+        command: TransferCommand,
+        *,
+        idempotency_key: str,
+        idempotency_scope: str = "transfer",
+        idempotency_context: str = "",
+    ) -> TransferReceipt:
+        """Executa uma operação financeira com replay seguro por Idempotency-Key."""
         try:
-            return await self._execute_transfer(customer_id, command)
+            execution = await self._execute_transfer(
+                customer_id,
+                command,
+                idempotency_key=idempotency_key,
+                idempotency_scope=idempotency_scope,
+                idempotency_context=idempotency_context,
+            )
+            if execution.replayed:
+                if isinstance(execution.result, AppError):
+                    raise execution.result
+                return execution.result
+
+            if isinstance(execution.result, AppError):
+                self._metrics.record_transfer("failed")
+                if execution.failure_reason == ACCOUNT_UNAVAILABLE_REASON:
+                    log_event(
+                        "transfer_attempt",
+                        level="warn",
+                        customerId=customer_id,
+                        sourceAccountId=execution.source_account_id,
+                        destAccountId=execution.dest_account_id,
+                        amountCents=command.amount_cents,
+                        result="failed",
+                        reason=ACCOUNT_UNAVAILABLE_REASON,
+                        accountRole=execution.failure_role,
+                        accountStatus=execution.failure_status,
+                    )
+                elif execution.failure_reason == INSUFFICIENT_FUNDS_REASON:
+                    log_event(
+                        "transfer_attempt",
+                        level="warn",
+                        customerId=customer_id,
+                        sourceAccountId=execution.source_account_id,
+                        destIdentifier=command.dest_identifier,
+                        amountCents=command.amount_cents,
+                        result="failed",
+                        reason=INSUFFICIENT_FUNDS_REASON,
+                    )
+                raise execution.result
+
+            self._metrics.record_transfer("success")
+            log_event(
+                "transfer_attempt",
+                customerId=customer_id,
+                sourceAccountId=execution.source_account_id,
+                destAccountId=execution.dest_account_id,
+                amountCents=command.amount_cents,
+                result="success",
+                transactionId=execution.result.transaction_id,
+            )
+            return execution.result
         except AppError:
             raise
         except Exception as exc:
@@ -119,11 +191,19 @@ class AccountsService:
             log_event("transfer_error", level="error", customerId=customer_id, error=error_message(exc))
             raise AppError(500, INTERNAL_ERROR_MESSAGE) from exc
 
-    async def _execute_transfer(self, customer_id: int, command: TransferCommand) -> TransferReceipt:
-        created: CreatedTransaction | None = None
+    async def _execute_transfer(
+        self,
+        customer_id: int,
+        command: TransferCommand,
+        *,
+        idempotency_key: str,
+        idempotency_scope: str,
+        idempotency_context: str,
+    ) -> "_TransferExecution":
+        if idempotency_scope not in {"transfer", "payment"}:
+            raise AppError(400, "escopo de idempotencia invalido")
 
         async with self._db.repository() as repo:
-            # Resolução sem trava: só o que for efetivamente usado é travado abaixo.
             source = await repo.find_account_by_customer(customer_id)
             dest_id = await repo.resolve_account_id(command.dest_identifier)
             if source is None or dest_id is None:
@@ -132,33 +212,50 @@ class AccountsService:
                 self._metrics.record_transfer("failed")
                 raise AppError(400, "conta de origem e destino nao podem ser iguais")
 
+            request_hash = request_fingerprint(
+                scope=idempotency_scope,
+                payload={"destIdentifier": command.dest_identifier, "amountCents": command.amount_cents},
+                context=idempotency_context,
+            )
+
             async with repo.transaction():
+                record = await repo.claim_idempotency(
+                    customer_id=customer_id,
+                    scope=idempotency_scope,
+                    key_value=idempotency_key,
+                    request_hash=request_hash,
+                )
+                if record.request_hash != request_hash:
+                    raise AppError(422, "Idempotency-Key ja utilizada com outra operacao")
+
+                if record.response_status is not None:
+                    return _TransferExecution(self._replay_idempotency(record), True)
+
                 locked = await self._lock_both(repo, source.id, dest_id)
                 if locked is None:
                     raise self._account_not_found(customer_id, command)
                 locked_source, locked_dest = locked
 
                 if locked_source.status != "active" or locked_dest.status != "active":
-                    self._metrics.record_transfer("failed")
-                    blocked_role = "origem" if locked_source.status != "active" else "destino"
-                    blocked_status = locked_source.status if locked_source.status != "active" else locked_dest.status
-                    log_event(
-                        "transfer_attempt",
-                        level="warn",
-                        customerId=customer_id,
-                        sourceAccountId=locked_source.id,
-                        destAccountId=locked_dest.id,
-                        amountCents=command.amount_cents,
-                        result="failed",
-                        reason=ACCOUNT_UNAVAILABLE_REASON,
-                        accountRole=blocked_role,
-                        accountStatus=blocked_status,
+                    error = AppError(409, ACCOUNT_UNAVAILABLE_MESSAGE)
+                    await repo.complete_idempotency(
+                        record.id,
+                        response_status=error.status_code,
+                        response_body={"error": error.message},
                     )
-                    raise AppError(409, ACCOUNT_UNAVAILABLE_MESSAGE)
+                    blocked_is_source = locked_source.status != "active"
+                    return _TransferExecution(
+                        result=error,
+                        replayed=False,
+                        failure_reason=ACCOUNT_UNAVAILABLE_REASON,
+                        failure_role="origem" if blocked_is_source else "destino",
+                        failure_status=locked_source.status if blocked_is_source else locked_dest.status,
+                        source_account_id=locked_source.id,
+                        dest_account_id=locked_dest.id,
+                    )
 
                 kind = kind_for(locked_dest.account_number, billers_account_number=self._billers)
 
-                # O saldo só vale porque foi lido DEPOIS da trava da linha.
                 if locked_source.balance_cents < command.amount_cents:
                     await repo.insert_transaction(
                         source_account_id=locked_source.id,
@@ -168,45 +265,71 @@ class AccountsService:
                         status="failed",
                         failure_reason=INSUFFICIENT_FUNDS_REASON,
                     )
-                else:
-                    await repo.debit(locked_source.id, command.amount_cents)
-                    await repo.credit(locked_dest.id, command.amount_cents)
-                    created = await repo.insert_transaction(
+                    error = AppError(422, "saldo insuficiente")
+                    await repo.complete_idempotency(
+                        record.id,
+                        response_status=error.status_code,
+                        response_body={"error": error.message},
+                    )
+                    return _TransferExecution(
+                        result=error,
+                        replayed=False,
+                        failure_reason=INSUFFICIENT_FUNDS_REASON,
                         source_account_id=locked_source.id,
                         dest_account_id=locked_dest.id,
-                        amount_cents=command.amount_cents,
-                        kind=kind,
-                        status="success",
                     )
 
-        # Daqui para baixo a transação já foi confirmada (COMMIT).
-        if created is None:
-            self._metrics.record_transfer("failed")
-            log_event(
-                "transfer_attempt",
-                level="warn",
-                customerId=customer_id,
-                sourceAccountId=source.id,
-                destIdentifier=command.dest_identifier,
-                amountCents=command.amount_cents,
-                result="failed",
-                reason=INSUFFICIENT_FUNDS_REASON,
-            )
-            raise AppError(422, "saldo insuficiente")
+                await repo.debit(locked_source.id, command.amount_cents)
+                await repo.credit(locked_dest.id, command.amount_cents)
+                created = await repo.insert_transaction(
+                    source_account_id=locked_source.id,
+                    dest_account_id=locked_dest.id,
+                    amount_cents=command.amount_cents,
+                    kind=kind,
+                    status="success",
+                )
+                receipt = TransferReceipt(
+                    transaction_id=created.id,
+                    amount_cents=command.amount_cents,
+                    created_at=created.created_at,
+                )
+                await repo.complete_idempotency(
+                    record.id,
+                    response_status=201,
+                    response_body={
+                        "transactionId": receipt.transaction_id,
+                        "status": "success",
+                        "amountCents": receipt.amount_cents,
+                        "createdAt": self._created_at_for_idempotency(receipt.created_at),
+                    },
+                )
+                return _TransferExecution(
+                    result=receipt,
+                    replayed=False,
+                    source_account_id=locked_source.id,
+                    dest_account_id=locked_dest.id,
+                )
 
-        self._metrics.record_transfer("success")
-        log_event(
-            "transfer_attempt",
-            customerId=customer_id,
-            sourceAccountId=source.id,
-            destAccountId=dest_id,
-            amountCents=command.amount_cents,
-            result="success",
-            transactionId=created.id,
-        )
-        return TransferReceipt(
-            transaction_id=created.id, amount_cents=command.amount_cents, created_at=created.created_at
-        )
+    @staticmethod
+    def _created_at_for_idempotency(created_at: datetime) -> str:
+        return created_at.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+    @staticmethod
+    def _replay_idempotency(record: IdempotencyRecord) -> TransferReceipt | AppError:
+        if record.response_status is None or not isinstance(record.response_body, dict):
+            raise RuntimeError("registro de idempotencia sem resultado concluido")
+        if record.response_status != 201:
+            message = record.response_body.get("error")
+            if not isinstance(message, str):
+                raise RuntimeError("registro de idempotencia com erro invalido")
+            return AppError(record.response_status, message)
+        try:
+            transaction_id = int(record.response_body["transactionId"])
+            amount_cents = int(record.response_body["amountCents"])
+            created_at = datetime.fromisoformat(str(record.response_body["createdAt"]).replace("Z", "+00:00"))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise RuntimeError("registro de idempotencia com resposta invalida") from exc
+        return TransferReceipt(transaction_id=transaction_id, amount_cents=amount_cents, created_at=created_at)
 
     @staticmethod
     async def _lock_both(
