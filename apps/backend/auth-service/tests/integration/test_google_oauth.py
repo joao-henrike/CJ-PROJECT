@@ -32,6 +32,40 @@ def test_get_google_redireciona_para_o_google_com_os_parametros_corretos(google_
     assert params["redirect_uri"] == [CALLBACK_URL]
     assert "email" in params["scope"][0]
     assert params["state"][0], "deve incluir um state para protecao CSRF"
+    cookie = res.headers["set-cookie"]
+    assert "aurora_oauth_state=" in cookie
+    assert "Path=/api/auth" in cookie
+    assert "HttpOnly" in cookie
+    assert "samesite=lax" in cookie.lower()
+
+
+def test_callback_rejeita_state_valido_sem_cookie_do_navegador(google_client):
+    response = google_client.get("/google")
+    state = query_of(response.headers["location"])["state"][0]
+    google_client.cookies.clear()
+
+    callback = google_client.get("/google/callback", params={"code": "qualquer", "state": state})
+    assert callback.status_code == 302
+    assert "oauth_error=state_invalido" in callback.headers["location"]
+
+
+def test_callback_consume_o_state_e_rejeita_replay(google_client):
+    response = google_client.get("/google")
+    state = query_of(response.headers["location"])["state"][0]
+
+    first = google_client.get(
+        "/google/callback",
+        params={"state": state, "error": "access_denied"},
+    )
+    assert first.status_code == 302
+    assert first.headers["location"] == "http://localhost:8080/app.html?oauth_error=access_denied"
+
+    replay = google_client.get(
+        "/google/callback",
+        params={"state": state, "error": "access_denied"},
+    )
+    assert replay.status_code == 302
+    assert "oauth_error=state_invalido" in replay.headers["location"]
 
 
 def test_cada_chamada_a_get_google_gera_um_state_diferente_nao_reutilizavel(google_client):
