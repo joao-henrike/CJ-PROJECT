@@ -17,6 +17,10 @@ const state = {
 
 const el = (id) => document.getElementById(id);
 
+function newIdempotencyKey() {
+  return crypto.randomUUID();
+}
+
 /* ------------------------------ utilidades ------------------------------ */
 
 const centsToBRL = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -367,7 +371,7 @@ el('transfer-form').addEventListener('submit', async (e) => {
   try {
     // Confirma o destinatário antes de mostrar a etapa de confirmação.
     const dest = await api(`/api/accounts/lookup/${encodeURIComponent(destIdentifier)}`);
-    state.pendingTransfer = { destIdentifier, amountCents };
+    state.pendingTransfer = { destIdentifier, amountCents, idempotencyKey: newIdempotencyKey() };
     el('confirm-amount').textContent = centsToBRL(amountCents);
     el('confirm-holder').textContent = dest.holderName;
     el('confirm-account').textContent = dest.accountNumber;
@@ -390,9 +394,11 @@ el('confirm-send').addEventListener('click', async () => {
   const btn = el('confirm-send');
   btn.disabled = true;
   try {
+    const { idempotencyKey, ...transferPayload } = state.pendingTransfer;
     const result = await api('/api/accounts/transfers', {
       method: 'POST',
-      body: JSON.stringify(state.pendingTransfer),
+      headers: { 'Idempotency-Key': idempotencyKey },
+      body: JSON.stringify(transferPayload),
     });
     state.pendingTransfer = null;
     el('transfer-form').reset();
@@ -419,6 +425,7 @@ el('payment-form').addEventListener('submit', async (e) => {
   try {
     const result = await api('/api/payments/create', {
       method: 'POST',
+      headers: { 'Idempotency-Key': newIdempotencyKey() },
       body: JSON.stringify({ billerName: el('biller-name').value.trim(), amountCents }),
     });
     el('payment-form').reset();
