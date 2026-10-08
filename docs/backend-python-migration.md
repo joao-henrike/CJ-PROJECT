@@ -120,7 +120,8 @@ Migração não é lugar para mudar regra de negócio em silêncio; estes pontos
   aquele navegador antes de verificar o JWT.
 - **Deduplicação de CPF compara a string crua**: `111.444.777-35` e `11144477735` coexistem. Corrigir pede
   normalização e índice funcional no banco.
-- **`accounts.status` não é verificado** em transferências (conta bloqueada ainda movimenta).
+- **`accounts.status` é verificado sob `SELECT ... FOR UPDATE`** antes de qualquer débito ou crédito; contas
+  diferentes de `active` não podem iniciar nem receber transferências.
 - **Transferência recusada por saldo aparece no extrato do destinatário** como entrada `failed`, revelando o
   número da conta de quem tentou.
 - **Sem idempotência** em transferências/pagamentos; um 502 por prazo estourado no `payments-service` não
