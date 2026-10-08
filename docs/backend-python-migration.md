@@ -115,9 +115,9 @@ cada tipo de transação, para a suíte poder rodar de novo no mesmo banco (no o
 
 Migração não é lugar para mudar regra de negócio em silêncio; estes pontos continuam como estavam:
 
-- O **`state` do OAuth não é amarrado ao navegador** (sem cookie): protege contra falsificação e expiração,
-  mas não contra *login CSRF* (atacante injeta o próprio `code` no navegador da vítima). Corrigir exige um cookie
-  de nonce — mudança de fluxo.
+- O **`state` do OAuth é amarrado ao navegador** por cookie host-only, `HttpOnly`, `SameSite=Lax`, com validade
+  de 5 minutos e consumo único. O callback exige que o `state` da resposta seja idêntico ao state emitido para
+  aquele navegador antes de verificar o JWT.
 - **Deduplicação de CPF compara a string crua**: `111.444.777-35` e `11144477735` coexistem. Corrigir pede
   normalização e índice funcional no banco.
 - **`accounts.status` não é verificado** em transferências (conta bloqueada ainda movimenta).
