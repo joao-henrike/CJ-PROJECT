@@ -57,8 +57,9 @@ nenhuma ação manual.
 `frontend`, `auth-service`, `accounts-api` e `payments-service` sobem com
 múltiplas réplicas (`deploy.replicas` no compose) atrás de um load balancer
 dinâmico de verdade (Nginx com resolução DNS do Docker a cada 10s — não um
-upstream fixo). Um auto-scaler próprio (`apps/autoscaler/`) observa a taxa
-de requisições no Prometheus e ajusta o número de réplicas automaticamente.
+upstream fixo). Um auto-scaler próprio (`apps/autoscaler/`) roda no host,
+observa a taxa de requisições no Prometheus e ajusta o número de réplicas
+sem montar o Docker socket em containers.
 Detalhes e limitações conhecidas em `docs/architecture.md` e
 `apps/autoscaler/README.md`.
 
