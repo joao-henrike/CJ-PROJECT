@@ -16,6 +16,10 @@ from auth_service.services import AuthService
 
 router = APIRouter()
 
+OAUTH_STATE_COOKIE = "aurora_oauth_state"
+OAUTH_STATE_COOKIE_MAX_AGE = 300
+OAUTH_STATE_COOKIE_PATH = "/api/auth"
+
 
 def get_service(request: Request) -> AuthService:
     return request.app.state.service
@@ -55,12 +59,30 @@ async def signup(request: Request, service: Service) -> JSONResponse:
 
 
 @router.get("/google")
-async def google_login(service: Service) -> RedirectResponse:
-    return RedirectResponse(service.google_authorization_url(), status_code=302)
+async def google_login(request: Request, service: Service) -> RedirectResponse:
+    target, state = service.google_authorization()
+    response = RedirectResponse(target, status_code=302)
+    response.set_cookie(
+        key=OAUTH_STATE_COOKIE,
+        value=state,
+        max_age=OAUTH_STATE_COOKIE_MAX_AGE,
+        path=OAUTH_STATE_COOKIE_PATH,
+        secure=request.url.scheme == "https",
+        httponly=True,
+        samesite="lax",
+    )
+    return response
 
 
 @router.get("/google/callback")
 async def google_callback(request: Request, service: Service) -> RedirectResponse:
     query = request.query_params
-    target = await service.google_callback(code=query.get("code"), state=query.get("state"), error=query.get("error"))
-    return RedirectResponse(target, status_code=302)
+    target = await service.google_callback(
+        code=query.get("code"),
+        state=query.get("state"),
+        error=query.get("error"),
+        expected_state=request.cookies.get(OAUTH_STATE_COOKIE),
+    )
+    response = RedirectResponse(target, status_code=302)
+    response.delete_cookie(OAUTH_STATE_COOKIE, path=OAUTH_STATE_COOKIE_PATH)
+    return response
