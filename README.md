@@ -68,6 +68,8 @@ disponível), `k8s/` tem os manifests Kubernetes equivalentes — mesma ideia,
 mecanismos nativos do cluster. Guia completo em
 `docs/kubernetes-migration.md`.
 
+Para banco já existente, `scripts/db/migrate.py` registra versões em `schema_migrations` e aplica somente migrations pendentes. No Compose, use `docker compose --profile migration run --rm db-migrate`.
+
 ## Estrutura do repositório
 
 ```
