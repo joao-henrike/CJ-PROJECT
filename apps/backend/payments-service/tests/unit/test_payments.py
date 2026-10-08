@@ -1,5 +1,6 @@
 """Regras do payments-service, com um accounts-api falso."""
 
+import hashlib
 import unittest
 from uuid import uuid4
 from typing import Any
@@ -72,6 +73,15 @@ class PaymentServiceTests(unittest.IsolatedAsyncioTestCase):
             await self.create(*args)
         return ctx.exception
 
+    async def test_sem_idempotency_key_retorna_400(self) -> None:
+        with self.assertNoLogs("aurora", level="INFO"):
+            error = await self.failure_of(AUTH, COMMAND, idempotency_key="")
+        self.assertEqual(
+            (error.status_code, error.message),
+            (400, "Idempotency-Key obrigatoria para esta operacao"),
+        )
+        self.assertEqual((self.metrics.payments, self.accounts.calls), (["failed"], []))
+
     # ------------------------------------------------------------------ sucesso
     async def test_sucesso_repassa_o_jwt_e_paga_para_a_conta_de_billers(self) -> None:
         with self.assertLogs("aurora", level="INFO") as logs:
@@ -116,6 +126,15 @@ class PaymentServiceTests(unittest.IsolatedAsyncioTestCase):
                 error = await self.failure_of(header, COMMAND)
             self.assertEqual((error.status_code, error.message), (401, "token ausente"))
             self.assertEqual((self.metrics.payments, self.accounts.calls), (["failed"], []))
+
+    async def test_same_key_is_propagated_as_exact_key_and_context(self) -> None:
+        key = str(uuid4())
+        await self.create(AUTH, COMMAND, idempotency_key=key)
+        self.assertEqual(self.accounts.calls[0]["idempotency_key"], key)
+        self.assertEqual(
+            self.accounts.calls[0]["idempotency_context"],
+            hashlib.sha256(COMMAND.biller_name.encode("utf-8")).hexdigest(),
+        )
 
     async def test_authorization_e_checado_antes_do_payload(self) -> None:
         error = await self.failure_of(None, None)
