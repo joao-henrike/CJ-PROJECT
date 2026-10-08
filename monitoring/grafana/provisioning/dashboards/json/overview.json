@@ -129,12 +129,12 @@
     },
     {
       "id": 9,
-      "title": "Logs recentes (todos os servicos)",
+      "title": "Logs recentes (servicos do Banco Aurora)",
       "type": "logs",
       "gridPos": { "h": 8, "w": 24, "x": 0, "y": 22 },
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
-        { "refId": "A", "expr": "{container=~\"bank_.+\"}" }
+        { "refId": "A", "expr": "{service=~\"gateway|auth-service|accounts-api|payments-service|portal|load-generator\"}" }
       ]
     }
   ]
