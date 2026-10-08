@@ -167,6 +167,7 @@ services:
   # nenhum container. Ver apps/autoscaler/README.md.
   
   load-generator:
+    profiles: ["loadtest"]
     build: ../apps/load-generator
     container_name: bank_load_generator
     environment:
