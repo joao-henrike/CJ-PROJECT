@@ -1,5 +1,7 @@
 'use strict';
 
+const { randomUUID } = require('node:crypto');
+
 const GATEWAY_URL = process.env.GATEWAY_URL || 'http://gateway';
 const INTERVAL_MS = Number(process.env.REQUEST_INTERVAL_MS || 2500);
 
@@ -50,7 +52,11 @@ async function login(username, useWrongPassword) {
 async function transfer(token, destIdentifier, amountCents) {
   const res = await fetch(`${GATEWAY_URL}/api/accounts/transfers`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      'Idempotency-Key': randomUUID(),
+    },
     body: JSON.stringify({ destIdentifier, amountCents }),
   });
   return { ok: res.ok, body: await res.json().catch(() => ({})) };
