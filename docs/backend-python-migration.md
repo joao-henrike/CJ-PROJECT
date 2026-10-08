@@ -124,8 +124,10 @@ Migração não é lugar para mudar regra de negócio em silêncio; estes pontos
   diferentes de `active` não podem iniciar nem receber transferências.
 - **Transferência recusada por saldo aparece no extrato do destinatário** como entrada `failed`, revelando o
   número da conta de quem tentou.
-- **Sem idempotência** em transferências/pagamentos; um 502 por prazo estourado no `payments-service` não
-  garante que o pagamento *não* foi efetivado.
+- **Idempotência financeira**: `/transfers` e `/payments/create` exigem `Idempotency-Key`. O `accounts-api`
+  persiste a chave + fingerprint na mesma transação do ledger e grava o resultado; retries da mesma operação
+  devolvem o resultado anterior, enquanto reuso com payload/contexto diferente retorna `422`. A retenção é de
+  24 horas. O `payments-service` propaga a chave e o fingerprint do `billerName` ao ledger.
 - O esquema do `Authorization` não é conferido (`Foo <token>` funciona); `JWT_SECRET` é compartilhado entre
   serviços; cadastro com campos ausentes não conta em `bank_signups_total`.
 
