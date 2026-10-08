@@ -26,10 +26,9 @@ for endpoint in   "$BASE/api/auth/health"   "$BASE/api/accounts/health"   "$BASE
   wait_http "$endpoint"
 done
 
-wait_http "http://127.0.0.1:9090/-/ready"
-wait_http "http://127.0.0.1:9093/-/ready"
+# Prometheus, Alertmanager e Loki não têm portas publicadas no host.
+# A disponibilidade deles é verificada pelo estado dos serviços abaixo.
 wait_http "http://127.0.0.1:3001/api/health"
-wait_http "http://127.0.0.1:3100/ready"
 
 compose exec -T db pg_isready -U bank_admin -d banco_aurora
 
