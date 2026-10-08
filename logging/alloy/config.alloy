@@ -1,0 +1,64 @@
+// Grafana Alloy: coleta segura dos logs JSON do Docker sem acesso ao Docker Engine.
+// O diretório de logs é montado somente para leitura pelo Compose.
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+local.file_match "docker_logs" {
+  path_targets = [{
+    __path__ = "/var/lib/docker/containers/*/*-json.log",
+  }]
+  sync_period = "10s"
+}
+
+loki.source.file "docker_logs" {
+  targets    = local.file_match.docker_logs.targets
+  forward_to = [loki.relabel.container_id.receiver]
+}
+
+loki.relabel "container_id" {
+  forward_to = [loki.process.project_logs.receiver]
+
+  rule {
+    source_labels = ["filename"]
+    regex         = ".*/([0-9a-f]{64})/[0-9a-f]{64}-json\\.log"
+    target_label  = "container_id"
+    replacement   = "$1"
+  }
+}
+
+loki.process "project_logs" {
+  forward_to = [loki.write.local.receiver]
+
+  // Desempacota o formato oficial do Docker json-file.
+  stage.docker {}
+
+  // Os serviços do projeto escrevem JSON estruturado com o campo service.
+  // Linhas que não são JSON são descartadas para não ingerir logs arbitrários.
+  stage.json {
+    expressions = {
+      service = "service",
+    }
+    drop_malformed = true
+  }
+
+  stage.labels {
+    values = {
+      service = "service",
+    }
+  }
+
+  // Mantém somente os emissores do Banco Aurora.
+  stage.match {
+    selector            = "{service=~\"gateway|auth-service|accounts-api|payments-service|portal|load-generator\"}"
+    action              = "keep"
+    drop_counter_reason = "outside_banco_aurora"
+  }
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
