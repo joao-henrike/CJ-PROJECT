@@ -74,6 +74,8 @@ spec:
   template:
     metadata: { labels: { app: accounts-api } }
     spec:
+      imagePullSecrets:
+        - name: ghcr-pull
       containers:
         - name: accounts-api
           image: SEU_REGISTRY/banco-aurora-accounts-api:latest
@@ -126,6 +128,8 @@ spec:
   template:
     metadata: { labels: { app: payments-service } }
     spec:
+      imagePullSecrets:
+        - name: ghcr-pull
       containers:
         - name: payments-service
           image: SEU_REGISTRY/banco-aurora-payments-service:latest
