@@ -15,7 +15,7 @@ padrão.
 | Redundância | `deploy.replicas` no compose | `replicas` no Deployment |
 | Load balancing | Nginx + `resolver` dinâmico do Docker DNS | `Service` (nativo do cluster) |
 | Roteamento por caminho | `location /api/...` no nginx.conf | `Ingress` |
-| Auto-scaling | `apps/autoscaler` (lê Prometheus, chama `docker compose --scale`) | `HorizontalPodAutoscaler` (nativo, baseado em CPU) |
+| Auto-scaling | `apps/autoscaler` executado no host (lê Prometheus, chama `docker compose --scale`) | `HorizontalPodAutoscaler` (nativo, baseado em CPU) |
 | Segredos | `infra/.env` | `Secret` (`k8s/01-secrets.example.yaml`) |
 | Banco de dados | contêiner único + volume | `StatefulSet` + `PersistentVolumeClaim` |
 
