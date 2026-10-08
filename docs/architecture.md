@@ -210,12 +210,10 @@ não só um monólito por trás de um proxy:
   com `proxy_pass` via variável — isso força o Nginx a reconsultar quais
   réplicas estão vivas a cada 10s, e distribuir requisições entre todas
   elas.
-- **Auto-scaler real** (`apps/autoscaler/`): não é um serviço decorativo —
-  a cada 20s, consulta o Prometheus pela taxa de requisições por réplica de
-  cada serviço e, se ultrapassar o limiar, executa
-  `docker compose up --scale` de verdade (via Docker-outside-of-Docker). Ver
-  `apps/autoscaler/README.md` para o mecanismo e uma limitação conhecida
-  (não builda imagens, só escala as que já existem).
+- **Auto-scaler real** (`apps/autoscaler/`): roda como processo no host, não como
+  contêiner privilegiado. A cada 20s, consulta o Prometheus pela taxa de requisições
+  por réplica e, se ultrapassar o limiar, executa `docker compose up --scale` usando
+  o Docker CLI do operador. Nenhum contêiner recebe o Docker socket.
 - **Kubernetes documentado como evolução** (`k8s/` +
   `docs/kubernetes-migration.md`): os mesmos conceitos (réplicas, load
   balancing, auto-scaling), só que usando os mecanismos nativos do
