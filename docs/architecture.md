@@ -7,7 +7,8 @@ Banco** do Projeto Integrador IV. Ele é dividido em dois planos de rede
 Docker, isolados entre si:
 
 - **`bank_net`** (plano transacional): gateway, portal, auth-service,
-  accounts-api, payments-service, load-generator, banco de dados.
+  accounts-api, payments-service e banco de dados. O `load-generator` pertence
+  à rede transacional, mas é ativado somente pelo perfil Compose `loadtest`.
 - **`observability_net`** (plano de observabilidade): Prometheus,
   Alertmanager, node-exporter, cAdvisor, Loki, Promtail, Grafana.
 
@@ -32,7 +33,7 @@ flowchart TB
         Payments -->|"debita conta (JWT repassado)"| Accounts
         Auth -->|"SQL"| DB[("PostgreSQL")]
         Accounts -->|"SQL"| DB
-        Load["load-generator"] -->|"trafego sintetico"| GW
+        Load["load-generator (perfil loadtest)"] -->|"trafego sintetico"| GW
     end
 
     subgraph Observabilidade [Plano de observabilidade - observability_net]
@@ -147,7 +148,8 @@ controles para alimentá-los.
 
 **Entregue neste MVP (Sprint 1 — Construir):**
 ambiente funcional completo, dashboard v0.1 com KPIs iniciais, logs
-centralizados, alertas básicos testáveis, tráfego sintético contínuo.
+centralizados e alertas básicos testáveis. O tráfego sintético é um modo
+opcional de laboratório, ativado pelo perfil Compose `loadtest`.
 
 **Entregue nesta rodada (parte do Sprint 2 — Analisar):**
 cenário de incidente simulado e executado (indisponibilidade do
