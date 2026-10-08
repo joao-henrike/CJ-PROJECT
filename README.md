@@ -86,7 +86,7 @@ projeto-integrador/
 ├── k8s/                     # manifests Kubernetes (evolucao documentada)
 ├── db/                      # schema + seed fictício do Postgres (3 migracoes)
 ├── monitoring/              # Prometheus, regras de alerta, Alertmanager, Grafana
-├── logging/                 # Loki + Promtail
+├── logging/                 # Loki + Grafana Alloy
 ├── security/                # regras de seguranca e backlog de testes ofensivos
 ├── docs/                    # arquitetura, incidente simulado, guia de K8s
 └── evidence/                # evidencias tecnicas (inclui timeline real do incidente)
