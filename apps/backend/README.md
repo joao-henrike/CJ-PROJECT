@@ -133,3 +133,7 @@ Imagens rodam sem root; `/docs`, `/redoc` e `/openapi.json` desligados; erros in
 login em tempo ~constante (usuário inexistente também paga um bcrypt); SQL sempre parametrizado;
 `/health` não expõe mensagens do banco; sem rate limiting no `/login` **de propósito** (o Incidente 2 do
 projeto depende disso — ver `security/README.md`).
+Operações financeiras (`/transfers` e `/payments/create`) exigem `Idempotency-Key` válido. A chave é
+persistida no PostgreSQL com fingerprint do payload; retries da mesma operação devolvem o resultado anterior
+sem novo débito/crédito. Reuso da chave com payload/contexto diferente retorna `422`. A retenção documentada é
+de 24 horas.
