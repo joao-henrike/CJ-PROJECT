@@ -9,6 +9,7 @@ sendo o accounts-api (por isso este serviço não conhece o segredo do JWT).
 from typing import Any
 
 from aurora_common.errors import AppError, error_message
+from aurora_common.idempotency import context_digest
 from aurora_common.jsonlog import log_event
 
 from payments_service.payloads import PaymentCommand
@@ -25,8 +26,14 @@ class PaymentService:
         self._metrics = metrics
         self._billers = billers_account_number
 
-    async def create(self, authorization: str | None, command: PaymentCommand | None) -> dict[str, Any]:
-        """Devolve o corpo do 201: o do accounts-api acrescido de `billerName`."""
+    async def create(
+        self,
+        authorization: str | None,
+        command: PaymentCommand | None,
+        *,
+        idempotency_key: str,
+    ) -> dict[str, Any]:
+        """Devolve o corpo do 201 e repassa a identidade da operação ao ledger."""
         if not authorization:
             self._metrics.payment("failed")
             raise AppError(401, "token ausente")
@@ -37,7 +44,11 @@ class PaymentService:
 
         try:
             upstream = await self._accounts.transfer(
-                authorization=authorization, dest_identifier=self._billers, amount_cents=command.amount_cents
+                authorization=authorization,
+                dest_identifier=self._billers,
+                amount_cents=command.amount_cents,
+                idempotency_key=idempotency_key,
+                idempotency_context=context_digest(command.biller_name),
             )
         except Exception as exc:
             self._metrics.payment("failed")
