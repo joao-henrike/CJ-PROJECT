@@ -30,6 +30,9 @@
   duração (5 min), e é vinculado ao navegador por um cookie host-only, `HttpOnly`,
   `SameSite=Lax`, com consumo único. O callback só prossegue quando o `state`
   retornado pelo Google coincide com o valor emitido para aquele navegador.
+- Transferências e pagamentos exigem `Idempotency-Key`. A combinação é limitada
+  ao cliente autenticado + escopo da operação e ao fingerprint do payload. O
+  resultado concluído fica persistido por 24 horas para retries seguros.
 - `GOOGLE_CLIENT_SECRET` segue a mesma regra de todo segredo neste projeto:
   só em variável de ambiente, nunca no repositório.
 
