@@ -8,6 +8,7 @@ JWT_SECRET e BILLERS_ACCOUNT_NUMBER). Sem as de banco, os testes são PULADOS.
 """
 
 import os
+from uuid import uuid4
 
 import pytest
 from aurora_testing import legacy_access_token
@@ -54,5 +55,16 @@ def balance_of(client: TestClient, token: str) -> int:
     return client.get("/balance/me", headers=auth(token)).json()["balanceCents"]
 
 
-def transfer(client: TestClient, token: str, dest: str, amount: int):
-    return client.post("/transfers", headers=auth(token), json={"destIdentifier": dest, "amountCents": amount})
+def transfer(
+    client: TestClient,
+    token: str,
+    dest: str,
+    amount: int,
+    *,
+    idempotency_key: str | None = None,
+    headers: dict[str, str] | None = None,
+):
+    request_headers = auth(token)
+    request_headers.update(headers or {})
+    request_headers["Idempotency-Key"] = idempotency_key or str(uuid4())
+    return client.post("/transfers", headers=request_headers, json={"destIdentifier": dest, "amountCents": amount})
