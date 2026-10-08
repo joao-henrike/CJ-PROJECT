@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 # ------------------------------------------------------------------ linhas do banco
 
@@ -78,6 +79,16 @@ class LockedAccount:
 class CreatedTransaction:
     id: int
     created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class IdempotencyRecord:
+    """Registro persistido de uma tentativa financeira idempotente."""
+
+    id: int
+    request_hash: str
+    response_status: int | None
+    response_body: dict[str, Any] | None
 
 
 # ------------------------------------------------------------ visões devolvidas pelo serviço
