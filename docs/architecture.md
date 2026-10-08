@@ -285,7 +285,7 @@ Rodar (contra um banco de **teste dedicado**, nunca o usado para demonstração)
 docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests
 
 # opção 2 — local (Python 3.12 + um banco de teste com as 3 migrações aplicadas)
-for f in db/init/*.sql; do psql -d banco_aurora_test -f "$f"; done
+for f in db/migrations/*.sql; do psql -d banco_aurora_test -f "$f"; done
 cd apps/backend && pip install -r requirements-test.txt
 DB_HOST=localhost DB_USER=bank_admin DB_PASSWORD=<sua_senha> DB_NAME=banco_aurora_test sh run-tests.sh
 ```
