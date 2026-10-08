@@ -9,6 +9,7 @@ sendo o accounts-api (por isso este serviço não conhece o segredo do JWT).
 from typing import Any
 
 from aurora_common.errors import AppError, error_message
+from aurora_common.idempotency import IDEMPOTENCY_KEY_REQUIRED_MESSAGE
 from aurora_common.idempotency import context_digest
 from aurora_common.jsonlog import log_event
 
@@ -37,6 +38,9 @@ class PaymentService:
         if not authorization:
             self._metrics.payment("failed")
             raise AppError(401, "token ausente")
+        if not idempotency_key:
+            self._metrics.payment("failed")
+            raise AppError(400, IDEMPOTENCY_KEY_REQUIRED_MESSAGE)
         if command is None:
             self._metrics.payment("failed")
             log_event("payment_attempt", result="failed", reason="payload_invalido")
