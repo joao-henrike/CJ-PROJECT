@@ -136,7 +136,7 @@ docker compose -f infra/docker-compose.test.yml down -v
 Sem Docker (Python 3.12 e um Postgres de teste com **as 3** migrações aplicadas):
 
 ```bash
-for f in db/init/*.sql; do psql -d banco_aurora_test -f "$f"; done
+for f in db/migrations/*.sql; do psql -d banco_aurora_test -f "$f"; done
 
 cd apps/backend
 python -m venv .venv && . .venv/bin/activate
