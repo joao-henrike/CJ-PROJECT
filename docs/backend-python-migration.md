@@ -10,7 +10,7 @@ novo, veja [`apps/backend/README.md`](../apps/backend/README.md).
 |---|---|
 | `apps/backend/auth-service` | `apps/frontend` — servidor estático do portal; fora do pedido |
 | `apps/backend/accounts-api` | `apps/autoscaler`, `apps/load-generator` — ferramentas operacionais sem regra de negócio; só consomem contratos HTTP e métricas, que foram preservados |
-| `apps/backend/payments-service` | `apps/gateway` (Nginx), monitoramento, banco (`db/init`) — sem alteração |
+| `apps/backend/payments-service` | `apps/gateway` (Nginx), monitoramento e banco (`db/migrations`) — sem alteração |
 
 Removidos: o código JS do backend (`app.js`, `index.js`, `package.json`, `test/`, Dockerfiles antigos) e as
 cópias órfãs `apps/auth-service`, `apps/accounts-api`, `apps/payments-service` — eram **byte a byte idênticas**
