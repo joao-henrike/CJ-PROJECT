@@ -2,9 +2,10 @@
 
 ## Mecanismo
 
-Este serviço roda **dentro** de um contêiner, mas comanda o Docker do
-**host** através do socket montado (`/var/run/docker.sock`) — o padrão
-chamado *Docker-outside-of-Docker*. A cada ciclo (`POLL_INTERVAL_MS`):
+O autoscaler roda **fora dos contêineres, no host**. Ele usa o Docker CLI/Compose
+que o operador já possui e nunca recebe `/var/run/docker.sock` dentro de um
+container. Isso reduz o impacto de um eventual comprometimento do processo.
+A cada ciclo (`POLL_INTERVAL_MS`):
 
 1. Consulta o Prometheus: `sum(rate(bank_http_requests_total{servico="X"}[1m]))`
 2. Consulta o número real de réplicas no ar (`docker compose ps`, não um
@@ -16,25 +17,24 @@ chamado *Docker-outside-of-Docker*. A cada ciclo (`POLL_INTERVAL_MS`):
 5. Executa `docker compose up -d --scale <serviço>=<N> --no-recreate
    <serviço>` de verdade.
 
-## Limitação conhecida (leia antes de rodar)
+## Execução segura e limitação conhecida
 
 O autoscaler **nunca builda nem rebuilda** imagens — só escala serviços cuja
-imagem já existe (criada no `docker compose up -d --build` inicial que você
-roda manualmente). Isso é proposital: quando um contêiner com o socket do
-Docker montado pede pro daemon do *host* construir uma imagem, os caminhos
-de build context (`../apps/backend`) são resolvidos pelo
-daemon a partir do **filesystem do host**, não do filesystem interno deste
-contêiner — então um `--build` disparado daqui poderia falhar ou usar o
-caminho errado, dependendo da configuração exata do host. Ao restringir a
-apenas escalar (nunca buildar), esse problema nunca aparece.
+imagem já existe. Primeiro suba a stack com:
 
-**Na prática**: sempre rode `docker compose up -d --build` manualmente pelo
-menos uma vez antes de deixar o autoscaler cuidar do resto.
+```bash
+docker compose -f infra/docker-compose.yml up -d --build
+```
 
-## Se o Docker-outside-of-Docker não funcionar no seu host
+Depois, na raiz do repositório, execute:
 
-Alguns hosts restringem acesso ao socket do Docker por politica de
-segurança. Alternativa: rode este mesmo `index.js` **fora** de container,
-direto no host (`node apps/autoscaler/index.js`, com
-`COMPOSE_PROJECT_DIR` apontando para o caminho real do `infra/` no host) —
-a lógica é idêntica, só muda onde o processo roda.
+```bash
+node apps/autoscaler/index.js
+```
+
+Por padrão, o processo usa `PROMETHEUS_URL=http://127.0.0.1:9090` e resolve o
+`infra/docker-compose.yml` a partir do diretório atual. O usuário do host precisa
+ter acesso normal ao Docker Engine; não há socket montado em nenhum container.
+
+Para Kubernetes, prefira HPA/KEDA em vez de transportar acesso administrativo
+ao Docker para dentro de aplicações.
