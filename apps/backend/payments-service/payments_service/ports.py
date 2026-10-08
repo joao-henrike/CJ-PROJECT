@@ -15,7 +15,15 @@ class UpstreamResponse:
 
 
 class AccountsClient(Protocol):
-    async def transfer(self, *, authorization: str, dest_identifier: str, amount_cents: int) -> UpstreamResponse:
+    async def transfer(
+        self,
+        *,
+        authorization: str,
+        dest_identifier: str,
+        amount_cents: int,
+        idempotency_key: str,
+        idempotency_context: str,
+    ) -> UpstreamResponse:
         """POST /transfers repassando o `Authorization` do cliente sem alteração.
 
         Levanta exceção se o accounts-api estiver inacessível, estourar o prazo
