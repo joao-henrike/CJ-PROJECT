@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 
 from aurora_common.dbcheck import ping
 from aurora_common.errors import AppError, error_message
+from aurora_common.idempotency import IDEMPOTENCY_KEY_REQUIRED_MESSAGE, parse_idempotency_key
 from aurora_common.jsonlog import log_event
 from aurora_common.auth import CurrentUser, require_user
 from aurora_common.web import read_json_object
@@ -90,5 +91,18 @@ async def create_transfer(request: Request, user: CurrentUser, service: Service)
     command = parse_transfer_payload(await read_json_object(request))
     if command is None:
         raise service.reject_invalid_payload(user.customer_id)
-    receipt = await service.transfer(user.customer_id, command)
+
+    idempotency_key = parse_idempotency_key(request.headers.get("idempotency-key"))
+    if idempotency_key is None:
+        raise AppError(400, IDEMPOTENCY_KEY_REQUIRED_MESSAGE)
+
+    scope = request.headers.get("x-aurora-idempotency-scope") or "transfer"
+    context = request.headers.get("x-aurora-idempotency-context") or ""
+    receipt = await service.transfer(
+        user.customer_id,
+        command,
+        idempotency_key=idempotency_key,
+        idempotency_scope=scope,
+        idempotency_context=context,
+    )
     return JSONResponse(transfer_json(receipt), status_code=201)
