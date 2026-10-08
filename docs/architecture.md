@@ -177,8 +177,9 @@ técnico-executivo, defesa em banca.
   "completar cadastro" numa aplicação real, por exigência de KYC).
 - **Login com Google** segue o fluxo OAuth2 Authorization Code padrão. O
   parâmetro `state` é um JWT de curta duração (5 min) assinado com o mesmo
-  `JWT_SECRET` — protege contra CSRF sem precisar de sessão/cookie no
-  servidor, mantendo a API 100% stateless. `auth_provider` (`local`/`google`)
+  `JWT_SECRET` e vinculado ao navegador por cookie `HttpOnly`/`SameSite=Lax`,
+  com consumo único no callback. Isso impede login CSRF/account swapping por
+  reaproveitamento de um state de outro navegador. `auth_provider` (`local`/`google`)
   e `google_sub` no schema garantem, com `CHECK` constraints, que uma conta
   sempre tem as credenciais certas para o tipo de login que usa.
 - **Sem credenciais Google configuradas**, `/google` e `/google/callback`
