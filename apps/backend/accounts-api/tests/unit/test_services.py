@@ -14,9 +14,16 @@ class ServiceTestCase(unittest.IsolatedAsyncioTestCase):
         self.ledger = Ledger()
         self.metrics = RecordingMetrics()
         self.service = AccountsService(FakeDatabase(self.ledger), self.metrics, billers_account_number=BILLERS)
+        self._key_seq = 0
 
-    async def transfer(self, customer_id: int, dest: str, amount: int):
-        return await self.service.transfer(customer_id, TransferCommand(dest, amount))
+    async def transfer(self, customer_id: int, dest: str, amount: int, *, idempotency_key: str | None = None):
+        self._key_seq += 1
+        key = idempotency_key or f"test-key-{self._key_seq}"
+        return await self.service.transfer(
+            customer_id,
+            TransferCommand(dest, amount),
+            idempotency_key=key,
+        )
 
     async def failure_of(self, awaitable) -> AppError:
         with self.assertRaises(AppError) as ctx:
@@ -304,6 +311,42 @@ class TransferTests(ServiceTestCase):
                 self.assertEqual(self.metrics.transfers, ["failed"])
                 self.assertEqual((logs.records[0].event, logs.records[0].fields["customerId"]), ("transfer_error", 1))
                 self.assertNotIn("falha injetada", error.message)
+
+
+class IdempotencyTests(ServiceTestCase):
+    async def test_mesma_chave_retorna_o_mesmo_resultado_sem_repetir_debito(self) -> None:
+        before = self.ledger.accounts[1]["balance"]
+        first = await self.transfer(1, "00002-2", 100, idempotency_key="same-key")
+        second = await self.transfer(1, "00002-2", 100, idempotency_key="same-key")
+
+        self.assertEqual(first, second)
+        self.assertEqual(self.ledger.accounts[1]["balance"], before - 100)
+        self.assertEqual(len(self.ledger.transactions), 1)
+        self.assertEqual(self.metrics.transfers, ["success"])
+
+    async def test_mesma_chave_com_payload_diferente_e_rejeitada(self) -> None:
+        await self.transfer(1, "00002-2", 100, idempotency_key="same-key")
+
+        error = await self.failure_of(self.transfer(1, "00002-2", 200, idempotency_key="same-key"))
+
+        self.assertEqual(
+            (error.status_code, error.message),
+            (422, "Idempotency-Key ja utilizada com outra operacao"),
+        )
+        self.assertEqual(len(self.ledger.transactions), 1)
+        self.assertEqual(self.ledger.accounts[1]["balance"], 499_900)
+        self.assertEqual(self.metrics.transfers, ["success"])
+
+    async def test_duas_requisicoes_concorrentes_com_a_mesma_chave_resultam_em_uma_operacao(self) -> None:
+        results = await asyncio.gather(
+            self.transfer(1, "00002-2", 100, idempotency_key="same-key"),
+            self.transfer(1, "00002-2", 100, idempotency_key="same-key"),
+        )
+
+        self.assertEqual(results[0], results[1])
+        self.assertEqual(len(self.ledger.transactions), 1)
+        self.assertEqual(self.ledger.accounts[1]["balance"], 499_900)
+        self.assertEqual(self.metrics.transfers, ["success"])
 
 
 class ConcurrencyTests(ServiceTestCase):
