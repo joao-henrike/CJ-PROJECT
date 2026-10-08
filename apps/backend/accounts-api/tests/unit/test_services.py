@@ -146,6 +146,42 @@ class LookupAndReceiptTests(ServiceTestCase):
         self.assertEqual((alheio.status_code, alheio.message), (inexistente.status_code, inexistente.message))
 
 
+class AccountStatusTests(ServiceTestCase):
+    async def test_conta_de_origem_bloqueada_nao_pode_movimentar(self) -> None:
+        self.ledger.accounts[1]["status"] = "blocked"
+
+        with self.assertLogs("aurora", level="WARNING") as logs:
+            error = await self.failure_of(self.transfer(1, "00002-2", 100))
+
+        self.assertEqual((error.status_code, error.message), (409, "conta indisponivel para movimentacao"))
+        self.assertEqual(
+            (self.ledger.accounts[1]["balance"], self.ledger.accounts[2]["balance"]),
+            (500_000, 250_000),
+        )
+        self.assertEqual(self.ledger.transactions, [])
+        self.assertEqual(self.metrics.transfers, ["failed"])
+        self.assertEqual(logs.records[0].fields["reason"], "conta_indisponivel")
+        self.assertEqual(logs.records[0].fields["accountRole"], "origem")
+        self.assertEqual(logs.records[0].fields["accountStatus"], "blocked")
+
+    async def test_conta_de_destino_inativa_nao_pode_receber(self) -> None:
+        self.ledger.accounts[2]["status"] = "inactive"
+
+        with self.assertLogs("aurora", level="WARNING") as logs:
+            error = await self.failure_of(self.transfer(1, "00002-2", 100))
+
+        self.assertEqual((error.status_code, error.message), (409, "conta indisponivel para movimentacao"))
+        self.assertEqual(
+            (self.ledger.accounts[1]["balance"], self.ledger.accounts[2]["balance"]),
+            (500_000, 250_000),
+        )
+        self.assertEqual(self.ledger.transactions, [])
+        self.assertEqual(self.metrics.transfers, ["failed"])
+        self.assertEqual(logs.records[0].fields["reason"], "conta_indisponivel")
+        self.assertEqual(logs.records[0].fields["accountRole"], "destino")
+        self.assertEqual(logs.records[0].fields["accountStatus"], "inactive")
+
+
 class TransferTests(ServiceTestCase):
     async def test_sucesso_move_o_dinheiro_e_registra_a_transacao(self) -> None:
         with self.assertLogs("aurora", level="INFO") as logs:
