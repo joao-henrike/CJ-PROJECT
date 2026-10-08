@@ -380,7 +380,8 @@ class GoogleTests(AuthTestCase):
             google=self.google,
             portal_base_url=PORTAL + "/",
         )
-        url = await service.google_callback(code=None, state=None, error="x")
+        state = self.state()
+        url = await service.google_callback(code=None, state=state, error="x", expected_state=state)
         self.assertEqual(url, f"{PORTAL}/app.html?oauth_error=x")
 
 
