@@ -5,6 +5,7 @@ O serviço não tinha testes no Node; estes fixam o comportamento do `index.js` 
 """
 
 import json
+from uuid import uuid4
 
 import httpx
 from aurora_testing import metric_value
@@ -37,8 +38,11 @@ def build(accounts: FakeAccountsApi, **settings) -> TestClient:
     return TestClient(app, raise_server_exceptions=False)
 
 
-def pay(client: TestClient, body=BODY, headers=AUTH):
-    return client.post("/create", json=body, headers=headers)
+def pay(client: TestClient, body=BODY, headers=AUTH, *, idempotency_key=None):
+    request_headers = dict(headers)
+    if "Authorization" in request_headers:
+        request_headers["Idempotency-Key"] = idempotency_key or str(uuid4())
+    return client.post("/create", json=body, headers=request_headers)
 
 
 def test_pagamento_com_sucesso_responde_201_com_o_corpo_do_accounts_api_mais_billername():
@@ -58,6 +62,9 @@ def test_repassa_o_jwt_sem_alteracao_e_paga_para_a_conta_de_billers():
     assert (request.method, request.url.path) == ("POST", "/transfers")
     assert request.headers["authorization"] == "Bearer jwt-do-cliente"
     assert request.headers["content-type"] == "application/json"
+    assert request.headers["idempotency-key"]
+    assert request.headers["x-aurora-idempotency-scope"] == "payment"
+    assert len(request.headers["x-aurora-idempotency-context"]) == 64
     assert json.loads(request.content) == {"destIdentifier": "BILLERS-0", "amountCents": 4500}
 
 
@@ -87,6 +94,17 @@ def test_sem_authorization_retorna_401_e_nao_chama_o_accounts_api():
 def test_authorization_e_checado_antes_do_payload():
     with build(FakeAccountsApi()) as client:
         assert client.post("/create", json={}).status_code == 401
+
+
+def test_sem_idempotency_key_retorna_400_e_nao_chama_o_accounts_api():
+    accounts = FakeAccountsApi()
+    with build(accounts) as client:
+        res = client.post("/create", json=BODY, headers=AUTH)
+    assert (res.status_code, res.json()) == (
+        400,
+        {"error": "Idempotency-Key obrigatoria para esta operacao"},
+    )
+    assert accounts.requests == []
 
 
 def test_payload_invalido_retorna_400_e_nao_chama_o_accounts_api():
