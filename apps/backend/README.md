@@ -131,8 +131,8 @@ Imagens rodam sem root; `/docs`, `/redoc` e `/openapi.json` desligados; erros in
 `500 {"error":"erro interno"}` sem detalhe; corpo limitado a 100 KiB (413); JWT só HS256, com `exp` e
 `customerId` inteiro obrigatórios (o `state` do OAuth não serve como token de acesso, e vice-versa);
 login em tempo ~constante (usuário inexistente também paga um bcrypt); SQL sempre parametrizado;
-`/health` não expõe mensagens do banco; sem rate limiting no `/login` **de propósito** (o Incidente 2 do
-projeto depende disso — ver `security/README.md`).
+`/health` não expõe mensagens do banco. O gateway limita `POST /login` a 30 req/min por IP
+(burst 10) e `POST /signup` a 10 req/min por IP (burst 5); excesso retorna `429` com `Retry-After: 60`.
 Operações financeiras (`/transfers` e `/payments/create`) exigem `Idempotency-Key` válido. A chave é
 persistida no PostgreSQL com fingerprint do payload; retries da mesma operação devolvem o resultado anterior
 sem novo débito/crédito. Reuso da chave com payload/contexto diferente retorna `422`. A retenção documentada é
