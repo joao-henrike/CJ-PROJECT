@@ -66,11 +66,12 @@ class LookupRow:
 
 @dataclass(frozen=True, slots=True)
 class LockedAccount:
-    """Conta lida sob `SELECT ... FOR UPDATE`: o saldo é confiável dentro da transação."""
+    """Conta lida sob `SELECT ... FOR UPDATE`: saldo e status são confiáveis na transação."""
 
     id: int
     account_number: str
     balance_cents: int
+    status: str
 
 
 @dataclass(frozen=True, slots=True)
