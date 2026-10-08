@@ -52,8 +52,7 @@ numérico; `balanceCents` inteiro), formato de data (`2026-09-15T03:29:00.123Z`,
 **todas as mensagens de erro** (o frontend as exibe na tela), códigos de status, redirects 302 do OAuth (com
 token no *fragmento* da URL), `404 {"error":"rota nao encontrada"}` inclusive para método errado, nomes e labels
 das métricas `bank_*` (contando `/health` e `/metrics`, como o autoscaler espera), formato e nomes de eventos
-dos logs, portas, `/health`, variáveis de ambiente existentes, ausência de rate limiting no `/login`
-(intencional — `security/README.md`) e a regra do OAuth "Google desligado → 501".
+dos logs, portas, `/health`, política de rate limiting no gateway e a regra do OAuth "Google desligado → 501".
 
 Os 54 testes do Node foram portados 1:1, na mesma ordem e com os mesmos nomes (snake_case):
 `auth.test.js` (22) → 4 unitários de CPF em `tests/unit/test_cpf.py` + 18 em `integration/test_auth.py`;
