@@ -1,5 +1,7 @@
 """Casos de uso do auth-service: login, cadastro e login social com Google."""
 
+from hmac import compare_digest
+
 from aurora_common.errors import INTERNAL_ERROR_MESSAGE, AppError, error_message
 from aurora_common.jsonlog import log_event
 from aurora_common.netutil import encode_uri_component
@@ -180,24 +182,40 @@ class AuthService:
         )
 
     # -------------------------------------------------------------------- Google
-    def google_authorization_url(self) -> str:
-        """URL do Google para onde `GET /google` redireciona (com `state` JWT de 5 min)."""
+    def google_authorization(self) -> tuple[str, str]:
+        """Retorna a URL do Google e o state que será vinculado ao navegador."""
         google = self._require_google(f"{GOOGLE_NOT_CONFIGURED} (faltam credenciais OAuth)")
-        return google.authorization_url(self._tokens.issue_state_token())
+        state = self._tokens.issue_state_token()
+        return google.authorization_url(state), state
 
-    async def google_callback(self, *, code: str | None, state: str | None, error: str | None) -> str:
-        """Conclui o login e devolve a URL do portal para onde redirecionar (nunca levanta 5xx)."""
+    def google_authorization_url(self) -> str:
+        """Compatibilidade: devolve apenas a URL do Google."""
+        return self.google_authorization()[0]
+
+    async def google_callback(
+        self,
+        *,
+        code: str | None,
+        state: str | None,
+        error: str | None,
+        expected_state: str | None,
+    ) -> str:
+        """Conclui o login após validar o state contra o binding do navegador."""
         google = self._require_google(GOOGLE_NOT_CONFIGURED)
 
-        if error:
-            log_event("google_login", level="warn", result="failure", reason=error)
-            return self._portal_url(f"/app.html?oauth_error={encode_uri_component(error)}")
+        if not state or not expected_state or not compare_digest(state, expected_state):
+            log_event("google_login", level="warn", result="failure", reason="state_invalido_ou_expirado")
+            return self._portal_url("/app.html?oauth_error=state_invalido")
 
         try:
             self._tokens.verify_state_token(state)
         except InvalidTokenError:
             log_event("google_login", level="warn", result="failure", reason="state_invalido_ou_expirado")
             return self._portal_url("/app.html?oauth_error=state_invalido")
+
+        if error:
+            log_event("google_login", level="warn", result="failure", reason=error)
+            return self._portal_url(f"/app.html?oauth_error={encode_uri_component(error)}")
 
         try:
             return await self._complete_google_login(google, code)
