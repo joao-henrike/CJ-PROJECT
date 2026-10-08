@@ -1,6 +1,7 @@
 """Acesso ao PostgreSQL: SQL puro e sempre parametrizado (nenhum dado do cliente entra no texto da query)."""
 
 from collections.abc import AsyncIterator, Mapping, Sequence
+import json
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any
 
@@ -12,6 +13,7 @@ from accounts_api.models import (
     AccountSummary,
     CreatedTransaction,
     LockedAccount,
+    IdempotencyRecord,
     LookupRow,
     PixKey,
     Profile,
@@ -170,6 +172,67 @@ class PostgresAccountsRepository:
             return int(direct["id"])
         via_key = await self._one("SELECT account_id AS id FROM pix_keys WHERE key_value = %s", (identifier,))
         return int(via_key["id"]) if via_key else None
+
+    # ---------------------------------------------------------- idempotência
+    async def claim_idempotency(
+        self,
+        *,
+        customer_id: int,
+        scope: str,
+        key_value: str,
+        request_hash: str,
+    ) -> IdempotencyRecord:
+        await self._conn.execute(
+            "DELETE FROM idempotency_keys "
+            "WHERE customer_id = %s AND scope = %s "
+            "AND created_at < now() - interval '24 hours'",
+            (customer_id, scope),
+        )
+        row = await self._one(
+            "INSERT INTO idempotency_keys "
+            "(customer_id, scope, key_value, request_hash) "
+            "VALUES (%s, %s, %s, %s) "
+            "ON CONFLICT (customer_id, scope, key_value) DO NOTHING "
+            "RETURNING id, request_hash, response_status, response_body",
+            (customer_id, scope, key_value, request_hash),
+        )
+        if row is not None:
+            return IdempotencyRecord(
+                id=int(row["id"]),
+                request_hash=str(row["request_hash"]),
+                response_status=row["response_status"],
+                response_body=row["response_body"],
+            )
+
+        existing = await self._one(
+            "SELECT id, request_hash, response_status, response_body "
+            "FROM idempotency_keys "
+            "WHERE customer_id = %s AND scope = %s AND key_value = %s "
+            "FOR UPDATE",
+            (customer_id, scope, key_value),
+        )
+        if existing is None:
+            raise RuntimeError("registro de idempotencia desapareceu")
+        return IdempotencyRecord(
+            id=int(existing["id"]),
+            request_hash=str(existing["request_hash"]),
+            response_status=existing["response_status"],
+            response_body=existing["response_body"],
+        )
+
+    async def complete_idempotency(
+        self,
+        record_id: int,
+        *,
+        response_status: int,
+        response_body: dict[str, Any],
+    ) -> None:
+        await self._conn.execute(
+            "UPDATE idempotency_keys "
+            "SET response_status = %s, response_body = %s::jsonb, completed_at = now() "
+            "WHERE id = %s",
+            (response_status, json.dumps(response_body, ensure_ascii=False, separators=(',', ':')), record_id),
+        )
 
     # ------------------------------------------------------------------- escritas
     async def lock_account(self, account_id: int) -> LockedAccount | None:
