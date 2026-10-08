@@ -54,6 +54,11 @@ class AuthTestCase(unittest.IsolatedAsyncioTestCase):
     async def register(self, **overrides):
         return await self.service.signup(signup_data(**overrides))
 
+    async def google_callback(self, *, expected_state=None, **kwargs):
+        state = kwargs.get("state")
+        bound_state = state if expected_state is None else expected_state
+        return await self.google_callback(expected_state=bound_state, **kwargs)
+
 
 class PayloadParsingTests(unittest.TestCase):
     def test_login_leniente(self) -> None:
@@ -279,6 +284,18 @@ class GoogleTests(AuthTestCase):
     async def test_erro_com_caracteres_especiais_e_codificado(self) -> None:
         url = await self.service.google_callback(code=None, state=None, error="a b&c=d/é")
         self.assertEqual(url, f"{PORTAL}/app.html?oauth_error=a%20b%26c%3Dd%2F%C3%A9")
+
+    async def test_state_precisa_bater_com_binding_do_navegador(self) -> None:
+        state = self.tokens.issue_state_token()
+        url = await self.google_callback(
+            code="c",
+            state=state,
+            error=None,
+            expected_state="outro-state",
+        )
+        self.assertEqual(url, f"{PORTAL}/app.html?oauth_error=state_invalido")
+        self.assertEqual(self.google.codes, [])
+
 
     async def test_state_invalido_nunca_chega_ao_google(self) -> None:
         past = TokenService(SECRET, now=lambda: time.time() - 3600)
