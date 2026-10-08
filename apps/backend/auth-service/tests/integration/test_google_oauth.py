@@ -90,12 +90,15 @@ def test_get_google_callback_com_state_forjado_invalido_retorna_redirect_de_erro
 
 def test_get_google_callback_com_state_expirado_ou_de_outro_segredo_retorna_redirect_de_erro(google_client):
     state = jwt.encode({"purpose": "oauth_state", "exp": int(time.time()) + 300}, "segredo-errado", algorithm="HS256")
+    google_client.cookies.set("aurora_oauth_state", state, path="/api/auth")
     res = google_client.get("/google/callback", params={"code": "qualquer", "state": state})
     assert res.status_code == 302
     assert "oauth_error=state_invalido" in res.headers["location"]
 
 
 def test_get_google_callback_repassa_erro_que_o_proprio_google_retornou(google_client):
-    res = google_client.get("/google/callback", params={"error": "access_denied"})
+    response = google_client.get("/google")
+    state = query_of(response.headers["location"])["state"][0]
+    res = google_client.get("/google/callback", params={"error": "access_denied", "state": state})
     assert res.status_code == 302
     assert res.headers["location"] == "http://localhost:8080/app.html?oauth_error=access_denied"
