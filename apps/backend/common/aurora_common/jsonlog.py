@@ -7,6 +7,7 @@ isso o formato é parte do contrato, não um detalhe de implementação. Níveis
 seguem o vocabulário do Node (`debug|info|warn|error|fatal`).
 """
 
+import hashlib
 import json
 import logging
 import sys
@@ -27,6 +28,27 @@ _LEVEL_NAMES: dict[int, str] = {number: name for name, number in _LEVELS.items()
 # Evita que um valor gigante (ex.: username com 100 KB vindo de um atacante)
 # inunde o Loki.
 _MAX_FIELD_CHARS = 500
+_PSEUDONYM_FIELDS = {
+    "username",
+    "email",
+    "ip",
+    "customerId",
+    "sourceAccountId",
+    "destAccountId",
+}
+_REDACT_FIELDS = {
+    "password",
+    "token",
+    "authorization",
+    "secret",
+    "documentId",
+    "document_id",
+    "fullName",
+    "amountCents",
+    "destIdentifier",
+    "billerName",
+}
+_REDACTED = "[REDACTED]"
 
 _logger = logging.getLogger(LOGGER_NAME)
 _logger.addHandler(logging.NullHandler())  # sem handler configurado (ex.: testes), não imprime nada
@@ -46,6 +68,15 @@ def _clip(value: Any) -> Any:
     if isinstance(value, str) and len(value) > _MAX_FIELD_CHARS:
         return value[:_MAX_FIELD_CHARS] + "…"
     return value
+
+
+def _sanitize_field(key: str, value: Any) -> Any:
+    if key in _REDACT_FIELDS:
+        return _REDACTED
+    if key in _PSEUDONYM_FIELDS and value is not None:
+        digest = hashlib.sha256(str(value).encode("utf-8")).hexdigest()
+        return f"sha256:{digest[:16]}"
+    return _clip(value)
 
 
 class JsonFormatter(logging.Formatter):
@@ -72,7 +103,7 @@ class JsonFormatter(logging.Formatter):
             "timestamp": _timestamp(record.created),
         }
         for key, value in fields.items():
-            payload[f"field_{key}" if key in payload else key] = _clip(value)
+            payload[f"field_{key}" if key in payload else key] = _sanitize_field(key, value)
         return json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=str)
 
 
