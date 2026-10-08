@@ -7,6 +7,9 @@ from collections.abc import Mapping
 from typing import Any
 
 IDEMPOTENCY_KEY_MAX_LENGTH = 255
+IDEMPOTENCY_RETENTION_HOURS = 24
+IDEMPOTENCY_KEY_REQUIRED_MESSAGE = "Idempotency-Key obrigatoria para esta operacao"
+IDEMPOTENCY_KEY_CONFLICT_MESSAGE = "Idempotency-Key ja utilizada com outra operacao"
 _IDEMPOTENCY_KEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._~:-]{0,254}$")
 
 
