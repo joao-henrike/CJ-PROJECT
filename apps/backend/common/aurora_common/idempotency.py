@@ -18,6 +18,8 @@ def parse_idempotency_key(raw: str | None) -> str | None:
     if raw is None:
         return None
     value = raw.strip()
+    if len(value) >= 2 and value[0] == value[-1] == '"':
+        value = value[1:-1]
     return value if _IDEMPOTENCY_KEY_RE.fullmatch(value) else None
 
 
