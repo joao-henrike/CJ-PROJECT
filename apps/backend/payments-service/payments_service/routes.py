@@ -5,6 +5,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
+from aurora_common.errors import AppError
+from aurora_common.idempotency import IDEMPOTENCY_KEY_REQUIRED_MESSAGE, parse_idempotency_key
 from aurora_common.web import read_json_object
 
 from payments_service import SERVICE_NAME
@@ -29,5 +31,12 @@ async def health() -> JSONResponse:
 @router.post("/create")
 async def create_payment(request: Request, service: Service) -> JSONResponse:
     command = parse_payment_payload(await read_json_object(request))
-    body = await service.create(request.headers.get("authorization"), command)
+    idempotency_key = parse_idempotency_key(request.headers.get("idempotency-key"))
+    if idempotency_key is None:
+        raise AppError(400, IDEMPOTENCY_KEY_REQUIRED_MESSAGE)
+    body = await service.create(
+        request.headers.get("authorization"),
+        command,
+        idempotency_key=idempotency_key,
+    )
     return JSONResponse(body, status_code=201)
