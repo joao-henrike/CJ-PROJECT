@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Internet Banking - Perfil e Segurança</title>
+
+    <link rel="stylesheet" href="assets/css/perfil.css">
+</head>
+
+<body>
+
+<div class="dashboard">
+
+    <aside class="sidebar">
+
+        <div class="logo-container">
+            <img
+                src="assets/images/logo.png"
+                alt="Logo do Banco"
+                class="bank-logo"
+            >
+        </div>
+
+        <nav class="main-navigation">
+
+                <a href="dashboard.html" class="nav-item">
+                    <span class="nav-icon">⌂</span>
+                    <span>Dashboard</span>
+                </a>
+
+                <a href="conta.html" class="nav-item">
+                    <span class="nav-icon">▣</span>
+                    <span>Minha conta</span>
+                </a>
+
+                <a href="transferencias.html" class="nav-item">
+                    <span class="nav-icon">↔</span>
+                    <span>Transferências</span>
+                </a>
+
+                <a href="pix.html" class="nav-item">
+                    <span class="nav-icon">◆</span>
+                    <span>PIX</span>
+                </a>
+
+                <a href="pagamentos.html" class="nav-item">
+                    <span class="nav-icon">▤</span>
+                    <span>Pagamentos</span>
+                </a>
+
+            </nav>
+
+            <div class="sidebar-bottom">
+
+                <a href="perfil.html" class="nav-item">
+                    <span class="nav-icon">⚙</span>
+                    <span>Perfil e segurança</span>
+                </a>
+
+                <a href="login.html" class="nav-item logout">
+                    <span class="nav-icon">↪</span>
+                    <span>Sair</span>
+                </a>
+
+            </div>
+
+    </aside>
+
+
+    <main class="main-content">
+
+
+        <header class="topbar">
+
+            <div class="page-title">
+
+                <span class="greeting">
+                    Configurações
+                </span>
+
+                <h1>
+                    Perfil e segurança
+                </h1>
+
+            </div>
+
+            <div class="topbar-actions">
+
+                <button
+                    type="button"
+                    class="icon-button notification-button"
+                    aria-label="Notificações"
+                >
+                    <span>♢</span>
+
+                    <span class="notification-badge">
+                        2
+                    </span>
+                </button>
+
+                <button
+                    type="button"
+                    class="profile-button"
+                    aria-label="Perfil"
+                >
+                    <span class="profile-avatar" id="profileAvatar">
+                        CF
+                    </span>
+
+                    <span
+                        class="profile-name"
+                        id="topProfileName"
+                    >
+                        Cliente Fictício
+                    </span>
+
+                    <span class="profile-arrow">
+                        ▾
+                    </span>
+                </button>
+
+            </div>
+
+        </header>
+
+
+        <section class="profile-content">
+
+            <div class="profile-page-header">
+
+                <div>
+
+                    <span class="section-label">
+                        Minha conta
+                    </span>
+
+                    <h2>
+                        Perfil e segurança
+                    </h2>
+
+                    <p>
+                        Gerencie seus dados pessoais, credenciais
+                        e configurações de segurança.
+                    </p>
+
+                </div>
+
+            </div>
+
+
+            <section class="profile-card">
+
+                <div class="profile-card-header">
+
+                    <div class="profile-card-title">
+
+                        <div class="profile-section-icon personal">
+                            ◉
+                        </div>
+
+                        <div>
+                            <span class="section-label">
+                                Cadastro
+                            </span>
+
+                            <h3>
+                                Dados pessoais
+                            </h3>
+
+                            <p>
+                                Informações vinculadas à sua conta.
+                            </p>
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <div class="personal-profile">
+
+                    <div class="large-profile-avatar" id="largeProfileAvatar">
+                        CF
+                    </div>
+
+                    <div class="personal-profile-info">
+
+                        <strong id="profileName">
+                            ----------
+                        </strong>
+
+                        <span id="profileEmail">
+                            ----------
+                        </span>
+
+                    </div>
+
+                </div>
+
+
+                <div class="profile-fields">
+
+                    <div class="profile-field">
+
+                        <span>
+                            Nome completo
+                        </span>
+
+                        <strong id="fieldName">
+                            ----------
+                        </strong>
+
+                    </div>
+
+
+                    <div class="profile-field">
+
+                        <span>
+                            CPF
+                        </span>
+
+                        <strong id="fieldCpf">
+                            ***.***.***-00
+                        </strong>
+
+                    </div>
+
+
+                    <div class="profile-field">
+
+                        <span>
+                            E-mail
+                        </span>
+
+                        <strong id="fieldEmail">
+                            ----------
+                        </strong>
+
+                    </div>
+
+
+                    <div class="profile-field">
+
+                        <span>
+                            Telefone
+                        </span>
+
+                        <strong id="fieldPhone">
+                            (**) *****-*****
+                        </strong>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <section class="profile-card security-profile-card">
+
+                <div class="profile-card-header">
+
+                    <div class="profile-card-title">
+
+                        <div class="profile-section-icon security">
+                            !
+                        </div>
+
+                        <div>
+
+                            <span class="section-label">
+                                Proteção
+                            </span>
+
+                            <h3>
+                                Segurança
+                            </h3>
+
+                            <p>
+                                Controle suas credenciais e autenticação.
+                            </p>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <div class="security-setting">
+
+                    <div class="security-setting-icon">
+                        ✓
+                    </div>
+
+                    <div class="security-setting-content">
+
+                        <strong>
+                            Autenticação multifator
+                        </strong>
+
+                        <p>
+                            Adicione uma camada extra de proteção
+                            para suas operações.
+                        </p>
+
+                    </div>
+
+                    <div
+                        class="security-status"
+                        id="mfaStatus"
+                    >
+                        ----------
+                    </div>
+
+                </div>
+
+
+                <div class="security-setting">
+
+                    <div class="security-setting-icon password">
+                        •••
+                    </div>
+
+                    <div class="security-setting-content">
+
+                        <strong>
+                            Senha de acesso
+                        </strong>
+
+                        <p>
+                            Altere sua senha periodicamente para
+                            manter sua conta protegida.
+                        </p>
+
+                    </div>
+
+                    <button
+                        type="button"
+                        class="secondary-button"
+                        id="changePasswordButton"
+                    >
+                        Alterar senha
+                    </button>
+
+                </div>
+
+
+                <div class="security-setting">
+
+                    <div class="security-setting-icon">
+                        ⚙
+                    </div>
+
+                    <div class="security-setting-content">
+
+                        <strong>
+                            Preferências de segurança
+                        </strong>
+
+                        <p>
+                            Configure como deseja receber alertas
+                            e confirmações de segurança.
+                        </p>
+
+                    </div>
+
+                    <button
+                        type="button"
+                        class="secondary-button"
+                        id="securityPreferencesButton"
+                    >
+                        Configurar
+                    </button>
+
+                </div>
+
+            </section>
+
+
+            <section class="profile-card access-history-card">
+
+                <div class="profile-card-header">
+
+                    <div class="profile-card-title">
+
+                        <div class="profile-section-icon history">
+                            ☷
+                        </div>
+
+                        <div>
+
+                            <span class="section-label">
+                                Monitoramento
+                            </span>
+
+                            <h3>
+                                Histórico de acesso
+                            </h3>
+
+                            <p>
+                                Acompanhe os acessos realizados na sua conta.
+                            </p>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <div class="access-list">
+
+                </div>
+
+            </section>
+
+
+            <section class="security-notice">
+
+                <div class="security-notice-icon">
+                    !
+                </div>
+
+                <div>
+
+                    <strong>
+                        Proteja seus dados
+                    </strong>
+
+                    <p>
+                        Nunca compartilhe sua senha ou códigos de
+                        autenticação. O banco nunca solicitará essas
+                        informações por telefone, e-mail ou mensagem.
+                    </p>
+
+                </div>
+
+            </section>
+
+        </section>
+
+
+        <div
+            class="modal-overlay"
+            id="passwordModal"
+            hidden
+        >
+
+            <div
+                class="modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="passwordModalTitle"
+            >
+
+                <div class="modal-header">
+
+                    <div>
+
+                        <span class="section-label">
+                            Segurança
+                        </span>
+
+                        <h2 id="passwordModalTitle">
+                            Alterar senha
+                        </h2>
+
+                    </div>
+
+                    <button
+                        type="button"
+                        class="modal-close"
+                        id="closePasswordModal"
+                        aria-label="Fechar"
+                    >
+                        ×
+                    </button>
+
+                </div>
+
+
+                <form id="passwordForm">
+
+                    <div class="form-group">
+
+                        <label for="currentPassword">
+                            Senha atual
+                        </label>
+
+                        <input
+                            type="password"
+                            id="currentPassword"
+                            name="senhaAtual"
+                            autocomplete="current-password"
+                            required
+                        >
+
+                    </div>
+
+
+                    <div class="form-group">
+
+                        <label for="newPassword">
+                            Nova senha
+                        </label>
+
+                        <input
+                            type="password"
+                            id="newPassword"
+                            name="novaSenha"
+                            autocomplete="new-password"
+                            minlength="8"
+                            required
+                        >
+
+                        <small>
+                            Utilize pelo menos 8 caracteres.
+                        </small>
+
+                    </div>
+
+
+                    <div class="form-group">
+
+                        <label for="confirmPassword">
+                            Confirmar nova senha
+                        </label>
+
+                        <input
+                            type="password"
+                            id="confirmPassword"
+                            name="confirmacaoSenha"
+                            autocomplete="new-password"
+                            minlength="8"
+                            required
+                        >
+
+                    </div>
+
+
+                    <div
+                        class="form-message"
+                        id="passwordMessage"
+                        role="alert"
+                    ></div>
+
+
+                    <div class="modal-actions">
+
+                        <button
+                            type="button"
+                            class="secondary-button"
+                            id="cancelPasswordButton"
+                        >
+                            Cancelar
+                        </button>
+
+                        <button
+                            type="submit"
+                            class="primary-button"
+                        >
+                            Alterar senha
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </div>
+
+        </div>
+
+
+        <footer class="dashboard-footer">
+
+            <span>
+                © 2026 Banco Exemplo
+            </span>
+
+            <div>
+
+                <a href="#">
+                    Termos de uso
+                </a>
+
+                <a href="#">
+                    Privacidade
+                </a>
+
+                <a href="#">
+                    Segurança
+                </a>
+
+            </div>
+
+        </footer>
+
+    </main>
+
+</div>
+
+<script src="assets/js/perfil.js"></script>
+</body>
+</html>

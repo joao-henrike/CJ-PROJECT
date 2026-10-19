@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta
+        name="description"
+        content="Realize transferências entre contas pelo Internet Banking do Banco Exemplo."
+    >
+
+    <title>Internet Banking - Transferências</title>
+
+    <link rel="stylesheet" href="assets/css/transferencias.css">
+</head>
+
+<body>
+
+    <div class="dashboard">
+
+        <aside class="sidebar">
+
+            <div class="logo-container">
+                <a
+                    href="/dashboard"
+                    class="logo-link"
+                    aria-label="Banco Exemplo - Dashboard"
+                >
+                    <img
+                        src="assets/images/logo.png"
+                        alt="Banco Exemplo"
+                        class="bank-logo"
+                    >
+                </a>
+            </div>
+
+            <nav class="main-navigation">
+
+                <a href="dashboard.html" class="nav-item">
+                    <span class="nav-icon">⌂</span>
+                    <span>Dashboard</span>
+                </a>
+
+                <a href="conta.html" class="nav-item">
+                    <span class="nav-icon">▣</span>
+                    <span>Minha conta</span>
+                </a>
+
+                <a href="transferencias.html" class="nav-item active">
+                    <span class="nav-icon">↔</span>
+                    <span>Transferências</span>
+                </a>
+
+                <a href="pix.html" class="nav-item">
+                    <span class="nav-icon">◆</span>
+                    <span>PIX</span>
+                </a>
+
+                <a href="pagamentos.html" class="nav-item">
+                    <span class="nav-icon">▤</span>
+                    <span>Pagamentos</span>
+                </a>
+
+            </nav>
+
+            <div class="sidebar-bottom">
+
+                <a href="perfil.html" class="nav-item">
+                    <span class="nav-icon">⚙</span>
+                    <span>Perfil e segurança</span>
+                </a>
+
+                <a href="login.html" class="nav-item logout">
+                    <span class="nav-icon">↪</span>
+                    <span>Sair</span>
+                </a>
+
+            </div>
+
+        </aside>
+
+
+        <main class="main-content">
+
+
+            <header class="topbar">
+
+                <div class="page-title">
+
+                    <span class="greeting">
+                        Operações
+                    </span>
+
+                    <h1>
+                        Transferências
+                    </h1>
+
+                </div>
+
+                <div class="topbar-actions">
+
+                    <button
+                        type="button"
+                        class="icon-button notification-button"
+                        aria-label="Notificações"
+                    >
+                        <span>♢</span>
+
+                        <span class="notification-badge">
+                            2
+                        </span>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="profile-button"
+                        aria-label="Abrir perfil"
+                    >
+                        <span class="profile-avatar">
+                            CF
+                        </span>
+
+                        <span class="profile-name">
+                            Cliente Fictício
+                        </span>
+
+                        <span class="profile-arrow">
+                            ▾
+                        </span>
+                    </button>
+
+                </div>
+
+            </header>
+
+
+            <section class="transfer-content">
+
+
+                <div class="page-heading">
+
+                    <div>
+
+                        <span class="section-label">
+                            Serviço de pagamentos
+                        </span>
+
+                        <h2>
+                            Nova transferência
+                        </h2>
+
+                        <p>
+                            Envie dinheiro para uma conta de outro banco
+                            ou para uma conta cadastrada.
+                        </p>
+
+                    </div>
+
+                    <a
+                        href="#"
+                        class="history-link"
+                    >
+                        Ver histórico →
+                    </a>
+
+                </div>
+
+
+                <div
+                    class="steps"
+                    aria-label="Etapas da transferência"
+                >
+
+                    <div class="step active">
+
+                        <span class="step-number">
+                            1
+                        </span>
+
+                        <div>
+                            <strong>
+                                Dados da transferência
+                            </strong>
+
+                            <span>
+                                Informe os dados
+                            </span>
+                        </div>
+
+                    </div>
+
+
+                    <div class="step-line"></div>
+
+
+                    <div class="step">
+
+                        <span class="step-number">
+                            2
+                        </span>
+
+                        <div>
+                            <strong>
+                                Conferência
+                            </strong>
+
+                            <span>
+                                Confira o destinatário
+                            </span>
+                        </div>
+
+                    </div>
+
+
+                    <div class="step-line"></div>
+
+
+                    <div class="step">
+
+                        <span class="step-number">
+                            3
+                        </span>
+
+                        <div>
+                            <strong>
+                                Confirmação
+                            </strong>
+
+                            <span>
+                                Autorize a operação
+                            </span>
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <div class="transfer-grid">
+
+
+                    <section class="transfer-panel">
+
+                        <div class="panel-heading">
+
+                            <div>
+
+                                <span class="section-label">
+                                    Destino
+                                </span>
+
+                                <h3>
+                                    Dados da conta
+                                </h3>
+
+                            </div>
+
+                            <span class="required-info">
+                                * Campos obrigatórios
+                            </span>
+
+                        </div>
+
+
+                        <form
+                            id="transferForm"
+                            class="transfer-form"
+                            novalidate
+                        >
+
+                            <div class="form-section">
+
+                                <div class="form-section-title">
+
+                                    <span class="form-section-icon">
+                                        01
+                                    </span>
+
+                                    <div>
+                                        <strong>
+                                            Conta de origem
+                                        </strong>
+
+                                        <span>
+                                            De onde o valor será debitado
+                                        </span>
+                                    </div>
+
+                                </div>
+
+
+                                <div class="field-group">
+
+                                    <label for="contaOrigem">
+                                        Conta
+                                        <span aria-hidden="true">*</span>
+                                    </label>
+
+                                    <select
+                                        id="contaOrigem"
+                                        name="contaOrigem"
+                                        required
+                                    >
+
+                                        <option value="CTA-001" selected>
+                                            Conta corrente · Agência ---- · -------
+                                        </option>
+
+                                    </select>
+
+                                    <small class="field-help">
+                                        Saldo disponível:
+                                        <strong>R$</strong>
+                                    </small>
+
+                                </div>
+
+                            </div>
+
+
+                            <div class="form-section">
+
+                                <div class="form-section-title">
+
+                                    <span class="form-section-icon">
+                                        02
+                                    </span>
+
+                                    <div>
+                                        <strong>
+                                            Conta de destino
+                                        </strong>
+
+                                        <span>
+                                            Informe o número da conta de destino
+                                        </span>
+                                    </div>
+
+                                </div>
+
+
+                                <div class="field-group">
+
+                                    <label for="contaDestino">
+                                        Número da conta
+                                        <span aria-hidden="true">*</span>
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        id="contaDestino"
+                                        name="contaDestino"
+                                        value=""
+                                        placeholder="00000-0"
+                                        maxlength="20"
+                                        required
+                                    >
+
+                                    <small class="field-error">
+                                    </small>
+
+                                </div>
+
+                            </div>
+
+
+                            <div class="form-section">
+
+                                <div class="form-section-title">
+
+                                    <span class="form-section-icon">
+                                        03
+                                    </span>
+
+                                    <div>
+                                        <strong>
+                                            Dados da transferência
+                                        </strong>
+
+                                        <span>
+                                            Informe valor e data da operação
+                                        </span>
+                                    </div>
+
+                                </div>
+
+
+                                <div class="form-row">
+
+                                    <div class="field-group">
+
+                                        <label for="valor">
+                                            Valor
+                                            <span aria-hidden="true">*</span>
+                                        </label>
+
+                                        <div class="input-prefix">
+
+                                            <span>
+                                                R$
+                                            </span>
+
+                                            <input
+                                                type="text"
+                                                id="valor"
+                                                name="valor"
+                                                value=""
+                                                placeholder="0,00"
+                                                inputmode="decimal"
+                                                required
+                                            >
+
+                                        </div>
+
+                                    </div>
+
+
+                                    <div class="field-group">
+
+                                        <label for="dataAgendada">
+                                            Data da transferência
+                                            <span aria-hidden="true">*</span>
+                                        </label>
+
+                                        <input
+                                            type="date"
+                                            id="dataAgendada"
+                                            name="dataAgendada"
+                                            value=""
+                                            required
+                                        >
+
+                                        <small class="field-help">
+                                            Transferências agendadas podem
+                                            depender do horário bancário.
+                                        </small>
+
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+
+                            <div class="operation-notice">
+
+                                <span
+                                    class="notice-icon"
+                                    aria-hidden="true"
+                                >
+                                    !
+                                </span>
+
+                                <div>
+
+                                    <strong>
+                                        Confira os dados antes de continuar
+                                    </strong>
+
+                                    <p>
+                                        A transferência será encaminhada para
+                                        conferência do destinatário antes da
+                                        confirmação da operação.
+                                    </p>
+
+                                </div>
+
+                            </div>
+
+
+                            <div class="form-actions">
+
+                                <a
+                                    href="#"
+                                    class="secondary-button"
+                                >
+                                    Cancelar
+                                </a>
+
+                                <button
+                                    type="submit"
+                                    class="primary-button"
+                                >
+                                    Conferir transferência
+                                    <span aria-hidden="true">→</span>
+                                </button>
+
+                            </div>
+
+                        </form>
+
+                    </section>
+
+                </div>
+
+            </section>
+
+
+            <footer class="dashboard-footer">
+
+                <span>
+                    © 2026 Banco Exemplo
+                </span>
+
+                <div>
+                    <a href="#">Termos de uso</a>
+                    <a href="#">Privacidade</a>
+                    <a href="#">Segurança</a>
+                </div>
+
+            </footer>
+
+        </main>
+
+    </div>
+
+
+    <div
+        class="modal-overlay"
+        id="confirmationModal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirmationTitle"
+        aria-describedby="confirmationDescription"
+        hidden
+    >
+
+        <div class="modal">
+
+            <button
+                type="button"
+                class="modal-close"
+                aria-label="Fechar confirmação"
+            >
+                ×
+            </button>
+
+
+            <div
+                class="modal-icon confirmation-icon"
+                aria-hidden="true"
+            >
+                ↔
+            </div>
+
+
+            <span class="section-label">
+                Conferência
+            </span>
+
+            <h2 id="confirmationTitle">
+                Confirme sua transferência
+            </h2>
+
+            <p id="confirmationDescription">
+                Confira cuidadosamente os dados antes de autorizar
+                a operação.
+            </p>
+
+
+            <div class="confirmation-details">
+
+                <div>
+                    <span>
+                        Destinatário
+                    </span>
+
+                    <strong>
+                        Destinatário Fictício
+                    </strong>
+                </div>
+
+                <div>
+                    <span>
+                        Instituição
+                    </span>
+
+                    <strong>
+                        Banco Exemplo
+                    </strong>
+                </div>
+
+                <div>
+                    <span>
+                        Conta
+                    </span>
+
+                    <strong>
+                        Agência ---- · -------
+                    </strong>
+                </div>
+
+                <div class="confirmation-total">
+                    <span>
+                        Valor
+                    </span>
+
+                    <strong>
+                        R$
+                    </strong>
+                </div>
+
+            </div>
+
+
+            <button
+                type="button"
+                class="primary-button modal-button"
+            >
+                Confirmar transferência
+            </button>
+
+        </div>
+
+    </div>
+
+
+    <div
+        class="modal-overlay"
+        id="mfaModal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="mfaTitle"
+        aria-describedby="mfaDescription"
+        hidden
+    >
+
+        <div class="modal">
+
+            <button
+                type="button"
+                class="modal-close"
+                aria-label="Fechar autenticação"
+            >
+                ×
+            </button>
+
+
+            <div
+                class="modal-icon"
+                aria-hidden="true"
+            >
+                🔐
+            </div>
+
+
+            <span class="section-label">
+                Segurança
+            </span>
+
+            <h2 id="mfaTitle">
+                Autenticação adicional
+            </h2>
+
+            <p id="mfaDescription">
+                Para concluir a transferência, informe o código
+                de autenticação gerado pelo seu aplicativo.
+            </p>
+
+
+            <form id="mfaForm">
+
+                <div class="field-group">
+
+                    <label for="mfaCode">
+                        Código de autenticação
+                    </label>
+
+                    <input
+                        type="text"
+                        id="mfaCode"
+                        name="mfaCode"
+                        inputmode="numeric"
+                        pattern="[0-9]{6}"
+                        maxlength="6"
+                        placeholder="000000"
+                        autocomplete="one-time-code"
+                        aria-describedby="mfaError"
+                        aria-invalid="false"
+                    >
+
+                    <small
+                        class="field-error"
+                        id="mfaError"
+                        role="alert"
+                    ></small>
+
+                </div>
+
+
+                <button
+                    type="submit"
+                    class="primary-button modal-button"
+                >
+                    Autorizar transferência
+                </button>
+
+            </form>
+
+
+            <p class="modal-help">
+                O código possui 6 dígitos e é válido por tempo limitado.
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <div
+        class="modal-overlay"
+        id="resultModal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="resultTitle"
+        aria-describedby="resultDescription"
+        hidden
+    >
+
+        <div class="modal result-modal">
+
+            <div
+                class="result-icon"
+                aria-hidden="true"
+            >
+                ✓
+            </div>
+
+
+            <span class="section-label">
+                Transferência
+            </span>
+
+            <h2 id="resultTitle">
+                Transferência concluída
+            </h2>
+
+            <p id="resultDescription">
+                A transferência foi processada com sucesso.
+            </p>
+
+
+            <div class="result-card">
+
+                <div>
+                    <span>
+                        ID da transação
+                    </span>
+
+                    <strong>
+                        ----------
+                    </strong>
+                </div>
+
+                <div>
+                    <span>
+                        Data e hora
+                    </span>
+
+                    <strong>
+                        --/--/---- · --:--
+                    </strong>
+                </div>
+
+                <div>
+                    <span>
+                        Valor
+                    </span>
+
+                    <strong>
+                        R$
+                    </strong>
+                </div>
+
+                <div>
+                    <span>
+                        Status
+                    </span>
+
+                    <strong class="success-text">
+                        CONCLUÍDA
+                    </strong>
+                </div>
+
+            </div>
+
+
+            <div class="result-actions">
+
+                <a
+                    href="#"
+                    class="secondary-button"
+                >
+                    Ver comprovante
+                </a>
+
+                <a
+                    href="#"
+                    class="primary-button"
+                >
+                    Voltar ao Dashboard
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <script src="assets/js/transferencias.js"></script>
+</body>
+
+</html>
