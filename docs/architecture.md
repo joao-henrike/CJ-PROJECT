@@ -80,6 +80,24 @@ flowchart TB
     ZAgent -.->|"HTTP health checks"| Payments
 ```
 
+## Matriz de conexões do monitoramento
+
+| Origem | Destino | Protocolo/porta | Finalidade e controle | Validação |
+|---|---|---|---|---|
+| Prometheus | frontend e APIs | HTTP :3000, `/metrics` | Scrape direto nas redes internas, sem passar pelo gateway público. | Configuração estática; o teste de rede verifica alvos `UP`. |
+| Prometheus | postgres-exporter | HTTP :9187, `/metrics` | Coletar métricas PostgreSQL. O exporter não publica porta no host. | Configuração estática; o teste de rede verifica o endpoint e o alvo. |
+| postgres-exporter | PostgreSQL (`db`) | PostgreSQL :5432, usuário `prometheus_exporter` | Consulta views estatísticas com role `pg_monitor`; não usa `bank_app` nem a senha administrativa. | Papel criado pelo SQL de bootstrap/migração; `pg_up=1` é validado pelo teste de rede. |
+| Alloy | Docker Engine do host | Socket Unix `/var/run/docker.sock` | Descoberta dos containers e leitura de logs Docker; o mount `:ro` **não** limita quais operações da API Docker podem ser requisitadas. | Configuração estática e validação Alloy na CI. |
+| Alloy | Loki | HTTP :3100, push de logs | Envia as linhas de stdout/stderr dos containers ao armazenamento de logs. | Configuração estática; readiness Alloy/Loki é testada no script de rede. |
+| Grafana | Prometheus / Loki | HTTP :9090 / :3100 | Dashboards e investigação das métricas e linhas de log. | Configuração provisionada; verificação dinâmica no teste de rede. |
+| Zabbix Agent 2 | frontend, APIs e gateways | HTTP interno :3000 / :80 | Healthchecks em endpoints allowlisted; agente fica em `bank_net` e `observability_net`. | Os checks são criados pelo bootstrap; o teste de rede verifica a associação das redes e o acesso HTTP. |
+| Zabbix Agent 2 | Loki | HTTP :3100, consulta LogQL | Lê contagens agregadas de seis categorias em uma janela móvel de cinco minutos; não copia linhas brutas para o Zabbix. | Itens e triggers provisionados pelo bootstrap; runtime é coberto pela stack CI. |
+| Zabbix Agent 2 | Zabbix Server | TCP :10051, active checks | Envia resultados dos itens e heartbeat; não é necessária porta passiva publicada no host. | Host e itens provisionados pelo bootstrap. |
+| Zabbix Web / Server | MySQL `zabbix-db` | MySQL :3306 | Banco exclusivo de configuração e histórico do Zabbix, separado do PostgreSQL transacional. | Healthcheck MySQL e teste de prontidão da interface. |
+| Host local | Zabbix Web | HTTP `127.0.0.1:8082` → interno :8080 | Interface de administração; é a única porta do Zabbix publicada no host. | Bind declarado no Compose; o teste de rede aguarda a interface ficar pronta. |
+
+O status de um endpoint de métricas pode ser HTTP 200 mesmo quando o banco por trás está indisponível. Por isso, além de testar o alvo `postgres`, o teste automatizado consulta `pg_up` e exige valor `1`. A presença da definição Compose, isoladamente, não comprova conectividade em uma instalação local não executada.
+
 ## Por que os serviços se conectam assim
 
 - **Firewall HTTP como única entrada publicada**: limita métodos, tamanho do corpo, conexões e taxa por IP antes do gateway interno. O gateway retira os prefixos das APIs tradicionais; as rotas Pix preservam `/pix` dentro do accounts-api.
