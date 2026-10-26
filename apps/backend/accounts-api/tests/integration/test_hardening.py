@@ -6,6 +6,7 @@ não interferir nos cenários de saldo baixo (T4).
 
 import re
 import time
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 import jwt
@@ -20,6 +21,33 @@ FAR = int(time.time()) + 3600
 
 
 # ---------------------------------------------------------------- concorrência / deadlock
+def test_retry_com_a_mesma_idempotency_key_nao_duplica_debito(client):
+    key = "idem-" + uuid.uuid4().hex
+    before = balance_of(client, T1)
+    headers = {**auth(T1), "Idempotency-Key": key}
+    payload = {"destIdentifier": "00002-2", "amountCents": 137}
+
+    first = client.post("/transfers", headers=headers, json=payload)
+    second = client.post("/transfers", headers=headers, json=payload)
+    assert first.status_code == second.status_code == 201
+    assert first.json()["transactionId"] == second.json()["transactionId"]
+    assert balance_of(client, T1) == before - 137
+
+    different = client.post("/transfers", headers=headers, json={**payload, "amountCents": 138})
+    assert different.status_code == 409
+    assert balance_of(client, T1) == before - 137
+
+
+def test_tentativa_falha_nao_e_exposta_ao_destinatario(client):
+    failed = transfer(client, T4, "00001-1", 999999999).json()
+    receiver = client.get("/transactions", headers=auth(T1), params={"limit": 100}).json()["items"]
+    assert not any(item["status"] == "failed" and item["direction"] == "in" for item in receiver)
+    assert client.get(f"/transactions/{failed['transactionId']}", headers=auth(T1)).status_code == 404
+    sender = client.get("/transactions", headers=auth(T4), params={"limit": 100}).json()["items"]
+    own_attempt = next(item for item in sender if item["id"] == failed["transactionId"])
+    assert (own_attempt["status"], own_attempt["direction"], own_attempt["counterparty"]) == ("failed", "out", "00001-1")
+
+
 def test_transferencias_cruzadas_simultaneas_nao_geram_deadlock(client):
     """A->B e B->A ao mesmo tempo. No Node (origem e depois destino) isso podia travar uma na outra."""
     b1, b5 = balance_of(client, T1), balance_of(client, T5)
@@ -146,11 +174,17 @@ def test_extrato_vem_do_mais_recente_para_o_mais_antigo(client):
     assert [i["id"] for i in items] == sorted((i["id"] for i in items), reverse=True)
 
 
-def test_comprovante_de_pagamento_mostra_o_rotulo_de_billers(client):
-    tx_id = transfer(client, T1, BILLERS, 100).json()["transactionId"]
+def test_comprovante_de_pagamento_mostra_o_beneficiario_persistido(client):
+    res = client.post(
+        "/transfers", headers=auth(T1),
+        json={"destIdentifier": BILLERS, "amountCents": 100, "billerName": "Companhia de Água"},
+    )
+    assert res.status_code == 201
+    tx_id = res.json()["transactionId"]
     body = client.get(f"/transactions/{tx_id}", headers=auth(T1)).json()
     assert body["to"]["holderName"] == "Pagamento de contas"
-    assert list(body) == ["id", "direction", "kind", "status", "failureReason", "amountCents", "createdAt", "from", "to"]
+    assert body["billerName"] == "Companhia de Água"
+    assert list(body) == ["id", "direction", "kind", "status", "failureReason", "amountCents", "createdAt", "billerName", "from", "to"]
 
 
 # ------------------------------------------------------------------- parâmetros lenientes
