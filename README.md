@@ -4,6 +4,32 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 
 > **Aviso:** todos os clientes, saldos, chaves e pagamentos são dados de laboratório. O Pix é simulado no ledger local: não existe integração com SPI/DICT do Banco Central e nenhuma movimentação real de dinheiro. Não use este repositório como sistema bancário de produção.
 
+## Comece por aqui
+
+O roteiro completo, incluindo configuração, primeiro acesso, testes, operação e diagnóstico, está em [**Guia de instalação e uso**](docs/guia-de-instalacao-e-uso.md). O repositório está privado na data desta documentação; é necessário ter permissão no GitHub para cloná-lo.
+
+Requisitos: Git, Docker Engine em execução, Docker Compose v2, OpenSSL e as portas locais descritas no guia.
+
+```bash
+git clone https://github.com/joao-henrike/CJ-PROJECT.git
+cd CJ-PROJECT
+cp infra/.env.example infra/.env
+
+# Gere valores diferentes para cada segredo e copie-os para infra/.env.
+for name in POSTGRES_PASSWORD DB_APP_PASSWORD JWT_SECRET GRAFANA_ADMIN_PASSWORD; do
+  printf '%s=' "$name"
+  openssl rand -hex 32
+done
+${EDITOR:-nano} infra/.env
+
+cd infra
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+```
+
+Depois que os serviços estiverem saudáveis, abra [http://localhost:8080](http://localhost:8080). Para uma demonstração local, os usuários sintéticos `cliente1` a `cliente5` usam a senha `teste123`; essas credenciais são exclusivas do laboratório. Não reutilize senhas reais. Para parar a stack, execute `docker compose down` dentro de `infra/`; **não use `down -v` a menos que queira apagar os volumes e os dados persistidos**.
+
 ## Índice
 
 - [Visão geral](#visão-geral)
@@ -22,6 +48,19 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 - [Kubernetes](#kubernetes)
 - [Estrutura do repositório](#estrutura-do-repositório)
 - [Limitações e próximos passos](#limitações-e-próximos-passos)
+
+## Documentação técnica e ordem de leitura
+
+- [Guia de instalação e uso](docs/guia-de-instalacao-e-uso.md): download, configuração, primeira execução, acesso, testes e diagnóstico.
+- [Arquitetura](docs/architecture.md): serviços, fluxos, redes, topologia e contratos.
+- [Segurança e hardening](security/README.md): controles, limites e migrações de banco.
+- [Backend Python](apps/backend/README.md): camadas, dependências, contratos e testes.
+- [Firewall HTTP](apps/firewall/README.md): regras de borda e limites do filtro HTTP.
+- [Autoscaler](apps/autoscaler/README.md): escalonamento opcional e privilégio do socket Docker.
+- [API Pix](docs/pix-api.md): endpoints e payloads de gerenciamento/transferência.
+- [Migração para Kubernetes](docs/kubernetes-migration.md): manifests de referência e tarefas pendentes.
+- [Incidente simulado](docs/incidente-simulado.md): evidências, métricas e limitações dos exercícios.
+- [Migração do backend Node para Python](docs/backend-python-migration.md): histórico, decisões e validações da migração.
 
 ## Visão geral
 
@@ -123,7 +162,7 @@ Todas as portas publicadas são vinculadas a 127.0.0.1. Isso permite acesso loca
 | Frontend / APIs / gateways internos | Sem porta HTTP própria no host | :3000 / :80 | Acesso por nomes DNS e redes Docker. |
 | Alloy | Sem porta publicada | :12345 | Interface interna de prontidão/diagnóstico; coleta logs Docker e envia-os ao Loki. |
 
-Volumes persistentes do Compose: db_data, prometheus_data, grafana_data e loki_data. Reiniciar os containers não limpa os dados. O comando **docker compose down -v** remove os volumes e apaga os dados persistidos.
+Volumes persistentes do Compose: db_data, prometheus_data, grafana_data, loki_data e alloy_data. Reiniciar os containers não limpa os dados. O comando **docker compose down -v** remove os volumes e apaga os dados persistidos.
 
 ## Rotas do firewall e do API Gateway
 
@@ -222,6 +261,8 @@ docker compose ps
 ~~~
 
 A primeira inicialização pode levar mais tempo porque as imagens são construídas e o PostgreSQL aplica os scripts de inicialização. Confira o estado com docker compose ps; a aplicação depende de healthchecks e aguarda a disponibilidade do banco.
+
+Quando os serviços estiverem saudáveis, abra http://localhost:8080. Para uma demonstração local, os usuários sintéticos cliente1 a cliente5 usam a senha teste123. Essas credenciais não são seguras para ambientes compartilhados; nunca use dados pessoais ou senhas reais. Os demais endereços locais, as verificações e os passos de diagnóstico estão no [guia de instalação e uso](docs/guia-de-instalacao-e-uso.md).
 
 Volte à raiz do repositório para executar os testes de ponta a ponta:
 
