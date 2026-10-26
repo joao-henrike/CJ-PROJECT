@@ -112,8 +112,7 @@ services:
       retries: 3
       start_period: 5s
 
-  # Segunda instância interna: o firewall expõe a via alternativa na porta 8090.
-  # Isto continua sendo failover manual, não alta disponibilidade automática.
+  # Standby automatico quando todas as replicas primarias falham; porta 8090 segue para diagnostico manual.
   gateway-standby:
     image: nginx:1.30.6-alpine3.24-slim
     container_name: bank_gateway_standby
