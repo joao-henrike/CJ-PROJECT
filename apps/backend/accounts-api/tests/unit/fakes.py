@@ -15,7 +15,9 @@ from accounts_api.models import (
     IdempotentTransaction,
     LockedAccount,
     LookupRow,
+    ManagedPixKey,
     PixKey,
+    PixKeyMaterial,
     Profile,
     ReceiptRow,
     StatementRow,
@@ -45,6 +47,8 @@ class Ledger:
             (2, "cpf", "000.000.002-02"), (2, "email", "cliente2@aurora.test"),
             (1, "email", "cliente1@aurora.test"), (1, "random", "aaaa-bbbb"),
         ]
+        self.documents = {1: "000.000.001-01", 2: "000.000.002-02", 3: "000.000.003-03", 4: "000.000.004-04"}
+        self.verified_emails: dict[int, str] = {}
         self.transactions: list[dict[str, Any]] = []
         self.locks: dict[int, asyncio.Lock] = {}
         self.lock_events: list[tuple[str, int]] = []
@@ -111,6 +115,48 @@ class FakeRepository:
 
     async def list_pix_keys(self, account_id: int) -> list[PixKey]:
         return [PixKey(t, v) for a, t, v in sorted(self.ledger.pix_keys, key=lambda k: (k[1], k[2])) if a == account_id]
+
+    async def list_managed_pix_keys(self, account_id: int) -> list[ManagedPixKey]:
+        return [
+            ManagedPixKey(i, kind, value, EPOCH + timedelta(seconds=i))
+            for i, (owner, kind, value) in enumerate(self.ledger.pix_keys, start=1) if owner == account_id
+        ]
+
+    async def get_pix_key_material(self, customer_id: int) -> PixKeyMaterial | None:
+        if customer_id not in self.ledger.customers:
+            return None
+        return PixKeyMaterial(self.ledger.documents.get(customer_id), self.ledger.verified_emails.get(customer_id))
+
+    async def find_pix_key_by_type(self, account_id: int, key_type: str) -> ManagedPixKey | None:
+        return next((key for key in await self.list_managed_pix_keys(account_id) if key.type == key_type), None)
+
+    async def insert_managed_pix_key(self, account_id: int, key_type: str, key_value: str) -> ManagedPixKey | None:
+        self._maybe_fail("insert_managed_pix_key")
+        if any(value == key_value for _, _, value in self.ledger.pix_keys):
+            return None
+        self.ledger.pix_keys.append((account_id, key_type, key_value))
+        key_id = len(self.ledger.pix_keys)
+        return ManagedPixKey(key_id, key_type, key_value, EPOCH + timedelta(seconds=key_id))
+
+    async def delete_pix_key(self, account_id: int, key_id: int) -> bool:
+        index = key_id - 1
+        if index < 0 or index >= len(self.ledger.pix_keys) or self.ledger.pix_keys[index][0] != account_id:
+            return False
+        self.ledger.pix_keys.pop(index)
+        return True
+
+    async def lookup_pix_key(self, identifier: str) -> LookupRow | None:
+        from accounts_api.domain import canonical_pix_identifier
+
+        def canonical(value: str) -> str:
+            return canonical_pix_identifier(value) or value
+
+        found = next((owner for owner, _, value in self.ledger.pix_keys
+                      if value == identifier or canonical(value) == canonical(identifier)), None)
+        if found is None:
+            return None
+        row = self.ledger.accounts[found]
+        return LookupRow(row["number"], row["status"], self.ledger.customers.get(row["customer_id"]))
 
     def _number(self, account_id: int | None) -> str | None:
         return self.ledger.accounts[account_id]["number"] if account_id is not None else None
