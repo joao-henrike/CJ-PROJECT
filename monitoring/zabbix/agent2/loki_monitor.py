@@ -18,7 +18,7 @@ LOG_WINDOW_SECONDS = 300
 
 LOG_PATTERNS = {
     "critical": r'(?i)("[ ]?level"?\s*:\s*"(error|fatal|critical)"|\[(emerg|alert|crit|error)\]|panic|uncaught exception|traceback|segmentation fault|oom-kill)',
-    "database": r"(?i)(psycopg.*(error|exception|failed)|sqlstate|deadlock detected|too many connections|database.*(unavailable|error|failure)|connection (refused|reset|timed out)|could not connect|terminating connection|no pg_hba\\.conf entry|remaining connection slots are reserved)",
+    "database": r"(?i)(psycopg.*(error|exception|failed)|sqlstate|deadlock detected|too many connections|database.*(unavailable|error|failure)|connection (refused|reset|timed out)|could not connect|terminating connection|no pg_hba\.conf entry|remaining connection slots are reserved)",
     "http_5xx": r'(?i)("[ ]?status"?\s*:\s*5[0-9]{2}|upstream prematurely closed|connect\(\) failed|upstream timed out|http 5[0-9]{2})',
     "auth_failures": r'(?i)(login_attempt.*failure|authentication failed|invalid credentials)',
     "transaction_failures": r'(?i)(transfer_attempt.*(failed|failure)|payment.*(failed|failure)|idempotency-key reutilizada|saldo insuficiente|conta.*bloqueada)',
