@@ -204,7 +204,6 @@ class AccountsService:
                 level="warn",
                 customerId=customer_id,
                 sourceAccountId=source.id,
-                destIdentifier=command.dest_identifier,
                 amountCents=command.amount_cents,
                 result="failed",
                 reason=INSUFFICIENT_FUNDS_REASON,

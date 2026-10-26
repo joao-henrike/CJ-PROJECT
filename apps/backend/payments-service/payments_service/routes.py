@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
+from aurora_common.errors import AppError
 from aurora_common.web import read_json_object
 
 from payments_service import SERVICE_NAME
@@ -36,7 +37,6 @@ async def create_payment(request: Request, service: Service) -> JSONResponse:
         return JSONResponse(body, status_code=201)
     idempotency_key = (request.headers.get("idempotency-key") or "").strip()
     if not idempotency_key or len(idempotency_key) > 100:
-        from aurora_common.errors import AppError
         raise AppError(400, "Idempotency-Key obrigatoria (ate 100 caracteres)")
     body = await service.create(authorization, command, idempotency_key)
     return JSONResponse(body, status_code=201)

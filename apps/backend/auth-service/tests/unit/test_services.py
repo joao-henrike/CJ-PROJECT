@@ -102,7 +102,8 @@ class LoginTests(AuthTestCase):
         self.assertEqual((wrong.status_code, wrong.message), (ghost.status_code, ghost.message))
 
     async def test_conta_google_nao_loga_por_senha(self) -> None:
-        await self.service.google_callback(code="c", state=self.tokens.issue_state_token(), error=None)
+        state = self.tokens.issue_state_token()
+        await self.service.google_callback(code="c", state=state, state_cookie=state, error=None)
         email_as_username = await self.failure_of(self.service.login(LoginData("pessoa@gmail.com", "x"), None))
         self.assertEqual(email_as_username.status_code, 401)
 

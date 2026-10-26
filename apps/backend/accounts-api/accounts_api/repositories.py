@@ -81,7 +81,7 @@ SELECT t.id, t.kind, t.status, t.failure_reason, t.amount_cents, t.created_at,
   LEFT JOIN customers srcc ON srcc.id  = src.customer_id
   LEFT JOIN customers dstc ON dstc.id  = dst.customer_id
  WHERE t.id = %(transaction_id)s
-   AND (t.source_account_id = %(account_id)s OR t.dest_account_id = %(account_id)s)
+   AND (t.source_account_id = %(account_id)s OR (t.dest_account_id = %(account_id)s AND t.status = 'success'))
 """
 
 # Número de conta tem prioridade sobre chave Pix (mesma ordem usada ao transferir).

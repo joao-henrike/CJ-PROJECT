@@ -1,10 +1,8 @@
-# Ingress = o load balancer de entrada nativo do K8s. Substitui o
-# nginx.conf com resolver dinamico do Compose — aqui o roteamento e o
-# balanceamento entre pods sao responsabilidade do proprio cluster.
+# API ingress: remove o prefixo externo antes de encaminhar para as rotas FastAPI.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: banco-aurora
+  name: banco-aurora-api
   namespace: banco-aurora
   annotations:
     nginx.ingress.kubernetes.io/use-regex: "true"
@@ -13,7 +11,7 @@ spec:
   ingressClassName: nginx
   tls:
     - hosts: ["SEU_DOMINIO"]
-      secretName: banco-aurora-tls   # ajuste pro ingress controller disponivel no Container Cluster
+      secretName: banco-aurora-tls
   rules:
     - host: SEU_DOMINIO
       http:
@@ -27,6 +25,22 @@ spec:
           - path: /api/payments/(.*)
             pathType: ImplementationSpecific
             backend: { service: { name: payments-service, port: { number: 3000 } } }
+---
+# Frontend ingress separado para não reescrever HTML, JavaScript ou CSS.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: banco-aurora-frontend
+  namespace: banco-aurora
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: ["SEU_DOMINIO"]
+      secretName: banco-aurora-tls
+  rules:
+    - host: SEU_DOMINIO
+      http:
+        paths:
           - path: /
             pathType: Prefix
             backend: { service: { name: frontend, port: { number: 3000 } } }
