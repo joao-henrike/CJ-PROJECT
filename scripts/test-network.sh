@@ -265,6 +265,25 @@ if [[ "$postgres_state" != "1" ]]; then
 fi
 echo "OK: Zabbix Agent 2 confirms PostgreSQL pg_up=1"
 
+# Require evidence that logs actually arrived in Loki, not only a healthy API.
+logs_seen=0
+for attempt in $(seq 1 30); do
+  total_logs="$(docker exec "$agent_id" python3 /usr/local/bin/loki_monitor.py log-count all)" || {
+    echo "FAIL: Loki ingestion count query failed" >&2
+    exit 1
+  }
+  if [[ "$total_logs" =~ ^[0-9]+$ ]] && (( total_logs > 0 )); then
+    logs_seen=1
+    break
+  fi
+  sleep 2
+done
+if [[ "$logs_seen" != "1" ]]; then
+  echo "FAIL: no container log entries were found in Loki in the last five minutes" >&2
+  exit 1
+fi
+echo "OK: Loki has received container logs in the last five minutes ($total_logs entries)"
+
 # Public paths must route through firewall -> gateway -> correct API.
 assert_status "/api/auth/health" "200"
 assert_status "/api/accounts/health" "200"
