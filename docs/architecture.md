@@ -25,15 +25,15 @@ As conexões entre redes são intencionais: firewall entre `edge_net` e
 
 ```mermaid
 flowchart TB
-    Browser["Cliente (navegador)"] -->|"HTTP :8080 local"| ELB["edge-lb local"]
-    ELB --> FW["firewall (Compose 2–4; ECS 2–6)"]
-    FW -->|balanceamento dinâmico; standby automático| GW["gateway pool (Compose 2–4; ECS 2–6 replicas Nginx)"]
+    Browser["Cliente (navegador)"] -->|"HTTP :8080 local"| EdgeLB["edge-lb local"]
+    EdgeLB --> FW["firewall Nginx (2–4 réplicas locais)"]
+    FW -->|balanceamento dinâmico; standby automático| GW["gateway Nginx (2–4 réplicas locais)"]
 
     subgraph Transacional ["Plano transacional - bank_net"]
-        GW -->|"/ — least_conn"| Frontend["frontend pool (Compose 2–4; ECS 2–8)"]
-        GW -->|"/api/auth/* — least_conn"| Auth["auth-service pool (Compose 2–4; ECS 2–6)"]
-        GW -->|"/api/accounts/* — least_conn"| Accounts["accounts-api pool (Compose 2–6; ECS 2–8)"]
-        GW -->|"/api/payments/* — least_conn"| Payments["payments-service pool (Compose 2–4; ECS 2–6)"]
+        GW -->|"/ — least_conn"| Frontend["frontend (2–4 réplicas locais)"]
+        GW -->|"/api/auth/* — least_conn"| Auth["auth-service (2–4 réplicas locais)"]
+        GW -->|"/api/accounts/* — least_conn"| Accounts["accounts-api (2–6 réplicas locais)"]
+        GW -->|"/api/payments/* — least_conn"| Payments["payments-service (2–4 réplicas locais)"]
         GW -->|"/api/pix/* — least_conn"| Accounts
         Payments -->|"debita conta (JWT repassado)"| Accounts
     end
@@ -228,8 +228,8 @@ técnico-executivo, defesa em banca.
 - **Sem credenciais Google configuradas**, `/google` e `/google/callback`
   respondem `501` em vez de derrubar o serviço — login local e cadastro
   continuam funcionando normalmente. Ver `infra/.env.example` para o passo a
-  passo de como obter `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` no Google
-  Cloud Console.
+  lembrete: Google OAuth é uma integração externa opcional; para a demonstração
+  exclusivamente local, mantenha as variáveis de OAuth vazias.
 
 ## Escalabilidade, balanceamento e disponibilidade
 
@@ -252,20 +252,18 @@ técnico-executivo, defesa em banca.
   concede acesso privilegiado ao host. Ele não constrói imagens; faça build
   inicial antes de habilitar escala automática.
 
-### Alta disponibilidade em produção: AWS multi-AZ
+### Escalabilidade local e demonstração
 
-`infra/aws-ha/` adiciona uma topologia Terraform para operação real em cloud:
-ALB gerenciado em duas AZs, HTTPS/ACM, WAF, tasks ECS Fargate em sub-redes
-privadas, Cloud Map para discovery dos upstreams, autoscaling de firewall por RPS
-do ALB e dos serviços stateless por CPU, RDS PostgreSQL Multi-AZ com failover e
-backups, alarmes CloudWatch/SNS, logs ALB no S3 e VPC Flow Logs.
+A topologia executável nesta entrega é Docker Compose em um único PC. O
+balanceador local `edge-lb`, o firewall e o gateway distribuem tráfego entre
+réplicas de containers; Prometheus descobre as réplicas por DNS-SD e o autoscaler
+opcional usa RPS para aplicações e CPU/cAdvisor para firewall e gateway.
 
-Por segurança, `enable_application=false` é o padrão: o primeiro apply provisiona rede, RDS, ALB e task definitions sem publicar serviços nem DNS; migrations são executadas como task privada e só então `enable_application=true` habilita os serviços e o registro DNS. Este provisionamento ainda não foi aplicado a uma conta AWS. Antes de depender
-dele, execute `terraform plan`, rode migrations e teste deploy/falha de tasks e
-failover RDS. O baseline gerenciado usa CloudWatch; o Prometheus/Grafana/Loki/
-Zabbix atual ainda não está implantado em active-active no perfil cloud.
+Nenhum módulo de provisionamento cloud ou infraestrutura AWS faz parte da
+implementação atual. Uma possível adaptação para AWS pertence a uma fase futura
+separada e não altera os passos necessários para executar esta demonstração.
 
-### Plano Kubernetes
+### Alternativa futura: Kubernetes local (fora do runtime atual)
 
 Service distribui conexões entre Pods prontos e Ingress roteia tráfego externo.
 Deployments usam HPA baseado em CPU, scale-up controlado, estabilização de cinco
@@ -273,21 +271,21 @@ minutos para scale-down, topologySpreadConstraints e PodDisruptionBudget para
 reduzir risco de evicções voluntárias. HPA exige metrics-server; escala por RPS
 exigiria Prometheus Adapter, não incluso aqui.
 
-### Limites explícitos de HA
+### Limites de disponibilidade local
 
 - Compose executa em um único host. Réplicas de firewall, gateway e aplicações
-  recuperam falhas de processo, mas a entrada local `edge-lb`, o daemon Docker,
-  o host e o banco continuam pontos únicos de falha. A infraestrutura cloud de
-  `infra/aws-ha/` é o caminho de HA multi-AZ: ALB gerenciado, tasks Fargate em
-  sub-redes privadas em duas AZs e RDS PostgreSQL Multi-AZ.
-- A entrada `edge-lb` do Compose continua uma única instância local. Em cloud,
-  o ALB multi-AZ substitui essa entrada e balanceia entre tasks de firewall
-  escaláveis; ver `infra/aws-ha/README.md`.
-- PostgreSQL transacional, MySQL do Zabbix, Prometheus, Grafana e Loki têm estado
-  e não entram no auto-scaler. PostgreSQL continua uma instância única no lab;
-  HA real exige serviço multi-AZ ou replicação/operador testado.
-- Nenhuma configuração garante perfeição sozinha. Antes de depender dela, teste
-  carga, falha de réplica, failover, backup e restauração no ambiente alvo.
+  recuperam falhas de processo, mas `edge-lb`, daemon Docker e o próprio PC são
+  pontos únicos de falha. Isto é uma limitação declarada da demonstração local,
+  não uma promessa de alta disponibilidade entre máquinas.
+- PostgreSQL transacional, MySQL do Zabbix, Prometheus, Grafana e Loki mantêm
+  estado e não entram no autoscaler; os bancos do laboratório são instâncias
+  únicas, sem replicação nem failover automático.
+- O gateway standby é uma rota de diagnóstico alternativa; não substitui uma
+  estratégia de alta disponibilidade do host ou do banco.
+- Para demonstrar tolerância à falha de uma máquina seriam necessários outros
+  hosts e uma arquitetura de dados/entrada adequada, o que não integra esta fase.
+- Nenhuma configuração garante perfeição sozinha. Teste carga, falha de réplica,
+  backup e restauração dentro do ambiente de demonstração.
 
 **Validação:** CI valida sintaxe Nginx/YAML/manifests; teste de rede confirma
 mínimo de réplicas e dois targets Prometheus saudáveis por serviço. Isso não
