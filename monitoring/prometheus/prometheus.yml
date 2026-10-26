@@ -30,12 +30,12 @@ scrape_configs:
   # isso exigiria o nginx-prometheus-exporter (ou o modulo stub_status +
   # exporter dedicado). Fica como melhoria de Sprint 2/3 (ver docs/architecture.md).
 
-  - job_name: "portal"
+  - job_name: "frontend"
     metrics_path: /metrics
     static_configs:
-      - targets: ["portal:3000"]
+      - targets: ["frontend:3000"]
         labels:
-          servico: "portal"
+          servico: "frontend"
 
   - job_name: "auth-service"
     metrics_path: /metrics
