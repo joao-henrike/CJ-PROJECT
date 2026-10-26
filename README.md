@@ -83,6 +83,8 @@ Depois que os serviços estiverem saudáveis, abra [http://localhost:8080](http:
 - [API Pix](docs/pix-api.md): endpoints e payloads de gerenciamento/transferência.
 - [Migração para Kubernetes](docs/kubernetes-migration.md): manifests de referência e tarefas pendentes.
 - [Incidente simulado](docs/incidente-simulado.md): evidências, métricas e limitações dos exercícios.
+- [Registro de riscos](docs/registro-de-riscos.md): cenários, probabilidade/impacto, controles e ações pendentes.
+- [Plano de testes de segurança](docs/plano-de-testes-seguranca.md): comandos reexecutáveis de validação local.
 - [Migração do backend Node para Python](docs/backend-python-migration.md): histórico, decisões e validações da migração.
 
 ## Visão geral
@@ -414,9 +416,13 @@ Para desenvolvimento local, a partir de apps/backend, instale requirements-test.
 Com a aplicação principal em execução e o arquivo infra/.env configurado:
 
 - bash scripts/test-firewall.sh valida health do firewall, frontend, bloqueios de rotas internas/arquivos sensíveis e rejeição de TRACE.
-- bash scripts/test-network.sh valida o DNS e HTTP de cada rede, o acesso dos clientes apenas através do firewall, rotas de auth/accounts/payments/Pix e alvos saudáveis no Prometheus.
+- bash scripts/test-network.sh valida DNS/HTTP das redes, isolamento, réplicas, rotas e alvos Prometheus.
+- bash scripts/test-load-balancing.sh confirma que requests reais alcançam pelo menos dois upstreams frontend.
+- bash scripts/test-backup-restore.sh verifica um archive PostgreSQL e restaura em um banco temporário.
+- scripts/test-autoscaling.sh verifica scale-out e scale-in reais usando apenas o override de teste.
+- promtool executa `monitoring/prometheus/alert-tests.yml` com séries sintéticas para validar a regra de falhas de login.
 
-A GitHub Actions executa validação do Compose, sintaxe dos dois Nginx, testes backend com PostgreSQL temporário, verificações de sintaxe JavaScript, sobe a stack completa e executa os testes do firewall e da rede. O resultado da CI é a verificação automatizada de integração da revisão mais recente.
+A GitHub Actions valida os dois Compose files, Nginx/Alloy, regras Prometheus por `promtool`, testes backend, sintaxe/estática/YAML e executa smoke test bancário, firewall/rede, distribuição do balanceador, backup/restauração e autoscaling real. Consulte a execução mais recente antes de considerar a revisão aprovada; uma declaração de teste no código não substitui resultado verde da CI.
 
 ## Operação e diagnóstico
 
@@ -434,6 +440,12 @@ docker compose logs -f db prometheus grafana loki alloy
 
 # Reiniciar apenas um serviço
 docker compose restart accounts-api
+
+# Backup PostgreSQL validado (executar o script na raiz do repositório)
+cd ..
+bash scripts/backup-db.sh
+bash scripts/test-backup-restore.sh
+cd infra
 
 # Validar as configurações Nginx montadas
 docker compose exec firewall nginx -t
