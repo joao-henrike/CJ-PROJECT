@@ -27,6 +27,16 @@ network_for() {
   printf '%s' "$network"
 }
 
+assert_network_addressing() {
+  local label="$1" network="$2" expected_subnet="$3" expected_gateway="$4" actual internal
+  actual="$(docker network inspect --format '{{(index .IPAM.Config 0).Subnet}} {{(index .IPAM.Config 0).Gateway}}' "$network")"
+  if [[ "$actual" != "$expected_subnet $expected_gateway" ]]; then
+    echo "FAIL: $label has '$actual'; expected '$expected_subnet $expected_gateway'" >&2
+    exit 1
+  fi
+  echo "OK: $label subnet=$expected_subnet gateway=$expected_gateway"
+}
+
 probe_group() {
   local label="$1" network="$2"
   shift 2
@@ -57,6 +67,18 @@ edge_net="$(network_for gateway edge_net)"
 client_net="$(network_for load-generator client_net)"
 bank_net="$(network_for gateway bank_net)"
 observability_net="$(network_for prometheus observability_net)"
+
+# Endereçamento IPAM é fixo; IPs de containers são dinâmicos e acessados por DNS.
+assert_network_addressing "edge_net" "$edge_net" "172.30.10.0/24" "172.30.10.1"
+assert_network_addressing "client_net" "$client_net" "172.30.20.0/24" "172.30.20.1"
+assert_network_addressing "bank_net" "$bank_net" "172.30.30.0/24" "172.30.30.1"
+assert_network_addressing "observability_net" "$observability_net" "172.30.40.0/24" "172.30.40.1"
+client_internal="$(docker network inspect --format '{{.Internal}}' "$client_net")"
+if [[ "$client_internal" != "true" ]]; then
+  echo "FAIL: client_net must remain internal" >&2
+  exit 1
+fi
+echo "OK: client_net has internal=true"
 
 # Gateway and firewall can see each other only on edge_net.
 probe_group "Edge gateway resolution" "$edge_net" \
@@ -129,9 +151,17 @@ wait_http "Promtail readiness" "$observability_net" "http://promtail:9080/ready"
 assert_status "/api/auth/health" "200"
 assert_status "/api/accounts/health" "200"
 assert_status "/api/payments/health" "200"
+assert_status "/api/accounts/balance/me" "401"
 assert_status "/api/pix/keys" "401"
 assert_status "/api/pix/metrics" "404"
 assert_status "/api/unknown/route" "404"
+
+transfer_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' -X POST "$BASE_URL/api/accounts/transfers" || true)"
+if [[ "$transfer_status" != "401" ]]; then
+  echo "FAIL: /api/accounts/transfers returned HTTP $transfer_status without a JWT; expected 401" >&2
+  exit 1
+fi
+echo "OK: POST /api/accounts/transfers -> HTTP 401 (route reached, JWT required)"
 
 # Verify Prometheus can scrape both bank_net and observability_net targets.
 # Give the first scrape cycles time to complete after the Compose startup.
