@@ -64,7 +64,7 @@ class PaymentServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(body["billerName"], "Companhia de Água (fictícia)")
         self.assertEqual(self.metrics.payments, ["success"])
         self.assertEqual(logs.records[0].event, "payment_attempt")
-        self.assertEqual(logs.records[0].fields, {"billerName": "Companhia de Água (fictícia)", "amountCents": 4500,
+        self.assertEqual(logs.records[0].fields, {"amountCents": 4500,
                                                   "result": "success", "transactionId": 77})
 
     async def test_idempotency_key_e_nome_do_beneficiario_sao_repassados(self) -> None:
@@ -134,7 +134,7 @@ class PaymentServiceTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(self.metrics.payments, ["failed"])
                 self.assertEqual(logs.records[0].event, "payment_error")
                 self.assertEqual(logs.records[0].fields,
-                                 {"billerName": COMMAND.biller_name, "amountCents": 4500, "error": str(error)})
+                                 {"amountCents": 4500, "error": str(error)})
                 self.assertNotIn(str(error), raised.message)
 
     async def test_qualquer_2xx_e_sucesso_e_corpo_nao_objeto_vira_so_billername(self) -> None:
@@ -153,13 +153,14 @@ class UpstreamResponseTests(unittest.TestCase):
 class PayloadTests(unittest.TestCase):
     def test_validos(self) -> None:
         self.assertEqual(parse_payment_payload({"billerName": "Luz", "amountCents": 100}), PaymentCommand("Luz", 100))
+        self.assertEqual(parse_payment_payload({"billerName": " Luz ", "amountCents": 100}), PaymentCommand("Luz", 100))
         self.assertEqual(parse_payment_payload({"billerName": "Luz", "amountCents": 100.0}), PaymentCommand("Luz", 100))
         self.assertEqual(parse_payment_payload({"billerName": "x" * 120, "amountCents": 1}).biller_name, "x" * 120)
 
     def test_invalidos(self) -> None:
         bad = [
             {}, {"billerName": "Luz"}, {"amountCents": 100},
-            {"billerName": "", "amountCents": 100}, {"billerName": None, "amountCents": 100},
+            {"billerName": "", "amountCents": 100}, {"billerName": "   ", "amountCents": 100}, {"billerName": None, "amountCents": 100},
             {"billerName": 123, "amountCents": 100}, {"billerName": ["Luz"], "amountCents": 100},
             {"billerName": "x" * 121, "amountCents": 100},
             {"billerName": "Luz", "amountCents": 0}, {"billerName": "Luz", "amountCents": -5},
