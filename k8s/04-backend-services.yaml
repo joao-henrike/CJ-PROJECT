@@ -24,12 +24,11 @@ spec:
           env:
             - { name: DB_HOST, value: "db" }
             - { name: DB_PORT, value: "5432" }
-            - name: DB_USER
-              valueFrom: { configMapKeyRef: { name: banco-aurora-config, key: POSTGRES_USER } }
+            - { name: DB_USER, value: "bank_app" }
             - name: DB_NAME
               valueFrom: { configMapKeyRef: { name: banco-aurora-config, key: POSTGRES_DB } }
             - name: DB_PASSWORD
-              valueFrom: { secretKeyRef: { name: banco-aurora-secrets, key: POSTGRES_PASSWORD } }
+              valueFrom: { secretKeyRef: { name: banco-aurora-secrets, key: DB_APP_PASSWORD } }
             - name: JWT_SECRET
               valueFrom: { secretKeyRef: { name: banco-aurora-secrets, key: JWT_SECRET } }
             - name: GOOGLE_CLIENT_ID
@@ -80,12 +79,11 @@ spec:
           env:
             - { name: DB_HOST, value: "db" }
             - { name: DB_PORT, value: "5432" }
-            - name: DB_USER
-              valueFrom: { configMapKeyRef: { name: banco-aurora-config, key: POSTGRES_USER } }
+            - { name: DB_USER, value: "bank_app" }
             - name: DB_NAME
               valueFrom: { configMapKeyRef: { name: banco-aurora-config, key: POSTGRES_DB } }
             - name: DB_PASSWORD
-              valueFrom: { secretKeyRef: { name: banco-aurora-secrets, key: POSTGRES_PASSWORD } }
+              valueFrom: { secretKeyRef: { name: banco-aurora-secrets, key: DB_APP_PASSWORD } }
             - name: JWT_SECRET
               valueFrom: { secretKeyRef: { name: banco-aurora-secrets, key: JWT_SECRET } }
           resources:
