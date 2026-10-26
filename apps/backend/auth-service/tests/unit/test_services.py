@@ -75,14 +75,14 @@ class LoginTests(AuthTestCase):
         self.assertEqual(result.full_name, "Fulana de Tal")
         self.assertEqual(self.metrics.logins, ["success"])
         self.assertEqual((logs.records[0].event, logs.records[0].fields),
-                         ("login_attempt", {"username": "fulana", "result": "success", "ip": "203.0.113.9"}))
+                         ("login_attempt", {"result": "success"}))
 
     async def test_campos_ausentes(self) -> None:
         with self.assertLogs("aurora", level="INFO") as logs:
             error = await self.failure_of(self.service.login(LoginData(None, None), "10.0.0.1"))
         self.assertEqual((error.status_code, error.message), (400, "username e password sao obrigatorios"))
         self.assertEqual(logs.records[0].fields,
-                         {"username": None, "result": "failure", "reason": "campos_ausentes", "ip": "10.0.0.1"})
+                         {"result": "failure", "reason": "campos_ausentes"})
         self.assertEqual(self.metrics.logins, ["failure"])
         self.assertEqual(self.hasher.verify_calls, [])
 
@@ -112,7 +112,7 @@ class LoginTests(AuthTestCase):
             error = await self.failure_of(self.service.login(LoginData("fulana", "x"), None))
         self.assertEqual((error.status_code, error.message), (500, "erro interno"))
         self.assertEqual(logs.records[0].event, "login_error")
-        self.assertEqual(logs.records[0].fields["username"], "fulana")
+        self.assertNotIn("username", logs.records[0].fields)
 
 
 class SignupTests(AuthTestCase):
@@ -122,13 +122,12 @@ class SignupTests(AuthTestCase):
         self.assertEqual(result.account_number, "00006-6")      # nextval inicial do schema
         self.assertEqual(result.full_name, "Fulana de Tal")
         (customer,) = self.store.customers.values()
-        self.assertEqual(customer["document_id"], VALID_CPF)    # armazenado como digitado
+        self.assertEqual(customer["document_id"], "11144477735")  # CPF canonico
         (user,) = self.store.users.values()
         self.assertEqual((user["auth_provider"], user["password_hash"]), ("local", "hashed:senha-forte-123"))
         self.assertEqual(self.store.accounts[0]["balance"], 0)  # saldo zero
         self.assertEqual(self.metrics.signups, [("local", "success")])
-        self.assertEqual(logs.records[0].fields, {"username": "fulana", "customerId": result.customer_id,
-                                                  "provider": "local", "result": "success"})
+        self.assertEqual(logs.records[0].fields, {"customerId": result.customer_id, "provider": "local", "result": "success"})
         claims = jwt.decode(result.token, SECRET, algorithms=["HS256"])
         self.assertEqual((claims["customerId"], claims["username"]), (result.customer_id, "fulana"))
 
@@ -184,6 +183,11 @@ class SignupTests(AuthTestCase):
         self.assertEqual(len(self.store.customers), 1)
         self.assertEqual(len(self.hasher.hash_calls), 1)   # recusado ANTES de gastar um bcrypt
 
+    async def test_cpf_duplicado_com_e_sem_mascara(self) -> None:
+        await self.register(document_id=VALID_CPF)
+        error = await self.failure_of(self.register(username="outro", document_id="11144477735"))
+        self.assertEqual((error.status_code, error.message), (409, "CPF ja cadastrado"))
+
     async def test_cpf_duplicado(self) -> None:
         await self.register(document_id=VALID_CPF)
         self.metrics.signups.clear()
@@ -214,7 +218,7 @@ class SignupTests(AuthTestCase):
             error = await self.failure_of(self.register())
         self.assertEqual((error.status_code, error.message), (500, "erro interno"))
         self.assertEqual(self.metrics.signups, [("local", "failure")])
-        self.assertEqual((logs.records[0].event, logs.records[0].fields["username"]), ("signup_error", "fulana"))
+        self.assertEqual((logs.records[0].event, "username" in logs.records[0].fields), ("signup_error", False))
         self.assertEqual(self.store.accounts, [])
 
     async def test_nao_segura_conexao_do_pool_durante_o_bcrypt(self) -> None:
@@ -282,7 +286,7 @@ class GoogleTests(AuthTestCase):
                          ("google", "google-sub-1", None, None))
         self.assertEqual(self.store.accounts[0]["number"], "00006-6")
         self.assertEqual(self.metrics.signups, [("google", "success")])
-        self.assertEqual(logs.records[-1].fields, {"result": "success", "email": "pessoa@gmail.com", "newAccount": True})
+        self.assertEqual(logs.records[-1].fields, {"result": "success", "newAccount": True})
 
     async def test_segundo_login_reaproveita_a_conta(self) -> None:
         await self.service.google_callback(code="c1", state=self.state(), error=None)
