@@ -1,6 +1,7 @@
 """Dublês em memória para exercitar o `AuthService` sem Postgres, bcrypt ou Google."""
 
 from contextlib import asynccontextmanager
+import re
 from typing import Any
 
 from auth_service.errors import DuplicateDocumentError, DuplicateUsernameError, InvalidPasswordError
@@ -55,7 +56,10 @@ class FakeRepository:
         return any(u["username"] == username for u in self.store.users.values())
 
     async def document_exists(self, document_id: str) -> bool:
-        return any(c["document_id"] == document_id for c in self.store.customers.values())
+        return any(
+            c["document_id"] is not None and re.sub(r"\\D", "", c["document_id"]) == document_id
+            for c in self.store.customers.values()
+        )
 
     async def insert_customer(self, full_name: str, document_id: str | None) -> int:
         self._maybe_fail("insert_customer")
@@ -68,7 +72,10 @@ class FakeRepository:
         return customer_id
 
     def document_taken(self, document_id: str) -> bool:
-        return any(c["document_id"] == document_id for c in self.store.customers.values())
+        return any(
+            c["document_id"] is not None and re.sub(r"\\D", "", c["document_id"]) == document_id
+            for c in self.store.customers.values()
+        )
 
     async def insert_user(self, *, customer_id: int, username: str | None, password_hash: str | None,
                           auth_provider: str, google_sub: str | None, email: str | None) -> int:
