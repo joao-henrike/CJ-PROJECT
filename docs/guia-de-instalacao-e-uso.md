@@ -19,6 +19,8 @@ Este guia explica como obter o projeto, configurar o ambiente, iniciar a aplica�
 | `monitoring/` | Prometheus, regras de alerta e provisionamento do Grafana. |
 | `logging/` | Loki e Alloy para armazenamento e coleta de logs dos containers. |
 | `apps/load-generator` | Gera requisições sintéticas para alimentar métricas e dashboards. |
+| `monitoring/zabbix` | Zabbix Server/Web/Agent 2: disponibilidade de serviços e sinais de erro agregados consultados no Loki. |
+| `postgres-exporter` | Exporta métricas SQL do PostgreSQL para Prometheus com a role restrita `pg_monitor`. |
 | `apps/autoscaler` | Escalonamento opcional de réplicas por métricas; requer acesso privilegiado ao Docker. |
 | `k8s/` | Manifests de referência para uma futura migração a Kubernetes; não são um deploy pronto para produção. |
 
@@ -47,16 +49,16 @@ cd CJ-PROJECT
 cp infra/.env.example infra/.env
 ```
 
-Abra `infra/.env` em um editor e defina valores fortes e **diferentes** para `POSTGRES_PASSWORD`, `DB_APP_PASSWORD`, `JWT_SECRET` e `GRAFANA_ADMIN_PASSWORD`. Gere valores aleatórios com:
+Abra `infra/.env` em um editor e defina valores fortes e **diferentes** para `POSTGRES_PASSWORD`, `DB_APP_PASSWORD`, `DB_EXPORTER_PASSWORD`, `JWT_SECRET`, `GRAFANA_ADMIN_PASSWORD`, `ZABBIX_DB_PASSWORD`, `ZABBIX_DB_ROOT_PASSWORD` e `ZABBIX_ADMIN_PASSWORD`. Gere valores aleatórios com:
 
 ```bash
-for name in POSTGRES_PASSWORD DB_APP_PASSWORD JWT_SECRET GRAFANA_ADMIN_PASSWORD; do
+for name in POSTGRES_PASSWORD DB_APP_PASSWORD DB_EXPORTER_PASSWORD JWT_SECRET GRAFANA_ADMIN_PASSWORD ZABBIX_DB_PASSWORD ZABBIX_DB_ROOT_PASSWORD ZABBIX_ADMIN_PASSWORD; do
   printf '%s=' "$name"
   openssl rand -hex 32
 done
 ```
 
-Copie cada valor para a variável correspondente. Não use a mesma senha para o administrador do PostgreSQL e para o usuário de runtime da aplicação. Não compartilhe nem versione `infra/.env`: o arquivo é ignorado pelo Git. O `.env.example` é apenas um modelo e não deve conter segredos reais.
+Copie cada valor para a variável correspondente. Não reutilize senhas entre serviços. Use pelo menos 24 caracteres para `ZABBIX_ADMIN_PASSWORD`; o bootstrap troca a senha inicial de fábrica pela senha configurada. Não compartilhe nem versione `infra/.env`: o arquivo é ignorado pelo Git. O `.env.example` é apenas um modelo e não deve conter segredos reais.
 
 O login com Google é opcional. Deixe as variáveis `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_CALLBACK_URL` vazias para usar somente o login local. Para habilitar OAuth, siga a seção correspondente do [README principal](../README.md#configuração-de-variáveis-e-google-oauth).
 
@@ -79,7 +81,7 @@ Na primeira execução, a construção das imagens e a inicialização do banco 
 
 ## 5. Acessar e experimentar
 
-As portas publicadas ficam vinculadas a `127.0.0.1`: são acessíveis pelo próprio host e não ficam automaticamente disponíveis para a LAN.
+As portas publicadas ficam vinculadas a `127.0.0.1`: são acessíveis pelo próprio host e não ficam automaticamente disponíveis para a LAN. O Zabbix Web usa a porta local `8082`; server, agent, MySQL do Zabbix e exporter PostgreSQL não publicam portas no host.
 
 | Recurso | Endereço local | Uso |
 |---|---|---|
@@ -89,6 +91,7 @@ As portas publicadas ficam vinculadas a `127.0.0.1`: são acessíveis pelo próp
 | Prometheus | [http://localhost:9090](http://localhost:9090) | Métricas; `/targets` mostra a saúde dos alvos monitorados. |
 | Alertmanager | [http://localhost:9093](http://localhost:9093) | Estado e encaminhamento configurado dos alertas. |
 | Loki | [http://localhost:3100](http://localhost:3100) | API do armazenamento de logs; normalmente consulte por meio do Grafana. |
+| Zabbix | [http://localhost:8082](http://localhost:8082) | Interface de alertas e disponibilidade; usuário `Admin`, senha `ZABBIX_ADMIN_PASSWORD`. |
 | PostgreSQL (depuração) | `localhost:5433` | Acesso local para administração e diagnóstico; APIs conectam pela rede Docker. |
 | cAdvisor | [http://localhost:8081](http://localhost:8081) | Métricas de containers. Não confundir com a porta interna 8081 do firewall. |
 | node-exporter | [http://localhost:9100](http://localhost:9100) | Métricas do host. |
@@ -127,13 +130,19 @@ Execute esse comando a partir da raiz do repositório. A segunda linha remove o 
 
 ## 7. Observabilidade
 
-- **Métricas:** Prometheus coleta dados de frontend, APIs, host e containers. Abra `http://localhost:9090/targets` para identificar alvos ausentes ou indisponíveis.
+- **Métricas:** Prometheus coleta dados de frontend, APIs, host, containers e PostgreSQL via `postgres-exporter`. Abra `http://localhost:9090/targets` para identificar alvos ausentes ou indisponíveis. O exporter usa a role `prometheus_exporter` com `pg_monitor`, não a credencial `bank_app`.
 - **Dashboards:** Grafana é servido em `http://localhost:3001` e recebe provisionamento da pasta `monitoring/grafana/provisioning`.
 - **Alertas:** as regras ficam em `monitoring/prometheus/alert-rules.yml`; o Alertmanager usa a configuração existente em `monitoring/alertmanager`.
-- **Logs:** Alloy descobre containers Docker, envia logs ao Loki e permite consultá-los pelo Grafana.
+- **Logs:** Alloy descobre containers Docker e envia logs ao Loki; Grafana permite consultar linhas completas. O Zabbix Agent 2 consulta o Loki e envia somente contagens agregadas dos últimos cinco minutos para alertar sobre erros críticos, falhas do banco, HTTP 5xx, falhas de autenticação, falhas transacionais e sinais de segurança. Prometheus não armazena linhas de log; ele monitora métricas.
 - **Carga sintética:** o load-generator inicia automaticamente na stack Compose e gera tráfego; pode consumir CPU e memória enquanto a aplicação estiver ligada.
 
 A existência de dashboards ou regras não significa que cada alerta esteja conectado a uma notificação externa. Consulte [docs/incidente-simulado.md](incidente-simulado.md) e [security/README.md](../security/README.md) para os cenários executados e limitações registradas.
+
+### Zabbix: primeiro acesso
+
+Abra [http://localhost:8082](http://localhost:8082) e entre com o usuário `Admin` e o valor configurado em `ZABBIX_ADMIN_PASSWORD`. Na primeira execução, `zabbix-bootstrap` troca a senha padrão e provisiona um host com itens e triggers. Se o host `Banco-Aurora-Logs` não aparecer, confira os logs com `docker compose logs zabbix-bootstrap` dentro de `infra/`.
+
+O Zabbix monitora a disponibilidade de aplicações, proxies, exporters e componentes de observabilidade. Para logs, consulta Loki e envia somente contagens numéricas — não linhas completas nem dados pessoais. Os logs completos permanecem no Loki. Se o banco transacional já tiver volume antigo, aplique `bash scripts/migrate-db.sh` após configurar `DB_EXPORTER_PASSWORD` no `.env` e antes de depender das métricas do exporter. Notificações externas por e-mail, SMS ou chat não estão configuradas automaticamente.
 
 ## 8. Comandos de operação
 
@@ -162,11 +171,11 @@ Para iniciar novamente após um `down`, use `docker compose up -d` (ou acrescent
 
 ## 9. Dados, volumes e migrações
 
-A stack principal mantém dados em volumes, incluindo `db_data`, `prometheus_data`, `grafana_data`, `loki_data` e `alloy_data`. Reiniciar ou parar containers não apaga automaticamente esses volumes.
+A stack principal mantém dados em volumes, incluindo `db_data`, `prometheus_data`, `grafana_data`, `loki_data`, `alloy_data` e `zabbix_db_data`. Reiniciar ou parar containers não apaga automaticamente esses volumes.
 
 **Atenção:** `docker compose down -v` é destrutivo para a stack principal: remove volumes e apaga dados persistidos do banco e da observabilidade. Não use como comando de limpeza habitual.
 
-Os scripts SQL de `db/init` são aplicados automaticamente quando o PostgreSQL inicializa um volume novo. Eles não são reaplicados automaticamente em volumes já inicializados. Antes de migrar uma base existente, faça backup e consulte [security/README.md](../security/README.md#instalação-e-banco-existente) e `scripts/migrate-db.sh`. Alterar senhas no arquivo `.env` não muda por si só a senha já armazenada dentro de um banco inicializado.
+Os scripts SQL de `db/init` são aplicados automaticamente quando o PostgreSQL inicializa um volume novo. Eles não são reaplicados automaticamente em volumes já inicializados. A migration `005_monitoring_role.sql` cria a role de leitura usada pelo exporter; em volume já existente, faça backup, atualize `infra/.env`, mantenha o banco ativo e execute `bash scripts/migrate-db.sh` a partir da raiz antes de iniciar a stack completa. Antes de migrar uma base existente, faça backup e consulte [security/README.md](../security/README.md#instalação-e-banco-existente) e `scripts/migrate-db.sh`. Alterar senhas no arquivo `.env` não muda por si só a senha já armazenada dentro de um banco inicializado.
 
 ## 10. Diagnóstico
 
