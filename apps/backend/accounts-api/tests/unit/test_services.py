@@ -69,8 +69,8 @@ class StatementTests(ServiceTestCase):
 
     async def test_direcao_contraparte_e_ordem_mais_recente_primeiro(self) -> None:
         statement = await self.service.get_statement(1, limit=25, offset=0, kind=None)
-        self.assertEqual(statement.total, 4)
-        self.assertEqual([i.id for i in statement.items], [4, 3, 2, 1])
+        self.assertEqual(statement.total, 3)
+        self.assertEqual([i.id for i in statement.items], [3, 2, 1])
         by_id = {i.id: i for i in statement.items}
         self.assertEqual((by_id[1].direction, by_id[1].counterparty), ("out", "00002-2"))
         self.assertEqual((by_id[2].direction, by_id[2].counterparty, by_id[2].kind), ("out", BILLERS, "payment"))
@@ -82,13 +82,14 @@ class StatementTests(ServiceTestCase):
 
     async def test_paginacao(self) -> None:
         page = await self.service.get_statement(1, limit=2, offset=1, kind=None)
-        self.assertEqual((page.total, page.limit, page.offset, [i.id for i in page.items]), (4, 2, 1, [3, 2]))
+        self.assertEqual((page.total, page.limit, page.offset, [i.id for i in page.items]), (3, 2, 1, [2, 1]))
 
-    async def test_tentativa_falha_aparece_para_o_destinatario_como_entrada(self) -> None:
-        """Comportamento herdado do Node: a falha por saldo também entra no extrato do destino."""
-        statement = await self.service.get_statement(1, limit=25, offset=0, kind=None)
-        failed = next(i for i in statement.items if i.status == "failed")
-        self.assertEqual((failed.direction, failed.failure_reason, failed.counterparty), ("in", "saldo_insuficiente", "00004-4"))
+    async def test_transferencia_falha_nao_aparece_no_extrato_do_destinatario(self) -> None:
+        recipient_statement = await self.service.get_statement(1, limit=25, offset=0, kind=None)
+        assert all(item.status != "failed" for item in recipient_statement.items)
+        sender_statement = await self.service.get_statement(4, limit=25, offset=0, kind=None)
+        failed = next(item for item in sender_statement.items if item.status == "failed")
+        self.assertEqual((failed.direction, failed.failure_reason, failed.counterparty), ("out", "saldo_insuficiente", "00001-1"))
 
     async def test_extrato_so_contem_transacoes_do_titular(self) -> None:
         statement = await self.service.get_statement(3, limit=25, offset=0, kind=None)

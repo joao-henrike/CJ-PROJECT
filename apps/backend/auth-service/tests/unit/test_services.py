@@ -233,7 +233,7 @@ class GoogleDisabledTests(AuthTestCase):
             self.service.google_authorization_url()
         self.assertEqual((ctx.exception.status_code, ctx.exception.message),
                          (501, "login com Google nao configurado neste ambiente (faltam credenciais OAuth)"))
-        callback = await self.failure_of(self.service.google_callback(code="c", state="s", error=None))
+        callback = await self.failure_of(self.service.google_callback(code="c", state="s", state_cookie=None, error=None))
         self.assertEqual((callback.status_code, callback.message), (501, "login com Google nao configurado neste ambiente"))
 
 
@@ -249,29 +249,32 @@ class GoogleTests(AuthTestCase):
         state = parse_qs(urlparse(url).query)["state"][0]
         self.tokens.verify_state_token(state)
 
-    async def test_erro_do_google_redireciona_para_o_portal(self) -> None:
+    async def test_erro_do_google_nao_reflete_o_parametro_no_redirect(self) -> None:
+        state = self.state()
         with self.assertLogs("aurora", level="WARNING") as logs:
-            url = await self.service.google_callback(code=None, state=None, error="access_denied")
-        self.assertEqual(url, f"{PORTAL}/app.html?oauth_error=access_denied")
-        self.assertEqual(logs.records[0].fields, {"result": "failure", "reason": "access_denied"})
+            url = await self.service.google_callback(code=None, state=state, state_cookie=state, error="access_denied")
+        self.assertEqual(url, f"{PORTAL}/app.html?oauth_error=login_cancelado")
+        self.assertEqual(logs.records[0].fields, {"result": "failure", "reason": "login_cancelado"})
 
-    async def test_erro_com_caracteres_especiais_e_codificado(self) -> None:
-        url = await self.service.google_callback(code=None, state=None, error="a b&c=d/é")
-        self.assertEqual(url, f"{PORTAL}/app.html?oauth_error=a%20b%26c%3Dd%2F%C3%A9")
+    async def test_erro_do_google_com_caracteres_especiais_nao_e_refletido(self) -> None:
+        state = self.state()
+        url = await self.service.google_callback(code=None, state=state, state_cookie=state, error="a b&c=d/é")
+        self.assertEqual(url, f"{PORTAL}/app.html?oauth_error=login_cancelado")
 
     async def test_state_invalido_nunca_chega_ao_google(self) -> None:
         past = TokenService(SECRET, now=lambda: time.time() - 3600)
         access = self.tokens.issue_access_token(user_id=1, customer_id=1, username="x")
         for bad in (None, "", "lixo", past.issue_state_token(), access, TokenService("outro").issue_state_token()):
             with self.subTest(state=bad), self.assertLogs("aurora", level="WARNING") as logs:
-                url = await self.service.google_callback(code="c", state=bad, error=None)
+                url = await self.service.google_callback(code="c", state=bad, state_cookie=bad, error=None)
             self.assertEqual(url, f"{PORTAL}/app.html?oauth_error=state_invalido")
-            self.assertEqual(logs.records[0].fields["reason"], "state_invalido_ou_expirado")
+            expected_reason = "state_nao_vinculado_ao_navegador" if not bad else "state_invalido_ou_expirado"
+            self.assertEqual(logs.records[0].fields["reason"], expected_reason)
         self.assertEqual(self.google.codes, [])
 
     async def test_primeiro_login_cria_titular_conta_e_conta_a_metrica(self) -> None:
         with self.assertLogs("aurora", level="INFO") as logs:
-            url = await self.service.google_callback(code="codigo", state=self.state(), error=None)
+            url = await self.service.google_callback(code="codigo", state=(state := self.state()), state_cookie=state, error=None)
         self.assertEqual(self.google.codes, ["codigo"])
         self.assertTrue(url.startswith(f"{PORTAL}/app.html#token="))
         fragment = self.fragment(url)
@@ -286,10 +289,10 @@ class GoogleTests(AuthTestCase):
         self.assertEqual(logs.records[-1].fields, {"result": "success", "email": "pessoa@gmail.com", "newAccount": True})
 
     async def test_segundo_login_reaproveita_a_conta(self) -> None:
-        await self.service.google_callback(code="c1", state=self.state(), error=None)
+        await self.service.google_callback(code="c1", state=(state := self.state()), state_cookie=state, error=None)
         self.metrics.signups.clear()
         with self.assertLogs("aurora", level="INFO") as logs:
-            url = await self.service.google_callback(code="c2", state=self.state(), error=None)
+            url = await self.service.google_callback(code="c2", state=(state := self.state()), state_cookie=state, error=None)
         self.assertEqual((len(self.store.users), len(self.store.accounts)), (1, 1))
         self.assertEqual(self.metrics.signups, [])
         self.assertEqual(logs.records[-1].fields["newAccount"], False)
@@ -297,12 +300,12 @@ class GoogleTests(AuthTestCase):
 
     async def test_sem_nome_usa_o_email(self) -> None:
         self.google.profile = GoogleProfile(sub="s2", email="so.email@gmail.com", name=None)
-        url = await self.service.google_callback(code="c", state=self.state(), error=None)
+        url = await self.service.google_callback(code="c", state=(state := self.state()), state_cookie=state, error=None)
         self.assertEqual(self.fragment(url)["name"], ["so.email@gmail.com"])
 
     async def test_nome_muito_longo_e_truncado_para_caber_na_coluna(self) -> None:
         self.google.profile = GoogleProfile(sub="s3", email="x@gmail.com", name="N" * 300)
-        await self.service.google_callback(code="c", state=self.state(), error=None)
+        await self.service.google_callback(code="c", state=(state := self.state()), state_cookie=state, error=None)
         (customer,) = self.store.customers.values()
         self.assertEqual(len(customer["full_name"]), 120)
 
@@ -316,22 +319,23 @@ class GoogleTests(AuthTestCase):
                 self.setUp()
                 break_it()
                 with self.assertLogs("aurora", level="ERROR") as logs:
-                    url = await self.service.google_callback(code="c", state=self.state(), error=None)
+                    url = await self.service.google_callback(code="c", state=(state := self.state()), state_cookie=state, error=None)
                 self.assertEqual(url, f"{PORTAL}/app.html?oauth_error=falha_ao_autenticar")
                 self.assertEqual(logs.records[0].event, "google_login_error")
                 self.assertEqual(self.metrics.signups, [])
 
     async def test_sem_code_falha_sem_chamar_o_google(self) -> None:
         with self.assertLogs("aurora", level="ERROR"):
-            url = await self.service.google_callback(code=None, state=self.state(), error=None)
+            url = await self.service.google_callback(code=None, state=(state := self.state()), state_cookie=state, error=None)
         self.assertEqual(url, f"{PORTAL}/app.html?oauth_error=falha_ao_autenticar")
         self.assertEqual(self.google.codes, [])
 
     async def test_barra_final_no_portal_nao_duplica(self) -> None:
         service = AuthService(db=FakeDatabase(self.store), hasher=self.hasher, tokens=self.tokens,
                               metrics=self.metrics, google=self.google, portal_base_url=PORTAL + "/")
-        url = await service.google_callback(code=None, state=None, error="x")
-        self.assertEqual(url, f"{PORTAL}/app.html?oauth_error=x")
+        state = service.google_authorization_url().split("state=")[1].split("&")[0]
+        url = await service.google_callback(code=None, state=state, state_cookie=state, error="x")
+        self.assertEqual(url, f"{PORTAL}/app.html?oauth_error=login_cancelado")
 
 
 if __name__ == "__main__":

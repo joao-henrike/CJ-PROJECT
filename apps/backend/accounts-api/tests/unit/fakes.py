@@ -147,8 +147,11 @@ class FakeRepository:
         for account_id, account in self.ledger.accounts.items():
             if account["number"] == identifier:
                 return account_id
-        for account_id, _, value in self.ledger.pix_keys:
-            if value == identifier:
+        for account_id, key_type, value in self.ledger.pix_keys:
+            if value == identifier or (
+                key_type == "cpf"
+                and "".join(ch for ch in value if ch.isdigit()) == "".join(ch for ch in identifier if ch.isdigit())
+            ):
                 return account_id
         return None
 
