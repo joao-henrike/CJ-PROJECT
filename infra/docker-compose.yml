@@ -20,7 +20,7 @@ networks:
       config:
         - subnet: 172.30.20.0/24
           gateway: 172.30.20.1
-  # Plano transacional: portal, APIs, banco e gateway interno.
+  # Plano transacional: portal, APIs e gateway; PostgreSQL fica isolado em data_net.
   bank_net:
     driver: bridge
     ipam:
