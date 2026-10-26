@@ -18,6 +18,8 @@ Execute a partir da raiz do repositório:
 | `docker run --rm -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" --entrypoint promtool prom/prometheus:v3.13.5 test rules /etc/prometheus/alert-tests.yml` | regra de falha de login disparada por séries sintéticas de teste |
 | `docker compose -f infra/docker-compose.yml -f infra/docker-compose.autoscaling-test.yml --profile autoscaling up -d --build && bash scripts/test-autoscaling.sh` | autoscaler real aumenta auth-service de 2 para 3 réplicas e retorna para 2 |
 | `bash scripts/test-load-balancing.sh` | requisições HTTP de sucesso observadas em pelo menos dois upstreams do frontend |
+| `python3 scripts/collect-baseline.py --duration-seconds 300 --interval-seconds 15` | amostra JSONL datada com min/média/p95/máx para métricas disponíveis; exige disponibilidade de aplicações e `pg_up` |
+| `bash scripts/test-incident-replica-failure.sh` | perda de réplica detectada, alerta firing, recuperação e MTTD/MTTR medidos na execução |
 
 O teste de autoscaling usa limiares e janela de RPS acelerados apenas no arquivo de override de teste; não substitui os limiares normais do Compose.
 
@@ -25,9 +27,9 @@ O teste de autoscaling usa limiares e janela de RPS acelerados apenas no arquivo
 
 - Testes unitários e de integração do backend contra PostgreSQL temporário: ver `apps/backend/README.md` e `infra/docker-compose.test.yml`.
 - Testar replay da mesma `Idempotency-Key`, saldo insuficiente, transferências concorrentes e acesso a comprovante de outro titular.
-- Simular falha de uma réplica e verificar recuperação pelo Compose sem desligar o host.
+- Simular falha de uma réplica e verificar recuperação pelo Compose sem desligar o host; `scripts/test-incident-replica-failure.sh` automatiza este cenário e imprime os valores medidos.
 - Inspecionar `/api/v1/targets`, `/api/v1/alerts`, o dashboard e a UI do Zabbix; alertas visíveis na UI não implicam notificação externa configurada.
-- Revisar as vulnerabilidades das imagens e dependências com ferramentas locais antes de cada demonstração importante. Ainda falta integrar um scanner de dependências/imagens como gate obrigatório da CI.
+- A CI gera os artefatos `frontend-dependency-audit` (npm audit + package-lock resolvido) e `trivy-image-scan` para imagens próprias. Por enquanto os scanners são informativos/não bloqueantes: revisar findings, falsos positivos e correções antes de definir um gate obrigatório.
 - Revisar retenção, uso de disco e possibilidade de restauração dos volumes Prometheus/Grafana/Loki/Zabbix. A cópia de backup no próprio PC não protege contra perda total do PC/disco.
 
 ## Evidências de incidente
