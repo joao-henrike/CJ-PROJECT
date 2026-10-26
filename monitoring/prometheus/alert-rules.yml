@@ -2,7 +2,7 @@ groups:
   - name: disponibilidade
     rules:
       - alert: ServicoIndisponivel
-        expr: up{job=~"frontend|auth-service|accounts-api|payments-service"} == 0
+        expr: up{job=~"frontend|auth-service|accounts-api|payments-service"} == 0 or absent_over_time(up{job=~"frontend|auth-service|accounts-api|payments-service"}[1m])
         for: 30s
         labels:
           severity: critical
@@ -33,13 +33,13 @@ groups:
   - name: infraestrutura
     rules:
       - alert: ContainerAltoUsoCPU
-        expr: sum by (name) (rate(container_cpu_usage_seconds_total{name=~"bank_.+"}[2m])) > 0.9
+        expr: sum by (container_label_com_docker_compose_service, name) (rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service=~"edge-lb|firewall|gateway|frontend|auth-service|accounts-api|payments-service|db|zabbix-db|zabbix-server|zabbix-web|prometheus|grafana|loki|alloy|cadvisor|node-exporter|postgres-exporter"}[2m])) > 0.9
         for: 5m
         labels:
           severity: warning
         annotations:
-          summary: "Contêiner {{ $labels.name }} com uso de CPU sustentado acima de 90%"
-          description: "Pode indicar sobrecarga, loop de erro ou necessidade de escalar o servico."
+          summary: "Contêiner {{ $labels.name }} ({{ $labels.container_label_com_docker_compose_service }}) com uso de CPU sustentado acima de 0,9 núcleo"
+          description: "Pode indicar sobrecarga, loop de erro ou necessidade de escalar o serviço; compare com o limite de CPU configurado."
 
   - name: banco-de-dados
     rules:
@@ -78,3 +78,14 @@ groups:
         annotations:
           summary: "Foram observadas respostas HTTP 5xx"
           description: "Consulte logs no Loki e os eventos do Zabbix para identificar a causa."
+
+  - name: alvos-ausentes
+    rules:
+      - alert: AlvoPrometheusAusente
+        expr: absent_over_time(up{job="frontend"}[1m]) or absent_over_time(up{job="auth-service"}[1m]) or absent_over_time(up{job="accounts-api"}[1m]) or absent_over_time(up{job="payments-service"}[1m]) or absent_over_time(up{job="postgres"}[1m])
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "O Prometheus não possui alvos para {{ $labels.job }}"
+          description: "Nenhuma série up foi observada para este job por mais de um minuto. Verifique o DNS-SD, o exporter e os serviços."
