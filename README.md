@@ -71,14 +71,16 @@ O Nginx do gateway consulta o DNS embutido do Docker (127.0.0.11) com validade d
 
 A aplicação usa quatro redes Docker com propósitos diferentes. Um container só resolve os nomes dos serviços conectados à(s) mesma(s) rede(s); isso é intencional — não queremos acesso irrestrito de todos os containers a todos os outros.
 
-| Rede | Tipo | Containers associados | Por que existe |
+| Rede | Sub-rede IPv4 | Gateway da bridge | Tipo e participantes principais |
 |---|---|---|---|
-| edge_net | bridge | firewall, gateway, gateway-standby | Transporte entre a entrada HTTP e os gateways. O gateway não publica porta própria no host. |
-| client_net | bridge interna | firewall, load-generator | O gerador de carga chama o firewall; não deve contornar o firewall para atingir o gateway. Não oferece saída direta para outras redes/Internet. |
-| bank_net | bridge | gateway, gateway-standby, frontend, auth-service, accounts-api, payments-service, db, Prometheus e autoscaler | Tráfego da aplicação, dependência payments → accounts, acesso das APIs ao PostgreSQL e coleta de métricas dos serviços. |
-| observability_net | bridge | Prometheus, Alertmanager, node-exporter, cAdvisor, Grafana, Loki, Promtail e autoscaler | Consultas de métricas, alertas, dashboards e envio/consulta de logs. |
+| `edge_net` | `172.30.10.0/24` | `172.30.10.1` | `bridge`: firewall, gateway e gateway-standby; entrada HTTP isolada. |
+| `client_net` | `172.30.20.0/24` | `172.30.20.1` | `bridge` com `internal: true`: firewall e load-generator; sem acesso direto ao gateway nem saída para outras redes. |
+| `bank_net` | `172.30.30.0/24` | `172.30.30.1` | `bridge`: gateways, frontend, APIs, PostgreSQL, Prometheus e autoscaler. |
+| `observability_net` | `172.30.40.0/24` | `172.30.40.1` | `bridge`: Prometheus, Alertmanager, exporters, Grafana, Loki, Promtail e autoscaler. |
 
-Prometheus participa de bank_net e observability_net: coleta métricas das APIs/frontend e dos exporters. O autoscaler participa das duas redes para consultar Prometheus e controlar o Compose pelo socket Docker. O firewall participa de edge_net e client_net para separar o tráfego do navegador do tráfego sintético.
+**DNS e atribuição de IP:** o Docker Embedded DNS atende em `127.0.0.11` dentro dos containers conectados às redes. Os serviços são encontrados por nomes estáveis do Compose — por exemplo, `gateway`, `accounts-api`, `payments-service` e `db` — e não por IP individual. Os IPs dos containers são atribuídos dinamicamente dentro dos CIDRs registrados; isso permite escalar réplicas sem endereços fixos conflitantes. O Nginx do API Gateway já consulta `127.0.0.11` com validade de 10 segundos. Os gateways listados acima são os gateways IP das bridges Docker, não o serviço Nginx chamado API Gateway.
+
+Prometheus participa de `bank_net` e `observability_net`: coleta métricas das APIs/frontend e dos exporters. O autoscaler participa das duas redes para consultar Prometheus e controlar o Compose pelo socket Docker. O firewall participa de `edge_net` e `client_net` para separar o tráfego do navegador do tráfego sintético. Se um CIDR conflitar com uma rede local, VPN ou outra rede Docker do ambiente, altere o bloco correspondente em `infra/docker-compose.yml` e a expectativa em `scripts/test-network.sh`.
 
 ### Matriz dos principais fluxos
 
