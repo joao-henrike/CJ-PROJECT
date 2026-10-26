@@ -31,7 +31,9 @@ class FakeAccountsApi:
 
 
 def build(accounts: FakeAccountsApi, **settings) -> TestClient:
-    config = PaymentsSettings(accounts_api_url="http://accounts-api:3000", billers_account_number="BILLERS-0", **settings)
+    config_values = {"accounts_api_url": "http://accounts-api:3000", "billers_account_number": "BILLERS-0"}
+    config_values.update(settings)
+    config = PaymentsSettings(**config_values)
     app = create_app(config, transport=httpx.MockTransport(accounts))
     return TestClient(app, raise_server_exceptions=False)
 
@@ -57,7 +59,9 @@ def test_repassa_o_jwt_sem_alteracao_e_paga_para_a_conta_de_billers():
     assert (request.method, request.url.path) == ("POST", "/transfers")
     assert request.headers["authorization"] == "Bearer jwt-do-cliente"
     assert request.headers["content-type"] == "application/json"
-    assert json.loads(request.content) == {"destIdentifier": "BILLERS-0", "amountCents": 4500}
+    assert json.loads(request.content) == {
+        "destIdentifier": "BILLERS-0", "amountCents": 4500, "billerName": "Companhia de Água (fictícia)"
+    }
 
 
 def test_conta_de_billers_e_configuravel():
