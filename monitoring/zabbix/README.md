@@ -44,6 +44,7 @@ O Agent 2 envia um valor numérico por item, a cada 60 segundos. As contagens de
 |---|---|---|
 | Disponibilidade de serviços | O healthcheck HTTP/TCP retorna indisponível. | Alta para serviços transacionais; média para os demais. |
 | Loki | Loki deixa de responder em `/ready`. | Alta. |
+| Ingestão de logs | Nenhuma entrada de container recebida em Loki nos últimos cinco minutos. | Média; detecta possível interrupção do pipeline, não apenas indisponibilidade do endpoint. |
 | Erros críticos | Uma ou mais linhas de log combinam com `error`, `fatal`, `critical`, panic, traceback, OOM ou padrões equivalentes. | Média. |
 | Banco de dados | Logs indicam falha de conexão, deadlock, SQLSTATE ou erro PostgreSQL. | Alta. |
 | HTTP 5xx | Logs de aplicação/proxy indicam resposta 5xx ou falha de upstream. | Média. |
@@ -52,7 +53,7 @@ O Agent 2 envia um valor numérico por item, a cada 60 segundos. As contagens de
 | Sinais de segurança | Mais de 10 sinais como rate limit, 401/403/429, token inválido ou bloqueio na janela. | Média. |
 | Agent 2 | Não recebe o heartbeat `agent.ping` por cinco minutos. | Alta. |
 
-Os padrões de texto são heurísticas e devem ser revistos caso os formatos de log mudem. Falhas legítimas, como saldo insuficiente, também podem gerar sinais transacionais; um alerta não confirma fraude. Os limiares iniciais servem ao laboratório e precisam ser ajustados com uma baseline real.
+Um item adicional conta todas as entradas do Loki nos últimos cinco minutos; zero entradas dispara uma trigger de possível quebra da ingestão. Os padrões de texto são heurísticas e devem ser revistos caso os formatos de log mudem. Falhas legítimas, como saldo insuficiente, também podem gerar sinais transacionais; um alerta não confirma fraude. Os limiares iniciais servem ao laboratório e precisam ser ajustados com uma baseline real.
 
 ## Arquitetura e isolamento
 
