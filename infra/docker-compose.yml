@@ -69,7 +69,8 @@ services:
       firewall:
         condition: service_healthy
     networks:
-      - edge_net
+      edge_net:
+        ipv4_address: 172.30.10.10
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/edge-health"]
@@ -90,7 +91,7 @@ services:
       DNS_RESOLVER: "127.0.0.11"
       GATEWAY_HOST: "gateway"
       GATEWAY_STANDBY_HOST: "gateway-standby"
-      TRUSTED_PROXY_CIDR: "172.30.10.0/24"
+      TRUSTED_PROXY_CIDR: "172.30.10.10/32"
     deploy:
       replicas: 2
       restart_policy:
