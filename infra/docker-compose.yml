@@ -650,7 +650,7 @@ services:
       resources:
         limits:
           cpus: "0.75"
-          memory: 1024M
+          memory: 1536M
     networks:
       - observability_net
     restart: unless-stopped
@@ -706,7 +706,7 @@ services:
       resources:
         limits:
           cpus: "0.50"
-          memory: 512M
+          memory: 768M
     networks:
       - observability_net
     restart: unless-stopped
@@ -734,7 +734,7 @@ services:
       resources:
         limits:
           cpus: "0.50"
-          memory: 384M
+          memory: 512M
     networks:
       - observability_net
     restart: unless-stopped
@@ -760,7 +760,7 @@ services:
       resources:
         limits:
           cpus: "0.20"
-          memory: 128M
+          memory: 192M
     networks:
       - bank_net
       - observability_net
@@ -789,7 +789,7 @@ services:
       resources:
         limits:
           cpus: "0.25"
-          memory: 128M
+          memory: 192M
     networks:
       - observability_net
     restart: "no"
