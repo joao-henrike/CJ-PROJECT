@@ -40,6 +40,23 @@ def test_cada_chamada_a_get_google_gera_um_state_diferente_nao_reutilizavel(goog
     assert s1 != s2
 
 
+def test_callback_rejeita_state_valido_quando_o_cookie_do_navegador_falta(google_client):
+    state = query_of(google_client.get("/google").headers["location"])["state"][0]
+    google_client.cookies.clear()
+    res = google_client.get("/google/callback", params={"code": "nao-usar", "state": state})
+    assert res.status_code == 302
+    assert "oauth_error=state_invalido" in res.headers["location"]
+
+
+def test_callback_rejeita_cookie_state_diferente(google_client):
+    state = query_of(google_client.get("/google").headers["location"])["state"][0]
+    res = google_client.get(
+        "/google/callback", params={"code": "nao-usar", "state": state}, cookies={"_oauth_state": "outro-state"}
+    )
+    assert res.status_code == 302
+    assert "oauth_error=state_invalido" in res.headers["location"]
+
+
 def test_get_google_callback_sem_state_retorna_redirect_de_erro_nunca_500(google_client):
     res = google_client.get("/google/callback", params={"code": "qualquer"})
     assert res.status_code == 302
