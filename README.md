@@ -4,22 +4,27 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 
 > **Aviso:** todos os clientes, saldos, chaves e pagamentos são dados de laboratório. O Pix é simulado no ledger local: não existe integração com SPI/DICT do Banco Central e nenhuma movimentação real de dinheiro. Não use este repositório como sistema bancário de produção.
 
-## Escalabilidade
+## Escalabilidade local
 
-O Compose usa réplicas de firewall e serviços stateless, um balanceador local de desenvolvimento e balanceamento Nginx dinâmico,
-descoberta DNS-SD no Prometheus e auto-scaler opcional por RPS. Veja a
-[arquitetura](docs/architecture.md) e o [guia operacional](docs/guia-de-instalacao-e-uso.md)
-antes de ativar autoscaling: ele monta o socket Docker, com acesso privilegiado
-ao host. A redundância local não cobre perda do host nem torna PostgreSQL de
-instância única altamente disponível. Para um desenho cloud multi-AZ, veja [infra/aws-ha](infra/aws-ha/README.md).
+A stack é executada no próprio PC com Docker Compose: aplicações, PostgreSQL,
+balanceamento, firewall, monitoramento, logs e autoscaler são containers locais.
+O DNS do Docker e o Nginx distribuem tráfego entre réplicas, e Prometheus descobre
+os alvos para dashboards e escalonamento. A primeira build precisa de Internet
+para baixar imagens e dependências; os serviços da aplicação não são hospedados
+em um provedor externo.
 
-## Alta disponibilidade em produção
+O autoscaler é opcional e monta o socket Docker, equivalente a acesso privilegiado
+ao host. Ative-o apenas depois de ler [seu guia operacional](apps/autoscaler/README.md).
+As réplicas ajudam com falhas de processos, mas não protegem contra a perda do PC,
+do daemon Docker, da entrada local `edge-lb` nem das instâncias únicas dos bancos
+e de parte da observabilidade.
 
-O Compose fornece replicação de processos num host, não tolerância à perda do
-host. Para a opção cloud multi-AZ, veja [infra/aws-ha](infra/aws-ha/README.md):
-ALB/HTTPS/WAF, ECS Fargate com auto-scaling, RDS PostgreSQL Multi-AZ e alertas
-CloudWatch. O módulo precisa de `terraform plan`, provisionamento controlado e
-testes de failover na sua conta; nenhum recurso AWS foi criado por esta alteração.
+## Escopo de infraestrutura
+
+A implementação atual é exclusivamente local; não inclui módulos Terraform,
+provisionamento AWS, bancos gerenciados, balanceadores gerenciados ou monitoramento
+hospedado. Uma adaptação para AWS poderá ser feita em uma fase futura separada,
+mas não é requisito, dependência nem parte desta entrega.
 
 ## Comece por aqui
 
@@ -332,20 +337,21 @@ O arquivo de referência é infra/.env.example. O Compose interrompe a inicializ
 | GRAFANA_ADMIN_PASSWORD | Sim | Senha administrativa do Grafana. |
 | GOOGLE_CLIENT_ID | Opcional em conjunto | Identificador do OAuth client do Google. |
 | GOOGLE_CLIENT_SECRET | Opcional em conjunto | Segredo do OAuth client. |
-| GOOGLE_CALLBACK_URL | Opcional em conjunto | URL de callback autorizada no Google Cloud. |
+| GOOGLE_CALLBACK_URL | Opcional em conjunto | Callback da integração externa opcional com Google OAuth; não é necessária para executar a stack local. |
 | PORTAL_BASE_URL | Opcional | URL para a qual o fluxo de OAuth volta, por padrão http://localhost:8080. |
 
-### Ativar Google OAuth
+### Login Google (integração externa opcional)
 
-1. Abra o Google Cloud Console e crie ou escolha um projeto.
-2. Configure a tela de consentimento OAuth. Para testes, use o modo de teste e adicione os e-mails autorizados.
-3. Crie uma credencial OAuth do tipo aplicativo Web.
-4. Em URIs de redirecionamento autorizados, cadastre exatamente: http://localhost:8080/api/auth/google/callback.
-5. Copie o Client ID, Client Secret e callback para infra/.env e reinicie os serviços.
+Para uma demonstração totalmente local, mantenha `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET` e `GOOGLE_CALLBACK_URL` vazias. O cadastro e o login
+local continuam funcionando sem credenciais de terceiros. Ativar Google OAuth
+exige uma configuração externa de identidade e não faz parte da infraestrutura
+local nem é necessário para iniciar, testar ou demonstrar a aplicação.
 
-O botão Google só fica ativo quando as variáveis necessárias estão configuradas. Sem credenciais, o fluxo Google responde 501 de forma controlada; o login local e o cadastro permanecem disponíveis. O serviço só confia em e-mail confirmado pelo Google para transformá-lo em chave Pix.
-
-Para uma URL diferente de localhost, a callback cadastrada no Google, GOOGLE_CALLBACK_URL e PORTAL_BASE_URL precisam ser coerentes. HTTPS, domínio real e proxy confiável precisam ser configurados antes de expor o sistema remotamente.
+O botão Google só fica ativo quando as variáveis necessárias estão configuradas.
+Sem credenciais, o fluxo Google responde 501 de forma controlada; o login local
+e o cadastro permanecem disponíveis. O serviço só confia em e-mail confirmado
+pelo Google para transformá-lo em chave Pix.
 
 ## Banco de dados e migrações
 
@@ -474,7 +480,7 @@ Os testes podem consumir a porta 8080 e recursos de CPU/RAM; pare a stack quando
 
 A pasta k8s contém manifests para migrar a arquitetura ao Kubernetes: Deployments/Services, configuração de Ingress e rota separada do Pix para preservar o prefixo correto. O Ingress principal remove os prefixos comuns das APIs e o Ingress Pix reescreve /api/pix/(...) para /pix/(...). Esse recurso de reescrita depende do Ingress Controller compatível com as anotações declaradas.
 
-Antes de aplicar em um cluster real, revise namespace, ingressClassName, política de acesso, secrets, recursos, storage, domínio e TLS; aplique NetworkPolicies adequadas; e teste a rota por rota. Instruções adicionais ficam em docs/kubernetes-migration.md.
+Os manifests são apenas referência para um experimento futuro em Kubernetes local; eles não são necessários para executar a stack atual. Não aplique sem antes revisar nomes de imagens, armazenamento, rede e ingress. Veja docs/kubernetes-migration.md.
 
 ## Estrutura do repositório
 
@@ -510,4 +516,4 @@ Antes de aplicar em um cluster real, revise namespace, ingressClassName, políti
 
 ## Limitações e próximos passos
 
-O escopo atual prioriza uma stack local funcional, testes reproduzíveis, observabilidade básica e separação de serviços. Itens para evoluir incluem: TLS e domínio para deployment remoto; NetworkPolicies; revisão final de compatibilidade de contratos; lockfile do frontend; dashboards adicionais para as cinco visões de governança; mais testes de segurança autorizados; e uma estratégia de alta disponibilidade/backup/restore de PostgreSQL. Integração com sistemas de pagamentos reais exigiria um projeto separado, credenciais e homologação formal — não é parte desta simulação.
+O escopo atual prioriza a stack local, testes reproduzíveis, observabilidade e separação de serviços. Próximos passos incluem revisão de compatibilidade de contratos, lockfile do frontend, dashboards adicionais, testes de segurança autorizados e procedimentos locais de backup/restore do PostgreSQL. A adaptação para AWS, se decidida, deve ocorrer em uma fase futura separada, com arquitetura e testes próprios; não integra esta implementação. Integração com sistemas de pagamentos reais exige projeto, credenciais e homologação separados.
