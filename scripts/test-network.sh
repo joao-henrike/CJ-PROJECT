@@ -91,7 +91,7 @@ container_has_network() {
   container_id="$(compose ps -q "$service" | head -n 1)"
   [[ -n "$container_id" ]] || return 1
   docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$container_id" |
-    grep -Eq "_\${suffix}$"
+    grep -Eq "_$suffix$"
 }
 
 assert_membership() {
