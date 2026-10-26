@@ -24,7 +24,7 @@ jobs:
       GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
       ZABBIX_DB_PASSWORD: ci-zabbix-db-secret
       ZABBIX_DB_ROOT_PASSWORD: ci-zabbix-root-secret
-      ZABBIX_ADMIN_PASSWORD: ci-zabbix-admin-secret-with-32-characters
+      ZABBIX_ADMIN_PASSWORD: Maple-Quartz-47-Skyline-8082-Blue
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -40,7 +40,7 @@ jobs:
           GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
           ZABBIX_DB_PASSWORD: ci-zabbix-db-secret
           ZABBIX_DB_ROOT_PASSWORD: ci-zabbix-root-secret
-          ZABBIX_ADMIN_PASSWORD: ci-zabbix-admin-secret-with-32-characters
+          ZABBIX_ADMIN_PASSWORD: Maple-Quartz-47-Skyline-8082-Blue
         run: |
           docker compose -f infra/docker-compose.yml config --quiet
           docker compose -f infra/docker-compose.yml -f infra/docker-compose.autoscaling-test.yml --profile autoscaling config --quiet
@@ -172,7 +172,7 @@ jobs:
           GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
           ZABBIX_DB_PASSWORD: ci-zabbix-db-secret
           ZABBIX_DB_ROOT_PASSWORD: ci-zabbix-root-secret
-          ZABBIX_ADMIN_PASSWORD: ci-zabbix-admin-secret-with-32-characters
+          ZABBIX_ADMIN_PASSWORD: Maple-Quartz-47-Skyline-8082-Blue
         run: |
           if ! docker compose -f infra/docker-compose.yml up --build -d; then
             echo "::error::Compose startup failed; collecting schema-init and database diagnostics"
@@ -302,7 +302,7 @@ jobs:
           GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
           ZABBIX_DB_PASSWORD: ci-zabbix-db-secret
           ZABBIX_DB_ROOT_PASSWORD: ci-zabbix-root-secret
-          ZABBIX_ADMIN_PASSWORD: ci-zabbix-admin-secret-with-32-characters
+          ZABBIX_ADMIN_PASSWORD: Maple-Quartz-47-Skyline-8082-Blue
         run: docker compose -f infra/docker-compose.yml -f infra/docker-compose.autoscaling-test.yml --profile autoscaling down -v
 
       - name: Clean up test containers
