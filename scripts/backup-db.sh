@@ -15,7 +15,7 @@ if [[ -f "$ENV_FILE" ]]; then COMPOSE_ARGS+=(--env-file "$ENV_FILE"); fi
 COMPOSE_ARGS+=(-f "$COMPOSE_FILE")
 compose() { docker compose "${COMPOSE_ARGS[@]}" "$@"; }
 
-compose exec -T db sh -ec 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+compose exec -T db sh -ec 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >&2
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
 umask 077
