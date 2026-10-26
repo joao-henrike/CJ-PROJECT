@@ -590,7 +590,7 @@ resource "aws_wafv2_web_acl_association" "alb" {
   web_acl_arn  = aws_wafv2_web_acl.main[0].arn
 }
 resource "aws_route53_record" "application" {
-  count   = var.route53_zone_id == "" ? 0 : 1
+  count   = var.route53_zone_id == "" || !var.enable_application ? 0 : 1
   zone_id = var.route53_zone_id
   name    = var.domain_name
   type    = "A"
@@ -690,7 +690,8 @@ resource "aws_ecs_task_definition" "db_migrations" {
 }
 
 resource "aws_ecs_service" "app" {
-  for_each = local.service_specs
+  # Do not expose application tasks until the schema bootstrap has succeeded.
+  for_each = var.enable_application ? local.service_specs : {}
   name                               = "${local.prefix}-${each.key}"
   cluster                            = aws_ecs_cluster.main.id
   task_definition                    = aws_ecs_task_definition.service[each.key].arn
@@ -738,7 +739,7 @@ resource "aws_ecs_service" "app" {
 }
 
 resource "aws_appautoscaling_target" "ecs" {
-  for_each = local.scalable_services
+  for_each = var.enable_application ? local.scalable_services : {}
   max_capacity       = each.value.max
   min_capacity       = each.value.min
   resource_id        = "service/${aws_ecs_cluster.main.name}/${aws_ecs_service.app[each.key].name}"
@@ -746,7 +747,7 @@ resource "aws_appautoscaling_target" "ecs" {
   service_namespace  = "ecs"
 }
 resource "aws_appautoscaling_policy" "cpu" {
-  for_each = local.scalable_services
+  for_each = var.enable_application ? local.scalable_services : {}
   name               = "${local.prefix}-${each.key}-cpu"
   policy_type        = "TargetTrackingScaling"
   resource_id        = aws_appautoscaling_target.ecs[each.key].resource_id
@@ -762,11 +763,12 @@ resource "aws_appautoscaling_policy" "cpu" {
   }
 }
 resource "aws_appautoscaling_policy" "firewall_requests" {
-  name               = "${local.prefix}-firewall-alb-requests"
+  for_each           = var.enable_application ? { firewall = local.scalable_services["firewall"] } : {}
+  name               = "${local.prefix}-${each.key}-alb-requests"
   policy_type        = "TargetTrackingScaling"
-  resource_id        = aws_appautoscaling_target.ecs["firewall"].resource_id
-  scalable_dimension = aws_appautoscaling_target.ecs["firewall"].scalable_dimension
-  service_namespace  = aws_appautoscaling_target.ecs["firewall"].service_namespace
+  resource_id        = aws_appautoscaling_target.ecs[each.key].resource_id
+  scalable_dimension = aws_appautoscaling_target.ecs[each.key].scalable_dimension
+  service_namespace  = aws_appautoscaling_target.ecs[each.key].service_namespace
   target_tracking_scaling_policy_configuration {
     target_value       = 1000
     scale_in_cooldown  = 300
@@ -788,7 +790,7 @@ resource "aws_sns_topic_subscription" "email" {
   endpoint  = var.alert_email
 }
 resource "aws_cloudwatch_metric_alarm" "ecs_cpu" {
-  for_each = local.scalable_services
+  for_each = var.enable_application ? local.scalable_services : {}
   alarm_name          = "${local.prefix}-${each.key}-cpu-high"
   alarm_description   = "CPU alta sustentada; ECS Service Auto Scaling tambem observa esta metrica."
   namespace           = "AWS/ECS"

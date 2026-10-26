@@ -108,6 +108,17 @@ Compose roda em um único host e não oferece tolerância à perda total da máq
 No Kubernetes, Ingress/Services balanceiam e HPA ajusta réplicas por CPU. Veja
 docs/kubernetes-migration.md para pré-requisitos e limitações.
 
+### Caminho de alta disponibilidade em cloud
+
+O Compose local é adequado para desenvolvimento e testes de réplica, mas usa
+um único host e um único `edge-lb` local. Para produção, o módulo
+`infra/aws-ha/README.md` provisiona a borda ALB multi-AZ, firewall/tasks
+ECS Fargate em sub-redes privadas e RDS PostgreSQL Multi-AZ. O módulo precisa
+de uma conta AWS, certificado ACM, segredos no Secrets Manager e revisão de custos.
+Ele usa um gate de migrations: serviços e DNS público só são habilitados depois
+que a inicialização do banco conclui com sucesso. Nenhum recurso cloud é criado
+pelo guia de Compose.
+
 ## 5. Acessar e experimentar
 
 As portas publicadas ficam vinculadas a `127.0.0.1`: são acessíveis pelo próprio host e não ficam automaticamente disponíveis para a LAN. O Zabbix Web usa a porta local `8082`; server, agent, MySQL do Zabbix e exporter PostgreSQL não publicam portas no host.

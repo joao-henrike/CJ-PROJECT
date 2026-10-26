@@ -98,6 +98,11 @@ variable "postgres_engine_version" {
   type = string
   default = ""
 }
+variable "enable_application" {
+  description = "Cria as ECS services somente depois das migrations; habilite no segundo apply."
+  type        = bool
+  default     = false
+}
 variable "image_tag" {
   description = "Tag imutavel das imagens ECR; use SHA do commit."
   type = string

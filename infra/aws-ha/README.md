@@ -20,7 +20,7 @@ Este perfil é a base de HA da aplicação e do banco. O stack self-hosted Prome
 4. Crie três segredos no Secrets Manager com `SecretString` contendo apenas o valor: senha `bank_app`, senha `prometheus_exporter` e `JWT_SECRET`. OAuth Google é opcional.
 5. Configure backend remoto cifrado e bloqueado para Terraform state antes de produção.
 
-## Provisionamento em duas fases
+## Provisionamento com gate de migrations
 
 ECR precisa conter as imagens antes de o ECS subir as tasks. O primeiro apply cria só os repositórios:
 
@@ -42,10 +42,25 @@ terraform plan -var="image_tag=$(git rev-parse --short HEAD)"
 terraform apply -var="image_tag=$(git rev-parse --short HEAD)"
 ```
 
-Depois de criar RDS e ECS, inicialize o schema como task isolada na rede privada. Ela aplica `db/init/*.sql` sequencialmente, sem expor porta administrativa:
+Depois do publish, crie a VPC, RDS, ALB, IAM, Cloud Map e task definitions com os serviços de aplicação **desativados**. O DNS Route 53 também fica sem publicar o nome de produção até a flag ser ligada:
+
+```bash
+TAG="$(git rev-parse --short HEAD)"
+terraform plan -var="image_tag=$TAG" -var="enable_application=false"
+terraform apply -var="image_tag=$TAG" -var="enable_application=false"
+```
+
+Inicialize o schema como task isolada em sub-redes privadas. Ela aplica `db/init/*.sql` em ordem, sem expor uma porta administrativa:
 
 ```bash
 ./bootstrap-db.sh
+```
+
+Só depois que a task de migrations concluir com código zero, habilite ECS services, autoscaling e o registro DNS:
+
+```bash
+terraform plan -var="image_tag=$TAG" -var="enable_application=true"
+terraform apply -var="image_tag=$TAG" -var="enable_application=true"
 aws elbv2 describe-target-health --target-group-arn "$(terraform output -raw firewall_target_group_arn)"
 aws ecs list-services --cluster "$(terraform output -raw ecs_cluster_name)"
 ```

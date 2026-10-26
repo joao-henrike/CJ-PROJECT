@@ -260,7 +260,7 @@ privadas, Cloud Map para discovery dos upstreams, autoscaling de firewall por RP
 do ALB e dos serviços stateless por CPU, RDS PostgreSQL Multi-AZ com failover e
 backups, alarmes CloudWatch/SNS, logs ALB no S3 e VPC Flow Logs.
 
-Este provisionamento ainda não foi aplicado a uma conta AWS. Antes de depender
+Por segurança, `enable_application=false` é o padrão: o primeiro apply provisiona rede, RDS, ALB e task definitions sem publicar serviços nem DNS; migrations são executadas como task privada e só então `enable_application=true` habilita os serviços e o registro DNS. Este provisionamento ainda não foi aplicado a uma conta AWS. Antes de depender
 dele, execute `terraform plan`, rode migrations e teste deploy/falha de tasks e
 failover RDS. O baseline gerenciado usa CloudWatch; o Prometheus/Grafana/Loki/
 Zabbix atual ainda não está implantado em active-active no perfil cloud.
