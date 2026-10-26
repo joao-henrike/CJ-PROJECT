@@ -63,7 +63,11 @@ class PostgresAuthRepository:
         return await self._one("SELECT id FROM users WHERE username = %s", (username,)) is not None
 
     async def document_exists(self, document_id: str) -> bool:
-        return await self._one("SELECT id FROM customers WHERE document_id = %s", (document_id,)) is not None
+        # Funciona mesmo antes da migração normalizar os CPFs já existentes.
+        return await self._one(
+            "SELECT id FROM customers WHERE regexp_replace(document_id, '[^0-9]', '', 'g') = %s",
+            (document_id,),
+        ) is not None
 
     # ------------------------------------------------------------------- escritas
     async def insert_customer(self, full_name: str, document_id: str | None) -> int:
