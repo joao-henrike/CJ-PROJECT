@@ -5,7 +5,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from aurora_common.settings import DatabaseSettings
 
-POOL_MAX_SIZE = 10  # mesmo `max` do pg.Pool no Node
+POOL_MAX_SIZE = 5  # deixa folga no PostgreSQL: 10 replicas máximas usariam 100 conexões só nos dois serviços
 
 
 def create_pool(settings: DatabaseSettings, *, application_name: str) -> AsyncConnectionPool:
