@@ -161,8 +161,12 @@ def test_google_callback_com_erro_codifica_o_valor_na_url(google_client):
 
 
 def test_google_callback_sem_code_mas_com_state_valido_nao_vira_500(google_client):
-    location = google_client.get("/google").headers["location"]
+    start = google_client.get("/google")
+    location = start.headers["location"]
     state = parse_qs(urlparse(location).query)["state"][0]
+    # Os testes falam diretamente com o serviço, sem o rewrite /api/auth do gateway.
+    # Ajusta o path do cookie no cliente para simular o callback após o proxy.
+    google_client.cookies.set("_oauth_state", start.cookies["_oauth_state"], path="/")
     res = google_client.get("/google/callback", params={"state": state})
     assert res.status_code == 302
     assert "oauth_error=falha_ao_autenticar" in res.headers["location"]
