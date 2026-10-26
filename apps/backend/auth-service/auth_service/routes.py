@@ -72,7 +72,7 @@ async def google_callback(request: Request, service: Service) -> RedirectRespons
     query = request.query_params
     state = query.get("state")
     saved_state = request.cookies.get("_oauth_state")
-    if not state or not saved_state or not hmac.compare_digest(state, saved_state):
+    if not state or not saved_state or not hmac.compare_digest(state.encode('utf-8'), saved_state.encode('utf-8')):
         state = None
 
     target = await service.google_callback(code=query.get("code"), state=state, error=query.get("error"))
