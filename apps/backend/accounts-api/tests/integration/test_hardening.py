@@ -39,13 +39,14 @@ def test_retry_com_a_mesma_idempotency_key_nao_duplica_debito(client):
 
 
 def test_tentativa_falha_nao_e_exposta_ao_destinatario(client):
-    failed = transfer(client, T4, "00001-1", 999999999).json()
+    failed_response = transfer(client, T4, "00001-1", 999999999)
+    assert failed_response.status_code == 422
     receiver = client.get("/transactions", headers=auth(T1), params={"limit": 100}).json()["items"]
     assert not any(item["status"] == "failed" and item["direction"] == "in" for item in receiver)
-    assert client.get(f"/transactions/{failed['transactionId']}", headers=auth(T1)).status_code == 404
     sender = client.get("/transactions", headers=auth(T4), params={"limit": 100}).json()["items"]
-    own_attempt = next(item for item in sender if item["id"] == failed["transactionId"])
-    assert (own_attempt["status"], own_attempt["direction"], own_attempt["counterparty"]) == ("failed", "out", "00001-1")
+    own_attempt = next(item for item in sender if item["status"] == "failed")
+    assert (own_attempt["direction"], own_attempt["counterparty"]) == ("out", "00001-1")
+    assert client.get(f"/transactions/{own_attempt['id']}", headers=auth(T1)).status_code == 404
 
 
 def test_transferencias_cruzadas_simultaneas_nao_geram_deadlock(client):
