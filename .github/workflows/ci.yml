@@ -28,17 +28,48 @@ jobs:
 
       - name: Validate Nginx firewall and gateway configurations
         run: |
-          docker run --rm -v "$PWD/apps/firewall/nginx.conf:/etc/nginx/nginx.conf:ro" nginx:1.27-alpine nginx -t
-          docker run --rm -v "$PWD/apps/gateway/nginx.conf:/etc/nginx/nginx.conf:ro" nginx:1.27-alpine nginx -t
+          docker run --rm -v "$PWD/apps/firewall/nginx.conf:/etc/nginx/nginx.conf:ro" nginx:1.30.6-alpine3.24-slim nginx -t
+          docker run --rm -v "$PWD/apps/gateway/nginx.conf:/etc/nginx/nginx.conf:ro" nginx:1.30.6-alpine3.24-slim nginx -t
 
       - name: Test Python backend with temporary PostgreSQL
         run: docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests
 
-      - name: Check JavaScript syntax
+      - name: Check JavaScript and shell syntax
         run: |
-          node --check apps/frontend/server.js
-          node --check apps/frontend/public/app.js
-          bash -n scripts/test-network.sh
+          for file in apps/frontend/server.js apps/frontend/public/app.js apps/portal/server.js apps/portal/public/app.js apps/autoscaler/index.js apps/load-generator/index.js; do
+            node --check "$file"
+          done
+          for file in scripts/test-network.sh scripts/test-firewall.sh scripts/migrate-db.sh; do
+            bash -n "$file"
+          done
+
+      - name: Lint and check Python formatting
+        run: |
+          python -m pip install --disable-pip-version-check ruff==0.8.4
+          ruff check apps/backend
+          ruff format --check apps/backend
+
+      - name: Parse YAML configuration and Kubernetes manifests
+        run: |
+          python -m pip install --disable-pip-version-check PyYAML==6.0.2
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+
+          paths = [
+              *Path("k8s").glob("*.yaml"),
+              *Path("monitoring").rglob("*.yml"),
+              *Path("logging").rglob("*.yml"),
+          ]
+          if not paths:
+              raise SystemExit("No configuration files found")
+          for path in sorted(paths):
+              with path.open(encoding="utf-8") as stream:
+                  docs = [item for item in yaml.safe_load_all(stream) if item is not None]
+              if not docs:
+                  raise SystemExit(f"{path}: no YAML documents found")
+              print(f"OK: {path} ({len(docs)} YAML document(s))")
+          PY
 
       - name: Smoke-test firewall, internal networks and API Gateway routes
         env:
