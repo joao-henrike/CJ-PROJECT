@@ -5,7 +5,7 @@
 #   scripts/smoke-test.sh [URL_DO_GATEWAY]           # padrao: http://localhost:8080
 #
 # Cria um cliente NOVO (nao altera os de seed) e percorre: cadastro -> login -> saldo ->
-# lookup -> transferencia -> pagamento -> extrato -> comprovante -> metricas.
+# lookup -> transferencia -> pagamento -> extrato -> comprovante; verifica que /health e /metrics ficam internos.
 # Sai com codigo != 0 no primeiro passo que divergir.
 set -euo pipefail
 
@@ -104,9 +104,12 @@ out=$(call "$BASE/api/accounts/nao-existe")
 [ "$(echo "$out" | status_of)" = 404 ] || die "rota inexistente deveria ser 404"
 ok "$(echo "$out" | body_of)"
 
-step "metricas expostas (bank_*)"
+step "health e metricas nao sao expostos pelo gateway"
 for svc in auth accounts payments; do
-  curl -fsS "$BASE/api/$svc/metrics" | grep -q '^bank_http_requests_total' || die "$svc sem bank_http_requests_total"
+  for endpoint in health metrics; do
+    out=$(call "$BASE/api/$svc/$endpoint")
+    [ "$(echo "$out" | status_of)" = 404 ] || die "$BASE/api/$svc/$endpoint deveria retornar 404"
+  done
   ok "$svc"
 done
 
