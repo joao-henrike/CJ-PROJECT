@@ -161,7 +161,17 @@ jobs:
           ZABBIX_DB_ROOT_PASSWORD: ci-zabbix-root-secret
           ZABBIX_ADMIN_PASSWORD: ci-zabbix-admin-secret-with-32-characters
         run: |
-          docker compose -f infra/docker-compose.yml up --build -d
+          if ! docker compose -f infra/docker-compose.yml up --build -d; then
+            echo "::error::Compose startup failed; collecting schema-init and database diagnostics"
+            docker compose -f infra/docker-compose.yml logs --no-color --tail=220 zabbix-db zabbix-db-init zabbix-server zabbix-web zabbix-bootstrap || true
+            for service in zabbix-db zabbix-db-init zabbix-server zabbix-web zabbix-bootstrap; do
+              id="$(docker compose -f infra/docker-compose.yml ps -a -q "$service" | head -n 1)"
+              if [[ -n "$id" ]]; then
+                docker inspect --format "$service state={{.State.Status}} exit={{.State.ExitCode}} oom_killed={{.State.OOMKilled}} error={{.State.Error}}" "$id" || true
+              fi
+            done
+            exit 1
+          fi
           for i in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:8080/firewall-health >/dev/null; then break; fi
             sleep 2
