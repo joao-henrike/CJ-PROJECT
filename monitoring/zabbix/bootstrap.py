@@ -152,7 +152,7 @@ def authenticate_and_rotate_default_password() -> str:
     )
     if not users:
         raise RuntimeError("Default Zabbix Admin user was not found")
-    api("user.update", {"userid": users[0]["userid"], "passwd": ADMIN_PASSWORD}, token)
+    api("user.update", {"userid": users[0]["userid"], "passwd": ADMIN_PASSWORD, "current_passwd": "zabbix"}, token)
     return login(ADMIN_PASSWORD)
 
 
