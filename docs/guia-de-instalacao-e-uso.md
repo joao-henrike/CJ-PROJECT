@@ -219,6 +219,7 @@ As variáveis são usadas no bootstrap do volume; um volume já inicializado con
 - [Backend Python, dependências e testes](../apps/backend/README.md)
 - [Firewall HTTP](../apps/firewall/README.md)
 - [Autoscaler](../apps/autoscaler/README.md)
+- [Zabbix, alertas de logs e exporter PostgreSQL](../monitoring/zabbix/README.md)
 - [API Pix](pix-api.md)
 - [Migração para Kubernetes](kubernetes-migration.md)
 - [Incidente simulado e evidências](incidente-simulado.md)
