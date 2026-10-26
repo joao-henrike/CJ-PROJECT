@@ -104,7 +104,8 @@ flowchart TB
 | Zabbix Agent 2 | Loki | HTTP :3100, consulta LogQL | Lê contagens agregadas de seis categorias em uma janela móvel de cinco minutos; não copia linhas brutas para o Zabbix. | Itens e triggers provisionados pelo bootstrap; runtime é coberto pela stack CI. |
 | Zabbix Agent 2 | Loki | HTTP :3100, consulta LogQL | Conta também o total de entradas de log nos últimos cinco minutos; zero entradas dispara alerta de possível quebra na ingestão. | O teste automatizado executa as consultas LogQL e exige que haja logs recentes no Loki. |
 | Zabbix Agent 2 | Zabbix Server | TCP :10051, active checks | Envia resultados dos itens e heartbeat; não é necessária porta passiva publicada no host. | Host e itens provisionados pelo bootstrap. |
-| Zabbix Web / Server | MySQL `zabbix-db` | MySQL :3306 | Banco exclusivo de configuração e histórico do Zabbix, separado do PostgreSQL transacional. | Healthcheck MySQL e teste de prontidão da interface. |
+| Zabbix DB init (one-shot) | MySQL `zabbix-db` | MySQL :3306 | Inicializa schema e dados iniciais uma única vez antes do serviço contínuo. | Compose exige `service_completed_successfully` antes de iniciar Zabbix Server. |
+| Zabbix Web / Server | MySQL `zabbix-db` | MySQL :3306 | Banco exclusivo de configuração e histórico do Zabbix, separado do PostgreSQL transacional. | Healthcheck MySQL, schema pronto e teste de prontidão da interface. |
 | Host local | Zabbix Web | HTTP `127.0.0.1:8082` → interno :8080 | Interface de administração; é a única porta do Zabbix publicada no host. | Bind declarado no Compose; o teste de rede aguarda a interface ficar pronta. |
 
 O status de um endpoint de métricas pode ser HTTP 200 mesmo quando o banco por trás está indisponível. Por isso, além de testar o alvo `postgres`, o teste automatizado consulta `pg_up` e exige valor `1`. A presença da definição Compose, isoladamente, não comprova conectividade em uma instalação local não executada.
