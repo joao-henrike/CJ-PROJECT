@@ -28,7 +28,9 @@ jobs:
           ZABBIX_DB_PASSWORD: ci-zabbix-db-secret
           ZABBIX_DB_ROOT_PASSWORD: ci-zabbix-root-secret
           ZABBIX_ADMIN_PASSWORD: ci-zabbix-admin-secret-with-32-characters
-        run: docker compose -f infra/docker-compose.yml config --quiet
+        run: |
+          docker compose -f infra/docker-compose.yml config --quiet
+          docker compose -f infra/docker-compose.yml -f infra/docker-compose.autoscaling-test.yml --profile autoscaling config --quiet
 
       - name: Build and validate runtime-rendered Nginx firewall and gateway images
         run: |
@@ -60,7 +62,7 @@ jobs:
           for file in apps/frontend/server.js apps/frontend/public/app.js apps/portal/server.js apps/portal/public/app.js apps/autoscaler/index.js apps/load-generator/index.js; do
             node --check "$file"
           done
-          for file in scripts/test-network.sh scripts/test-firewall.sh scripts/migrate-db.sh; do
+          for file in scripts/test-network.sh scripts/test-firewall.sh scripts/migrate-db.sh scripts/test-autoscaling.sh scripts/backup-db.sh scripts/restore-db.sh scripts/test-backup-restore.sh; do
             bash -n "$file"
           done
           python -m py_compile monitoring/zabbix/bootstrap.py monitoring/zabbix/agent2/loki_monitor.py
@@ -78,6 +80,7 @@ jobs:
           import yaml
 
           paths = [
+              Path("infra/docker-compose.autoscaling-test.yml"),
               *Path("k8s").glob("*.yaml"),
               *Path("monitoring").rglob("*.yml"),
               *Path("logging").rglob("*.yml"),
@@ -117,6 +120,18 @@ jobs:
             exit 1
           fi
 
+          # Keep transaction data deterministic during API smoke and backup verification.
+          docker compose -f infra/docker-compose.yml stop load-generator
+          bash scripts/smoke-test.sh
+          bash scripts/test-backup-restore.sh
+
+          # Run a bounded real scale-out/scale-in test with accelerated thresholds.
+          docker compose -f infra/docker-compose.yml -f infra/docker-compose.autoscaling-test.yml --profile autoscaling up -d --build
+          if ! bash scripts/test-autoscaling.sh; then
+            docker compose -f infra/docker-compose.yml -f infra/docker-compose.autoscaling-test.yml --profile autoscaling logs --no-color --tail=120 autoscaler auth-service prometheus
+            exit 1
+          fi
+
       - name: Clean up application stack
         if: always()
         env:
@@ -131,7 +146,7 @@ jobs:
           ZABBIX_DB_PASSWORD: ci-zabbix-db-secret
           ZABBIX_DB_ROOT_PASSWORD: ci-zabbix-root-secret
           ZABBIX_ADMIN_PASSWORD: ci-zabbix-admin-secret-with-32-characters
-        run: docker compose -f infra/docker-compose.yml down -v
+        run: docker compose -f infra/docker-compose.yml -f infra/docker-compose.autoscaling-test.yml --profile autoscaling down -v
 
       - name: Clean up test containers
         if: always()
