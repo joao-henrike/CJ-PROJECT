@@ -120,7 +120,7 @@ foi concluída por completo antes da queda. Não houve corrupção de dado.
 
 ### Nota de transparência
 
-O teste monitorando/prometheus/alert-tests.yml confirma que a regra reage
+O teste monitoring/prometheus/alert-tests.yml confirma que a regra reage
 a uma série sintética sustentada, mas não mede processamento real de bcrypt,
 latência nem MTTD ao vivo. Não vou tratar a taxa calculada pelo promtool
 como resultado de um ataque ou incidente real. A execução manual abaixo continua
