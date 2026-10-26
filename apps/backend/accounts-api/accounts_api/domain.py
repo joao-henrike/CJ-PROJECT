@@ -1,8 +1,23 @@
-"""Regras puras de domínio: classificação de transações e exibição do titular."""
+"""Regras puras de domínio: classificação de transações, titulares e identificadores Pix."""
+
+import re
 
 TRANSFER = "transfer"
 PAYMENT = "payment"
 TRANSACTION_KINDS = (TRANSFER, PAYMENT)
+
+def canonical_pix_identifier(identifier: str) -> str | None:
+    """Normaliza CPF com máscara para casar com a chave canônica gravada no banco.
+
+    Só aceita dígitos, espaços, ponto e hífen. Números de conta e chaves alfanuméricas
+    não são modificados; CPF só é normalizado se o usuário enviou separadores.
+    """
+    if not re.fullmatch(r"[0-9.\\-\\s]+", identifier) or not any(c in identifier for c in ".- "):
+        return None
+    digits = re.sub(r"\\D", "", identifier)
+    return digits if len(digits) == 11 else None
+
+
 
 BILLERS_HOLDER_LABEL = "Pagamento de contas"
 SYSTEM_HOLDER_LABEL = "Conta de sistema"
