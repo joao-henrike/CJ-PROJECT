@@ -66,11 +66,15 @@ pensando nessa portabilidade.
 
 ## O que ainda falta nos manifests (honestidade, não escondido)
 
-- **Monitoramento (Prometheus/Grafana/Loki/Alertmanager)** ainda não tem
+- **Monitoramento (Prometheus/Grafana/Loki/Alertmanager/Zabbix)** ainda não tem
   YAML pronto aqui — o padrão é idêntico ao que já existe (Deployment +
-  Service + ConfigMap com os arquivos que já estão em `monitoring/` e
+  Service + ConfigMap/PVC com os arquivos que já estão em `monitoring/` e
   `logging/`), só não foi escrito porque o retorno de fazer isso sem um
-  cluster real pra testar contra era baixo. É o próximo item natural.
+  cluster real pra testar contra era baixo. O Zabbix está integrado neste
+  momento apenas no Docker Compose: Server, Web, Agent 2 e seu banco MySQL
+  separado, além das consultas agregadas de logs do Loki. Migrar o Zabbix
+  exige modelar seus volumes, segredos, serviços internos e política de rede
+  no cluster; não aplique essa parte por analogia sem testá-la.
 - **HPA por CPU precisa do `metrics-server`** rodando no cluster — no
   Container Cluster da Binario Cloud isso normalmente já vem habilitado;
   em outro cluster, confirme com `kubectl top nodes` antes de aplicar os
