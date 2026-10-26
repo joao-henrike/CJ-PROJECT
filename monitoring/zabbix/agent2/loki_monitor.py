@@ -21,6 +21,8 @@ LOG_PATTERNS = {
     "database": r"(?i)(postgres|psycopg|sqlstate|deadlock|too many connections|database.*(unavailable|error|failure)|connection (refused|reset|timed out)|could not connect|terminating connection)",
     "http_5xx": r'(?i)("[ ]?status"?\s*:\s*5[0-9]{2}|upstream prematurely closed|connect\(\) failed|upstream timed out|http 5[0-9]{2})',
     "auth_failures": r'(?i)(login_attempt.*failure|authentication failed|invalid credentials)',
+    "transaction_failures": r'(?i)(transfer_attempt.*(failed|failure)|payment.*(failed|failure)|idempotency-key reutilizada|saldo insuficiente|conta.*bloqueada)',
+    "security_signals": r'(?i)(status":(401|403|429)|rate.?limit|too many requests|invalid token|token rejected|jwt_secret_rejected|blocked|forbidden)',
 }
 
 HTTP_HEALTH_URLS = {
@@ -71,30 +73,27 @@ def loki_ready() -> int:
 
 
 def log_count(pattern_name: str) -> int:
-    """Count matching log lines in the last five minutes; full logs stay in Loki."""
+    """Return a five-minute count from Loki's metric query API, not raw log lines."""
     pattern = LOG_PATTERNS.get(pattern_name)
     if pattern is None:
         raise ValueError("unsupported log category")
 
-    # JSON encoding also escapes quotes/backslashes correctly for LogQL string literals.
-    query = '{job="containers"} |~ ' + json.dumps(pattern)
-    now_ns = time.time_ns()
-    params = urlencode(
-        {
-            "query": query,
-            "start": str(now_ns - LOG_WINDOW_SECONDS * 1_000_000_000),
-            "end": str(now_ns),
-            "limit": "5000",
-            "direction": "backward",
-        }
-    )
-    with urlopen(f"{LOKI_URL}/loki/api/v1/query_range?{params}", timeout=TIMEOUT_SECONDS) as response:
-        payload = json.loads(response.read(5_000_000).decode("utf-8"))
+    # Aggregation happens in Loki, so the Zabbix item receives only an integer,
+    # never raw log lines, URLs, account identifiers or error payloads.
+    query = "sum(count_over_time({job=\\\"containers\\\"} |~ " + json.dumps(pattern) + " [5m]))"
+    params = urlencode({"query": query, "time": str(int(time.time()))})
+    with urlopen(f"{LOKI_URL}/loki/api/v1/query?{params}", timeout=TIMEOUT_SECONDS) as response:
+        payload = json.loads(response.read(1_000_000).decode("utf-8"))
 
     if payload.get("status") != "success":
         raise RuntimeError("Loki returned a non-success status")
-    streams = payload.get("data", {}).get("result", [])
-    return sum(len(stream.get("values", [])) for stream in streams)
+    vectors = payload.get("data", {}).get("result", [])
+    total = 0
+    for vector in vectors:
+        value = vector.get("value")
+        if isinstance(value, list) and len(value) > 1:
+            total += int(float(value[1]))
+    return total
 
 
 def service_health(name: str) -> int:
