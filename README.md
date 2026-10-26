@@ -57,6 +57,7 @@ Depois que os serviços estiverem saudáveis, abra [http://localhost:8080](http:
 - [Backend Python](apps/backend/README.md): camadas, dependências, contratos e testes.
 - [Firewall HTTP](apps/firewall/README.md): regras de borda e limites do filtro HTTP.
 - [Autoscaler](apps/autoscaler/README.md): escalonamento opcional e privilégio do socket Docker.
+- [Zabbix](monitoring/zabbix/README.md): verificações de disponibilidade, alertas sobre logs e operação do banco de métricas.
 - [API Pix](docs/pix-api.md): endpoints e payloads de gerenciamento/transferência.
 - [Migração para Kubernetes](docs/kubernetes-migration.md): manifests de referência e tarefas pendentes.
 - [Incidente simulado](docs/incidente-simulado.md): evidências, métricas e limitações dos exercícios.
@@ -100,7 +101,7 @@ Frontend            Auth service        Accounts API        Payments service
                               PostgreSQL (db)
 ~~~
 
-O gateway encaminha caminhos conhecidos para a API responsável. A API de pagamentos chama a Accounts API pela rede interna; ela não mantém um segundo ledger. As APIs de autenticação e contas conectam-se ao PostgreSQL usando o usuário de runtime de privilégio reduzido, chamado bank_app.
+O gateway encaminha caminhos conhecidos para a API responsável. A API de pagamentos chama a Accounts API pela rede interna; ela não mantém um segundo ledger. As APIs de autenticação e contas conectam-se ao PostgreSQL usando o usuário de runtime de privilégio reduzido, chamado `bank_app`. O `postgres-exporter` usa a role `prometheus_exporter`/`pg_monitor` para métricas, enquanto o Zabbix consulta endpoints de health e Loki sem acesso direto ao banco transacional.
 
 As duas instâncias do gateway usam a mesma configuração. A porta 8080 do firewall encaminha para o gateway principal; a porta 8090 encaminha para o gateway standby. A segunda porta é uma alternativa manual para testes, **não é failover automático**.
 
@@ -114,13 +115,13 @@ A aplicação usa cinco redes Docker com propósitos diferentes. Um container s�
 |---|---|---|---|
 | `edge_net` | `172.30.10.0/24` | `172.30.10.1` | `bridge`: firewall, gateway e gateway-standby; entrada HTTP isolada. |
 | `client_net` | `172.30.20.0/24` | `172.30.20.1` | `bridge` com `internal: true`: firewall e load-generator; sem saída direta para outras redes/Internet. |
-| `bank_net` | `172.30.30.0/24` | `172.30.30.1` | `bridge`: gateways, frontend, APIs, Prometheus e autoscaler; não inclui PostgreSQL. |
-| `observability_net` | `172.30.40.0/24` | `172.30.40.1` | `bridge`: Prometheus, Alertmanager, exporters, Grafana, Loki, Alloy, Zabbix e autoscaler. |
-| `data_net` | `172.30.50.0/24` | `172.30.50.1` | `bridge` com `internal: true`: somente PostgreSQL, auth-service e accounts-api. |
+| `bank_net` | `172.30.30.0/24` | `172.30.30.1` | `bridge`: gateways, frontend, APIs, Prometheus, autoscaler e Zabbix Agent 2; não inclui PostgreSQL. |
+| `observability_net` | `172.30.40.0/24` | `172.30.40.1` | `bridge`: Prometheus, Alertmanager, exporters, Grafana, Loki, Alloy, Zabbix Server/Web/Agent 2 e seu MySQL exclusivo, autoscaler. |
+| `data_net` | `172.30.50.0/24` | `172.30.50.1` | `bridge` com `internal: true`: PostgreSQL, auth-service, accounts-api e `postgres-exporter` (role `pg_monitor`). |
 
 **DNS e atribuição de IP:** o Docker Embedded DNS atende em `127.0.0.11` dentro dos containers conectados às redes. Os serviços são encontrados por nomes estáveis do Compose — por exemplo, `gateway`, `accounts-api`, `payments-service` e `db` — e não por IP individual. Os IPs dos containers são atribuídos dinamicamente dentro dos CIDRs registrados; isso permite escalar réplicas sem endereços fixos conflitantes. O Nginx do API Gateway já consulta `127.0.0.11` com validade de 10 segundos. Os gateways listados acima são os gateways IP das bridges Docker, não o serviço Nginx chamado API Gateway.
 
-**Isolamento do banco:** PostgreSQL não compartilha `bank_net` com o gateway e o serviço de pagamentos; ele só está em `data_net`, uma rede interna. `auth-service` e `accounts-api` participam tanto da rede transacional quanto da rede de dados para manter os fluxos necessários. A porta de depuração `127.0.0.1:5433` continua publicada apenas no loopback do host; não é uma porta pública da LAN. Prometheus participa de `bank_net` e `observability_net`; o autoscaler também precisa das duas para consultar métricas. O firewall participa de `edge_net` e `client_net` para separar o tráfego do navegador do tráfego sintético. Se algum CIDR conflitar com a rede local, VPN ou outra rede Docker da máquina, altere o bloco em `infra/docker-compose.yml` e a expectativa em `scripts/test-network.sh`.
+**Isolamento do banco:** PostgreSQL não compartilha `bank_net` com o gateway e o serviço de pagamentos; ele fica em `data_net`, uma rede interna. `auth-service`, `accounts-api` e `postgres-exporter` participam de `data_net`; somente o exporter precisa ler métricas e usa `pg_monitor`. Zabbix não se conecta diretamente ao PostgreSQL transacional. A porta de depuração `127.0.0.1:5433` continua publicada apenas no loopback do host; não é uma porta pública da LAN. Prometheus participa de `bank_net` e `observability_net`; o autoscaler também precisa das duas para consultar métricas. O firewall participa de `edge_net` e `client_net` para separar o tráfego do navegador do tráfego sintético. Se algum CIDR conflitar com a rede local, VPN ou outra rede Docker da máquina, altere o bloco em `infra/docker-compose.yml` e a expectativa em `scripts/test-network.sh`.
 ### Matriz dos principais fluxos
 
 | Origem | Destino | Protocolo/porta interna | Finalidade |
