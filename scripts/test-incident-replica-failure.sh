@@ -14,7 +14,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 
 replica_count() {
   curl --fail --silent --get \
-    --data-urlencode 'query=count(up{job="accounts-api"})' \
+    --data-urlencode 'query=count(up{job="accounts-api"} == 1)' \
     http://127.0.0.1:9090/api/v1/query |
     python3 -c 'import json,sys; r=json.load(sys.stdin).get("data",{}).get("result",[]); print(int(float(r[0]["value"][1])) if r else 0)'
 }
