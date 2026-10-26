@@ -133,7 +133,7 @@ echo "OK: PostgreSQL resolves and accepts connections on data_net"
 
 # Confirm that PostgreSQL emits operational logs to stderr/stdout for Alloy.
 for setting in log_connections log_disconnections log_lock_waits log_checkpoints; do
-  value="$(compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SHOW '"$1"'"' sh "$setting")"
+  value="$(compose exec -T db sh -c "psql -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -Atc 'SHOW $setting'")"
   if [[ "$value" != "on" ]]; then
     echo "FAIL: PostgreSQL setting $setting is '$value'; expected on" >&2
     exit 1
