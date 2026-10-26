@@ -77,6 +77,7 @@ def receipt_json(view: ReceiptView) -> dict[str, Any]:
         "failureReason": view.failure_reason,
         "amountCents": view.amount_cents,
         "createdAt": to_js_iso(view.created_at),
+        "billerName": view.biller_name,
         "from": _party_json(view.sender),
         "to": _party_json(view.recipient),
     }
