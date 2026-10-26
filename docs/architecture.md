@@ -9,8 +9,8 @@ cinco redes com funções diferentes:
 - **`edge_net`**: firewall HTTP e gateways; o firewall é a única entrada publicada da aplicação.
 - **`client_net`** (interna): o gerador de carga alcança o firewall, sem rota direta para o gateway.
 - **`bank_net`**: gateways, frontend, APIs e coleta de métricas do plano transacional; não inclui PostgreSQL.
-- **`data_net`** (interna): PostgreSQL, auth-service e accounts-api. O gateway e o payments-service não têm acesso direto à rede do banco.
-- **`observability_net`**: Prometheus, Alertmanager, exporters, Loki, Alloy e Grafana.
+- **`data_net`** (interna): PostgreSQL, auth-service, accounts-api e `postgres-exporter`. O exporter usa a role restrita `prometheus_exporter`/`pg_monitor` para leitura de métricas; gateway, payments-service e Zabbix não acessam o banco diretamente.
+- **`observability_net`**: Prometheus, Alertmanager, node-exporter, cAdvisor, `postgres-exporter`, Grafana, Loki, Alloy e Zabbix (server, interface web, banco próprio e Agent 2).
 
 Os containers têm IPs atribuídos dinamicamente e se descobrem pelo DNS interno
 do Docker (`127.0.0.11`). As sub-redes e os gateways das bridges são registrados
@@ -19,7 +19,7 @@ em `infra/docker-compose.yml` e verificados por `scripts/test-network.sh`.
 As conexões entre redes são intencionais: firewall entre `edge_net` e
 `client_net`; gateways entre `edge_net` e `bank_net`; auth/accounts entre
 `bank_net` e `data_net`; Prometheus e autoscaler entre `bank_net` e
-`observability_net`. O autoscaler também tem acesso ao socket Docker do host,
+`observability_net`; o Zabbix Agent 2 usa essas redes para checar endpoints internos e consultar o Loki, sem montar o socket Docker. O autoscaler e o Alloy mantêm acesso ao socket Docker por razões distintas, ambos com privilégio elevado.
 um privilégio elevado que permanece opcional no perfil Compose `autoscaling`.
 
 ## Diagrama de conexões
@@ -41,28 +41,43 @@ flowchart TB
     Load["load-generator (client_net interna)"] -->|"HTTP sintetico pela borda"| FW
 
     subgraph Dados ["Rede de dados - data_net interna"]
-        DB[("PostgreSQL")]
+        DB[("PostgreSQL transacional")]
+        PGExp["postgres-exporter (pg_monitor)"]
+        PGExp -->|"SQL de leitura de estatísticas"| DB
     end
     Auth -->|"SQL"| DB
     Accounts -->|"SQL"| DB
 
-    subgraph Observabilidade [Plano de observabilidade - observability_net]
-        Prom["prometheus"] -->|"alertas"| AM["alertmanager"]
+    subgraph Observabilidade ["Plano de observabilidade - observability_net"]
+        Prom["Prometheus"] -->|"alertas"| AM["Alertmanager"]
         NE["node-exporter"]
-        CA["cadvisor"]
-        Loki["loki"]
-        Alloy["alloy"]
-        Graf["grafana"] -->|"query"| Prom
-        Graf -->|"query"| Loki
-        Alloy --> Loki
+        CA["cAdvisor"]
+        Loki["Loki - logs completos"]
+        Alloy["Grafana Alloy"]
+        Graf["Grafana"] -->|"consultas de métricas"| Prom
+        Graf -->|"consultas de logs"| Loki
+        Alloy -->|"logs de stdout/stderr"| Loki
+        ZServer["Zabbix Server"]
+        ZWeb["Zabbix Web :8080 interno"]
+        ZDB[("MySQL exclusivo do Zabbix")]
+        ZAgent["Zabbix Agent 2 - checks"]
+        ZWeb --> ZServer
+        ZServer --> ZDB
+        ZAgent -->|"dados ativos / TCP 10051"| ZServer
+        ZAgent -->|"LogQL: contagens agregadas"| Loki
     end
 
     Prom -.->|"scrape /metrics"| Auth
     Prom -.->|"scrape /metrics"| Accounts
     Prom -.->|"scrape /metrics"| Payments
     Prom -.->|"scrape /metrics"| Frontend
+    Prom -.->|"scrape /metrics :9187"| PGExp
     Prom -.->|"scrape"| NE
     Prom -.->|"scrape"| CA
+    ZAgent -.->|"HTTP health checks"| Frontend
+    ZAgent -.->|"HTTP health checks"| Auth
+    ZAgent -.->|"HTTP health checks"| Accounts
+    ZAgent -.->|"HTTP health checks"| Payments
 ```
 
 ## Por que os serviços se conectam assim
@@ -76,8 +91,9 @@ flowchart TB
 - **A conta de origem nunca vem do cliente**: tanto em `/transfers` quanto
   em `/balance/me`, a conta é sempre derivada do `customerId` dentro do JWT
   validado — nunca de um parâmetro que o cliente poderia manipular.
-- **Prometheus faz scrape direto dos serviços** (não através do gateway),
-  porque métricas são dado operacional interno, não tráfego de cliente.
+- **Prometheus** faz scrape direto dos endpoints `/metrics` e do `postgres-exporter`; não passa pelo gateway e não armazena logs brutos.
+- **Alloy + Loki** mantêm o pipeline de logs: os serviços e proxies escrevem em stdout/stderr, Alloy coleta logs Docker e Loki preserva as linhas consultáveis.
+- **Zabbix** monitora a disponibilidade dos componentes e consulta o Loki para produzir contagens agregadas de erros críticos, falhas de banco, HTTP 5xx, autenticação, falhas transacionais e sinais de segurança. Os valores enviados ao Zabbix são contagens, não linhas brutas dos logs. Os alertas do Prometheus e do Zabbix se complementam; não são dois sistemas de armazenamento de logs.
 
 ## Rotas da API (plano transacional)
 
