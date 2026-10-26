@@ -48,6 +48,7 @@ volumes:
   prometheus_data:
   grafana_data:
   loki_data:
+  alloy_data:
 
 services:
 
@@ -322,7 +323,7 @@ services:
   # ==========================================================================
 
   prometheus:
-    image: prom/prometheus:v2.53.0
+    image: prom/prometheus:v3.13.5
     container_name: obs_prometheus
     volumes:
       - ../monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -340,7 +341,7 @@ services:
     restart: unless-stopped
 
   alertmanager:
-    image: prom/alertmanager:v0.27.0
+    image: prom/alertmanager:v0.34.1
     container_name: obs_alertmanager
     volumes:
       - ../monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
@@ -351,7 +352,7 @@ services:
     restart: unless-stopped
 
   node-exporter:
-    image: prom/node-exporter:v1.8.2
+    image: prom/node-exporter:v1.12.1
     container_name: obs_node_exporter
     pid: host
     volumes:
@@ -370,7 +371,7 @@ services:
     restart: unless-stopped
 
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    image: ghcr.io/google/cadvisor:v0.60.6
     container_name: obs_cadvisor
     volumes:
       - /:/rootfs:ro
@@ -385,7 +386,7 @@ services:
     restart: unless-stopped
 
   grafana:
-    image: grafana/grafana:11.1.0
+    image: grafana/grafana:13.2.4
     container_name: obs_grafana
     environment:
       GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER}"
@@ -404,7 +405,7 @@ services:
     restart: unless-stopped
 
   loki:
-    image: grafana/loki:3.1.0
+    image: grafana/loki:3.7.8
     container_name: obs_loki
     volumes:
       - ../logging/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
@@ -416,14 +417,20 @@ services:
       - observability_net
     restart: unless-stopped
 
-  promtail:
-    image: grafana/promtail:3.1.0
-    container_name: obs_promtail
+  # Alloy substitui o Promtail, que chegou ao fim de suporte em março de 2026.
+  alloy:
+    image: grafana/alloy:v1.21.2
+    container_name: obs_alloy
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+      - /etc/alloy/config.alloy
     volumes:
-      - ../logging/promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
-      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - ../logging/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy_data:/var/lib/alloy/data
       - /var/run/docker.sock:/var/run/docker.sock:ro
-    command: -config.file=/etc/promtail/promtail-config.yml
     depends_on:
       - loki
     networks:
