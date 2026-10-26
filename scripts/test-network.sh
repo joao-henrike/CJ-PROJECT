@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Run from repository root. Starts short-lived curl probes attached to each
+# actual Compose network to validate DNS and HTTP reachability.
+COMPOSE_FILE="${COMPOSE_FILE:-infra/docker-compose.yml}"
+ENV_FILE="${ENV_FILE:-infra/.env}"
+BASE_URL="${BASE_URL:-http://127.0.0.1:8080}"
+compose_args=(-f "$COMPOSE_FILE")
+if [[ -f "$ENV_FILE" ]]; then
+  compose_args=(--env-file "$ENV_FILE" "${compose_args[@]}")
+fi
+compose() { docker compose "${compose_args[@]}" "$@"; }
+
+network_for() {
+  local service="$1" suffix="$2" container_id network
+  container_id="$(compose ps -q "$service" | head -n 1)"
+  if [[ -z "$container_id" ]]; then
+    echo "FAIL: service $service has no running container" >&2
+    exit 1
+  fi
+  network="$(docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$container_id" | grep -E "_$suffix$" | head -n 1 || true)"
+  if [[ -z "$network" ]]; then
+    echo "FAIL: cannot find network ending in _$suffix for $service" >&2
+    exit 1
+  fi
+  printf '%s' "$network"
+}
+
+probe_group() {
+  local label="$1" network="$2"
+  shift 2
+  echo
+  echo "== $label ($network) =="
+  docker run --rm --network "$network" --pull=missing --entrypoint sh curlimages/curl:8.10.1 -ec '
+    for url do
+      printf "CHECK %s ... " "$url"
+      curl --silent --show-error --fail --output /dev/null \
+        --connect-timeout 3 --max-time 5 --retry 12 --retry-delay 1 \
+        --retry-connrefused --retry-all-errors "$url"
+      echo OK
+    done
+  ' sh "$@"
+}
+
+assert_status() {
+  local path="$1" expected="$2" actual
+  actual="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "$BASE_URL$path" || true)"
+  if [[ "$actual" != "$expected" ]]; then
+    echo "FAIL: $path returned HTTP $actual; expected $expected" >&2
+    exit 1
+  fi
+  echo "OK: $path -> HTTP $expected"
+}
+
+edge_net="$(network_for gateway edge_net)"
+client_net="$(network_for load-generator client_net)"
+bank_net="$(network_for gateway bank_net)"
+observability_net="$(network_for prometheus observability_net)"
+
+# Gateway and firewall can see each other only on edge_net.
+probe_group "Edge gateway resolution" "$edge_net" \
+  http://gateway/gateway-health \
+  http://gateway-standby/gateway-health \
+  http://firewall/firewall-health
+
+# The synthetic client reaches the firewall, not a direct gateway endpoint.
+probe_group "Client ingress" "$client_net" http://firewall/firewall-health
+if docker run --rm --network "$client_net" --pull=missing --entrypoint sh curlimages/curl:8.10.1 -ec \
+  'if curl --silent --show-error --fail --connect-timeout 2 --max-time 3 http://gateway/gateway-health >/dev/null 2>&1; then
+     echo "FAIL: gateway was directly reachable from client_net"; exit 1
+   fi
+   echo "OK: client_net cannot bypass the firewall"'; then
+  :
+else
+  echo "FAIL: could not validate client_net isolation" >&2
+  exit 1
+fi
+
+# APIs and PostgreSQL must communicate over bank_net. Auth/accounts health
+# endpoints also ping the database rather than reporting a static status.
+probe_group "Application / database network" "$bank_net" \
+  http://frontend:3000/health \
+  http://auth-service:3000/health \
+  http://accounts-api:3000/health \
+  http://payments-service:3000/health \
+  http://gateway/gateway-health
+
+# The monitoring services must resolve each other on observability_net.
+probe_group "Observability network" "$observability_net" \
+  http://prometheus:9090/-/ready \
+  http://alertmanager:9093/-/healthy \
+  http://grafana:3000/api/health \
+  http://loki:3100/ready \
+  http://promtail:9080/ready \
+  http://node-exporter:9100/metrics \
+  http://cadvisor:8080/metrics
+
+# Public paths must route through firewall -> gateway -> correct API.
+assert_status "/api/auth/health" "200"
+assert_status "/api/accounts/health" "200"
+assert_status "/api/payments/health" "200"
+assert_status "/api/pix/keys" "401"
+assert_status "/api/pix/metrics" "404"
+assert_status "/api/unknown/route" "404"
+
+# Verify Prometheus can scrape both bank_net and observability_net targets.
+# Give the first scrape cycles time to complete after the Compose startup.
+target_check_ok=0
+for attempt in $(seq 1 20); do
+  target_json="$(curl --silent --show-error --fail http://127.0.0.1:9090/api/v1/targets 2>/dev/null || true)"
+  if [[ -n "$target_json" ]] && printf '%s' "$target_json" | python3 -c '
+import json
+import sys
+
+payload = json.load(sys.stdin)
+targets = payload.get("data", {}).get("activeTargets", [])
+required = {"prometheus", "node-exporter", "cadvisor", "frontend", "auth-service", "accounts-api", "payments-service"}
+present = {target.get("labels", {}).get("job") for target in targets}
+down = [
+    target for target in targets
+    if target.get("labels", {}).get("job") in required and target.get("health") != "up"
+]
+sys.exit(0 if not (required - present) and not down else 1)
+' >/dev/null 2>&1; then
+    target_check_ok=1
+    break
+  fi
+  sleep 2
+done
+if [[ "$target_check_ok" != "1" ]]; then
+  echo "FAIL: Prometheus targets did not all become UP within 40 seconds" >&2
+  curl --silent http://127.0.0.1:9090/api/v1/targets || true
+  exit 1
+fi
+echo "OK: Prometheus scrapes all expected services (targets UP)"
+
+# The gateway is intentionally internal and must not publish a host port.
+if [[ -n "$(compose port gateway 80 2>/dev/null || true)" ]]; then
+  echo "FAIL: gateway published a host port directly" >&2
+  exit 1
+fi
+echo "OK: gateway has no direct host-published port"
+
+echo
+echo "OK: internal network and Proxy/API Gateway routes passed."
