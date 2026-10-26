@@ -5,8 +5,8 @@
 - Dados e contas de teste são sintéticos; nunca use dados ou credenciais reais.
 - Os segredos de execução ficam em `infra/.env` (ignorado pelo Git). O Compose recusa senhas vazias e a aplicação recusa `JWT_SECRET` curto ou com valor de exemplo. Gere um segredo novo com `openssl rand -hex 32`.
 - O banco inicializa um usuário de execução `bank_app`, separado do superusuário `POSTGRES_USER`. As APIs usam apenas o usuário de execução.
-- As portas publicadas no host — gateway, banco e observabilidade — ficam vinculadas a `127.0.0.1` por padrão. Para acesso remoto, exponha somente um gateway atrás de HTTPS e firewall; não publique o Postgres, Prometheus, Grafana ou Loki.
-- O Nginx remove os prefixos `/api/auth`, `/api/accounts` e `/api/payments` antes de encaminhar às APIs. Aplica rate limit por IP nas rotas de autenticação, não registra query strings e não encaminha `/metrics` publicamente.
+- O firewall HTTP é o único serviço de aplicação publicado no host e fica vinculado a `127.0.0.1`; gateways não publicam portas. Veja `apps/firewall/README.md` para regras, limites e topologia das redes.
+- O gateway remove os prefixos das APIs. O firewall limita métodos, conexões, tamanho do corpo e taxa por IP; não registra query strings e bloqueia as rotas `/metrics` publicamente.
 - OAuth Google exige state assinado, expiração curta e correspondência com cookie `HttpOnly; SameSite=Lax` do navegador. O cookie é removido após o callback.
 - Transferências derivam a conta de origem do JWT, travam origem/destino em ordem determinística e atualizam saldo/ledger na mesma transação. Contas bloqueadas não podem enviar ou receber. `Idempotency-Key` evita débitos duplicados em repetição da mesma operação.
 - CPF é guardado apenas com dígitos, verificado contra duplicatas e usado como chave Pix quando informado no cadastro. A migração do banco interrompe se encontrar CPFs duplicados após normalização, em vez de escolher um registro silenciosamente.
@@ -24,7 +24,7 @@
 
 - O stack é um MVP/laboratório: o Postgres continua sendo uma instância única; não há failover automático real de banco/gateway.
 - O Ingress Kubernetes ainda exige configuração de domínio, certificado TLS e políticas de rede pelo operador. O tráfego entre contêineres não usa TLS por padrão.
-- O rate limit do Nginx é por IP e protege a borda; não substitui controle distribuído de abuso, proteção de credenciais comprometidas ou limitação na aplicação. Em proxy/CDN, configure corretamente a origem de IP confiável.
+- O rate limit do firewall é por IP e protege a borda; não substitui controle distribuído de abuso nem limitação na aplicação. Se houver proxy/CDN, configure explicitamente os proxies confiáveis e não aceite X-Forwarded-For arbitrário.
 - Clientes que não informam CPF no cadastro (por exemplo, Google) ficam sem chave Pix própria; ainda não existe rota/tela de gerenciamento de chaves Pix.
 - O JWT HS256 é validado pelas APIs com um segredo compartilhado. Para ambientes de maior risco, prefira assinatura assimétrica ou um serviço de identidade separado e rotação formal de chaves.
 - Contas e pagamentos aqui são fictícios. Não use esse projeto para movimentar dinheiro real nem como evidência de conformidade regulatória.
