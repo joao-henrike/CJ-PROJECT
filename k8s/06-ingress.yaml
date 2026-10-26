@@ -23,6 +23,9 @@ spec:
           - path: /api/payments/(.*)
             pathType: ImplementationSpecific
             backend: { service: { name: payments-service, port: { number: 3000 } } }
+          - path: /api/pix/(.*)
+            pathType: ImplementationSpecific
+            backend: { service: { name: accounts-api, port: { number: 3000 } } }
           - path: /(.*)
             pathType: ImplementationSpecific
             backend: { service: { name: frontend, port: { number: 3000 } } }

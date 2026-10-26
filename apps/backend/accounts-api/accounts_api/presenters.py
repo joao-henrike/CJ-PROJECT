@@ -6,6 +6,7 @@ from aurora_common.timefmt import to_js_iso
 from accounts_api.models import (
     AccountSummary,
     LookupView,
+    ManagedPixKey,
     Party,
     ProfileView,
     ReceiptView,
@@ -89,4 +90,13 @@ def transfer_json(receipt: TransferReceipt) -> dict[str, Any]:
         "status": "success",
         "amountCents": receipt.amount_cents,
         "createdAt": to_js_iso(receipt.created_at),
+    }
+
+
+def pix_key_json(key: ManagedPixKey) -> dict[str, Any]:
+    return {
+        "id": key.id,
+        "type": key.type,
+        "value": key.value,
+        "createdAt": to_js_iso(key.created_at),
     }
