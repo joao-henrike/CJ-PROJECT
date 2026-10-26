@@ -158,7 +158,8 @@ class AccountsService:
                             raise AppError(409, "Idempotency-Key reutilizada com dados diferentes")
                         if previous.status == "failed":
                             self._metrics.record_transfer("failed")
-                            raise AppError(422, previous.failure_reason or "operacao recusada")
+                            message = "saldo insuficiente" if previous.failure_reason == INSUFFICIENT_FUNDS_REASON else "operacao recusada"
+                            raise AppError(422, message)
                         return TransferReceipt(
                             transaction_id=previous.id,
                             amount_cents=previous.amount_cents,
