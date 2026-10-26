@@ -143,9 +143,8 @@ else
   exit 1
 fi
 
-# APIs and PostgreSQL must communicate over bank_net. Auth/accounts health
-# endpoints also ping the database rather than reporting a static status.
-probe_group "Application / database network" "$bank_net" \
+# Application services share bank_net; auth/accounts health also verifies SQL on data_net.
+probe_group "Application network" "$bank_net" \
   http://frontend:3000/health \
   http://auth-service:3000/health \
   http://accounts-api:3000/health \
