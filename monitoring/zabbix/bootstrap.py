@@ -137,7 +137,7 @@ def wait_for_api() -> None:
     while time.monotonic() < deadline:
         attempts += 1
         try:
-            version = api("apiinfo.version", {})
+            version = api("apiinfo.version", [])
             print(f"Zabbix API ready: version={version}; attempts={attempts}", flush=True)
             return
         except Exception as exc:
