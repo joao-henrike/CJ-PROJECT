@@ -113,6 +113,8 @@ assert_internal_network "data_net" "$data_net"
 
 # PostgreSQL e as APIs SQL compartilham data_net; gateways e payments não.
 assert_membership "db" "data_net" yes
+assert_membership "postgres-exporter" "data_net" yes
+assert_membership "postgres-exporter" "observability_net" yes
 assert_membership "auth-service" "data_net" yes
 assert_membership "accounts-api" "data_net" yes
 assert_membership "gateway" "data_net" no
@@ -157,7 +159,9 @@ probe_group "Observability network" "$observability_net" \
   http://alertmanager:9093/-/healthy \
   http://grafana:3000/api/health \
   http://node-exporter:9100/metrics \
-  http://cadvisor:8080/metrics
+  http://cadvisor:8080/metrics \
+  http://postgres-exporter:9187/metrics \
+  http://zabbix-web:8080/
 
 # Loki can take longer to initialise its ring on a fresh data volume. It is
 # reachable as soon as it returns any HTTP response, but /ready stays 503
@@ -189,6 +193,28 @@ wait_http() {
 
 wait_http "Loki readiness" "$observability_net" "http://loki:3100/ready" 60
 wait_http "Alloy readiness" "$observability_net" "http://alloy:12345/-/ready" 30
+wait_http "Zabbix web readiness" "$observability_net" "http://zabbix-web:8080/" 120
+
+# Bootstrap creates the Zabbix host/items/triggers and rotates the default Admin password.
+bootstrap_ok=0
+for attempt in $(seq 1 120); do
+  bootstrap_id="$(compose ps -a -q zabbix-bootstrap | head -n 1)"
+  if [[ -n "$bootstrap_id" ]]; then
+    state="$(docker inspect --format "{{.State.Status}} {{.State.ExitCode}}" "$bootstrap_id")"
+    if [[ "$state" == "exited 0" ]]; then bootstrap_ok=1; break; fi
+    if [[ "$state" == exited\ * ]] && [[ "$state" != "exited 0" ]]; then
+      echo "FAIL: Zabbix bootstrap ended unexpectedly: $state" >&2
+      docker logs "$bootstrap_id" || true
+      exit 1
+    fi
+  fi
+  sleep 5
+done
+if [[ "$bootstrap_ok" != "1" ]]; then
+  echo "FAIL: Zabbix bootstrap did not complete within 10 minutes" >&2
+  exit 1
+fi
+echo "OK: Zabbix host, active items and triggers provisioned"
 
 # Public paths must route through firewall -> gateway -> correct API.
 assert_status "/api/auth/health" "200"
@@ -217,7 +243,7 @@ import sys
 
 payload = json.load(sys.stdin)
 targets = payload.get("data", {}).get("activeTargets", [])
-required = {"prometheus", "node-exporter", "cadvisor", "frontend", "auth-service", "accounts-api", "payments-service"}
+required = {"prometheus", "node-exporter", "cadvisor", "postgres", "frontend", "auth-service", "accounts-api", "payments-service"}
 present = {target.get("labels", {}).get("job") for target in targets}
 down = [
     target for target in targets
@@ -235,7 +261,7 @@ if [[ "$target_check_ok" != "1" ]]; then
   curl --silent http://127.0.0.1:9090/api/v1/targets || true
   exit 1
 fi
-echo "OK: Prometheus scrapes all expected services (targets UP)"
+echo "OK: Prometheus scrapes all expected services, including PostgreSQL (targets UP)"
 
 # Inspect Docker's actual port bindings. "compose port" may print an
 # error message for an unpublished port, creating a false positive if its
