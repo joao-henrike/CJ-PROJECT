@@ -185,10 +185,14 @@ class AuthService:
         )
 
     # -------------------------------------------------------------------- Google
-    def google_authorization_url(self) -> str:
-        """URL do Google para onde `GET /google` redireciona (com `state` JWT de 5 min)."""
+    def new_google_state(self) -> str:
+        """Cria o state curto que também será vinculado ao navegador por cookie."""
+        return self._tokens.issue_state_token()
+
+    def google_authorization_url(self, state: str | None = None) -> str:
+        """URL de autorização Google com state verificável no callback."""
         google = self._require_google(f"{GOOGLE_NOT_CONFIGURED} (faltam credenciais OAuth)")
-        return google.authorization_url(self._tokens.issue_state_token())
+        return google.authorization_url(state or self.new_google_state())
 
     async def google_callback(self, *, code: str | None, state: str | None, error: str | None) -> str:
         """Conclui o login e devolve a URL do portal para onde redirecionar (nunca levanta 5xx)."""
