@@ -75,15 +75,18 @@ def loki_ready() -> int:
 
 
 def log_count(pattern_name: str) -> int:
-    """Return a five-minute count from Loki's metric query API, not raw log lines."""
-    pattern = LOG_PATTERNS.get(pattern_name)
-    if pattern is None:
-        raise ValueError("unsupported log category")
+    """Return aggregated counts from Loki; never export raw log lines to Zabbix."""
+    now = int(time.time())
+    if pattern_name == "all":
+        query = 'sum(count_over_time({job="containers"}[5m]))'
+    else:
+        pattern = LOG_PATTERNS.get(pattern_name)
+        if pattern is None:
+            raise ValueError("unsupported log category")
+        # JSON encoding escapes quotes/backslashes for LogQL string literals.
+        query = 'sum(count_over_time({job="containers"} |~ ' + json.dumps(pattern) + ' [5m]))'
 
-    # Aggregation happens in Loki, so the Zabbix item receives only an integer,
-    # never raw log lines, URLs, account identifiers or error payloads.
-    query = 'sum(count_over_time({job="containers"} |~ ' + json.dumps(pattern) + ' [5m]))'
-    params = urlencode({"query": query, "time": str(int(time.time()))})
+    params = urlencode({"query": query, "time": str(now)})
     with urlopen(f"{LOKI_URL}/loki/api/v1/query?{params}", timeout=TIMEOUT_SECONDS) as response:
         payload = json.loads(response.read(1_000_000).decode("utf-8"))
 
