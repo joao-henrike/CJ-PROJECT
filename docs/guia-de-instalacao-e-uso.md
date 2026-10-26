@@ -37,7 +37,7 @@ A arquitetura, as cinco redes, as sub-redes e os principais fluxos estão detalh
 - OpenSSL, para gerar segredos aleatórios.
 - As portas locais `8080`, `8090`, `3001`, `9090`, `9093`, `8081`, `9100`, `3100` e `5433` disponíveis.
 
-O primeiro build baixa imagens-base e instala dependências; por isso o PC precisa de conexão à Internet durante a preparação. Essa conexão serve para obter imagens/pacotes, não para hospedar os serviços da aplicação. Depois de iniciados, os componentes da stack executam em containers locais. Os 24 serviços têm limites explícitos de CPU/memória e os logs Docker rotacionam em até 10 MB × 3 arquivos por container; acompanhe o consumo com `docker stats`.
+O primeiro build baixa imagens-base e instala dependências; por isso o PC precisa de conexão à Internet durante a preparação. Essa conexão serve para obter imagens/pacotes, não para hospedar os serviços da aplicação. Depois de iniciados, os componentes da stack executam em containers locais. Os serviços têm limites explícitos de CPU/memória e os logs Docker rotacionam em até 10 MB × 3 arquivos por container; acompanhe o consumo com `docker stats`.
 
 ## 3. Baixar e configurar
 
