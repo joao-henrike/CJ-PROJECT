@@ -17,6 +17,9 @@ venv/
 .ruff_cache/
 
 # Dados locais / volumes montados manualmente (se houver)
+backups/
+*.dump
+*.dump.tmp.*
 evidence/*
 !evidence/.gitkeep
 
