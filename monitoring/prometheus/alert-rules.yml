@@ -10,6 +10,17 @@ groups:
           summary: "Servico {{ $labels.job }} esta fora do ar"
           description: "O Prometheus nao consegue coletar metricas de {{ $labels.job }} ha pelo menos 30s."
 
+  - name: capacidade-de-replicas
+    rules:
+      - alert: ServicoComReplicasDegradadas
+        expr: count by (job) (up{job=~"frontend|auth-service|accounts-api|payments-service"}) < 2
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Serviço {{ $labels.job }} está com menos de duas réplicas detectadas"
+          description: "O DNS-SD do Prometheus detectou capacidade reduzida. Verifique a réplica, a descoberta DNS e o estado do container."
+
   - name: transacional
     rules:
       - alert: TaxaDeErroAltaTransferencias
