@@ -16,6 +16,13 @@ Os containers têm IPs atribuídos dinamicamente e se descobrem pelo DNS interno
 do Docker (`127.0.0.11`). As sub-redes e os gateways das bridges são registrados
 em `infra/docker-compose.yml` e verificados por `scripts/test-network.sh`.
 
+Cada serviço declara limites de CPU e memória via deploy.resources.limits para
+evitar que uma réplica sem limite esgote os recursos do PC. São limites máximos,
+não reservas; observe docker stats durante carga e ajuste o perfil se houver
+OOM/reinicializações. O driver de logs json-file roda com rotação de 10 MB por
+arquivo e até três arquivos por container. Loki tem armazenamento próprio e
+retenção configurada separadamente.
+
 As conexões entre redes são intencionais: firewall entre `edge_net` e
 `client_net`; gateways entre `edge_net` e `bank_net`; auth/accounts entre
 `bank_net` e `data_net`; Prometheus e autoscaler entre `bank_net` e
@@ -227,9 +234,9 @@ técnico-executivo, defesa em banca.
 - **Login com Google** usa OAuth2 Authorization Code e `state` JWT curto vinculado a cookie `HttpOnly; SameSite=Lax`; o callback rejeita state ausente ou diferente do cookie. O ID token é verificado antes de confiar na identidade, e e-mail só pode virar chave Pix se `email_verified=true`.
 - **Sem credenciais Google configuradas**, `/google` e `/google/callback`
   respondem `501` em vez de derrubar o serviço — login local e cadastro
-  continuam funcionando normalmente. Ver `infra/.env.example` para o passo a
-  lembrete: Google OAuth é uma integração externa opcional; para a demonstração
-  exclusivamente local, mantenha as variáveis de OAuth vazias.
+  continuam funcionando normalmente. Google OAuth é uma integração externa
+  opcional; para a demonstração exclusivamente local, mantenha as variáveis de
+  OAuth vazias.
 
 ## Escalabilidade, balanceamento e disponibilidade
 
