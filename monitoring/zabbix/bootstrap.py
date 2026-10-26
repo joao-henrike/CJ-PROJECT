@@ -26,6 +26,8 @@ SERVICES = [
     ("postgres", "PostgreSQL transacional"),
     ("postgres-exporter", "PostgreSQL exporter"),
     ("prometheus", "Prometheus"),
+    ("node-exporter", "Node exporter"),
+    ("cadvisor", "cAdvisor"),
     ("grafana", "Grafana"),
     ("alertmanager", "Alertmanager"),
     ("loki", "Loki"),
