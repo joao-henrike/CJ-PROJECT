@@ -22,7 +22,7 @@
 
 ## Monitoramento de logs e alertas
 
-- Alloy coleta logs de containers via Docker e os envia ao Loki; as linhas completas continuam no Loki para investigação.
+- Alloy coleta logs de containers via Docker e os envia ao Loki; as linhas completas continuam no Loki para investigação. O PostgreSQL envia eventos de conexão/desconexão, espera por locks, checkpoints e erros para stderr, coletado pelo Alloy. A configuração não habilita log de todas as queries, reduzindo o risco de copiar parâmetros sensíveis para o armazenamento de logs.
 - O Zabbix Agent 2 consulta o Loki por LogQL e envia para o Zabbix apenas contagens agregadas de erros críticos, falhas de banco, HTTP 5xx, autenticação, operações transacionais com falha e sinais de segurança. O agente não monta o socket Docker e não copia linhas brutas para o histórico do Zabbix.
 - Prometheus coleta métricas, inclusive a disponibilidade do PostgreSQL por `postgres-exporter`, e mantém regras próprias para falhas de banco e HTTP 5xx. Prometheus não é um sistema de armazenamento de logs.
 - Os alertas ficam visíveis nas interfaces configuradas; receivers externos, e-mail, SMS ou chat não são ativados automaticamente. Configure canais, credenciais e testes de entrega separadamente se forem necessários.
