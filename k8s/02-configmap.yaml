@@ -5,6 +5,7 @@ metadata:
   namespace: banco-aurora
 data:
   POSTGRES_USER: "bank_admin"
+  APP_DB_USER: "bank_app"
   POSTGRES_DB: "banco_aurora"
   BILLERS_ACCOUNT_NUMBER: "BILLERS-0"
   JWT_EXPIRES_IN: "1h"

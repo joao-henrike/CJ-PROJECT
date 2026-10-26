@@ -22,6 +22,8 @@ spec:
           env:
             - name: POSTGRES_PASSWORD
               valueFrom: { secretKeyRef: { name: banco-aurora-secrets, key: POSTGRES_PASSWORD } }
+            - name: APP_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: banco-aurora-secrets, key: APP_DB_PASSWORD } }
           volumeMounts:
             - { name: data, mountPath: /var/lib/postgresql/data }
             - { name: init-scripts, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
@@ -31,7 +33,7 @@ spec:
             periodSeconds: 5
       volumes:
         - name: init-scripts
-          configMap: { name: db-init-scripts }
+          configMap: { name: db-init-scripts, defaultMode: 0755 }
   volumeClaimTemplates:
     - metadata: { name: data }
       spec:

@@ -120,8 +120,8 @@ services:
       PORTAL_BASE_URL: "${PORTAL_BASE_URL}"
       DB_HOST: db
       DB_PORT: "5432"
-      DB_USER: "${POSTGRES_USER}"
-      DB_PASSWORD: "${POSTGRES_PASSWORD}"
+      DB_USER: "${APP_DB_USER}"
+      DB_PASSWORD: "${APP_DB_PASSWORD}"
       DB_NAME: "${POSTGRES_DB}"
     depends_on:
       db:
@@ -150,8 +150,8 @@ services:
       BILLERS_ACCOUNT_NUMBER: "BILLERS-0"
       DB_HOST: db
       DB_PORT: "5432"
-      DB_USER: "${POSTGRES_USER}"
-      DB_PASSWORD: "${POSTGRES_PASSWORD}"
+      DB_USER: "${APP_DB_USER}"
+      DB_PASSWORD: "${APP_DB_PASSWORD}"
       DB_NAME: "${POSTGRES_DB}"
     depends_on:
       db:
@@ -241,6 +241,8 @@ services:
       POSTGRES_USER: "${POSTGRES_USER}"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
       POSTGRES_DB: "${POSTGRES_DB}"
+      APP_DB_USER: "${APP_DB_USER}"
+      APP_DB_PASSWORD: "${APP_DB_PASSWORD}"
     volumes:
       - db_data:/var/lib/postgresql/data
       - ../db/init:/docker-entrypoint-initdb.d:ro
