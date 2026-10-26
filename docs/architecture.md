@@ -6,10 +6,10 @@ Este ambiente simula um banco fictício ("Banco Aurora") para o **Cenário 1 —
 Banco** do Projeto Integrador IV. Ele é dividido em dois planos de rede
 Docker, isolados entre si:
 
-- **`bank_net`** (plano transacional): gateway, portal, auth-service,
-  accounts-api, payments-service, load-generator, banco de dados.
-- **`observability_net`** (plano de observabilidade): Prometheus,
-  Alertmanager, node-exporter, cAdvisor, Loki, Promtail, Grafana.
+- **`edge_net`**: firewall HTTP e gateways; somente o firewall publica portas no host.
+- **`client_net`** (interna): o load-generator alcança o firewall, sem caminho direto ao gateway.
+- **`bank_net`** (plano transacional): gateways, portal, APIs e banco de dados.
+- **`observability_net`**: Prometheus, Alertmanager, node-exporter, cAdvisor, Loki, Promtail e Grafana.
 
 O **Prometheus** é o único serviço com uma perna em cada rede — ele precisa
 alcançar o plano transacional para coletar métricas, mas o restante da
@@ -22,17 +22,19 @@ plano de observabilidade seja comprometido, e vice-versa.
 
 ```mermaid
 flowchart TB
-    Browser["Cliente (navegador)"] -->|"HTTP :8080"| GW["gateway (Nginx)"]
+    Browser["Cliente (navegador)"] -->|"HTTP :8080"| FW["firewall HTTP (Nginx)"]
+    FW --> GW["gateway (Nginx interno)"]
 
     subgraph Transacional [Plano transacional - bank_net]
         GW -->|"/"| Portal["portal"]
         GW -->|"/api/auth/*"| Auth["auth-service"]
         GW -->|"/api/accounts/*"| Accounts["accounts-api"]
         GW -->|"/api/payments/*"| Payments["payments-service"]
+        GW -->|"/api/pix/*"| Accounts
         Payments -->|"debita conta (JWT repassado)"| Accounts
         Auth -->|"SQL"| DB[("PostgreSQL")]
         Accounts -->|"SQL"| DB
-        Load["load-generator"] -->|"trafego sintetico"| GW
+        Load["load-generator"] -->|"trafego sintetico (client_net interna)"| FW
     end
 
     subgraph Observabilidade [Plano de observabilidade - observability_net]
@@ -57,10 +59,7 @@ flowchart TB
 
 ## Por que os serviços se conectam assim
 
-- **Gateway como único ponto de entrada**: o cliente nunca fala direto com
-  `auth-service`, `accounts-api` ou `payments-service` — só com o Nginx, que
-  faz *prefix stripping* (`/api/accounts/transfers` → o accounts-api recebe
-  `/transfers`). Isso centraliza o ponto de observação de tráfego externo.
+- **Firewall HTTP como única entrada publicada**: limita métodos, tamanho do corpo, conexões e taxa por IP antes do gateway interno. O gateway retira os prefixos das APIs tradicionais; as rotas Pix preservam `/pix` dentro do accounts-api.
 - **`payments-service` não duplica lógica de saldo**: um pagamento de boleto
   é, internamente, uma transferência para a conta de sistema `BILLERS-0`.
   O `payments-service` repassa o JWT do cliente sem alteração — quem
@@ -87,9 +86,13 @@ Todas passam pelo gateway; nenhuma aceita a conta de origem vinda do cliente.
 | GET | `/api/accounts/transactions` | accounts-api | JWT | Extrato paginado (`limit`, `offset`, `kind`) |
 | GET | `/api/accounts/transactions/:id` | accounts-api | JWT | Comprovante de uma transação |
 | GET | `/api/accounts/lookup/:conta` | accounts-api | JWT | Confirma destinatário antes de transferir |
-| POST | `/api/accounts/transfers` | accounts-api | JWT | Transferência atômica (`destIdentifier` = nº da conta OU chave Pix) |
+| POST | `/api/accounts/transfers` | accounts-api | JWT | Transferência atômica (`destIdentifier` = conta ou chave Pix) |
+| GET | `/api/pix/keys` | accounts-api | JWT | Lista chaves Pix da própria conta |
+| POST | `/api/pix/keys` | accounts-api | JWT | Cria chave CPF, e-mail verificado ou aleatória |
+| DELETE | `/api/pix/keys/:id` | accounts-api | JWT | Exclui chave da própria conta |
+| POST | `/api/pix/transfers` | accounts-api | JWT | Transfere por chave Pix no ledger existente e com idempotência |
 | POST | `/api/payments/create` | payments-service | JWT | Pagamento (transferência para `BILLERS-0`) |
-| GET | `/health`, `/metrics` | todos | — | Health check e métricas Prometheus |
+| GET | `/health`, `/metrics` | serviços internos | — | Health checks; métricas bloqueadas pela borda pública |
 
 Decisões de segurança embutidas nessas rotas:
 
@@ -175,12 +178,7 @@ técnico-executivo, defesa em banca.
   verificador (módulo 11) — mesma regra usada por qualquer sistema brasileiro
   real. Login via Google não coleta CPF neste MVP (seria uma etapa de
   "completar cadastro" numa aplicação real, por exigência de KYC).
-- **Login com Google** segue o fluxo OAuth2 Authorization Code padrão. O
-  parâmetro `state` é um JWT de curta duração (5 min) assinado com o mesmo
-  `JWT_SECRET` — protege contra CSRF sem precisar de sessão/cookie no
-  servidor, mantendo a API 100% stateless. `auth_provider` (`local`/`google`)
-  e `google_sub` no schema garantem, com `CHECK` constraints, que uma conta
-  sempre tem as credenciais certas para o tipo de login que usa.
+- **Login com Google** usa OAuth2 Authorization Code e `state` JWT curto vinculado a cookie `HttpOnly; SameSite=Lax`; o callback rejeita state ausente ou diferente do cookie. O ID token é verificado antes de confiar na identidade, e e-mail só pode virar chave Pix se `email_verified=true`.
 - **Sem credenciais Google configuradas**, `/google` e `/google/callback`
   respondem `501` em vez de derrubar o serviço — login local e cadastro
   continuam funcionando normalmente. Ver `infra/.env.example` para o passo a
@@ -206,12 +204,7 @@ não só um monólito por trás de um proxy:
   com `proxy_pass` via variável — isso força o Nginx a reconsultar quais
   réplicas estão vivas a cada 10s, e distribuir requisições entre todas
   elas.
-- **Auto-scaler real** (`apps/autoscaler/`): não é um serviço decorativo —
-  a cada 20s, consulta o Prometheus pela taxa de requisições por réplica de
-  cada serviço e, se ultrapassar o limiar, executa
-  `docker compose up --scale` de verdade (via Docker-outside-of-Docker). Ver
-  `apps/autoscaler/README.md` para o mecanismo e uma limitação conhecida
-  (não builda imagens, só escala as que já existem).
+- **Auto-scaler opcional** (`apps/autoscaler/`): ativado pelo perfil Compose `autoscaling`, consulta o Prometheus e usa `docker compose up --scale`. Fica desativado por padrão porque precisa do socket Docker, que concede controle privilegiado do host; escala apenas imagens já construídas.
 - **Kubernetes documentado como evolução** (`k8s/` +
   `docs/kubernetes-migration.md`): os mesmos conceitos (réplicas, load
   balancing, auto-scaling), só que usando os mecanismos nativos do

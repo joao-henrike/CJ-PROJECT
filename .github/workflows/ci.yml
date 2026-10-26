@@ -39,6 +39,35 @@ jobs:
           node --check apps/frontend/server.js
           node --check apps/frontend/public/app.js
 
+      - name: Smoke-test firewall through the running application stack
+        env:
+          POSTGRES_USER: bank_admin
+          POSTGRES_PASSWORD: ci-postgres-secret
+          POSTGRES_DB: banco_aurora
+          DB_APP_PASSWORD: ci-application-secret
+          JWT_SECRET: ci-jwt-secret-with-at-least-32-characters
+          GRAFANA_ADMIN_USER: admin
+          GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
+        run: |
+          docker compose -f infra/docker-compose.yml up --build -d
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8080/firewall-health >/dev/null; then break; fi
+            sleep 2
+          done
+          bash scripts/test-firewall.sh
+
+      - name: Clean up application stack
+        if: always()
+        env:
+          POSTGRES_USER: bank_admin
+          POSTGRES_PASSWORD: ci-postgres-secret
+          POSTGRES_DB: banco_aurora
+          DB_APP_PASSWORD: ci-application-secret
+          JWT_SECRET: ci-jwt-secret-with-at-least-32-characters
+          GRAFANA_ADMIN_USER: admin
+          GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
+        run: docker compose -f infra/docker-compose.yml down -v
+
       - name: Clean up test containers
         if: always()
         run: docker compose -f infra/docker-compose.test.yml down -v
