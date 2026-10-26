@@ -34,8 +34,8 @@ services:
     environment:
       DB_HOST: test-db
       DB_PORT: "5432"
-      DB_USER: bank_admin
-      DB_PASSWORD: apenas_para_testes
+      DB_USER: bank_app
+      DB_PASSWORD: senha-app-apenas-para-testes
       DB_NAME: banco_aurora_test
       JWT_SECRET: segredo-de-teste-somente-para-a-suite-1234567890
       BILLERS_ACCOUNT_NUMBER: BILLERS-0
