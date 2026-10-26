@@ -50,7 +50,6 @@ class PaymentService:
             log_event(
                 "payment_error",
                 level="error",
-                billerName=command.biller_name,
                 amountCents=command.amount_cents,
                 error=error_message(exc),
             )
@@ -63,7 +62,6 @@ class PaymentService:
             log_event(
                 "payment_attempt",
                 level="warn",
-                billerName=command.biller_name,
                 amountCents=command.amount_cents,
                 result="failed",
                 reason=reason,
@@ -74,7 +72,6 @@ class PaymentService:
         self._metrics.payment("success")
         log_event(
             "payment_attempt",
-            billerName=command.biller_name,
             amountCents=command.amount_cents,
             result="success",
             transactionId=body.get("transactionId"),
