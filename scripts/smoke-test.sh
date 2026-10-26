@@ -114,11 +114,14 @@ out=$(call "$BASE/api/accounts/nao-existe")
 [ "$(echo "$out" | status_of)" = 404 ] || die "rota inexistente deveria ser 404"
 ok "$(echo "$out" | body_of)"
 
-step "metricas expostas (bank_*)"
-for svc in auth accounts payments; do
-  curl -fsS "$BASE/api/$svc/metrics" | grep -q '^bank_http_requests_total' || die "$svc sem bank_http_requests_total"
-  ok "$svc"
+step "metricas internas nao sao expostas pela borda"
+# test-network.sh verifies Prometheus can scrape each internal service target.
+# This public smoke test must assert that metric endpoints remain private.
+for path in /api/auth/metrics /api/accounts/metrics /api/payments/metrics; do
+  status="$(curl --silent --output /dev/null --write-out '%{http_code}' "$BASE$path")"
+  [ "$status" = 404 ] || die "$path deveria permanecer privado (HTTP 404), recebeu $status"
 done
+ok "metricas internas validadas por test-network.sh; a borda continua retornando 404"
 
 printf '\nSMOKE TEST OK\n'
 exit $fail
