@@ -41,6 +41,13 @@ class TransferPayloadTests(unittest.TestCase):
         self.assertIsNone(parse_transfer_payload({"destIdentifier": "x"}))
         self.assertIsNone(parse_transfer_payload({"amountCents": 100}))
 
+    def test_idempotency_key_validation(self) -> None:
+        body = {"destIdentifier": "00002-2", "amountCents": 100}
+        self.assertEqual(parse_transfer_payload(body, idempotency_key="transfer-1").idempotency_key, "transfer-1")
+        for key in ("x" * 129, "bad key", "ümlaut"):
+            with self.subTest(key=key):
+                self.assertIsNone(parse_transfer_payload(body, idempotency_key=key))
+
 
 class PresenterTests(unittest.TestCase):
     account = AccountSummary(7, "00007-7", 12345, "active")
@@ -74,12 +81,14 @@ class PresenterTests(unittest.TestCase):
                          {"accountNumber": "00002-2", "holderName": "Cliente T**** D***", "status": "active"})
 
     def test_comprovante_usa_from_e_to(self) -> None:
-        view = ReceiptView(9, "out", "transfer", "success", None, 500, WHEN,
-                           Party("00001-1", "Cliente T**** U*"), Party("00002-2", "Cliente T**** D***"))
+        view = ReceiptView(9, "out", "payment", "success", None, 500, WHEN,
+                           Party("BILLERS-0", "Pagamento de contas"),
+                           Party("BILLERS-0", "Pagamento de contas"), biller_name="Companhia de Água")
         data = receipt_json(view)
         self.assertEqual(list(data), ["id", "direction", "kind", "status", "failureReason", "amountCents",
-                                      "createdAt", "from", "to"])
-        self.assertEqual(data["from"], {"accountNumber": "00001-1", "holderName": "Cliente T**** U*"})
+                                      "createdAt", "billerName", "from", "to"])
+        self.assertEqual(data["billerName"], "Companhia de Água")
+        self.assertEqual(data["from"], {"accountNumber": "BILLERS-0", "holderName": "Pagamento de contas"})
 
     def test_transferencia(self) -> None:
         data = transfer_json(TransferReceipt(42, 7000, WHEN))
