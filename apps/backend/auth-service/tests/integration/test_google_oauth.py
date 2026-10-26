@@ -43,7 +43,7 @@ def test_cada_chamada_a_get_google_gera_um_state_diferente_nao_reutilizavel(goog
 def test_get_google_callback_sem_state_retorna_redirect_de_erro_nunca_500(google_client):
     res = google_client.get("/google/callback", params={"code": "qualquer"})
     assert res.status_code == 302
-    assert "oauth_error=" in res.headers["location"]
+    assert "oauth_error=state_invalido" in res.headers["location"]
 
 
 def test_get_google_callback_com_state_forjado_invalido_retorna_redirect_de_erro(google_client):
@@ -58,12 +58,15 @@ def test_get_google_callback_com_state_expirado_ou_de_outro_segredo_retorna_redi
     state = jwt.encode(
         {"purpose": "oauth_state", "exp": int(time.time()) + 300}, "segredo-errado", algorithm="HS256"
     )
+    google_client.cookies.set("oauth_state", state, path="/")
     res = google_client.get("/google/callback", params={"code": "qualquer", "state": state})
     assert res.status_code == 302
     assert "oauth_error=state_invalido" in res.headers["location"]
 
 
-def test_get_google_callback_repassa_erro_que_o_proprio_google_retornou(google_client):
-    res = google_client.get("/google/callback", params={"error": "access_denied"})
+def test_get_google_callback_retorna_erro_generico_quando_google_cancela(google_client):
+    state = query_of(google_client.get("/google").headers["location"])["state"][0]
+    google_client.cookies.set("oauth_state", state, path="/")
+    res = google_client.get("/google/callback", params={"error": "access_denied", "state": state})
     assert res.status_code == 302
-    assert res.headers["location"] == "http://localhost:8080/app.html?oauth_error=access_denied"
+    assert res.headers["location"] == "http://localhost:8080/app.html?oauth_error=login_cancelado"

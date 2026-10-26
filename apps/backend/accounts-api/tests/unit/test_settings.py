@@ -25,6 +25,12 @@ class AccountsSettingsTests(unittest.TestCase):
         self.assertEqual(load({**BASE_ENV, "BILLERS_ACCOUNT_NUMBER": "BILLERS-9"}).billers_account_number, "BILLERS-9")
         self.assertEqual(load({**BASE_ENV, "BILLERS_ACCOUNT_NUMBER": ""}).billers_account_number, "BILLERS-0")
 
+    def test_segredo_de_exemplo_e_rejeitado(self) -> None:
+        from pydantic import ValidationError
+        weak = {**BASE_ENV, "JWT_SECRET": "troque_este_segredo_por_uma_string_longa_e_aleatoria"}
+        with self.assertRaises(ValidationError):
+            load(weak)
+
     def test_obrigatorias(self) -> None:
         from pydantic import ValidationError
 

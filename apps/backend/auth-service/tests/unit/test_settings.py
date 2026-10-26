@@ -66,6 +66,12 @@ class AuthSettingsTests(unittest.TestCase):
                 load({**BASE_ENV, "PORT": port})
         self.assertEqual(load({**BASE_ENV, "BILLERS_ACCOUNT_NUMBER": "x", "PORT": "4001"}).port, 4001)
 
+    def test_segredo_de_exemplo_e_rejeitado(self) -> None:
+        from pydantic import ValidationError
+        weak = {**BASE_ENV, "JWT_SECRET": "troque_este_segredo_por_uma_string_longa_e_aleatoria"}
+        with self.assertRaises(ValidationError):
+            load(weak)
+
     def test_segredo_nao_aparece_na_representacao_do_objeto(self) -> None:
         settings = load({**BASE_ENV, **GOOGLE_ENV})
         for secret in (BASE_ENV["JWT_SECRET"], BASE_ENV["DB_PASSWORD"], GOOGLE_ENV["GOOGLE_CLIENT_SECRET"]):
