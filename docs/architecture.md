@@ -26,14 +26,14 @@ As conexões entre redes são intencionais: firewall entre `edge_net` e
 ```mermaid
 flowchart TB
     Browser["Cliente (navegador)"] -->|"HTTP :8080"| FW["firewall HTTP (Nginx)"]
-    FW --> GW["gateway (Nginx interno)"]
+    FW -->|balanceamento entre replicas; standby automatico| GW["gateway pool (2 replicas Nginx)"]
 
     subgraph Transacional ["Plano transacional - bank_net"]
-        GW -->|"/"| Frontend["frontend"]
-        GW -->|"/api/auth/*"| Auth["auth-service"]
-        GW -->|"/api/accounts/*"| Accounts["accounts-api"]
-        GW -->|"/api/payments/*"| Payments["payments-service"]
-        GW -->|"/api/pix/*"| Accounts
+        GW -->|"/ — least_conn"| Frontend["frontend pool (2–6 replicas)"]
+        GW -->|"/api/auth/* — least_conn"| Auth["auth-service pool (2–5 replicas)"]
+        GW -->|"/api/accounts/* — least_conn"| Accounts["accounts-api pool (2–8 replicas)"]
+        GW -->|"/api/payments/* — least_conn"| Payments["payments-service pool (2–5 replicas)"]
+        GW -->|"/api/pix/* — least_conn"| Accounts
         Payments -->|"debita conta (JWT repassado)"| Accounts
     end
 
@@ -85,7 +85,7 @@ flowchart TB
 
 | Origem | Destino | Protocolo/porta | Finalidade e controle | Validação |
 |---|---|---|---|---|
-| Prometheus | frontend e APIs | HTTP :3000, `/metrics` | Scrape direto nas redes internas, sem passar pelo gateway público. | Configuração estática; o teste de rede verifica alvos `UP`. |
+| Prometheus | frontend e APIs | HTTP :3000, `/metrics` | DNS-SD dos IPs individuais de cada réplica, a cada 15 s, sem passar pelo gateway. | Teste exige pelo menos dois alvos `UP` por serviço. |
 | Prometheus | postgres-exporter | HTTP :9187, `/metrics` | Coletar métricas PostgreSQL. O exporter não publica porta no host. | Configuração estática; o teste de rede verifica o endpoint e o alvo. |
 | postgres-exporter | PostgreSQL (`db`) | PostgreSQL :5432, usuário `prometheus_exporter` | Consulta views estatísticas com role `pg_monitor`; não usa `bank_app` nem a senha administrativa. | Papel criado pelo SQL de bootstrap/migração; `pg_up=1` é validado pelo teste de rede. |
 | Alloy | Docker Engine do host | Socket Unix `/var/run/docker.sock` | Descoberta dos containers e leitura de logs Docker; o mount `:ro` **não** limita quais operações da API Docker podem ser requisitadas. | Configuração estática e validação Alloy na CI. |
@@ -230,66 +230,50 @@ técnico-executivo, defesa em banca.
   passo de como obter `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` no Google
   Cloud Console.
 
-## Arquitetura de redundância (revisão pós-MVP)
+## Escalabilidade, balanceamento e disponibilidade
 
-A pedido explícito, a arquitetura foi reforçada para ter redundância real,
-não só um monólito por trás de um proxy:
+### Plano de aplicação — Docker Compose
 
-- **Separação física frontend/backend**: `apps/frontend/` (só interface) e
-  `apps/backend/{auth-service,accounts-api,payments-service}/` (só lógica
-  de negócio) — nenhum código compartilhado entre eles, cada um com seu
-  próprio Dockerfile e ciclo de vida.
-- **Réplicas reais**: `frontend`, `auth-service`, `accounts-api` e
-  `payments-service` sobem com `deploy.replicas` (2 réplicas de base cada,
-  accounts-api pode chegar a 6). Se uma réplica cair, as outras continuam
-  servindo — sem esse serviço específico ficar fora do ar.
-- **Load balancing dinâmico de verdade**: o `nginx.conf` do gateway não usa
-  mais um `upstream {}` estático (que resolve o DNS uma vez, no início, e
-  nunca mais). Usa `resolver 127.0.0.11` (DNS interno do Docker) combinado
-  com `proxy_pass` via variável — isso força o Nginx a reconsultar quais
-  réplicas estão vivas a cada 10s, e distribuir requisições entre todas
-  elas.
-- **Auto-scaler opcional** (`apps/autoscaler/`): ativado pelo perfil Compose `autoscaling`, consulta o Prometheus e usa `docker compose up --scale`. Fica desativado por padrão porque precisa do socket Docker, que concede controle privilegiado do host; escala apenas imagens já construídas.
-- **Kubernetes documentado como evolução** (`k8s/` +
-  `docs/kubernetes-migration.md`): os mesmos conceitos (réplicas, load
-  balancing, auto-scaling), só que usando os mecanismos nativos do
-  cluster (`Deployment`, `Service`, `HorizontalPodAutoscaler`, `Ingress`)
-  em vez de peças montadas à mão. Pensado para o Container Cluster da
-  Binario Cloud, que o próprio manual do curso recomenda.
+- frontend, auth-service, accounts-api e payments-service começam com duas
+  réplicas. O gateway principal também tem duas réplicas, upstreams Nginx
+  com least_conn, zone e resolução DNS dinâmica do Docker.
+- O firewall atualiza o DNS interno a cada 10 s e distribui tráfego entre
+  gateways primários; gateway-standby é backend de backup quando todas as
+  instâncias primárias falham. A porta 8090 permanece como caminho manual de
+  diagnóstico; a porta 8080 continua a entrada normal.
+- Prometheus usa dns_sd_configs para descobrir IPs individuais das réplicas
+  a cada 15 s; dashboards e autoscaler usam métricas agregadas de todas elas.
+- apps/autoscaler calcula RPS por réplica, exige targets Prometheus saudáveis,
+  sobe após duas janelas de carga alta e reduz após cinco janelas de baixa.
+  Escala uma réplica por vez e respeita cooldown de 120 s para evitar oscilações.
+- O auto-scaler é opcional (--profile autoscaling): montar o socket Docker
+  concede acesso privilegiado ao host. Ele não constrói imagens; faça build
+  inicial antes de habilitar escala automática.
 
-**O que não é redundante, de propósito**: o `db` (Postgres) continua sendo
-uma única instância — replicação real de banco relacional (Patroni ou
-operador equivalente) é um projeto à parte, fora do escopo deste MVP. Isso
-está registrado como limitação conhecida, não escondido.
+### Plano Kubernetes
 
-**Verificação — o que foi testado de verdade e o que não foi**
+Service distribui conexões entre Pods prontos e Ingress roteia tráfego externo.
+Deployments usam HPA baseado em CPU, scale-up controlado, estabilização de cinco
+minutos para scale-down, topologySpreadConstraints e PodDisruptionBudget para
+reduzir risco de evicções voluntárias. HPA exige metrics-server; escala por RPS
+exigiria Prometheus Adapter, não incluso aqui.
 
-- **Auto-scaler — verificado com dado real.** Rodei o `index.js` de verdade
-  contra um Prometheus real (v2.53.0, mesma versão do compose) coletando
-  métricas de um `accounts-api` real, com um `docker` CLI-espião no lugar do
-  Docker (não há Docker no ambiente onde desenvolvi). Confirmado: lê o RPS
-  real do Prometheus (`bank_http_requests_total`), lê o número de réplicas
-  pela saída de `docker compose ps --format json`, decide corretamente
-  (não escala com tráfego baixo; escala com limiar excedido) e monta o
-  comando exato: `docker compose -f ... up -d --scale accounts-api=3
-  --no-recreate accounts-api`. **Não foi testado**: o efeito real desse
-  comando sobre um daemon Docker de verdade — só que o comando é o certo.
-- **Load balancing dinâmico do Nginx — sintaxe validada, roteamento ao vivo
-  não reconfirmado nesta rodada.** `nginx -t` passa. O padrão (`resolver`
-  + `proxy_pass` com variável) é o documentado pelo próprio Nginx para
-  resolver DNS dinamicamente; o roteamento equivalente (com config
-  estática) foi testado exaustivamente antes. Durante os testes descobri
-  que os travamentos que eu tinha no ambiente de desenvolvimento eram por
-  eu invocar `nginx` fora do Docker sem `daemon off;` — a imagem oficial
-  `nginx:alpine` já roda com `daemon off;` por padrão, então isso **nunca
-  foi um risco pro projeto**, só pro meu jeito de testar.
-- **Gateway redundante — adicionado, com um limite honesto.** Agora existem
-  `gateway` (porta 8080) e `gateway-standby` (porta 8090), ambos com
-  healthcheck real (`/gateway-health`). Isso dá **failover manual** e um
-  ponto de partida para DNS round-robin — mas o Compose sozinho não
-  consegue expor as duas instâncias numa única URL sempre-no-ar; isso
-  exige um balanceador de camada 4 na frente (ou Kubernetes, onde o
-  Ingress faz exatamente isso). Não estou vendendo isso como HA completo.
+### Limites explícitos de HA
+
+- Compose executa em um único host. Réplicas recuperam falhas de processo e
+  distribuem carga, mas não protegem contra perda do host, energia, daemon Docker
+  ou firewall único.
+- firewall continua uma instância só com portas publicadas. Produção precisa de
+  balanceador externo/cloud LB, idealmente entre zonas, e múltiplas bordas.
+- PostgreSQL transacional, MySQL do Zabbix, Prometheus, Grafana e Loki têm estado
+  e não entram no auto-scaler. PostgreSQL continua uma instância única no lab;
+  HA real exige serviço multi-AZ ou replicação/operador testado.
+- Nenhuma configuração garante perfeição sozinha. Antes de depender dela, teste
+  carga, falha de réplica, failover, backup e restauração no ambiente alvo.
+
+**Validação:** CI valida sintaxe Nginx/YAML/manifests; teste de rede confirma
+mínimo de réplicas e dois targets Prometheus saudáveis por serviço. Isso não
+equivale a um teste de failover em produção nem cobre perda total do host.
 
 ## Testes automatizados
 

@@ -4,6 +4,15 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 
 > **Aviso:** todos os clientes, saldos, chaves e pagamentos são dados de laboratório. O Pix é simulado no ledger local: não existe integração com SPI/DICT do Banco Central e nenhuma movimentação real de dinheiro. Não use este repositório como sistema bancário de produção.
 
+## Escalabilidade
+
+O Compose usa réplicas de serviços stateless, balanceamento Nginx dinâmico,
+descoberta DNS-SD no Prometheus e auto-scaler opcional por RPS. Veja a
+[arquitetura](docs/architecture.md) e o [guia operacional](docs/guia-de-instalacao-e-uso.md)
+antes de ativar autoscaling: ele monta o socket Docker, com acesso privilegiado
+ao host. A redundância local não cobre perda do host nem torna PostgreSQL de
+instância única altamente disponível.
+
 ## Comece por aqui
 
 O roteiro completo, incluindo configuração, primeiro acesso, testes, operação e diagnóstico, está em [**Guia de instalação e uso**](docs/guia-de-instalacao-e-uso.md). O repositório está privado na data desta documentação; é necessário ter permissão no GitHub para cloná-lo.

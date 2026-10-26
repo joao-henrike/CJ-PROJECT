@@ -111,6 +111,22 @@ assert_membership() {
 assert_internal_network "client_net" "$client_net"
 assert_internal_network "data_net" "$data_net"
 
+# Garante replicas em execucao, nao apenas declaracoes YAML.
+assert_min_replicas() {
+  local service="$1" minimum="$2" actual
+  actual="$(compose ps --status running -q "$service" | sed '/^$/d' | wc -l | tr -d '[:space:]')"
+  if [[ "$actual" -lt "$minimum" ]]; then
+    echo "FAIL: $service has $actual running replicas; expected at least $minimum" >&2
+    exit 1
+  fi
+  echo "OK: $service has $actual running replicas (minimum $minimum)"
+}
+assert_min_replicas "gateway" 2
+assert_min_replicas "frontend" 2
+assert_min_replicas "auth-service" 2
+assert_min_replicas "accounts-api" 2
+assert_min_replicas "payments-service" 2
+
 # PostgreSQL e as APIs SQL compartilham data_net; gateways e payments não.
 assert_membership "db" "data_net" yes
 assert_membership "postgres-exporter" "data_net" yes
@@ -312,12 +328,14 @@ import sys
 payload = json.load(sys.stdin)
 targets = payload.get("data", {}).get("activeTargets", [])
 required = {"prometheus", "node-exporter", "cadvisor", "postgres", "frontend", "auth-service", "accounts-api", "payments-service"}
+replicated = {"frontend", "auth-service", "accounts-api", "payments-service"}
 present = {target.get("labels", {}).get("job") for target in targets}
+counts = {job: sum(1 for target in targets if target.get("labels", {}).get("job") == job) for job in replicated}
 down = [
     target for target in targets
     if target.get("labels", {}).get("job") in required and target.get("health") != "up"
 ]
-sys.exit(0 if not (required - present) and not down else 1)
+sys.exit(0 if not (required - present) and not down and all(counts[job] >= 2 for job in replicated) else 1)
 ' >/dev/null 2>&1; then
     target_check_ok=1
     break
@@ -329,7 +347,7 @@ if [[ "$target_check_ok" != "1" ]]; then
   curl --silent http://127.0.0.1:9090/api/v1/targets || true
   exit 1
 fi
-echo "OK: Prometheus scrapes all expected services, including PostgreSQL (targets UP)"
+echo "OK: Prometheus scrapes infrastructure and all app replicas (DNS-SD targets UP)"
 
 # A reachable exporter is insufficient: verify the real PostgreSQL connection.
 pg_up_value="$(curl --silent --show-error --fail --get --data-urlencode 'query=pg_up' http://127.0.0.1:9090/api/v1/query | python3 -c 'import json, sys; d=json.load(sys.stdin).get("data",{}).get("result",[]); print("1" if d and all(float(item["value"][1]) == 1 for item in d) else "0")')"

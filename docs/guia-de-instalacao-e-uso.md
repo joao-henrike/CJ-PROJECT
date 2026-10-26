@@ -79,6 +79,35 @@ docker compose ps
 
 Na primeira execução, a construção das imagens e a inicialização do banco podem demorar mais. Aguarde os healthchecks existentes dos serviços de aplicação ficarem saudáveis e confira os demais serviços em `docker compose ps` antes de executar os testes. Nem todos os serviços de monitoramento definem um healthcheck do Compose. Se um serviço falhar, consulte os logs em [Diagnóstico](#10-diagnóstico).
 
+### Réplicas, balanceamento e auto-scaling
+
+Por padrão, o Compose inicia duas réplicas do frontend, das três APIs e do
+gateway principal. O firewall distribui tráfego entre gateways; cada gateway
+distribui requisições entre réplicas por DNS dinâmico. Prometheus monitora cada
+IP de réplica separadamente.
+
+O auto-scaler está **desativado por padrão** porque precisa de acesso privilegiado
+ao Docker do host. Ative-o apenas se aceitar esse risco:
+
+```bash
+cd infra
+docker compose --profile autoscaling up -d --build
+docker compose logs -f autoscaler
+```
+
+Ele atua somente em serviços stateless, sobe após duas janelas de carga alta e
+reduz após cinco janelas de baixa, com cooldown. Não cria imagens nem escala
+PostgreSQL/observabilidade. Faça build inicial antes de ativá-lo. Para conferir:
+
+```bash
+docker compose ps
+curl -s 'http://localhost:9090/api/v1/targets?state=active'
+```
+
+Compose roda em um único host e não oferece tolerância à perda total da máquina.
+No Kubernetes, Ingress/Services balanceiam e HPA ajusta réplicas por CPU. Veja
+docs/kubernetes-migration.md para pré-requisitos e limitações.
+
 ## 5. Acessar e experimentar
 
 As portas publicadas ficam vinculadas a `127.0.0.1`: são acessíveis pelo próprio host e não ficam automaticamente disponíveis para a LAN. O Zabbix Web usa a porta local `8082`; server, agent, MySQL do Zabbix e exporter PostgreSQL não publicam portas no host.

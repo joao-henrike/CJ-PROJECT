@@ -1,40 +1,38 @@
-# Auto-scaler — como funciona e limitações conhecidas
+# Auto-scaler — operação segura e limites
 
-## Mecanismo
+O auto-scaler é opcional e só gerencia serviços stateless: frontend, auth-service,
+accounts-api e payments-service. Conta containers em execução, exige targets
+Prometheus saudáveis, soma o RPS de todas as réplicas descobertas por DNS-SD
+e divide pelo número de containers em execução.
 
-Este serviço roda **dentro** de um contêiner, mas comanda o Docker do
-**host** através do socket montado (`/var/run/docker.sock`) — o padrão
-chamado *Docker-outside-of-Docker*. A cada ciclo (`POLL_INTERVAL_MS`):
+Sobe uma réplica após duas janelas acima do limiar; reduz após cinco janelas
+abaixo do limiar e respeita cooldown de 120 segundos. Se todos os containers
+pararem, tenta restaurar o mínimo. Cada serviço tem mínimo de duas réplicas.
 
-1. Consulta o Prometheus: `sum(rate(bank_http_requests_total{servico="X"}[1m]))`
-2. Consulta o número real de réplicas no ar (`docker compose ps`, não um
-   contador em memória — reflete intervenção manual também)
-3. Calcula requisições/segundo **por réplica**
-4. Se ultrapassar `SCALE_UP_RPS_PER_REPLICA` e houver espaço até o `max`
-   configurado, escala +1. Se cair abaixo de `SCALE_DOWN_RPS_PER_REPLICA` e
-   estiver acima do `min`, escala -1.
-5. Executa `docker compose up -d --scale <serviço>=<N> --no-recreate
-   <serviço>` de verdade.
+## Iniciar e observar
 
-## Limitação conhecida (leia antes de rodar)
+Faça o build inicial e ative o perfil:
 
-O autoscaler **nunca builda nem rebuilda** imagens — só escala serviços cuja
-imagem já existe (criada no `docker compose up -d --build` inicial que você
-roda manualmente). Isso é proposital: quando um contêiner com o socket do
-Docker montado pede pro daemon do *host* construir uma imagem, os caminhos
-de build context (`../apps/backend`) são resolvidos pelo
-daemon a partir do **filesystem do host**, não do filesystem interno deste
-contêiner — então um `--build` disparado daqui poderia falhar ou usar o
-caminho errado, dependendo da configuração exata do host. Ao restringir a
-apenas escalar (nunca buildar), esse problema nunca aparece.
+```bash
+cd infra
+docker compose --profile autoscaling up -d --build
+docker compose logs -f autoscaler
+```
 
-**Na prática**: sempre rode `docker compose up -d --build` manualmente pelo
-menos uma vez antes de deixar o autoscaler cuidar do resto.
+Para conferir réplicas e alvos:
 
-## Se o Docker-outside-of-Docker não funcionar no seu host
+```bash
+docker compose ps
+curl -s 'http://localhost:9090/api/v1/targets?state=active'
+```
 
-Alguns hosts restringem acesso ao socket do Docker por politica de
-segurança. Alternativa: rode este mesmo `index.js` **fora** de container,
-direto no host (`node apps/autoscaler/index.js`, com
-`COMPOSE_PROJECT_DIR` apontando para o caminho real do `infra/` no host) —
-a lógica é idêntica, só muda onde o processo roda.
+## Limites e segurança
+
+O container monta /var/run/docker.sock, equivalente a controle privilegiado
+do host. Mantenha o perfil desativado quando não precisar de auto-scaling; nunca
+exponha esse socket por TCP. O auto-scaler não constrói imagens: faça o build inicial.
+Compose opera em um único host e não sobrevive à perda da máquina.
+
+PostgreSQL, MySQL do Zabbix, Prometheus, Grafana e Loki não entram no auto-scaler:
+têm estado e volumes e exigem replicação, quorum e armazenamento próprios. PostgreSQL
+continua uma instância única no laboratório; esta stack não tem HA do banco.

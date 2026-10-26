@@ -16,6 +16,13 @@ spec:
   template:
     metadata: { labels: { app: auth-service } }
     spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: auth-service
       containers:
         - name: auth-service
           image: SEU_REGISTRY/banco-aurora-auth-service:latest
@@ -54,7 +61,25 @@ metadata: { name: auth-service, namespace: banco-aurora }
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: auth-service }
   minReplicas: 2
-  maxReplicas: 4
+  maxReplicas: 5
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      selectPolicy: Max
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+        - type: Pods
+          value: 2
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      selectPolicy: Min
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
   metrics:
     - type: Resource
       resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }
@@ -71,6 +96,13 @@ spec:
   template:
     metadata: { labels: { app: accounts-api } }
     spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: accounts-api
       containers:
         - name: accounts-api
           image: SEU_REGISTRY/banco-aurora-accounts-api:latest
@@ -105,7 +137,25 @@ metadata: { name: accounts-api, namespace: banco-aurora }
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: accounts-api }
   minReplicas: 2
-  maxReplicas: 6
+  maxReplicas: 8
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      selectPolicy: Max
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+        - type: Pods
+          value: 2
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      selectPolicy: Min
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
   metrics:
     - type: Resource
       resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }
@@ -122,6 +172,13 @@ spec:
   template:
     metadata: { labels: { app: payments-service } }
     spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: payments-service
       containers:
         - name: payments-service
           image: SEU_REGISTRY/banco-aurora-payments-service:latest
@@ -147,8 +204,26 @@ kind: HorizontalPodAutoscaler
 metadata: { name: payments-service, namespace: banco-aurora }
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: payments-service }
-  minReplicas: 1
-  maxReplicas: 3
+  minReplicas: 2
+  maxReplicas: 5
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      selectPolicy: Max
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+        - type: Pods
+          value: 2
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      selectPolicy: Min
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
   metrics:
     - type: Resource
       resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }

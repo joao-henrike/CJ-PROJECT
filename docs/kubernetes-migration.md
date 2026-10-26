@@ -15,7 +15,7 @@ padrão.
 | Redundância | `deploy.replicas` no compose | `replicas` no Deployment |
 | Load balancing | Nginx + `resolver` dinâmico do Docker DNS | `Service` (nativo do cluster) |
 | Roteamento por caminho | `location /api/...` no nginx.conf | `Ingress` |
-| Auto-scaling | `apps/autoscaler` (lê Prometheus, chama `docker compose --scale`) | `HorizontalPodAutoscaler` (nativo, baseado em CPU) |
+| Auto-scaling | `apps/autoscaler` (DNS-SD Prometheus + RPS, histerese e cooldown) | `HorizontalPodAutoscaler` (`autoscaling/v2`, baseado em CPU) |
 | Segredos | `infra/.env` | `Secret` (`k8s/01-secrets.example.yaml`) |
 | Banco de dados | contêiner único + volume | `StatefulSet` + `PersistentVolumeClaim` |
 
@@ -56,6 +56,8 @@ pensando nessa portabilidade.
    kubectl apply -f k8s/04-backend-services.yaml
    kubectl apply -f k8s/05-frontend.yaml
    kubectl apply -f k8s/06-ingress.yaml
+   kubectl apply -f k8s/07-pix-ingress.yaml
+   kubectl apply -f k8s/08-resilience.yaml
    ```
 6. **Confirme**:
    ```bash
@@ -75,10 +77,12 @@ pensando nessa portabilidade.
   separado, além das consultas agregadas de logs do Loki. Migrar o Zabbix
   exige modelar seus volumes, segredos, serviços internos e política de rede
   no cluster; não aplique essa parte por analogia sem testá-la.
-- **HPA por CPU precisa do `metrics-server`** rodando no cluster — no
-  Container Cluster da Binario Cloud isso normalmente já vem habilitado;
-  em outro cluster, confirme com `kubectl top nodes` antes de aplicar os
-  HPAs.
+- **HPA por CPU precisa do `metrics-server`**. Confirme `kubectl top nodes` e
+  `kubectl get hpa -n banco-aurora` depois do deploy.
+- Os HPAs escalam por CPU; métricas RPS exigiriam Prometheus Adapter, não incluído.
+  Scale-down usa estabilização de 300 s para evitar oscilações.
+- `08-resilience.yaml` adiciona PodDisruptionBudgets aos serviços stateless.
+  Eles protegem evicções voluntárias, mas não substituem HA dos nós nem do banco.
 - **TLS/HTTPS** não está configurado no Ingress — depende de como o
   Container Cluster expõe certificado (normalmente via annotation do
   ingress controller ou um `cert-manager`).

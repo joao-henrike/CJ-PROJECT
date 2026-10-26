@@ -1,0 +1,45 @@
+# Protege disponibilidade durante drains e atualizacoes voluntarias.
+# Nao substitui replicas saudaveis, scheduler, HA dos nos ou replicacao do banco.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: frontend
+  namespace: banco-aurora
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: frontend
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: auth-service
+  namespace: banco-aurora
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: auth-service
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: accounts-api
+  namespace: banco-aurora
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: accounts-api
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: payments-service
+  namespace: banco-aurora
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: payments-service

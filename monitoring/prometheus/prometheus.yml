@@ -26,38 +26,50 @@ scrape_configs:
     static_configs:
       - targets: ["cadvisor:8080"]
 
-  # Nota: o gateway (Nginx) ainda nao expoe metricas Prometheus neste MVP -
-  # isso exigiria o nginx-prometheus-exporter (ou o modulo stub_status +
-  # exporter dedicado). Fica como melhoria de Sprint 2/3 (ver docs/architecture.md).
-
+  # DNS-SD descobre cada IP de replica para incluir todas as instancias no scrape.
   - job_name: "frontend"
     metrics_path: /metrics
-    static_configs:
-      - targets: ["frontend:3000"]
-        labels:
-          servico: "frontend"
+    dns_sd_configs:
+      - names: ["frontend"]
+        type: A
+        port: 3000
+        refresh_interval: 15s
+    relabel_configs:
+      - target_label: servico
+        replacement: "frontend"
 
   - job_name: "auth-service"
     metrics_path: /metrics
-    static_configs:
-      - targets: ["auth-service:3000"]
-        labels:
-          servico: "auth-service"
+    dns_sd_configs:
+      - names: ["auth-service"]
+        type: A
+        port: 3000
+        refresh_interval: 15s
+    relabel_configs:
+      - target_label: servico
+        replacement: "auth-service"
 
   - job_name: "accounts-api"
     metrics_path: /metrics
-    static_configs:
-      - targets: ["accounts-api:3000"]
-        labels:
-          servico: "accounts-api"
+    dns_sd_configs:
+      - names: ["accounts-api"]
+        type: A
+        port: 3000
+        refresh_interval: 15s
+    relabel_configs:
+      - target_label: servico
+        replacement: "accounts-api"
 
   - job_name: "payments-service"
     metrics_path: /metrics
-    static_configs:
-      - targets: ["payments-service:3000"]
-        labels:
-          servico: "payments-service"
-
+    dns_sd_configs:
+      - names: ["payments-service"]
+        type: A
+        port: 3000
+        refresh_interval: 15s
+    relabel_configs:
+      - target_label: servico
+        replacement: "payments-service"
   # Métricas de PostgreSQL com usuário exclusivo de leitura/monitoramento.
   - job_name: "postgres"
     static_configs:
