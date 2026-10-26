@@ -2,7 +2,7 @@ groups:
   - name: disponibilidade
     rules:
       - alert: ServicoIndisponivel
-        expr: up{job=~"portal|auth-service|accounts-api|payments-service"} == 0
+        expr: up{job=~"frontend|auth-service|accounts-api|payments-service"} == 0
         for: 30s
         labels:
           severity: critical
