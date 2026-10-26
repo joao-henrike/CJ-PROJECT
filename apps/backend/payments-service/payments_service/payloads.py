@@ -25,9 +25,9 @@ def parse_payment_payload(body: Mapping[str, Any]) -> PaymentCommand | None:
     amount_cents = as_positive_bigint(body.get("amountCents"))
     if (
         not isinstance(biller_name, str)
-        or not biller_name
+        or not biller_name.strip()
         or len(biller_name) > MAX_BILLER_NAME_LENGTH
         or amount_cents is None
     ):
         return None
-    return PaymentCommand(biller_name=biller_name, amount_cents=amount_cents)
+    return PaymentCommand(biller_name=biller_name.strip(), amount_cents=amount_cents)
