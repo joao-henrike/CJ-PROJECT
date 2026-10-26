@@ -2,6 +2,7 @@
 -- The script is safe on fresh and existing databases; run it as POSTGRES_USER.
 \getenv app_password DB_APP_PASSWORD
 \getenv postgres_user POSTGRES_USER
+\getenv database_name POSTGRES_DB
 
 SELECT format('CREATE ROLE bank_app LOGIN PASSWORD %L', :'app_password')
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'bank_app')
@@ -10,7 +11,7 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'bank_app')
 SELECT format('ALTER ROLE bank_app LOGIN PASSWORD %L', :'app_password')
 \gexec
 
-GRANT CONNECT ON DATABASE banco_aurora TO bank_app;
+GRANT CONNECT ON DATABASE :"database_name" TO bank_app;
 GRANT USAGE ON SCHEMA public TO bank_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO bank_app;
 GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO bank_app;
