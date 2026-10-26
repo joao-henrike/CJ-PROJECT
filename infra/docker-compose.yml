@@ -67,6 +67,11 @@ services:
     depends_on:
       firewall:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 64M
     networks:
       edge_net:
         ipv4_address: 172.30.10.10
@@ -92,6 +97,10 @@ services:
       GATEWAY_STANDBY_HOST: "gateway-standby"
       TRUSTED_PROXY_CIDR: "172.30.10.10/32"
     deploy:
+      resources:
+        limits:
+          cpus: "0.40"
+          memory: 160M
       replicas: 2
       restart_policy:
         condition: on-failure
@@ -121,6 +130,10 @@ services:
       payments-service:
         condition: service_healthy
     deploy:
+      resources:
+        limits:
+          cpus: "0.40"
+          memory: 160M
       replicas: 2
       restart_policy:
         condition: on-failure
@@ -154,6 +167,11 @@ services:
         condition: service_healthy
       payments-service:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.40"
+          memory: 160M
     networks:
       - edge_net
       - bank_net
@@ -181,6 +199,10 @@ services:
     environment:
       PORT: "3000"
     deploy:
+      resources:
+        limits:
+          cpus: "0.40"
+          memory: 192M
       replicas: 2
       restart_policy:
         condition: on-failure
@@ -219,6 +241,10 @@ services:
       db:
         condition: service_healthy
     deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 384M
       replicas: 2
       restart_policy:
         condition: on-failure
@@ -250,6 +276,10 @@ services:
       db:
         condition: service_healthy
     deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 384M
       replicas: 2
       restart_policy:
         condition: on-failure
@@ -276,6 +306,10 @@ services:
       accounts-api:
         condition: service_healthy
     deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 320M
       replicas: 2
       restart_policy:
         condition: on-failure
@@ -315,6 +349,11 @@ services:
       - ../:/workspace:ro
     depends_on:
       - prometheus
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
     networks:
       - bank_net
       - observability_net
@@ -329,6 +368,11 @@ services:
     depends_on:
       firewall:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.20"
+          memory: 128M
     networks:
       - client_net
     restart: unless-stopped
@@ -365,6 +409,11 @@ services:
       - ../db/init:/docker-entrypoint-initdb.d:ro
     ports:
       - "127.0.0.1:5433:5432"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 1024M
     networks:
       - data_net
     restart: unless-stopped
@@ -387,6 +436,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.20"
+          memory: 128M
     networks:
       - data_net
       - observability_net
@@ -411,6 +465,11 @@ services:
       - "--storage.tsdb.retention.time=15d"
     ports:
       - "127.0.0.1:9090:9090"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 768M
     networks:
       - bank_net
       - observability_net
@@ -423,6 +482,11 @@ services:
       - ../monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
     ports:
       - "127.0.0.1:9093:9093"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.20"
+          memory: 128M
     networks:
       - observability_net
     restart: unless-stopped
@@ -442,6 +506,11 @@ services:
       - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)"
     ports:
       - "127.0.0.1:9100:9100"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.10"
+          memory: 64M
     networks:
       - observability_net
     restart: unless-stopped
@@ -457,6 +526,11 @@ services:
       - /dev/disk/:/dev/disk:ro
     ports:
       - "127.0.0.1:8081:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 256M
     networks:
       - observability_net
     restart: unless-stopped
@@ -476,6 +550,11 @@ services:
     depends_on:
       - prometheus
       - loki
+    deploy:
+      resources:
+        limits:
+          cpus: "0.35"
+          memory: 256M
     networks:
       - observability_net
     restart: unless-stopped
@@ -489,6 +568,11 @@ services:
     command: -config.file=/etc/loki/loki-config.yml
     ports:
       - "127.0.0.1:3100:3100"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.35"
+          memory: 384M
     networks:
       - observability_net
     restart: unless-stopped
@@ -509,6 +593,11 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     depends_on:
       - loki
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 192M
     networks:
       - observability_net
     restart: unless-stopped
@@ -524,6 +613,11 @@ services:
       MYSQL_ROOT_PASSWORD: "${ZABBIX_DB_ROOT_PASSWORD:?Defina ZABBIX_DB_ROOT_PASSWORD em infra/.env}"
     volumes:
       - zabbix_db_data:/var/lib/mysql
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 512M
     networks:
       - observability_net
     restart: unless-stopped
@@ -547,6 +641,11 @@ services:
     depends_on:
       zabbix-db:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.30"
+          memory: 256M
     networks:
       - observability_net
     restart: unless-stopped
@@ -569,6 +668,11 @@ services:
         condition: service_started
     ports:
       - "127.0.0.1:8082:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.30"
+          memory: 256M
     networks:
       - observability_net
     restart: unless-stopped
@@ -589,6 +693,11 @@ services:
         condition: service_started
       loki:
         condition: service_started
+    deploy:
+      resources:
+        limits:
+          cpus: "0.20"
+          memory: 128M
     networks:
       - bank_net
       - observability_net
@@ -610,6 +719,11 @@ services:
         condition: service_started
       zabbix-agent2:
         condition: service_started
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
     networks:
       - observability_net
     restart: "no"
