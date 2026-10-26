@@ -144,12 +144,12 @@ class ParseBearerTests(unittest.TestCase):
         cases = {
             "Bearer abc": "abc",
             "bearer abc": "abc",
-            "Foo abc": "abc",  # o Node nunca conferiu o esquema
+            "Foo abc": "",  # só o esquema Bearer é permitido
             "Bearer": "",
             "abc": "",
             "": "",
             None: "",
-            "Bearer  abc": "",  # dois espaços: o split(' ') do Node também dava vazio
+            "Bearer  abc": "abc",  # espaços repetidos são normalizados com segurança
         }
         for header, expected in cases.items():
             with self.subTest(header=header):

@@ -69,5 +69,7 @@ jobs:
       - name: Clean up containers and test data
         if: always()
         run: |
-          docker compose --env-file infra/.env -f infra/docker-compose.yml down -v --remove-orphans || true
+          if [ -f infra/.env ]; then
+            docker compose --env-file infra/.env -f infra/docker-compose.yml down -v --remove-orphans || true
+          fi
           docker compose -f infra/docker-compose.test.yml down -v --remove-orphans || true

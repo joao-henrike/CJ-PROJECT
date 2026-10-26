@@ -50,6 +50,7 @@ def parse_bearer_token(authorization_header: str | None) -> str:
         return ""
     return parts[1]
 
+
 def warn_if_secret_is_weak(secret: str) -> None:
     """Avisa (sem impedir a subida) sobre segredo HS256 curto demais."""
     if len(secret) < MIN_RECOMMENDED_SECRET_CHARS:
