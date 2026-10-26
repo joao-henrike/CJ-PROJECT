@@ -3,20 +3,24 @@
 ## Visão geral
 
 Este ambiente simula um banco fictício ("Banco Aurora") para o **Cenário 1 —
-Banco** do Projeto Integrador IV. Ele é dividido em dois planos de rede
-Docker, isolados entre si:
+Banco** do Projeto Integrador IV. O Docker Compose separa a comunicação em
+cinco redes com funções diferentes:
 
-- **`edge_net`**: firewall HTTP e gateways; somente o firewall publica portas no host.
-- **`client_net`** (interna): o load-generator alcança o firewall, sem caminho direto ao gateway.
-- **`bank_net`** (plano transacional): gateways, portal, APIs e banco de dados.
-- **`observability_net`**: Prometheus, Alertmanager, node-exporter, cAdvisor, Loki, Promtail e Grafana.
+- **`edge_net`**: firewall HTTP e gateways; o firewall é a única entrada publicada da aplicação.
+- **`client_net`** (interna): o gerador de carga alcança o firewall, sem rota direta para o gateway.
+- **`bank_net`**: gateways, frontend, APIs e coleta de métricas do plano transacional; não inclui PostgreSQL.
+- **`data_net`** (interna): PostgreSQL, auth-service e accounts-api. O gateway e o payments-service não têm acesso direto à rede do banco.
+- **`observability_net`**: Prometheus, Alertmanager, exporters, Loki, Promtail e Grafana.
 
-O **Prometheus** é o único serviço com uma perna em cada rede — ele precisa
-alcançar o plano transacional para coletar métricas, mas o restante da
-stack de observabilidade fica isolado do plano transacional. Essa segmentação
-não é só "boa prática genérica": ela reduz a superfície de ataque do plano
-transacional (que é o que teria dado real de cliente em produção) caso o
-plano de observabilidade seja comprometido, e vice-versa.
+Os containers têm IPs atribuídos dinamicamente e se descobrem pelo DNS interno
+do Docker (`127.0.0.11`). As sub-redes e os gateways das bridges são registrados
+em `infra/docker-compose.yml` e verificados por `scripts/test-network.sh`.
+
+As conexões entre redes são intencionais: firewall entre `edge_net` e
+`client_net`; gateways entre `edge_net` e `bank_net`; auth/accounts entre
+`bank_net` e `data_net`; Prometheus e autoscaler entre `bank_net` e
+`observability_net`. O autoscaler também tem acesso ao socket Docker do host,
+um privilégio elevado que permanece opcional no perfil Compose `autoscaling`.
 
 ## Diagrama de conexões
 
@@ -32,10 +36,14 @@ flowchart TB
         GW -->|"/api/payments/*"| Payments["payments-service"]
         GW -->|"/api/pix/*"| Accounts
         Payments -->|"debita conta (JWT repassado)"| Accounts
-        Auth -->|"SQL"| DB[("PostgreSQL")]
-        Accounts -->|"SQL"| DB
         Load["load-generator"] -->|"trafego sintetico (client_net interna)"| FW
     end
+
+    subgraph Dados ["Rede de dados - data_net interna"]
+        DB[("PostgreSQL")]
+    end
+    Auth -->|"SQL"| DB
+    Accounts -->|"SQL"| DB
 
     subgraph Observabilidade [Plano de observabilidade - observability_net]
         Prom["prometheus"] -->|"alertas"| AM["alertmanager"]
