@@ -4,6 +4,32 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 
 > **Aviso:** todos os clientes, saldos, chaves e pagamentos são dados de laboratório. O Pix é simulado no ledger local: não existe integração com SPI/DICT do Banco Central e nenhuma movimentação real de dinheiro. Não use este repositório como sistema bancário de produção.
 
+## Comece por aqui
+
+O roteiro completo, incluindo configuração, primeiro acesso, testes, operação e diagnóstico, está em [**Guia de instalação e uso**](docs/guia-de-instalacao-e-uso.md). O repositório está privado na data desta documentação; é necessário ter permissão no GitHub para cloná-lo.
+
+Requisitos: Git, Docker Engine em execução, Docker Compose v2, OpenSSL e as portas locais descritas no guia.
+
+```bash
+git clone https://github.com/joao-henrike/CJ-PROJECT.git
+cd CJ-PROJECT
+cp infra/.env.example infra/.env
+
+# Gere valores diferentes para cada segredo e copie-os para infra/.env.
+for name in POSTGRES_PASSWORD DB_APP_PASSWORD DB_EXPORTER_PASSWORD JWT_SECRET GRAFANA_ADMIN_PASSWORD ZABBIX_DB_PASSWORD ZABBIX_DB_ROOT_PASSWORD ZABBIX_ADMIN_PASSWORD; do
+  printf '%s=' "$name"
+  openssl rand -hex 32
+done
+${EDITOR:-nano} infra/.env
+
+cd infra
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+```
+
+Depois que os serviços estiverem saudáveis, abra [http://localhost:8080](http://localhost:8080). Para uma demonstração local, os usuários sintéticos `cliente1` a `cliente5` usam a senha `teste123`; essas credenciais são exclusivas do laboratório. Não reutilize senhas reais. Para parar a stack, execute `docker compose down` dentro de `infra/`; **não use `down -v` a menos que queira apagar os volumes e os dados persistidos**.
+
 ## Índice
 
 - [Visão geral](#visão-geral)
@@ -23,6 +49,20 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 - [Estrutura do repositório](#estrutura-do-repositório)
 - [Limitações e próximos passos](#limitações-e-próximos-passos)
 
+## Documentação técnica e ordem de leitura
+
+- [Guia de instalação e uso](docs/guia-de-instalacao-e-uso.md): download, configuração, primeira execução, acesso, testes e diagnóstico.
+- [Arquitetura](docs/architecture.md): serviços, fluxos, redes, topologia e contratos.
+- [Segurança e hardening](security/README.md): controles, limites e migrações de banco.
+- [Backend Python](apps/backend/README.md): camadas, dependências, contratos e testes.
+- [Firewall HTTP](apps/firewall/README.md): regras de borda e limites do filtro HTTP.
+- [Autoscaler](apps/autoscaler/README.md): escalonamento opcional e privilégio do socket Docker.
+- [Zabbix](monitoring/zabbix/README.md): verificações de disponibilidade, alertas sobre logs e operação do banco de métricas.
+- [API Pix](docs/pix-api.md): endpoints e payloads de gerenciamento/transferência.
+- [Migração para Kubernetes](docs/kubernetes-migration.md): manifests de referência e tarefas pendentes.
+- [Incidente simulado](docs/incidente-simulado.md): evidências, métricas e limitações dos exercícios.
+- [Migração do backend Node para Python](docs/backend-python-migration.md): histórico, decisões e validações da migração.
+
 ## Visão geral
 
 O projeto divide responsabilidades em serviços pequenos e com contratos HTTP explícitos:
@@ -34,7 +74,7 @@ O projeto divide responsabilidades em serviços pequenos e com contratos HTTP ex
 - **Firewall HTTP:** filtro Nginx na borda; única entrada HTTP publicada para a aplicação.
 - **API Gateway:** Nginx interno que roteia caminhos, resolve nomes via DNS do Docker e distribui tráfego entre réplicas.
 - **PostgreSQL:** persistência das contas, usuários, chaves e transações fictícias.
-- **Observabilidade:** Prometheus, Grafana, Alertmanager, cAdvisor, node-exporter, Loki e Alloy.
+- **Observabilidade:** Prometheus, Grafana, Alertmanager, cAdvisor, node-exporter, postgres-exporter, Loki, Alloy e Zabbix.
 - **Load generator:** cria tráfego sintético para demonstrar métricas e dashboards.
 - **Autoscaler opcional:** lê métricas do Prometheus e ajusta o número de réplicas pelo Docker Engine.
 
@@ -61,7 +101,7 @@ Frontend            Auth service        Accounts API        Payments service
                               PostgreSQL (db)
 ~~~
 
-O gateway encaminha caminhos conhecidos para a API responsável. A API de pagamentos chama a Accounts API pela rede interna; ela não mantém um segundo ledger. As APIs de autenticação e contas conectam-se ao PostgreSQL usando o usuário de runtime de privilégio reduzido, chamado bank_app.
+O gateway encaminha caminhos conhecidos para a API responsável. A API de pagamentos chama a Accounts API pela rede interna; ela não mantém um segundo ledger. As APIs de autenticação e contas conectam-se ao PostgreSQL usando o usuário de runtime de privilégio reduzido, chamado `bank_app`. O `postgres-exporter` usa a role `prometheus_exporter`/`pg_monitor` para métricas, enquanto o Zabbix consulta endpoints de health e Loki sem acesso direto ao banco transacional.
 
 As duas instâncias do gateway usam a mesma configuração. A porta 8080 do firewall encaminha para o gateway principal; a porta 8090 encaminha para o gateway standby. A segunda porta é uma alternativa manual para testes, **não é failover automático**.
 
@@ -75,13 +115,13 @@ A aplicação usa cinco redes Docker com propósitos diferentes. Um container s�
 |---|---|---|---|
 | `edge_net` | `172.30.10.0/24` | `172.30.10.1` | `bridge`: firewall, gateway e gateway-standby; entrada HTTP isolada. |
 | `client_net` | `172.30.20.0/24` | `172.30.20.1` | `bridge` com `internal: true`: firewall e load-generator; sem saída direta para outras redes/Internet. |
-| `bank_net` | `172.30.30.0/24` | `172.30.30.1` | `bridge`: gateways, frontend, APIs, Prometheus e autoscaler; não inclui PostgreSQL. |
-| `observability_net` | `172.30.40.0/24` | `172.30.40.1` | `bridge`: Prometheus, Alertmanager, exporters, Grafana, Loki, Alloy e autoscaler. |
-| `data_net` | `172.30.50.0/24` | `172.30.50.1` | `bridge` com `internal: true`: somente PostgreSQL, auth-service e accounts-api. |
+| `bank_net` | `172.30.30.0/24` | `172.30.30.1` | `bridge`: gateways, frontend, APIs, Prometheus, autoscaler e Zabbix Agent 2; não inclui PostgreSQL. |
+| `observability_net` | `172.30.40.0/24` | `172.30.40.1` | `bridge`: Prometheus, Alertmanager, exporters, Grafana, Loki, Alloy, Zabbix Server/Web/Agent 2 e seu MySQL exclusivo, autoscaler. |
+| `data_net` | `172.30.50.0/24` | `172.30.50.1` | `bridge` com `internal: true`: PostgreSQL, auth-service, accounts-api e `postgres-exporter` (role `pg_monitor`). |
 
 **DNS e atribuição de IP:** o Docker Embedded DNS atende em `127.0.0.11` dentro dos containers conectados às redes. Os serviços são encontrados por nomes estáveis do Compose — por exemplo, `gateway`, `accounts-api`, `payments-service` e `db` — e não por IP individual. Os IPs dos containers são atribuídos dinamicamente dentro dos CIDRs registrados; isso permite escalar réplicas sem endereços fixos conflitantes. O Nginx do API Gateway já consulta `127.0.0.11` com validade de 10 segundos. Os gateways listados acima são os gateways IP das bridges Docker, não o serviço Nginx chamado API Gateway.
 
-**Isolamento do banco:** PostgreSQL não compartilha `bank_net` com o gateway e o serviço de pagamentos; ele só está em `data_net`, uma rede interna. `auth-service` e `accounts-api` participam tanto da rede transacional quanto da rede de dados para manter os fluxos necessários. A porta de depuração `127.0.0.1:5433` continua publicada apenas no loopback do host; não é uma porta pública da LAN. Prometheus participa de `bank_net` e `observability_net`; o autoscaler também precisa das duas para consultar métricas. O firewall participa de `edge_net` e `client_net` para separar o tráfego do navegador do tráfego sintético. Se algum CIDR conflitar com a rede local, VPN ou outra rede Docker da máquina, altere o bloco em `infra/docker-compose.yml` e a expectativa em `scripts/test-network.sh`.
+**Isolamento do banco:** PostgreSQL não compartilha `bank_net` com o gateway e o serviço de pagamentos; ele fica em `data_net`, uma rede interna. `auth-service`, `accounts-api` e `postgres-exporter` participam de `data_net`; somente o exporter precisa ler métricas e usa `pg_monitor`. Zabbix não se conecta diretamente ao PostgreSQL transacional. A porta de depuração `127.0.0.1:5433` continua publicada apenas no loopback do host; não é uma porta pública da LAN. Prometheus participa de `bank_net` e `observability_net`; o autoscaler também precisa das duas para consultar métricas. O firewall participa de `edge_net` e `client_net` para separar o tráfego do navegador do tráfego sintético. Se algum CIDR conflitar com a rede local, VPN ou outra rede Docker da máquina, altere o bloco em `infra/docker-compose.yml` e a expectativa em `scripts/test-network.sh`.
 ### Matriz dos principais fluxos
 
 | Origem | Destino | Protocolo/porta interna | Finalidade |
@@ -96,6 +136,11 @@ A aplicação usa cinco redes Docker com propósitos diferentes. Um container s�
 | Gateway | payments-service | HTTP :3000 | Pagamento de contas. |
 | Payments service | accounts-api | HTTP :3000 | Aplicar pagamento no ledger oficial do projeto. |
 | Auth service / Accounts API | db | PostgreSQL :5432 | Persistência; as próprias rotas /health verificam conexão com o banco. |
+| postgres-exporter | db | PostgreSQL :5432 | Lê estatísticas com role `prometheus_exporter` e privilégio `pg_monitor`; não usa `bank_app`. |
+| Prometheus | postgres-exporter | HTTP :9187 `/metrics` | Métricas PostgreSQL: disponibilidade, conexões, transações, I/O e estatísticas expostas pelo exporter. |
+| Zabbix Agent 2 | Loki | HTTP :3100, LogQL | Consulta contagens agregadas de erros críticos, banco, HTTP 5xx, autenticação, falhas transacionais e sinais de segurança. |
+| Zabbix Agent 2 | serviços de aplicação e proxies | HTTP interno | Verifica endpoints de health; envia os resultados ao Zabbix Server pela porta interna :10051. |
+| Zabbix Server / Web | zabbix-db | MySQL :3306 | Banco exclusivo de configuração e histórico do Zabbix, separado do PostgreSQL transacional. |
 | Prometheus | frontend / APIs | HTTP :3000, rota /metrics | Métricas da aplicação. |
 | Prometheus | node-exporter / cAdvisor | HTTP :9100 / :8080 | Métricas de host e containers. |
 | Prometheus | Alertmanager | HTTP :9093 | Publicação de alertas. |
@@ -118,12 +163,15 @@ Todas as portas publicadas são vinculadas a 127.0.0.1. Isso permite acesso loca
 | Alertmanager | http://localhost:9093 | :9093 | Estado dos alertas. |
 | cAdvisor | http://localhost:8081 | :8080 | Métricas dos containers; não confundir com a porta interna 8081 do firewall. |
 | node-exporter | http://localhost:9100 | :9100 | Métricas do host. |
-| Loki | http://localhost:3100 | :3100 | Backend de logs. |
+| Loki | http://localhost:3100 | :3100 | Backend de logs; consulte as linhas completas pelo Grafana. |
+| Zabbix Web | http://localhost:8082 | :8080 | Interface de monitoramento; Admin e senha definida em `ZABBIX_ADMIN_PASSWORD`. O bootstrap troca a senha padrão na primeira inicialização. |
 | PostgreSQL para depuração | localhost:5433 | :5432 | Acesso administrativo local; APIs não usam essa porta publicada. |
 | Frontend / APIs / gateways internos | Sem porta HTTP própria no host | :3000 / :80 | Acesso por nomes DNS e redes Docker. |
 | Alloy | Sem porta publicada | :12345 | Interface interna de prontidão/diagnóstico; coleta logs Docker e envia-os ao Loki. |
+| postgres-exporter | Sem porta publicada | :9187 | Métricas do PostgreSQL disponíveis apenas na rede de observabilidade. |
+| Zabbix Server / Agent 2 / MySQL | Sem portas publicadas | :10051 / :10050 / :3306 | Comunicação interna entre os componentes do Zabbix. |
 
-Volumes persistentes do Compose: db_data, prometheus_data, grafana_data e loki_data. Reiniciar os containers não limpa os dados. O comando **docker compose down -v** remove os volumes e apaga os dados persistidos.
+Volumes persistentes do Compose: db_data, prometheus_data, grafana_data, loki_data, alloy_data e zabbix_db_data. Reiniciar os containers não limpa os dados. O comando **docker compose down -v** remove os volumes e apaga os dados persistidos.
 
 ## Rotas do firewall e do API Gateway
 
@@ -192,7 +240,7 @@ Clientes de demonstração: cliente1 a cliente5, senha teste123. Troque/rotacion
 - Docker Engine instalado e ativo.
 - Plugin Docker Compose v2 (docker compose version).
 - Git e OpenSSL.
-- Portas locais livres: 8080, 8090, 3001, 9090, 9093, 8081, 9100, 3100 e 5433.
+- Portas locais livres: 8080, 8090, 3001, 8082, 9090, 9093, 8081, 9100, 3100 e 5433.
 
 ### Passo a passo
 
@@ -204,7 +252,7 @@ cd CJ-PROJECT
 cp infra/.env.example infra/.env
 ~~~
 
-Edite infra/.env. Gere segredos fortes e independentes para POSTGRES_PASSWORD, DB_APP_PASSWORD, JWT_SECRET e GRAFANA_ADMIN_PASSWORD. Uma maneira simples de gerar cada valor é executar:
+Edite infra/.env. Gere segredos fortes e independentes para `POSTGRES_PASSWORD`, `DB_APP_PASSWORD`, `DB_EXPORTER_PASSWORD`, `JWT_SECRET`, `GRAFANA_ADMIN_PASSWORD`, `ZABBIX_DB_PASSWORD`, `ZABBIX_DB_ROOT_PASSWORD` e `ZABBIX_ADMIN_PASSWORD`. Use uma saída diferente para cada variável. Para `ZABBIX_ADMIN_PASSWORD`, use pelo menos 24 caracteres aleatórios; o bootstrap troca a senha inicial padrão. Para gerar cada segredo:
 
 ~~~bash
 openssl rand -hex 32
@@ -222,6 +270,8 @@ docker compose ps
 ~~~
 
 A primeira inicialização pode levar mais tempo porque as imagens são construídas e o PostgreSQL aplica os scripts de inicialização. Confira o estado com docker compose ps; a aplicação depende de healthchecks e aguarda a disponibilidade do banco.
+
+Quando os serviços estiverem saudáveis, abra http://localhost:8080. Para uma demonstração local, os usuários sintéticos cliente1 a cliente5 usam a senha teste123. Essas credenciais não são seguras para ambientes compartilhados; nunca use dados pessoais ou senhas reais. Os demais endereços locais, as verificações e os passos de diagnóstico estão no [guia de instalação e uso](docs/guia-de-instalacao-e-uso.md).
 
 Volte à raiz do repositório para executar os testes de ponta a ponta:
 
@@ -244,7 +294,7 @@ Isso preserva os volumes. Para apagar também todos os dados persistidos:
 docker compose down -v
 ~~~
 
-O segundo comando é destrutivo: apaga o banco, o histórico local de métricas, os dados do Grafana e o armazenamento do Loki.
+O segundo comando é destrutivo: apaga os volumes de banco transacional, métricas, dashboards, logs e o banco próprio do Zabbix.
 
 ## Configuração de variáveis e Google OAuth
 
@@ -255,7 +305,11 @@ O arquivo de referência é infra/.env.example. O Compose interrompe a inicializ
 | POSTGRES_USER | Sim, tem valor padrão no exemplo | Usuário administrativo para bootstrap do banco. |
 | POSTGRES_PASSWORD | Sim | Senha do usuário administrativo PostgreSQL, sobretudo na criação inicial do volume. |
 | POSTGRES_DB | Sim, tem valor padrão | Nome do banco. |
-| DB_APP_PASSWORD | Sim | Senha do usuário de execução bank_app, separado do administrador. |
+| DB_APP_PASSWORD | Sim | Senha do usuário de execução `bank_app`, separado do administrador. |
+| DB_EXPORTER_PASSWORD | Sim | Senha do usuário `prometheus_exporter`, com role `pg_monitor` para métricas; não é credencial da aplicação. |
+| ZABBIX_DB_PASSWORD | Sim | Senha do usuário MySQL usado pelo Zabbix Server e pela interface Web. |
+| ZABBIX_DB_ROOT_PASSWORD | Sim | Senha administrativa do MySQL exclusivo do Zabbix. |
+| ZABBIX_ADMIN_PASSWORD | Sim | Senha forte para o usuário `Admin` da interface Zabbix; deve ter pelo menos 24 caracteres. |
 | JWT_SECRET | Sim | Segredo compartilhado usado para validar tokens; use pelo menos 32 caracteres aleatórios. |
 | GRAFANA_ADMIN_USER | Tem valor padrão | Usuário administrador do Grafana. |
 | GRAFANA_ADMIN_PASSWORD | Sim | Senha administrativa do Grafana. |
@@ -292,15 +346,16 @@ Nunca rode a suíte de integração no banco de demonstração: os testes execut
 
 ### Métricas e dashboards
 
-- Prometheus coleta métricas de frontend, auth-service, accounts-api, payments-service, node-exporter e cAdvisor.
-- Grafana apresenta o dashboard provisionado a partir de monitoring/grafana/provisioning.
+- Prometheus coleta métricas do frontend, das APIs, node-exporter, cAdvisor e `postgres-exporter`. O exporter consulta o PostgreSQL por meio de uma conta de monitoramento de privilégio limitado.
+- Grafana apresenta o dashboard provisionado a partir de `monitoring/grafana/provisioning` e consulta Prometheus e Loki.
+- **Zabbix** fica em [http://localhost:8082](http://localhost:8082). O bootstrap inicial configura os itens e alertas e troca a senha de fábrica por `ZABBIX_ADMIN_PASSWORD`.
 - Alertmanager recebe as regras de monitoring/prometheus/alert-rules.yml.
 - Métricas da aplicação incluem requisições e latência HTTP, falhas de login, transferências e pagamentos. Os nomes de métricas e labels são contratos usados por dashboards e autoscaler.
 - Prometheus expõe o estado dos alvos em http://localhost:9090/targets.
 
 ### Logs
 
-Os serviços escrevem logs JSON em stdout/stderr. Alloy descobre os containers através do Docker e encaminha logs ao Loki. Grafana é a interface para consultar as fontes de dados provisionadas. Os proxies não registram a query string e normalizam o caminho de `/api/accounts/lookup/:identifier`, evitando gravar OAuth `code`/`state`, CPF ou e-mail nos logs de acesso.
+Os serviços escrevem logs JSON em stdout/stderr e os proxies mantêm logs JSON de acesso. O PostgreSQL registra eventos de conexão, desconexão, espera por locks e checkpoints em stderr; não registra todas as instruções SQL, para evitar expor parâmetros e dados sensíveis. Alloy descobre os containers Docker e encaminha logs ao Loki; Grafana é a interface para consultar as linhas completas. O Zabbix Agent 2 consulta o Loki a cada minuto e envia somente contagens agregadas dos últimos cinco minutos para seis categorias: erros críticos, falhas de banco/conexão, HTTP 5xx, falhas de autenticação, falhas transacionais e sinais de segurança. Isso evita copiar corpos de log potencialmente sensíveis para o histórico do Zabbix. Um item adicional conta as entradas recebidas pelo Loki e alerta quando a ingestão fica zerada por cinco minutos. Os proxies não registram a query string e normalizam o caminho de `/api/accounts/lookup/:identifier`, evitando gravar OAuth `code`/`state`, CPF ou e-mail nos logs de acesso.
 
 ### Autoscaler opcional
 
@@ -428,7 +483,7 @@ Antes de aplicar em um cluster real, revise namespace, ingressClassName, políti
 │   ├── migrate-db.sh               # Migrações incrementais em banco existente
 │   ├── test-firewall.sh            # Smoke test da borda HTTP
 │   └── test-network.sh             # DNS/HTTP por rede e teste de rotas
-├── monitoring/                     # Prometheus, alertas, Grafana
+├── monitoring/                     # Prometheus, Zabbix, alertas, Grafana
 ├── logging/                        # Loki e Alloy
 ├── security/                       # Controles, operação e limitações de segurança
 ├── k8s/                            # Manifests de evolução para Kubernetes

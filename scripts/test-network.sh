@@ -113,6 +113,13 @@ assert_internal_network "data_net" "$data_net"
 
 # PostgreSQL e as APIs SQL compartilham data_net; gateways e payments não.
 assert_membership "db" "data_net" yes
+assert_membership "postgres-exporter" "data_net" yes
+assert_membership "postgres-exporter" "observability_net" yes
+assert_membership "zabbix-agent2" "bank_net" yes
+assert_membership "zabbix-agent2" "observability_net" yes
+assert_membership "zabbix-db" "observability_net" yes
+assert_membership "zabbix-db" "data_net" no
+assert_membership "zabbix-server" "data_net" no
 assert_membership "auth-service" "data_net" yes
 assert_membership "accounts-api" "data_net" yes
 assert_membership "gateway" "data_net" no
@@ -123,6 +130,16 @@ assert_membership "db" "bank_net" no
 docker run --rm --network "$data_net" --pull=missing postgres:16-alpine \
   pg_isready -h db -p 5432 -U bank_app
 echo "OK: PostgreSQL resolves and accepts connections on data_net"
+
+# Confirm that PostgreSQL emits operational logs to stderr/stdout for Alloy.
+for setting in log_connections log_disconnections log_lock_waits log_checkpoints; do
+  value="$(compose exec -T db sh -c "psql -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -Atc 'SHOW $setting'")"
+  if [[ "$value" != "on" ]]; then
+    echo "FAIL: PostgreSQL setting $setting is '$value'; expected on" >&2
+    exit 1
+  fi
+  echo "OK: PostgreSQL $setting=on"
+done
 
 # Gateway and firewall can see each other only on edge_net.
 probe_group "Edge gateway resolution" "$edge_net" \
@@ -157,7 +174,8 @@ probe_group "Observability network" "$observability_net" \
   http://alertmanager:9093/-/healthy \
   http://grafana:3000/api/health \
   http://node-exporter:9100/metrics \
-  http://cadvisor:8080/metrics
+  http://cadvisor:8080/metrics \
+  http://postgres-exporter:9187/metrics
 
 # Loki can take longer to initialise its ring on a fresh data volume. It is
 # reachable as soon as it returns any HTTP response, but /ready stays 503
@@ -171,7 +189,7 @@ wait_http() {
     attempt=1
     status="000"
     while [ "$attempt" -le "$max_attempts" ]; do
-      status="$(curl --silent --output /dev/null --write-out "%{http_code}" --max-time 3 "$url" 2>/dev/null || true)"
+      status="$(curl --location --silent --output /dev/null --write-out "%{http_code}" --max-time 3 "$url" 2>/dev/null || true)"
       if [ "$status" = "200" ]; then
         echo "CHECK $label ($url) ... OK"
         exit 0
@@ -189,6 +207,82 @@ wait_http() {
 
 wait_http "Loki readiness" "$observability_net" "http://loki:3100/ready" 60
 wait_http "Alloy readiness" "$observability_net" "http://alloy:12345/-/ready" 30
+wait_http "Zabbix web readiness" "$observability_net" "http://zabbix-web:8080/" 120
+
+# Bootstrap creates the Zabbix host/items/triggers and rotates the default Admin password.
+bootstrap_ok=0
+for attempt in $(seq 1 120); do
+  bootstrap_id="$(compose ps -a -q zabbix-bootstrap | head -n 1)"
+  if [[ -n "$bootstrap_id" ]]; then
+    state="$(docker inspect --format "{{.State.Status}} {{.State.ExitCode}}" "$bootstrap_id")"
+    if [[ "$state" == "exited 0" ]]; then bootstrap_ok=1; break; fi
+    if [[ "$state" == exited\ * ]] && [[ "$state" != "exited 0" ]]; then
+      echo "FAIL: Zabbix bootstrap ended unexpectedly: $state" >&2
+      docker logs "$bootstrap_id" || true
+      exit 1
+    fi
+  fi
+  sleep 5
+done
+if [[ "$bootstrap_ok" != "1" ]]; then
+  echo "FAIL: Zabbix bootstrap did not complete within 10 minutes" >&2
+  exit 1
+fi
+echo "OK: Zabbix host, active items and triggers provisioned"
+
+# Exercise the Agent 2 LogQL path against Loki, not just the container health endpoint.
+agent_id="$(compose ps -q zabbix-agent2 | head -n 1)"
+if [[ -z "$agent_id" ]]; then
+  echo "FAIL: Zabbix Agent 2 has no running container" >&2
+  exit 1
+fi
+loki_state="$(docker exec "$agent_id" python3 /usr/local/bin/loki_monitor.py loki-health)" || {
+  echo "FAIL: Zabbix Agent 2 cannot query Loki readiness" >&2
+  exit 1
+}
+if [[ "$loki_state" != "1" ]]; then
+  echo "FAIL: Zabbix Agent 2 reports Loki unavailable" >&2
+  exit 1
+fi
+for category in critical database http_5xx auth_failures transaction_failures security_signals; do
+  value="$(docker exec "$agent_id" python3 /usr/local/bin/loki_monitor.py log-count "$category")" || {
+    echo "FAIL: Zabbix Agent 2 LogQL query failed for category $category" >&2
+    exit 1
+  }
+  if [[ ! "$value" =~ ^[0-9]+$ ]]; then
+    echo "FAIL: Zabbix Agent 2 returned non-numeric count for $category" >&2
+    exit 1
+  fi
+  echo "OK: Zabbix LogQL count $category=$value"
+done
+postgres_state="$(docker exec "$agent_id" python3 /usr/local/bin/loki_monitor.py service-health postgres)" || {
+  echo "FAIL: Zabbix Agent 2 PostgreSQL health check execution failed" >&2
+  exit 1
+}
+if [[ "$postgres_state" != "1" ]]; then
+  echo "FAIL: Zabbix Agent 2 reports PostgreSQL unavailable" >&2
+  exit 1
+fi
+echo "OK: Zabbix Agent 2 confirms PostgreSQL pg_up=1"
+
+# Require evidence that logs actually arrived in Loki, not only a healthy API.
+logs_seen=0
+for attempt in $(seq 1 30); do
+  total_logs="$(docker exec "$agent_id" python3 /usr/local/bin/loki_monitor.py log-count all)" || {
+    echo "FAIL: Loki ingestion count query failed" >&2
+    exit 1
+  }
+  if [[ "$total_logs" =~ ^[0-9]+$ ]] && (( total_logs > 0 )); then
+    logs_seen=1
+    break
+  fi
+  sleep 2
+done
+if [[ "$logs_seen" != "1" ]]; then
+  echo "FAIL: no container log entries were found in Loki in the last five minutes" >&2
+  exit 1
+fi
+echo "OK: Loki has received container logs in the last five minutes ($total_logs entries)"
 
 # Public paths must route through firewall -> gateway -> correct API.
 assert_status "/api/auth/health" "200"
@@ -217,7 +311,7 @@ import sys
 
 payload = json.load(sys.stdin)
 targets = payload.get("data", {}).get("activeTargets", [])
-required = {"prometheus", "node-exporter", "cadvisor", "frontend", "auth-service", "accounts-api", "payments-service"}
+required = {"prometheus", "node-exporter", "cadvisor", "postgres", "frontend", "auth-service", "accounts-api", "payments-service"}
 present = {target.get("labels", {}).get("job") for target in targets}
 down = [
     target for target in targets
@@ -235,7 +329,16 @@ if [[ "$target_check_ok" != "1" ]]; then
   curl --silent http://127.0.0.1:9090/api/v1/targets || true
   exit 1
 fi
-echo "OK: Prometheus scrapes all expected services (targets UP)"
+echo "OK: Prometheus scrapes all expected services, including PostgreSQL (targets UP)"
+
+# A reachable exporter is insufficient: verify the real PostgreSQL connection.
+pg_up_value="$(curl --silent --show-error --fail --get --data-urlencode 'query=pg_up' http://127.0.0.1:9090/api/v1/query | python3 -c 'import json, sys; d=json.load(sys.stdin).get("data",{}).get("result",[]); print("1" if d and all(float(item["value"][1]) == 1 for item in d) else "0")')"
+if [[ "$pg_up_value" != "1" ]]; then
+  echo "FAIL: postgres-exporter is reachable but PostgreSQL pg_up is not 1" >&2
+  exit 1
+fi
+echo "OK: postgres-exporter confirms PostgreSQL pg_up=1"
+
 
 # Inspect Docker's actual port bindings. "compose port" may print an
 # error message for an unpublished port, creating a false positive if its

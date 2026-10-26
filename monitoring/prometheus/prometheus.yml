@@ -57,3 +57,10 @@ scrape_configs:
       - targets: ["payments-service:3000"]
         labels:
           servico: "payments-service"
+
+  # Métricas de PostgreSQL com usuário exclusivo de leitura/monitoramento.
+  - job_name: "postgres"
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+        labels:
+          servico: "postgres"

@@ -21,9 +21,13 @@ jobs:
           POSTGRES_PASSWORD: ci-postgres-secret
           POSTGRES_DB: banco_aurora
           DB_APP_PASSWORD: ci-application-secret
+          DB_EXPORTER_PASSWORD: ci-exporter-secret
           JWT_SECRET: ci-jwt-secret-with-at-least-32-characters
           GRAFANA_ADMIN_USER: admin
           GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
+          ZABBIX_DB_PASSWORD: ci-zabbix-db-secret
+          ZABBIX_DB_ROOT_PASSWORD: ci-zabbix-root-secret
+          ZABBIX_ADMIN_PASSWORD: ci-zabbix-admin-secret-with-32-characters
         run: docker compose -f infra/docker-compose.yml config --quiet
 
       - name: Validate Nginx firewall and gateway configurations
@@ -46,6 +50,7 @@ jobs:
           for file in scripts/test-network.sh scripts/test-firewall.sh scripts/migrate-db.sh; do
             bash -n "$file"
           done
+          python -m py_compile monitoring/zabbix/bootstrap.py monitoring/zabbix/agent2/loki_monitor.py
 
       - name: Check Python static correctness
         run: |
@@ -80,9 +85,13 @@ jobs:
           POSTGRES_PASSWORD: ci-postgres-secret
           POSTGRES_DB: banco_aurora
           DB_APP_PASSWORD: ci-application-secret
+          DB_EXPORTER_PASSWORD: ci-exporter-secret
           JWT_SECRET: ci-jwt-secret-with-at-least-32-characters
           GRAFANA_ADMIN_USER: admin
           GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
+          ZABBIX_DB_PASSWORD: ci-zabbix-db-secret
+          ZABBIX_DB_ROOT_PASSWORD: ci-zabbix-root-secret
+          ZABBIX_ADMIN_PASSWORD: ci-zabbix-admin-secret-with-32-characters
         run: |
           docker compose -f infra/docker-compose.yml up --build -d
           for i in $(seq 1 60); do
@@ -102,9 +111,13 @@ jobs:
           POSTGRES_PASSWORD: ci-postgres-secret
           POSTGRES_DB: banco_aurora
           DB_APP_PASSWORD: ci-application-secret
+          DB_EXPORTER_PASSWORD: ci-exporter-secret
           JWT_SECRET: ci-jwt-secret-with-at-least-32-characters
           GRAFANA_ADMIN_USER: admin
           GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
+          ZABBIX_DB_PASSWORD: ci-zabbix-db-secret
+          ZABBIX_DB_ROOT_PASSWORD: ci-zabbix-root-secret
+          ZABBIX_ADMIN_PASSWORD: ci-zabbix-admin-secret-with-32-characters
         run: docker compose -f infra/docker-compose.yml down -v
 
       - name: Clean up test containers

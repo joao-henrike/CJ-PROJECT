@@ -49,6 +49,7 @@ volumes:
   grafana_data:
   loki_data:
   alloy_data:
+  zabbix_db_data:
 
 services:
 
@@ -302,7 +303,26 @@ services:
       POSTGRES_USER: "${POSTGRES_USER}"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD em infra/.env}"
       DB_APP_PASSWORD: "${DB_APP_PASSWORD:?Defina DB_APP_PASSWORD em infra/.env}"
+      DB_EXPORTER_PASSWORD: "${DB_EXPORTER_PASSWORD:?Defina DB_EXPORTER_PASSWORD em infra/.env}"
       POSTGRES_DB: "${POSTGRES_DB}"
+    # Keep operational events in stderr/stdout so Alloy can collect them.
+    # Do not log every SQL statement: parameters may contain sensitive data.
+    command:
+      - "postgres"
+      - "-c"
+      - "log_destination=stderr"
+      - "-c"
+      - "logging_collector=off"
+      - "-c"
+      - "log_connections=on"
+      - "-c"
+      - "log_disconnections=on"
+      - "-c"
+      - "log_lock_waits=on"
+      - "-c"
+      - "deadlock_timeout=1s"
+      - "-c"
+      - "log_checkpoints=on"
     volumes:
       - db_data:/var/lib/postgresql/data
       - ../db/init:/docker-entrypoint-initdb.d:ro
@@ -317,9 +337,28 @@ services:
       timeout: 5s
       retries: 5
 
+  # Exporter Prometheus para métricas PostgreSQL. O usuário dedicado possui
+  # somente pg_monitor; o endpoint fica restrito à rede de observabilidade.
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.20.1
+    container_name: obs_postgres_exporter
+    environment:
+      DATA_SOURCE_URI: "db:5432/${POSTGRES_DB}?sslmode=disable"
+      DATA_SOURCE_USER: "prometheus_exporter"
+      DATA_SOURCE_PASS: "${DB_EXPORTER_PASSWORD:?Defina DB_EXPORTER_PASSWORD em infra/.env}"
+      PG_EXPORTER_AUTO_DISCOVER_DATABASES: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - data_net
+      - observability_net
+    restart: unless-stopped
+
   # ==========================================================================
-  # OBSERVABILIDADE (inalterado — ja solido; HA de monitoramento fica
-  # documentado no k8s/ como evolucao)
+  # OBSERVABILIDADE — Prometheus/Grafana/Loki + Zabbix.
+  # Métricas PostgreSQL são lidas pelo exporter com role pg_monitor; logs
+  # completos permanecem no Loki e o Zabbix gera alertas de contagens.
   # ==========================================================================
 
   prometheus:
@@ -436,3 +475,104 @@ services:
     networks:
       - observability_net
     restart: unless-stopped
+
+  # Zabbix mantém seu banco de configuração/histórico separado do banco bancário.
+  zabbix-db:
+    image: mysql:8.4.13
+    container_name: obs_zabbix_db
+    environment:
+      MYSQL_DATABASE: "zabbix"
+      MYSQL_USER: "zabbix"
+      MYSQL_PASSWORD: "${ZABBIX_DB_PASSWORD:?Defina ZABBIX_DB_PASSWORD em infra/.env}"
+      MYSQL_ROOT_PASSWORD: "${ZABBIX_DB_ROOT_PASSWORD:?Defina ZABBIX_DB_ROOT_PASSWORD em infra/.env}"
+    volumes:
+      - zabbix_db_data:/var/lib/mysql
+    networks:
+      - observability_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  zabbix-server:
+    image: zabbix/zabbix-server-mysql:alpine-7.4.16
+    container_name: obs_zabbix_server
+    environment:
+      DB_SERVER_HOST: "zabbix-db"
+      MYSQL_DATABASE: "zabbix"
+      MYSQL_USER: "zabbix"
+      MYSQL_PASSWORD: "${ZABBIX_DB_PASSWORD:?Defina ZABBIX_DB_PASSWORD em infra/.env}"
+      ZBX_STARTPOLLERS: "5"
+      ZBX_TIMEOUT: "10"
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+    networks:
+      - observability_net
+    restart: unless-stopped
+
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-mysql:alpine-7.4.16
+    container_name: obs_zabbix_web
+    environment:
+      ZBX_SERVER_HOST: "zabbix-server"
+      DB_SERVER_HOST: "zabbix-db"
+      MYSQL_DATABASE: "zabbix"
+      MYSQL_USER: "zabbix"
+      MYSQL_PASSWORD: "${ZABBIX_DB_PASSWORD:?Defina ZABBIX_DB_PASSWORD em infra/.env}"
+      ZBX_SERVER_NAME: "Banco Aurora"
+      PHP_TZ: "America/Sao_Paulo"
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+      zabbix-server:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8082:8080"
+    networks:
+      - observability_net
+    restart: unless-stopped
+
+  # Agent ativo consulta o Loki e envia ao Zabbix contagens de falhas relevantes.
+  # Não monta docker.sock nem lê diretamente arquivos dos containers.
+  zabbix-agent2:
+    build: ../monitoring/zabbix/agent2
+    container_name: obs_zabbix_agent
+    environment:
+      ZBX_SERVER_HOST: "zabbix-server"
+      ZBX_HOSTNAME: "Banco-Aurora-Logs"
+      ZBX_ACTIVE_ALLOW: "true"
+      ZBX_PASSIVE_ALLOW: "false"
+      ZBX_TIMEOUT: "10"
+    depends_on:
+      zabbix-server:
+        condition: service_started
+      loki:
+        condition: service_started
+    networks:
+      - bank_net
+      - observability_net
+    restart: unless-stopped
+
+  # Provisiona host, itens e triggers via API. A senha inicial Admin/zabbix
+  # é trocada por ZABBIX_ADMIN_PASSWORD; o script é idempotente.
+  zabbix-bootstrap:
+    image: python:3.12-alpine
+    container_name: obs_zabbix_bootstrap
+    environment:
+      ZABBIX_API_URL: "http://zabbix-web:8080/api_jsonrpc.php"
+      ZABBIX_ADMIN_PASSWORD: "${ZABBIX_ADMIN_PASSWORD:?Defina ZABBIX_ADMIN_PASSWORD em infra/.env}"
+    volumes:
+      - ../monitoring/zabbix/bootstrap.py:/opt/bootstrap.py:ro
+    command: ["python", "/opt/bootstrap.py"]
+    depends_on:
+      zabbix-web:
+        condition: service_started
+      zabbix-agent2:
+        condition: service_started
+    networks:
+      - observability_net
+    restart: "no"

@@ -40,3 +40,41 @@ groups:
         annotations:
           summary: "Contêiner {{ $labels.name }} com uso de CPU sustentado acima de 90%"
           description: "Pode indicar sobrecarga, loop de erro ou necessidade de escalar o servico."
+
+  - name: banco-de-dados
+    rules:
+      - alert: PostgreSQLExporterIndisponivel
+        expr: up{job="postgres"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "O exporter de PostgreSQL está indisponível"
+          description: "O Prometheus não consegue coletar as métricas do PostgreSQL há pelo menos 30s."
+
+      - alert: PostgreSQLIndisponivel
+        expr: pg_up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL não responde ao exporter"
+          description: "O exporter está acessível, mas a conexão com o banco transacional falhou."
+
+      - alert: PostgreSQLConexoesElevadas
+        expr: sum(pg_stat_activity_count) > 80
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "PostgreSQL está com mais de 80 conexões/sessões"
+          description: "Verifique atividade, transações abertas e o limite max_connections; a regra soma as sessões expostas pelo exporter."
+
+      - alert: TaxaHTTP5xxDetectada
+        expr: sum(rate(bank_http_requests_total{status=~"5.."}[5m])) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Foram observadas respostas HTTP 5xx"
+          description: "Consulte logs no Loki e os eventos do Zabbix para identificar a causa."
