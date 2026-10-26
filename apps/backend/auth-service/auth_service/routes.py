@@ -1,5 +1,6 @@
 """Endpoints HTTP do auth-service. Só traduz HTTP <-> serviço; a regra fica em `services.py`."""
 
+import hmac
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
@@ -55,14 +56,30 @@ async def signup(request: Request, service: Service) -> JSONResponse:
 
 
 @router.get("/google")
-async def google_login(service: Service) -> RedirectResponse:
-    return RedirectResponse(service.google_authorization_url(), status_code=302)
+async def google_login(request: Request, service: Service) -> RedirectResponse:
+    state = service.new_google_state()
+    response = RedirectResponse(service.google_authorization_url(state), status_code=302)
+    secure = request.headers.get("x-forwarded-proto", request.url.scheme).lower() == "https"
+    response.set_cookie(
+        "_oauth_state", state, max_age=300, httponly=True, secure=secure,
+        samesite="lax", path="/api/auth/google/callback",
+    )
+    return response
 
 
 @router.get("/google/callback")
 async def google_callback(request: Request, service: Service) -> RedirectResponse:
     query = request.query_params
-    target = await service.google_callback(
-        code=query.get("code"), state=query.get("state"), error=query.get("error")
+    state = query.get("state")
+    saved_state = request.cookies.get("_oauth_state")
+    if not state or not saved_state or not hmac.compare_digest(state, saved_state):
+        state = None
+
+    target = await service.google_callback(code=query.get("code"), state=state, error=query.get("error"))
+    response = RedirectResponse(target, status_code=302)
+    secure = request.headers.get("x-forwarded-proto", request.url.scheme).lower() == "https"
+    response.delete_cookie(
+        "_oauth_state", path="/api/auth/google/callback", httponly=True,
+        secure=secure, samesite="lax",
     )
-    return RedirectResponse(target, status_code=302)
+    return response
