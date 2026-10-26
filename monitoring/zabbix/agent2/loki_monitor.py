@@ -80,7 +80,7 @@ def log_count(pattern_name: str) -> int:
 
     # Aggregation happens in Loki, so the Zabbix item receives only an integer,
     # never raw log lines, URLs, account identifiers or error payloads.
-    query = "sum(count_over_time({job=\\\"containers\\\"} |~ " + json.dumps(pattern) + " [5m]))"
+    query = 'sum(count_over_time({job="containers"} |~ ' + json.dumps(pattern) + ' [5m]))'
     params = urlencode({"query": query, "time": str(int(time.time()))})
     with urlopen(f"{LOKI_URL}/loki/api/v1/query?{params}", timeout=TIMEOUT_SECONDS) as response:
         payload = json.loads(response.read(1_000_000).decode("utf-8"))
