@@ -4,7 +4,7 @@ const express = require('express');
 const path = require('path');
 const client = require('prom-client');
 
-const SERVICE_NAME = 'portal';
+const SERVICE_NAME = 'frontend';
 const PORT = process.env.PORT || 3000;
 
 function log(event, fields = {}) {
