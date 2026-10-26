@@ -13,7 +13,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
       - name: Validate Compose configuration
         env:
@@ -70,6 +70,33 @@ jobs:
             bash -n "$file"
           done
           python -m py_compile monitoring/zabbix/bootstrap.py monitoring/zabbix/agent2/loki_monitor.py
+
+      - name: Generate frontend lock and audit npm dependencies
+        working-directory: apps/frontend
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          mkdir -p "$RUNNER_TEMP/security-artifacts"
+          cp package-lock.json "$RUNNER_TEMP/security-artifacts/frontend-package-lock.json"
+          npm audit --json > "$RUNNER_TEMP/security-artifacts/frontend-npm-audit.json" || true
+          npm audit --audit-level=high || true
+          python - "$RUNNER_TEMP/security-artifacts/frontend-npm-audit.json" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              report = json.load(stream)
+          counts = report.get("metadata", {}).get("vulnerabilities", {})
+          print("npm audit summary: " + ", ".join(f"{key}={counts.get(key, 0)}" for key in ("info", "low", "moderate", "high", "critical", "total")))
+          PY
+
+      - name: Upload generated frontend lock and npm audit report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: frontend-dependency-audit
+          path: ${{ runner.temp }}/security-artifacts/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Check Python static correctness
         run: |
@@ -142,6 +169,68 @@ jobs:
             docker compose -f infra/docker-compose.yml -f infra/docker-compose.autoscaling-test.yml --profile autoscaling logs --no-color --tail=120 autoscaler auth-service prometheus
             exit 1
           fi
+
+      - name: Scan first-party images with Trivy
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/trivy-reports" "$RUNNER_TEMP/trivy-cache"
+          scanned=0
+          for service in firewall gateway frontend auth-service accounts-api payments-service; do
+            container_id="$(docker compose -f infra/docker-compose.yml ps -a -q "$service" | head -n 1)"
+            if [[ -z "$container_id" ]]; then
+              echo "::warning::Skipping Trivy for $service: no container was created in this run"
+              continue
+            fi
+            image_ref="$(docker inspect --format '{{.Config.Image}}' "$container_id")"
+            safe_name="$(printf '%s' "$service" | tr '[:upper:]' '[:lower:]')"
+            echo "Scanning $service ($image_ref)"
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$RUNNER_TEMP/trivy-cache:/root/.cache/" \
+              -v "$RUNNER_TEMP/trivy-reports:/reports" \
+              aquasec/trivy:0.76.1 image \
+              --scanners vuln \
+              --severity HIGH,CRITICAL \
+              --ignore-unfixed \
+              --exit-code 0 \
+              --format json \
+              --output "/reports/$safe_name.json" \
+              "$image_ref"
+            scanned=$((scanned + 1))
+          done
+          if [[ "$scanned" -eq 0 ]]; then
+            echo "::warning::Trivy did not scan any first-party images; inspect the application-stack startup failure."
+          fi
+          python3 - "$RUNNER_TEMP/trivy-reports" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          folder = pathlib.Path(sys.argv[1])
+          for path in sorted(folder.glob("*.json")):
+              try:
+                  report = json.loads(path.read_text(encoding="utf-8"))
+              except (OSError, json.JSONDecodeError):
+                  continue
+              findings = [
+                  vuln for result in report.get("Results", []) if result
+                  for vuln in (result.get("Vulnerabilities") or [])
+                  if vuln.get("Severity") in {"HIGH", "CRITICAL"}
+              ]
+              print(f"{path.stem}: high/critical with fixes={len(findings)}")
+              if findings:
+                  print("  " + ", ".join(sorted({f"{v.get('VulnerabilityID')}:{v.get('PkgName')}" for v in findings})[:20]))
+          PY
+
+      - name: Upload Trivy image reports
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: trivy-image-scan
+          path: ${{ runner.temp }}/trivy-reports/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Clean up application stack
         if: always()
