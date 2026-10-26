@@ -138,8 +138,11 @@ def main() -> int:
             print(f"{name}: min={min(values):.4f}, mean={statistics.fmean(values):.4f}, max={max(values):.4f}, n={len(values)}")
         else:
             print(f"{name}: no data")
+    required_missing = [name for name in ("availability_percent", "postgres_up") if name in unavailable]
     if unavailable:
-        print("Baseline incomplete; no series for: " + ", ".join(unavailable), file=sys.stderr)
+        print("Baseline has missing optional series: " + ", ".join(unavailable), file=sys.stderr)
+    if required_missing:
+        print("Baseline unusable; required series missing: " + ", ".join(required_missing), file=sys.stderr)
         return 2
     return 0
 
