@@ -15,6 +15,7 @@ class Store:
         self.customers: dict[int, dict[str, Any]] = {}
         self.users: dict[int, dict[str, Any]] = {}
         self.accounts: list[dict[str, Any]] = []
+        self.pix_keys: list[dict[str, Any]] = []
         self.sequence = 5            # o seed termina em 5; o próximo nextval é 6
         self.fail_on: str | None = None   # método do repositório que deve falhar
         self.force_duplicate: str | None = None  # "username" | "document": simula corrida no INSERT
@@ -27,11 +28,11 @@ class FakeRepository:
 
     @asynccontextmanager
     async def transaction(self):
-        snapshot = (dict(self.store.customers), dict(self.store.users), list(self.store.accounts))
+        snapshot = (dict(self.store.customers), dict(self.store.users), list(self.store.accounts), list(self.store.pix_keys))
         try:
             yield None
         except BaseException:
-            self.store.customers, self.store.users, self.store.accounts = snapshot  # rollback
+            self.store.customers, self.store.users, self.store.accounts, self.store.pix_keys = snapshot  # rollback
             raise
 
     def _maybe_fail(self, method: str) -> None:
@@ -92,8 +93,16 @@ class FakeRepository:
         self.store.sequence += 1
         return self.store.sequence
 
-    async def insert_account(self, customer_id: int, account_number: str) -> None:
-        self.store.accounts.append({"customer_id": customer_id, "number": account_number, "balance": 0})
+    async def insert_account(self, customer_id: int, account_number: str) -> int:
+        account_id = len(self.store.accounts) + 1
+        self.store.accounts.append({"id": account_id, "customer_id": customer_id, "number": account_number, "balance": 0})
+        return account_id
+
+    async def insert_pix_key(self, account_id: int, key_type: str, key_value: str) -> None:
+        self._maybe_fail("insert_pix_key")
+        if any(key["key_value"] == key_value for key in self.store.pix_keys):
+            raise DuplicateDocumentError(key_value)
+        self.store.pix_keys.append({"account_id": account_id, "key_type": key_type, "key_value": key_value})
 
 
 class FakeDatabase:
