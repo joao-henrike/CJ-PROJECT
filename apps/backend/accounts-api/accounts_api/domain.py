@@ -12,9 +12,9 @@ def canonical_pix_identifier(identifier: str) -> str | None:
     Só aceita dígitos, espaços, ponto e hífen. Números de conta e chaves alfanuméricas
     não são modificados; CPF só é normalizado se o usuário enviou separadores.
     """
-    if not re.fullmatch(r"[0-9.\\-\\s]+", identifier) or not any(c in identifier for c in ".- "):
+    if not re.fullmatch(r"[0-9. -]+", identifier) or not any(c in identifier for c in ".- "):
         return None
-    digits = re.sub(r"\\D", "", identifier)
+    digits = re.sub(r"\D", "", identifier)
     return digits if len(digits) == 11 else None
 
 
