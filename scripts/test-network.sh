@@ -164,9 +164,17 @@ if [[ "$target_check_ok" != "1" ]]; then
 fi
 echo "OK: Prometheus scrapes all expected services (targets UP)"
 
-# The gateway is intentionally internal and must not publish a host port.
-if [[ -n "$(compose port gateway 80 2>/dev/null || true)" ]]; then
-  echo "FAIL: gateway published a host port directly" >&2
+# Inspect Docker's actual port bindings. "compose port" may print an
+# error message for an unpublished port, creating a false positive if its
+# output is treated as a binding.
+gateway_id="$(compose ps -q gateway | head -n 1)"
+if [[ -z "$gateway_id" ]]; then
+  echo "FAIL: gateway has no running container" >&2
+  exit 1
+fi
+published_ports="$(docker inspect --format '{{range $port, $bindings := .NetworkSettings.Ports}}{{if $bindings}}{{$port}}={{range $bindings}}{{.HostIp}}:{{.HostPort}} {{end}}{{end}}{{end}}' "$gateway_id")"
+if [[ -n "$published_ports" ]]; then
+  echo "FAIL: gateway has host-published ports: $published_ports" >&2
   exit 1
 fi
 echo "OK: gateway has no direct host-published port"
