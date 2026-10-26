@@ -14,7 +14,7 @@ compose() { docker compose "${compose_args[@]}" "$@"; }
 
 network_for() {
   local service="$1" suffix="$2" container_id network
-  container_id="$(compose ps -q "$service" | head -n 1)"
+  container_id="$(compose ps -a -q "$service" | head -n 1)"
   if [[ -z "$container_id" ]]; then
     echo "FAIL: service $service has no running container" >&2
     exit 1
@@ -139,6 +139,9 @@ assert_membership "postgres-exporter" "observability_net" yes
 assert_membership "zabbix-agent2" "bank_net" yes
 assert_membership "zabbix-agent2" "observability_net" yes
 assert_membership "zabbix-db" "observability_net" yes
+assert_membership "zabbix-db-init" "observability_net" yes
+assert_membership "zabbix-db-init" "data_net" no
+assert_membership "zabbix-db-init" "bank_net" no
 assert_membership "zabbix-db" "data_net" no
 assert_membership "zabbix-server" "data_net" no
 assert_membership "auth-service" "data_net" yes
