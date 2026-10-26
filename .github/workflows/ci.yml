@@ -40,10 +40,10 @@ jobs:
 
       - name: Validate dynamic Nginx upstreams and Prometheus replica discovery
         run: |
-          grep -q "server \\${GATEWAY_HOST}:80 resolve" apps/firewall/nginx.conf
+          grep -Fq 'server ${GATEWAY_HOST}:80 resolve' apps/firewall/nginx.conf
           grep -q "replicas: 2" <(sed -n '/^  firewall:/,/^  # ====/p' infra/docker-compose.yml)
-          grep -q "server \\${AUTH_SERVICE_HOST}:3000 resolve" apps/gateway/nginx.conf
-          grep -q "server accounts-api:3000 resolve" apps/gateway/nginx.conf
+          grep -Fq 'server ${AUTH_SERVICE_HOST}:3000 resolve' apps/gateway/nginx.conf
+          grep -Fq 'server ${ACCOUNTS_API_HOST}:3000 resolve' apps/gateway/nginx.conf
           test "$(grep -c "dns_sd_configs:" monitoring/prometheus/prometheus.yml)" -eq 4
           grep -q "SCALE_DOWN_CONSECUTIVE_CYCLES" apps/autoscaler/index.js
           grep -q "SCALE_COOLDOWN_MS" apps/autoscaler/index.js
