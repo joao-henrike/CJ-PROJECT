@@ -76,13 +76,18 @@ class FakeRepository:
     # ------------------------------------------------------------------ transação
     @asynccontextmanager
     async def transaction(self):
-        snapshot = ({i: dict(a) for i, a in self.ledger.accounts.items()}, len(self.ledger.transactions))
+        snapshot = (
+            {i: dict(a) for i, a in self.ledger.accounts.items()},
+            list(self.ledger.pix_keys),
+            len(self.ledger.transactions),
+        )
         self._in_transaction = True
         try:
             yield None
         except BaseException:
             self.ledger.accounts = snapshot[0]  # rollback
-            del self.ledger.transactions[snapshot[1]:]
+            self.ledger.pix_keys = snapshot[1]
+            del self.ledger.transactions[snapshot[2]:]
             raise
         finally:
             self._in_transaction = False
