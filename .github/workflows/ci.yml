@@ -12,6 +12,19 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # Compose interpolation is required even in reporting/cleanup steps.
+    env:
+      POSTGRES_USER: bank_admin
+      POSTGRES_PASSWORD: ci-postgres-secret
+      POSTGRES_DB: banco_aurora
+      DB_APP_PASSWORD: ci-application-secret
+      DB_EXPORTER_PASSWORD: ci-exporter-secret
+      JWT_SECRET: ci-jwt-secret-with-at-least-32-characters
+      GRAFANA_ADMIN_USER: admin
+      GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
+      ZABBIX_DB_PASSWORD: ci-zabbix-db-secret
+      ZABBIX_DB_ROOT_PASSWORD: ci-zabbix-root-secret
+      ZABBIX_ADMIN_PASSWORD: ci-zabbix-admin-secret-with-32-characters
     steps:
       - uses: actions/checkout@v7.0.1
 
