@@ -25,7 +25,7 @@
 - O stack é um MVP/laboratório: o Postgres continua sendo uma instância única; não há failover automático real de banco/gateway.
 - O Ingress Kubernetes ainda exige configuração de domínio, certificado TLS e políticas de rede pelo operador. O tráfego entre contêineres não usa TLS por padrão.
 - O rate limit do firewall é por IP e protege a borda; não substitui controle distribuído de abuso nem limitação na aplicação. Se houver proxy/CDN, configure explicitamente os proxies confiáveis e não aceite X-Forwarded-For arbitrário.
-- Clientes que não informam CPF no cadastro (por exemplo, Google) ficam sem chave Pix própria; ainda não existe rota/tela de gerenciamento de chaves Pix.
+- Clientes sem CPF, como contas Google, podem criar chave Pix aleatória; chave por e-mail só fica disponível quando o Google confirmou `email_verified=true`. A API de gerenciamento Pix é backend-only; ainda não há tela no frontend. Consulte `docs/pix-api.md`.
 - O JWT HS256 é validado pelas APIs com um segredo compartilhado. Para ambientes de maior risco, prefira assinatura assimétrica ou um serviço de identidade separado e rotação formal de chaves.
 - Contas e pagamentos aqui são fictícios. Não use esse projeto para movimentar dinheiro real nem como evidência de conformidade regulatória.
 
@@ -34,3 +34,5 @@
 Use exclusivamente o laboratório autorizado e os dados sintéticos do repositório: força bruta controlada para verificar o rate limit, chamadas a rotas de métricas pela borda, tentativas de transferência com conta bloqueada, replay da mesma `Idempotency-Key`, CPFs com/sem máscara e indisponibilidade deliberada de um serviço.
 
 Referências gerais: NIST CSF 2.0 · ISO/IEC 27001:2022 · ISO 31000:2018 · NIST SP 800-61 Rev. 3.
+
+- O módulo Pix permanece dentro do `accounts-api` para usar o único dono da tabela de chaves e o ledger de transferências; não há serviço/ledger duplicado. Ele não se integra ao SPI/DICT do Banco Central e não movimenta dinheiro real.

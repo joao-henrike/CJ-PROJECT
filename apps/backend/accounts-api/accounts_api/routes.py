@@ -3,7 +3,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from aurora_common.dbcheck import ping
 from aurora_common.errors import AppError, error_message
@@ -14,6 +14,7 @@ from aurora_common.web import read_json_object
 from accounts_api import SERVICE_NAME
 from accounts_api.params import parse_kind, parse_limit, parse_offset, parse_transaction_id
 from accounts_api.payloads import parse_transfer_payload
+from accounts_api.pix import PixService
 from accounts_api.presenters import (
     balance_json,
     lookup_json,
@@ -21,6 +22,7 @@ from accounts_api.presenters import (
     receipt_json,
     statement_json,
     transfer_json,
+    pix_key_json,
 )
 from accounts_api.services import AccountsService
 
@@ -32,6 +34,13 @@ def get_service(request: Request) -> AccountsService:
 
 
 Service = Annotated[AccountsService, Depends(get_service)]
+
+
+def get_pix_service(request: Request) -> PixService:
+    return request.app.state.pix_service
+
+
+Pix = Annotated[PixService, Depends(get_pix_service)]
 
 
 @router.get("/health")
@@ -93,4 +102,43 @@ async def create_transfer(request: Request, user: CurrentUser, service: Service)
     if command is None:
         raise service.reject_invalid_payload(user.customer_id)
     receipt = await service.transfer(user.customer_id, command)
+    return JSONResponse(transfer_json(receipt), status_code=201)
+
+
+# API Pix: todas as operações usam a conta derivada do JWT.
+@router.get("/pix/keys")
+async def list_pix_keys(user: CurrentUser, pix: Pix) -> JSONResponse:
+    keys = await pix.list_keys(user.customer_id)
+    return JSONResponse({"items": [pix_key_json(key) for key in keys]})
+
+
+@router.post("/pix/keys")
+async def create_pix_key(request: Request, user: CurrentUser, pix: Pix) -> JSONResponse:
+    body = await read_json_object(request)
+    key_type = body.get("keyType")
+    if not isinstance(key_type, str):
+        raise AppError(400, "keyType deve ser cpf, email ou random")
+    key, created = await pix.create_key(user.customer_id, key_type)
+    return JSONResponse(pix_key_json(key), status_code=201 if created else 200)
+
+
+@router.delete("/pix/keys/{key_id}")
+async def delete_pix_key(request: Request, user: CurrentUser, pix: Pix) -> Response:
+    raw_id = request.path_params["key_id"]
+    if not raw_id.isascii() or not raw_id.isdigit() or int(raw_id) < 1:
+        raise AppError(400, "identificador invalido")
+    await pix.delete_key(user.customer_id, int(raw_id))
+    return Response(status_code=204)
+
+
+@router.post("/pix/transfers")
+async def pix_transfer(request: Request, user: CurrentUser, pix: Pix) -> JSONResponse:
+    body = await read_json_object(request)
+    command = parse_transfer_payload(
+        {"destIdentifier": body.get("pixKey"), "amountCents": body.get("amountCents")},
+        idempotency_key=request.headers.get("idempotency-key"),
+    )
+    if command is None:
+        raise AppError(400, "pixKey e amountCents (inteiro positivo, em centavos) sao obrigatorios")
+    receipt = await pix.transfer(user.customer_id, command)
     return JSONResponse(transfer_json(receipt), status_code=201)
