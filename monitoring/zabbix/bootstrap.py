@@ -39,6 +39,7 @@ SERVICES = [
 
 LOG_ITEMS = [
     ("bank.loki.health", "Loki pronto para consultas", 60),
+    ("bank.logs.ingested.count", "Entradas de log recebidas pelo Loki (últimos 5 min)", 60),
     ("bank.logs.critical.count", "Erros críticos nos logs (últimos 5 min)", 60),
     ("bank.logs.database.count", "Erros de banco/conexão nos logs (últimos 5 min)", 60),
     ("bank.logs.http_5xx.count", "Respostas HTTP 5xx nos logs (últimos 5 min)", 60),
@@ -48,6 +49,11 @@ LOG_ITEMS = [
 ]
 
 TRIGGERS = [
+    (
+        "Nenhum log recebido pelo Loki nos últimos 5 minutos",
+        "last(/Banco-Aurora-Logs/bank.logs.ingested.count)<1",
+        3,
+    ),
     (
         "Loki indisponível para consulta de logs",
         "last(/Banco-Aurora-Logs/bank.loki.health)=0",
