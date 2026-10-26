@@ -3,13 +3,13 @@
 # Runs only against the local Compose laboratory with synthetic data.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
-BASE_URL="\${BASE_URL:-http://127.0.0.1:8080}"
-ENV_FILE="\${ENV_FILE:-$ROOT/infra/.env}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BASE_URL="${BASE_URL:-http://127.0.0.1:8080}"
+ENV_FILE="${ENV_FILE:-$ROOT/infra/.env}"
 COMPOSE_ARGS=()
 if [[ -f "$ENV_FILE" ]]; then COMPOSE_ARGS+=(--env-file "$ENV_FILE"); fi
 COMPOSE_ARGS+=(-f "$ROOT/infra/docker-compose.yml")
-compose() { docker compose "\${COMPOSE_ARGS[@]}" "$@"; }
+compose() { docker compose "${COMPOSE_ARGS[@]}" "$@"; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
 replica_count() {
@@ -33,7 +33,7 @@ container_id="$(compose ps --status running -q accounts-api | head -n 1)"
 started_epoch="$(date +%s)"
 recovered=0
 cleanup() {
-  if [[ "$recovered" != 1 && -n "\${container_id:-}" ]]; then
+  if [[ "$recovered" != 1 && -n "${container_id:-}" ]]; then
     docker start "$container_id" >/dev/null 2>&1 || true
   fi
 }
@@ -48,7 +48,7 @@ while (( SECONDS < deadline )); do
   if [[ "$count" -eq $((initial - 1)) ]]; then break; fi
   sleep 3
 done
-[[ "\${count:-0}" -eq $((initial - 1)) ]] || fail "Prometheus did not observe the replica loss; last target count=\${count:-unknown}"
+[[ "${count:-0}" -eq $((initial - 1)) ]] || fail "Prometheus did not observe the replica loss; last target count=${count:-unknown}"
 
 echo "One target disappeared from DNS-SD; waiting for ServicoComReplicasDegradadas to fire..."
 while (( SECONDS < deadline )); do
@@ -56,13 +56,13 @@ while (( SECONDS < deadline )); do
   if [[ "$firing" == "yes" ]]; then break; fi
   sleep 3
 done
-[[ "\${firing:-no}" == "yes" ]] || {
+[[ "${firing:-no}" == "yes" ]] || {
   compose logs --tail=100 prometheus accounts-api >&2 || true
   fail "degraded-replica alert did not fire within 210 seconds"
 }
 fired_epoch="$(date +%s)"
 mttd=$((fired_epoch - started_epoch))
-echo "OK: degradation alert fired; MTTD=\${mttd}s"
+echo "OK: degradation alert fired; MTTD=${mttd}s"
 
 echo "Starting the stopped replica..."
 docker start "$container_id" >/dev/null
@@ -76,7 +76,7 @@ while (( SECONDS < deadline )); do
   fi
   sleep 3
 done
-[[ "\${count:-0}" -ge "$initial" ]] || fail "accounts-api did not restore $initial Prometheus targets"
+[[ "${count:-0}" -ge "$initial" ]] || fail "accounts-api did not restore $initial Prometheus targets"
 curl --silent --show-error --fail --connect-timeout 3 --max-time 10 "$BASE_URL/api/accounts/health" >/dev/null || fail "API health route did not recover"
 recovered_epoch="$(date +%s)"
 mttr=$((recovered_epoch - started_epoch))
@@ -87,7 +87,7 @@ deadline=$((SECONDS + 90))
 while (( SECONDS < deadline )); do
   firing="$(alert_firing)" || firing=yes
   if [[ "$firing" == "no" ]]; then
-    echo "OK: replica recovered and alert resolved; MTTD=\${mttd}s MTTR=\${mttr}s"
+    echo "OK: replica recovered and alert resolved; MTTD=${mttd}s MTTR=${mttr}s"
     exit 0
   fi
   sleep 3
