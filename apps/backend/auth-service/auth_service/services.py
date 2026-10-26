@@ -5,7 +5,7 @@ from aurora_common.jsonlog import log_event
 from aurora_common.netutil import encode_uri_component
 from aurora_common.security import InvalidTokenError, TokenService
 
-from auth_service.domain import MIN_PASSWORD_LENGTH, format_account_number, is_valid_cpf
+from auth_service.domain import MIN_PASSWORD_LENGTH, format_account_number, is_valid_cpf, normalize_cpf
 from auth_service.errors import DuplicateDocumentError, DuplicateUsernameError, InvalidPasswordError
 from auth_service.models import (
     GoogleUser,
@@ -107,7 +107,8 @@ class AuthService:
             async with self._db.repository() as repo:
                 if await repo.username_exists(username):
                     raise self._signup_rejected(409, USERNAME_TAKEN)
-                if data.document_id and await repo.document_exists(data.document_id):
+                document_id = normalize_cpf(data.document_id)
+                if document_id and await repo.document_exists(document_id):
                     raise self._signup_rejected(409, DOCUMENT_TAKEN)
 
             # Fora do bloco acima: não segura uma conexão do pool durante o bcrypt.
@@ -116,7 +117,7 @@ class AuthService:
                 NewCustomer(
                     full_name=full_name,
                     auth_provider="local",
-                    document_id=data.document_id,
+                    document_id=normalize_cpf(data.document_id),
                     username=username,
                     password_hash=password_hash,
                 )
