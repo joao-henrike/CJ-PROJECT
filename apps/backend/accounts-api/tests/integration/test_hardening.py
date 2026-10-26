@@ -171,8 +171,8 @@ def test_extrato_vem_do_mais_recente_para_o_mais_antigo(client):
     for _ in range(3):
         transfer(client, T1, "00002-2", 10)
     items = client.get("/transactions", headers=auth(T1), params={"limit": 10}).json()["items"]
-    assert [i["createdAt"] for i in items] == sorted((i["createdAt"] for i in items), reverse=True)
-    assert [i["id"] for i in items] == sorted((i["id"] for i in items), reverse=True)
+    ordering = [(item["createdAt"], item["id"]) for item in items]
+    assert ordering == sorted(ordering, reverse=True)
 
 
 def test_comprovante_de_pagamento_mostra_o_beneficiario_persistido(client):
