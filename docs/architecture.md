@@ -62,7 +62,6 @@ flowchart TB
     Prom -.->|"scrape /metrics"| Portal
     Prom -.->|"scrape"| NE
     Prom -.->|"scrape"| CA
-    Alloy -.->|"docker.sock: logs de todos os containers"| GW
 ```
 
 ## Por que os serviços se conectam assim
