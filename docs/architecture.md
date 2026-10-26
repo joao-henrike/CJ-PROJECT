@@ -1,4 +1,4 @@
-# Arquitetura — Banco Aurora (MVP, Sprint 1)
+# Arquitetura — Banco Aurora
 
 ## Visão geral
 
@@ -29,15 +29,16 @@ flowchart TB
     Browser["Cliente (navegador)"] -->|"HTTP :8080"| FW["firewall HTTP (Nginx)"]
     FW --> GW["gateway (Nginx interno)"]
 
-    subgraph Transacional [Plano transacional - bank_net]
-        GW -->|"/"| Portal["portal"]
+    subgraph Transacional ["Plano transacional - bank_net"]
+        GW -->|"/"| Frontend["frontend"]
         GW -->|"/api/auth/*"| Auth["auth-service"]
         GW -->|"/api/accounts/*"| Accounts["accounts-api"]
         GW -->|"/api/payments/*"| Payments["payments-service"]
         GW -->|"/api/pix/*"| Accounts
         Payments -->|"debita conta (JWT repassado)"| Accounts
-        Load["load-generator"] -->|"trafego sintetico (client_net interna)"| FW
     end
+
+    Load["load-generator (client_net interna)"] -->|"HTTP sintetico pela borda"| FW
 
     subgraph Dados ["Rede de dados - data_net interna"]
         DB[("PostgreSQL")]
@@ -59,7 +60,7 @@ flowchart TB
     Prom -.->|"scrape /metrics"| Auth
     Prom -.->|"scrape /metrics"| Accounts
     Prom -.->|"scrape /metrics"| Payments
-    Prom -.->|"scrape /metrics"| Portal
+    Prom -.->|"scrape /metrics"| Frontend
     Prom -.->|"scrape"| NE
     Prom -.->|"scrape"| CA
 ```
@@ -130,7 +131,7 @@ Rotas do app: `#/inicio` (saldo, atalhos, últimos movimentos), `#/transferir`
 
 | Ativo / evento | KPI ou KRI alimentado | Como é medido no MVP |
 |---|---|---|
-| `up{job=...}` de portal/auth/accounts/payments | Disponibilidade dos canais digitais | Painel "Disponibilidade" (Prometheus `up`) |
+| `up{job=...}` de frontend/auth-service/accounts-api/payments-service | Disponibilidade dos canais digitais | Painel "Disponibilidade" (Prometheus `up`) |
 | `bank_transfers_total{status}` | % de transações concluídas com sucesso | Painel "% transferências com sucesso" |
 | `bank_http_request_duration_seconds` | Tempo médio de resposta da API | Painel "Tempo médio de resposta" |
 | `bank_login_attempts_total{result="failure"}` | Nº de autenticações suspeitas (KRI) | Painel "Logins malsucedidos" + alerta `PicoDeAutenticacoesMalsucedidas` |
