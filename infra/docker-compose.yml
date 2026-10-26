@@ -27,6 +27,14 @@ networks:
       config:
         - subnet: 172.30.30.0/24
           gateway: 172.30.30.1
+  # Banco de dados: acessível apenas pelas APIs que precisam de SQL.
+  data_net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.50.0/24
+          gateway: 172.30.50.1
   # Plano de monitoramento e logs.
   observability_net:
     driver: bridge
@@ -48,7 +56,7 @@ services:
   # tamanho de corpo, conexões e taxa por IP antes de chegar ao gateway.
   # ==========================================================================
   firewall:
-    image: nginx:1.27-alpine
+    image: nginx:1.30.6-alpine3.24-slim
     container_name: bank_firewall
     depends_on:
       gateway:
@@ -75,7 +83,7 @@ services:
   # GATEWAY — interno, faz load balancing dinamico entre replicas
   # ==========================================================================
   gateway:
-    image: nginx:1.27-alpine
+    image: nginx:1.30.6-alpine3.24-slim
     container_name: bank_gateway
     depends_on:
       frontend:
@@ -102,7 +110,7 @@ services:
   # Segunda instância interna: o firewall expõe a via alternativa na porta 8090.
   # Isto continua sendo failover manual, não alta disponibilidade automática.
   gateway-standby:
-    image: nginx:1.27-alpine
+    image: nginx:1.30.6-alpine3.24-slim
     container_name: bank_gateway_standby
     depends_on:
       frontend:
@@ -179,6 +187,7 @@ services:
         condition: on-failure
     networks:
       - bank_net
+      - data_net
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/health', timeout=2)"]
@@ -209,6 +218,7 @@ services:
         condition: on-failure
     networks:
       - bank_net
+      - data_net
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/health', timeout=2)"]
@@ -298,7 +308,7 @@ services:
     ports:
       - "127.0.0.1:5433:5432"
     networks:
-      - bank_net
+      - data_net
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
