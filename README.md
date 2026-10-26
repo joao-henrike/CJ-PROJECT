@@ -85,6 +85,8 @@ Depois que os serviços estiverem saudáveis, abra [http://localhost:8080](http:
 - [Incidente simulado](docs/incidente-simulado.md): evidências, métricas e limitações dos exercícios.
 - [Registro de riscos](docs/registro-de-riscos.md): cenários, probabilidade/impacto, controles e ações pendentes.
 - [Plano de testes de segurança](docs/plano-de-testes-seguranca.md): comandos reexecutáveis de validação local.
+- [Relatório técnico-executivo](docs/relatorio-tecnico-executivo.md): resumo de arquitetura, testes e riscos residuais.
+- [Roteiro de defesa](docs/roteiro-defesa.md): sequência de demonstração e perguntas esperadas.
 - [Migração do backend Node para Python](docs/backend-python-migration.md): histórico, decisões e validações da migração.
 
 ## Visão geral
@@ -421,6 +423,7 @@ Com a aplicação principal em execução e o arquivo infra/.env configurado:
 - bash scripts/test-backup-restore.sh verifica um archive PostgreSQL e restaura em um banco temporário.
 - scripts/test-autoscaling.sh verifica scale-out e scale-in reais usando apenas o override de teste.
 - promtool executa `monitoring/prometheus/alert-tests.yml` com séries sintéticas para validar a regra de falhas de login.
+- `python3 scripts/collect-baseline.py --duration-seconds 300 --interval-seconds 15` coleta a baseline local, gera JSONL em `evidence/baseline/` e resume min/média/p95/máx. A CI arquiva uma amostra de 60s em `normal-load-baseline`; baseline curta não é SLA nem representa todos os perfis de carga.
 
 A GitHub Actions valida os dois Compose files, Nginx/Alloy, regras Prometheus por `promtool`, testes backend, sintaxe/estática/YAML e executa smoke test bancário, firewall/rede, distribuição do balanceador, backup/restauração e autoscaling real. Consulte a execução mais recente antes de considerar a revisão aprovada; uma declaração de teste no código não substitui resultado verde da CI.
 
