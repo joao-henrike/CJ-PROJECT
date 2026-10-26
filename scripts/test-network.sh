@@ -88,7 +88,7 @@ assert_internal_network() {
 
 container_has_network() {
   local service="$1" suffix="$2" container_id
-  container_id="$(compose ps -q "$service" | head -n 1)"
+  container_id="$(compose ps -a -q "$service" | head -n 1)"
   [[ -n "$container_id" ]] || return 1
   docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$container_id" |
     grep -Eq "_$suffix$"
