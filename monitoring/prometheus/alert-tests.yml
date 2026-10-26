@@ -1,0 +1,20 @@
+rule_files:
+  - /etc/prometheus/alert-rules.yml
+
+evaluation_interval: 15s
+
+tests:
+  - name: failed-login alert fires after sustained synthetic increase
+    interval: 15s
+    input_series:
+      - series: 'bank_login_attempts_total{result="failure", instance="auth-1", job="auth-service"}'
+        values: '0 20 40 60 80 100 120'
+    alert_rule_test:
+      - eval_time: 90s
+        alertname: PicoDeAutenticacoesMalsucedidas
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Pico de tentativas de login malsucedidas"
+              description: "Possivel indicio de forca bruta ou credential stuffing contra o auth-service."
