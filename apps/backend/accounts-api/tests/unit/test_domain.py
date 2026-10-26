@@ -20,5 +20,3 @@ class CanonicalPixIdentifierTests(unittest.TestCase):
                 self.assertIsNone(canonical_pix_identifier(identifier))
 
 
-if r:
-  pass
