@@ -188,7 +188,7 @@ wait_http() {
 }
 
 wait_http "Loki readiness" "$observability_net" "http://loki:3100/ready" 60
-wait_http "Promtail readiness" "$observability_net" "http://promtail:9080/ready" 30
+wait_http "Alloy readiness" "$observability_net" "http://alloy:12345/-/ready" 30
 
 # Public paths must route through firewall -> gateway -> correct API.
 assert_status "/api/auth/health" "200"
