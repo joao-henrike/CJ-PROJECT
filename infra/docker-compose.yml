@@ -2,6 +2,12 @@ name: banco-aurora
 # ^ fixa o prefixo dos containers (banco-aurora-accounts-api-1, -2...) —
 #   o gateway e o autoscaler dependem desse nome ser previsivel.
 
+x-default-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 networks:
   # IPAM fixa sub-redes e gateways da bridge. IPs de containers ficam dinâmicos
   # para permitir réplicas; os componentes se encontram pelos nomes DNS do Compose.
@@ -58,6 +64,7 @@ services:
   # local única e distribui o tráfego entre réplicas do firewall.
   # ==========================================================================
   edge-lb:
+    logging: *default-logging
     image: nginx:1.30.6-alpine3.24-slim
     volumes:
       - ../apps/edge-lb/nginx.conf:/etc/nginx/nginx.conf:ro
@@ -85,6 +92,7 @@ services:
 
 
   firewall:
+    logging: *default-logging
     build: ../apps/firewall
     depends_on:
       gateway:
@@ -119,6 +127,7 @@ services:
   # GATEWAY — interno, faz load balancing dinamico entre replicas
   # ==========================================================================
   gateway:
+    logging: *default-logging
     build: ../apps/gateway
     depends_on:
       frontend:
@@ -156,6 +165,7 @@ services:
 
   # Standby automatico quando todas as replicas primarias falham; porta 8090 segue para diagnostico manual.
   gateway-standby:
+    logging: *default-logging
     build: ../apps/gateway
     container_name: bank_gateway_standby
     depends_on:
@@ -194,6 +204,7 @@ services:
   # ==========================================================================
 
   frontend:
+    logging: *default-logging
     build: ../apps/frontend
     # sem container_name: replicas precisam de nomes gerados pelo Compose
     environment:
@@ -221,6 +232,7 @@ services:
   # ==========================================================================
 
   auth-service:
+    logging: *default-logging
     build:
       context: ../apps/backend
       dockerfile: auth-service/Dockerfile
@@ -260,6 +272,7 @@ services:
       start_period: 10s
 
   accounts-api:
+    logging: *default-logging
     build:
       context: ../apps/backend
       dockerfile: accounts-api/Dockerfile
@@ -295,6 +308,7 @@ services:
       start_period: 10s
 
   payments-service:
+    logging: *default-logging
     build:
       context: ../apps/backend
       dockerfile: payments-service/Dockerfile
@@ -330,6 +344,7 @@ services:
   # ==========================================================================
 
   autoscaler:
+    logging: *default-logging
     # O socket Docker equivale a acesso root ao host: habilite conscientemente.
     profiles: ["autoscaling"]
     build: ../apps/autoscaler
@@ -360,6 +375,7 @@ services:
     restart: unless-stopped
 
   load-generator:
+    logging: *default-logging
     build: ../apps/load-generator
     container_name: bank_load_generator
     environment:
@@ -378,6 +394,7 @@ services:
     restart: unless-stopped
 
   db:
+    logging: *default-logging
     image: postgres:16-alpine
     container_name: bank_db
     environment:
@@ -426,6 +443,7 @@ services:
   # Exporter Prometheus para métricas PostgreSQL. O usuário dedicado possui
   # somente pg_monitor; o endpoint fica restrito à rede de observabilidade.
   postgres-exporter:
+    logging: *default-logging
     image: prometheuscommunity/postgres-exporter:v0.20.1
     container_name: obs_postgres_exporter
     environment:
@@ -453,6 +471,7 @@ services:
   # ==========================================================================
 
   prometheus:
+    logging: *default-logging
     image: prom/prometheus:v3.13.5
     container_name: obs_prometheus
     volumes:
@@ -476,6 +495,7 @@ services:
     restart: unless-stopped
 
   alertmanager:
+    logging: *default-logging
     image: prom/alertmanager:v0.34.1
     container_name: obs_alertmanager
     volumes:
@@ -492,6 +512,7 @@ services:
     restart: unless-stopped
 
   node-exporter:
+    logging: *default-logging
     image: prom/node-exporter:v1.12.1
     container_name: obs_node_exporter
     pid: host
@@ -516,6 +537,7 @@ services:
     restart: unless-stopped
 
   cadvisor:
+    logging: *default-logging
     image: ghcr.io/google/cadvisor:v0.60.6
     container_name: obs_cadvisor
     volumes:
@@ -536,6 +558,7 @@ services:
     restart: unless-stopped
 
   grafana:
+    logging: *default-logging
     image: grafana/grafana:13.2.4
     container_name: obs_grafana
     environment:
@@ -560,6 +583,7 @@ services:
     restart: unless-stopped
 
   loki:
+    logging: *default-logging
     image: grafana/loki:3.7.8
     container_name: obs_loki
     volumes:
@@ -579,6 +603,7 @@ services:
 
   # Alloy substitui o Promtail, que chegou ao fim de suporte em março de 2026.
   alloy:
+    logging: *default-logging
     image: grafana/alloy:v1.21.2
     container_name: obs_alloy
     command:
@@ -604,6 +629,7 @@ services:
 
   # Zabbix mantém seu banco de configuração/histórico separado do banco bancário.
   zabbix-db:
+    logging: *default-logging
     image: mysql:8.4.13
     container_name: obs_zabbix_db
     environment:
@@ -629,6 +655,7 @@ services:
       start_period: 30s
 
   zabbix-server:
+    logging: *default-logging
     image: zabbix/zabbix-server-mysql:alpine-7.4.16
     container_name: obs_zabbix_server
     environment:
@@ -651,6 +678,7 @@ services:
     restart: unless-stopped
 
   zabbix-web:
+    logging: *default-logging
     image: zabbix/zabbix-web-nginx-mysql:alpine-7.4.16
     container_name: obs_zabbix_web
     environment:
@@ -680,6 +708,7 @@ services:
   # Agent ativo consulta o Loki e envia ao Zabbix contagens de falhas relevantes.
   # Não monta docker.sock nem lê diretamente arquivos dos containers.
   zabbix-agent2:
+    logging: *default-logging
     build: ../monitoring/zabbix/agent2
     container_name: obs_zabbix_agent
     environment:
@@ -706,6 +735,7 @@ services:
   # Provisiona host, itens e triggers via API. A senha inicial Admin/zabbix
   # é trocada por ZABBIX_ADMIN_PASSWORD; o script é idempotente.
   zabbix-bootstrap:
+    logging: *default-logging
     image: python:3.12-alpine
     container_name: obs_zabbix_bootstrap
     environment:
