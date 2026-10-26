@@ -267,6 +267,15 @@ if [[ "$target_check_ok" != "1" ]]; then
 fi
 echo "OK: Prometheus scrapes all expected services, including PostgreSQL (targets UP)"
 
+# A reachable exporter is insufficient: verify the real PostgreSQL connection.
+pg_up_value="$(curl --silent --show-error --fail --get --data-urlencode 'query=pg_up' http://127.0.0.1:9090/api/v1/query | python3 -c 'import json, sys; d=json.load(sys.stdin).get("data",{}).get("result",[]); print("1" if d and all(float(item["value"][1]) == 1 for item in d) else "0")')"
+if [[ "$pg_up_value" != "1" ]]; then
+  echo "FAIL: postgres-exporter is reachable but PostgreSQL pg_up is not 1" >&2
+  exit 1
+fi
+echo "OK: postgres-exporter confirms PostgreSQL pg_up=1"
+
+
 # Inspect Docker's actual port bindings. "compose port" may print an
 # error message for an unpublished port, creating a false positive if its
 # output is treated as a binding.
