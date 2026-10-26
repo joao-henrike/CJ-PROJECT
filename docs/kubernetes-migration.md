@@ -46,6 +46,7 @@ pensando nessa portabilidade.
    ```bash
    kubectl create namespace banco-aurora
    kubectl create configmap db-init-scripts --from-file=db/init -n banco-aurora
+   # O script 004 adiciona colunas e índice para idempotência/beneficiário.
    ```
 5. **Aplique tudo, na ordem dos números do arquivo**:
    ```bash
@@ -75,9 +76,12 @@ pensando nessa portabilidade.
   Container Cluster da Binario Cloud isso normalmente já vem habilitado;
   em outro cluster, confirme com `kubectl top nodes` antes de aplicar os
   HPAs.
-- **TLS/HTTPS** não está configurado no Ingress — depende de como o
-  Container Cluster expõe certificado (normalmente via annotation do
-  ingress controller ou um `cert-manager`).
+- **TLS/HTTPS** está preparado no Ingress com o Secret `banco-aurora-tls`, mas
+  esse Secret precisa existir no namespace. Configure `SEU_DOMINIO` nos
+  manifests e crie o Secret com certificado/chave fornecidos pela plataforma
+  ou por um `cert-manager` antes de expor o serviço.
+- Em uma base PostgreSQL já inicializada, aplique também `db/init/004_transaction_safety.sql`;
+  scripts de inicialização não são repetidos para volumes existentes.
 - Nenhum destes manifests foi testado contra um cluster real (este
   ambiente de desenvolvimento não tem acesso a Kubernetes) — a sintaxe foi
   validada, a lógica segue os padrões documentados do K8s, mas o primeiro

@@ -26,6 +26,7 @@
   #login-form input:focus { outline: none; border-bottom-color: var(--dawn-2); }
   #login-form input::placeholder { color: var(--muted-2); }
   #login-form button { width: 100%; }
+  .btn.disabled { opacity: .45; pointer-events: none; }
   #login-view .hint { color: var(--muted-2); font-size: 12px; margin-top: 20px; line-height: 1.6; }
 
   /* ========================== APP SHELL ============================ */
@@ -224,7 +225,7 @@
       <div style="display:flex;align-items:center;gap:10px;margin:18px 0;color:var(--muted-2);font-size:12px;">
         <div style="flex:1;height:1px;background:var(--hairline)"></div>ou<div style="flex:1;height:1px;background:var(--hairline)"></div>
       </div>
-      <a href="/api/auth/google" class="btn ghost block">Entrar com Google</a>
+      <a id="google-login-link" href="/api/auth/google" class="btn ghost block">Entrar com Google</a>
 
       <p class="hint">
         Usuários de teste: cliente1 a cliente5 — senha teste123 (dados fictícios).<br>

@@ -75,7 +75,7 @@ out=$(call "${AUTH[@]}" "$BASE/api/accounts/lookup/cliente2%40aurora.test")
 ok "$(echo "$out" | body_of | json "d['accountNumber'] + ' / ' + d['holderName']")"
 
 step "transferencia sem saldo deve ser 422"
-out=$(call -X POST "${AUTH[@]}" -H 'content-type: application/json' "$BASE/api/accounts/transfers" \
+out=$(call -X POST "${AUTH[@]}" -H 'content-type: application/json' -H "Idempotency-Key: smoke-$(date +%s%N)-$RANDOM" "$BASE/api/accounts/transfers" \
   -d '{"destIdentifier":"00002-2","amountCents":100}')
 [ "$(echo "$out" | status_of)" = 422 ] || die "esperava 422, veio $(echo "$out" | status_of): $(echo "$out" | body_of)"
 ok "422 saldo insuficiente"
@@ -83,13 +83,13 @@ ok "422 saldo insuficiente"
 step "cliente1 (seed) transfere para o cliente novo e paga uma conta"
 T1=$(call -X POST "$BASE/api/auth/login" -H 'content-type: application/json' \
   -d '{"username":"cliente1","password":"teste123"}' | body_of | json "d['token']")
-out=$(call -X POST -H "Authorization: Bearer $T1" -H 'content-type: application/json' "$BASE/api/accounts/transfers" \
+out=$(call -X POST -H "Authorization: Bearer $T1" -H 'content-type: application/json' -H "Idempotency-Key: smoke-$(date +%s%N)-$RANDOM" "$BASE/api/accounts/transfers" \
   -d "{\"destIdentifier\":\"$ACCOUNT\",\"amountCents\":1500}")
 [ "$(echo "$out" | status_of)" = 201 ] || die "transferencia: $(echo "$out" | body_of)"
 TX=$(echo "$out" | body_of | json "d['transactionId']")
 ok "transacao #$TX"
 
-out=$(call -X POST "${AUTH[@]}" -H 'content-type: application/json' "$BASE/api/payments/create" \
+out=$(call -X POST "${AUTH[@]}" -H 'content-type: application/json' -H "Idempotency-Key: smoke-$(date +%s%N)-$RANDOM" "$BASE/api/payments/create" \
   -d '{"billerName":"Companhia de Agua (smoke)","amountCents":400}')
 [ "$(echo "$out" | status_of)" = 201 ] || die "pagamento: $(echo "$out" | status_of) $(echo "$out" | body_of)"
 ok "pagamento #$(echo "$out" | body_of | json "d['transactionId']")"

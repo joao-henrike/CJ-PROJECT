@@ -22,13 +22,12 @@
 
 - Senha de cadastro local exige mínimo de 8 caracteres; CPF, quando
   informado, passa por validação de dígito verificador antes de ser aceito.
-- `/signup` não tem rate limiting (mesmo gap já citado para `/login`) — um
-  script poderia criar centenas de contas fictícias em sequência. Mitigação
-  real ficaria para Sprint 2/3 (rate limiting por IP, CAPTCHA, ou exigir
-  e-mail confirmado).
-- O `state` do OAuth é um JWT assinado com o mesmo segredo da aplicação, de
-  curta duração (5 min) — evita que alguém force um login/cadastro por CSRF,
-  sem precisar de sessão no servidor.
+- O gateway limita `/api/auth/*` por IP (5 requisições/s, burst 20), cobrindo
+  login, cadastro e OAuth. Os serviços não têm rate limit independente; não
+  exponha as APIs diretamente sem aplicar controle equivalente.
+- O `state` do OAuth é um JWT de cinco minutos, vinculado ao navegador por um
+  cookie `HttpOnly` e validado no callback. Isso reduz o risco de login CSRF
+  sem adicionar armazenamento de sessão no servidor.
 - `GOOGLE_CLIENT_SECRET` segue a mesma regra de todo segredo neste projeto:
   só em variável de ambiente, nunca no repositório.
 
@@ -46,9 +45,9 @@ formada ou coincidente engane a classificação.
   banco de dados de desenvolvimento — em produção/Sprint 2, criar um usuário
   de aplicação com `GRANT` restrito apenas às tabelas necessárias (princípio
   do menor privilégio).
-- Não há rate limiting no `/api/auth/login` — é exatamente essa ausência que
-  o cenário de "pico de autenticações malsucedidas" (Sprint 2) deve explorar
-  e depois mitigar.
+- O rate limit é aplicado no gateway, não individualmente no serviço. Acesso
+  direto de outros contêineres à rede interna ainda deve ser tratado como
+  acesso confiável ao laboratório.
 - A comunicação entre contêineres não usa TLS (tráfego interno em texto
   claro dentro da rede Docker) — aceitável para o ambiente de laboratório
   isolado, mas deve ser citado como gap na análise de risco.

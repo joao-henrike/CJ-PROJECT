@@ -17,7 +17,10 @@ git clone <seu-repositorio>
 cd projeto-integrador
 
 cp infra/.env.example infra/.env
-# edite infra/.env e troque todos os valores de exemplo
+# gere segredos aleatórios locais (não reutilize exemplos em ambientes reais)
+sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" infra/.env
+sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" infra/.env
+sed -i "s/^GRAFANA_ADMIN_PASSWORD=.*/GRAFANA_ADMIN_PASSWORD=$(openssl rand -hex 24)/" infra/.env
 
 cd infra
 docker compose up -d --build
@@ -26,6 +29,13 @@ docker compose ps        # confirme que todos os servicos estao "healthy"/"runni
 
 Para parar tudo: `docker compose down` (ou `down -v` para também apagar os
 volumes/dados).
+
+Se o banco já existia antes desta atualização, aplique a nova migração uma vez
+(a inicialização do Postgres não repete scripts em volumes já criados):
+
+```bash
+docker compose -f infra/docker-compose.yml exec -T db psql -U bank_admin -d banco_aurora < db/init/004_transaction_safety.sql
+```
 
 ## URLs e acessos
 
@@ -81,7 +91,7 @@ projeto-integrador/
 │   ├── autoscaler/           # auto-scaler real (le Prometheus, escala via Docker)
 │   └── load-generator/
 ├── k8s/                     # manifests Kubernetes (evolucao documentada)
-├── db/                      # schema + seed fictício do Postgres (3 migracoes)
+├── db/                      # schema + seed fictício do Postgres (4 migrations)
 ├── monitoring/              # Prometheus, regras de alerta, Alertmanager, Grafana
 ├── logging/                 # Loki + Promtail
 ├── security/                # regras de seguranca e backlog de testes ofensivos

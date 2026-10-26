@@ -265,6 +265,7 @@ async function loadReceipt(id) {
     dl.style.margin = '0';
     dl.appendChild(kv('De', `${tx.from.holderName} · ${tx.from.accountNumber}`));
     dl.appendChild(kv('Para', `${tx.to.holderName} · ${tx.to.accountNumber}`));
+    if (tx.billerName) dl.appendChild(kv('Beneficiário', tx.billerName));
     dl.appendChild(kv('Data', fmtLong(tx.createdAt)));
     dl.appendChild(kv('Identificador', `#${tx.id}`));
     if (failed) {
@@ -566,6 +567,24 @@ function consumeOAuthRedirect() {
 
 /* ---------------------------- inicialização ------------------------------ */
 
+async function configureGoogleLogin() {
+  const link = el('google-login-link');
+  if (!link) return;
+  try {
+    const response = await fetch('/api/auth/health');
+    const health = response.ok ? await response.json() : null;
+    if (!health || health.googleOauth !== true) {
+      link.removeAttribute('href');
+      link.setAttribute('aria-disabled', 'true');
+      link.classList.add('disabled');
+      link.textContent = 'Login com Google indisponível';
+    }
+  } catch {
+    // Mantém o link se a verificação falhar; o endpoint ainda valida a configuração.
+  }
+}
+
 const cameFromGoogle = consumeOAuthRedirect();
+configureGoogleLogin();
 if (state.token) enterApp();
 else showLogin();
