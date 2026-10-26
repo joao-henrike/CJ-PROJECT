@@ -55,6 +55,7 @@ class ReceiptRow:
     source_name: str | None
     dest_number: str | None
     dest_name: str | None
+    biller_name: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,11 +67,23 @@ class LookupRow:
 
 @dataclass(frozen=True, slots=True)
 class LockedAccount:
-    """Conta lida sob `SELECT ... FOR UPDATE`: o saldo é confiável dentro da transação."""
+    """Conta lida sob `SELECT ... FOR UPDATE`: estado e saldo são atuais na transação."""
 
     id: int
     account_number: str
     balance_cents: int
+    status: str = "active"
+
+
+@dataclass(frozen=True, slots=True)
+class IdempotentTransaction:
+    id: int
+    dest_account_id: int
+    amount_cents: int
+    status: str
+    failure_reason: str | None
+    biller_name: str | None
+    created_at: datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,6 +145,7 @@ class ReceiptView:
     created_at: datetime
     sender: Party
     recipient: Party
+    biller_name: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
