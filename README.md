@@ -34,7 +34,7 @@ O projeto divide responsabilidades em serviços pequenos e com contratos HTTP ex
 - **Firewall HTTP:** filtro Nginx na borda; única entrada HTTP publicada para a aplicação.
 - **API Gateway:** Nginx interno que roteia caminhos, resolve nomes via DNS do Docker e distribui tráfego entre réplicas.
 - **PostgreSQL:** persistência das contas, usuários, chaves e transações fictícias.
-- **Observabilidade:** Prometheus, Grafana, Alertmanager, cAdvisor, node-exporter, Loki e Promtail.
+- **Observabilidade:** Prometheus, Grafana, Alertmanager, cAdvisor, node-exporter, Loki e Alloy.
 - **Load generator:** cria tráfego sintético para demonstrar métricas e dashboards.
 - **Autoscaler opcional:** lê métricas do Prometheus e ajusta o número de réplicas pelo Docker Engine.
 
@@ -76,7 +76,7 @@ A aplicação usa quatro redes Docker com propósitos diferentes. Um container s
 | `edge_net` | `172.30.10.0/24` | `172.30.10.1` | `bridge`: firewall, gateway e gateway-standby; entrada HTTP isolada. |
 | `client_net` | `172.30.20.0/24` | `172.30.20.1` | `bridge` com `internal: true`: firewall e load-generator; sem saída direta para outras redes/Internet. |
 | `bank_net` | `172.30.30.0/24` | `172.30.30.1` | `bridge`: gateways, frontend, APIs, Prometheus e autoscaler; não inclui PostgreSQL. |
-| `observability_net` | `172.30.40.0/24` | `172.30.40.1` | `bridge`: Prometheus, Alertmanager, exporters, Grafana, Loki, Promtail e autoscaler. |
+| `observability_net` | `172.30.40.0/24` | `172.30.40.1` | `bridge`: Prometheus, Alertmanager, exporters, Grafana, Loki, Alloy e autoscaler. |
 | `data_net` | `172.30.50.0/24` | `172.30.50.1` | `bridge` com `internal: true`: somente PostgreSQL, auth-service e accounts-api. |
 
 **DNS e atribuição de IP:** o Docker Embedded DNS atende em `127.0.0.11` dentro dos containers conectados às redes. Os serviços são encontrados por nomes estáveis do Compose — por exemplo, `gateway`, `accounts-api`, `payments-service` e `db` — e não por IP individual. Os IPs dos containers são atribuídos dinamicamente dentro dos CIDRs registrados; isso permite escalar réplicas sem endereços fixos conflitantes. O Nginx do API Gateway já consulta `127.0.0.11` com validade de 10 segundos. Os gateways listados acima são os gateways IP das bridges Docker, não o serviço Nginx chamado API Gateway.
@@ -100,7 +100,7 @@ A aplicação usa quatro redes Docker com propósitos diferentes. Um container s
 | Prometheus | node-exporter / cAdvisor | HTTP :9100 / :8080 | Métricas de host e containers. |
 | Prometheus | Alertmanager | HTTP :9093 | Publicação de alertas. |
 | Grafana | Prometheus / Loki | HTTP :9090 / :3100 | Consultas de métricas e logs. |
-| Promtail | Loki | HTTP :3100 | Enviar logs coletados dos containers. |
+| Alloy | Loki | HTTP :3100 | Enviar logs coletados dos containers. |
 | Autoscaler | Prometheus | HTTP :9090 | Calcular escala usando tráfego observado. |
 
 **Como verificar de verdade:** com a stack ligada, execute **bash scripts/test-network.sh** na raiz do repositório. O script identifica os nomes de rede criados pelo Compose, inicia probes temporários em cada rede e verifica serviços por DNS interno. Também confirma que o firewall responde em client_net, mas que o gateway não fica diretamente acessível dessa rede; testa as rotas pelo firewall e aguarda os alvos do Prometheus ficarem saudáveis. A CI executa os mesmos testes no GitHub Actions.
@@ -121,7 +121,7 @@ Todas as portas publicadas são vinculadas a 127.0.0.1. Isso permite acesso loca
 | Loki | http://localhost:3100 | :3100 | Backend de logs. |
 | PostgreSQL para depuração | localhost:5433 | :5432 | Acesso administrativo local; APIs não usam essa porta publicada. |
 | Frontend / APIs / gateways internos | Sem porta HTTP própria no host | :3000 / :80 | Acesso por nomes DNS e redes Docker. |
-| Promtail | Sem porta publicada | :9080 | Agente de coleta de logs. |
+| Alloy | Sem porta publicada | :9080 | Agente de coleta de logs. |
 
 Volumes persistentes do Compose: db_data, prometheus_data, grafana_data e loki_data. Reiniciar os containers não limpa os dados. O comando **docker compose down -v** remove os volumes e apaga os dados persistidos.
 
@@ -300,7 +300,7 @@ Nunca rode a suíte de integração no banco de demonstração: os testes execut
 
 ### Logs
 
-Os serviços escrevem logs JSON em stdout/stderr. Promtail descobre os containers através do Docker e encaminha logs ao Loki. Grafana é a interface para consultar as fontes de dados provisionadas. O formato registra URI sem query string nos proxies, evitando gravar o código e o state do callback OAuth na query string do log.
+Os serviços escrevem logs JSON em stdout/stderr. Alloy descobre os containers através do Docker e encaminha logs ao Loki. Grafana é a interface para consultar as fontes de dados provisionadas. O formato registra URI sem query string nos proxies, evitando gravar o código e o state do callback OAuth na query string do log.
 
 ### Autoscaler opcional
 
@@ -352,7 +352,7 @@ docker compose config --quiet
 # Logs de um serviço, ou de vários serviços
 docker compose logs -f firewall gateway gateway-standby
 docker compose logs -f auth-service accounts-api payments-service
-docker compose logs -f db prometheus grafana loki promtail
+docker compose logs -f db prometheus grafana loki alloy
 
 # Reiniciar apenas um serviço
 docker compose restart accounts-api
@@ -429,7 +429,7 @@ Antes de aplicar em um cluster real, revise namespace, ingressClassName, políti
 │   ├── test-firewall.sh            # Smoke test da borda HTTP
 │   └── test-network.sh             # DNS/HTTP por rede e teste de rotas
 ├── monitoring/                     # Prometheus, alertas, Grafana
-├── logging/                        # Loki e Promtail
+├── logging/                        # Loki e Alloy
 ├── security/                       # Controles, operação e limitações de segurança
 ├── k8s/                            # Manifests de evolução para Kubernetes
 ├── docs/                           # Arquitetura, Pix, incidentes e migração K8s/backend
