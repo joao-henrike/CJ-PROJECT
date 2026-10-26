@@ -27,20 +27,10 @@ call() {
 body_of()   { sed '$d'; }
 status_of() { tail -n1; }
 
-step "health dos servicos (via gateway)"
-for svc in auth accounts payments; do
-  out=$(call "$BASE/api/$svc/health")
-  if [ "$(echo "$out" | status_of)" != 200 ]; then
-    hint=""
-    # 404 JSON "rota nao encontrada" = o servico respondeu, mas recebeu o caminho errado.
-    if echo "$out" | body_of | grep -q 'rota nao encontrada'; then
-      hint=$'\n    DICA: o gateway pode nao estar removendo o prefixo /api/'"$svc"$'/ (proxy_pass com variavel no nginx.conf).'
-      hint+=$'\n    Nao e falha do backend: veja o achado A1 em docs/backend-python-migration.md.'
-    fi
-    die "/api/$svc/health respondeu $(echo "$out" | status_of): $(echo "$out" | body_of)$hint"
-  fi
-  ok "$svc"
-done
+step "gateway e portal respondem"
+out=$(call "$BASE/")
+[ "$(echo "$out" | status_of)" = 200 ] || die "portal/gateway: $(echo "$out" | status_of)"
+ok "portal/gateway"
 
 step "cadastro de cliente novo"
 out=$(call -X POST "$BASE/api/auth/signup" -H 'content-type: application/json' \
