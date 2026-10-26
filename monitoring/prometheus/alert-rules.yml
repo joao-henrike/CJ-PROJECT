@@ -62,7 +62,7 @@ groups:
           description: "O exporter está acessível, mas a conexão com o banco transacional falhou."
 
       - alert: PostgreSQLConexoesElevadas
-        expr: sum(pg_stat_activity_count{datname="banco_aurora"}) > 80
+        expr: sum(pg_stat_activity_count) > 80
         for: 2m
         labels:
           severity: warning
