@@ -57,7 +57,7 @@ class FakeRepository:
 
     async def document_exists(self, document_id: str) -> bool:
         return any(
-            c["document_id"] is not None and re.sub(r"\\D", "", c["document_id"]) == document_id
+            c["document_id"] is not None and re.sub(r"\D", "", c["document_id"]) == document_id
             for c in self.store.customers.values()
         )
 
@@ -73,7 +73,7 @@ class FakeRepository:
 
     def document_taken(self, document_id: str) -> bool:
         return any(
-            c["document_id"] is not None and re.sub(r"\\D", "", c["document_id"]) == document_id
+            c["document_id"] is not None and re.sub(r"\D", "", c["document_id"]) == document_id
             for c in self.store.customers.values()
         )
 
