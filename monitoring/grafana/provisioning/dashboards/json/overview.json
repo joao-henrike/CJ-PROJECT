@@ -230,7 +230,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service=~\"edge-lb|firewall|gateway|frontend|auth-service|accounts-api|payments-service|db|zabbix-db|zabbix-server|zabbix-web|prometheus|grafana|loki|alloy|cadvisor|node-exporter|postgres-exporter\"}[1m]))",
+          "expr": "sum by (container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service!=\"\"}[1m]))",
           "legendFormat": "{{container_label_com_docker_compose_service}}"
         }
       ],
@@ -258,8 +258,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "container_memory_usage_bytes{container_label_com_docker_compose_service=~\"edge-lb|firewall|gateway|frontend|auth-service|accounts-api|payments-service|db|zabbix-db|zabbix-server|zabbix-web|prometheus|grafana|loki|alloy|cadvisor|node-exporter|postgres-exporter\"}",
-          "legendFormat": "{{container_label_com_docker_compose_service}} / {{name}}"
+          "expr": "sum by (container_label_com_docker_compose_service) (container_memory_usage_bytes{container_label_com_docker_compose_service!=\"\"})",
+          "legendFormat": "{{container_label_com_docker_compose_service}}"
         }
       ],
       "fieldConfig": {
