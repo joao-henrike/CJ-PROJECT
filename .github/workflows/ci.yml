@@ -120,7 +120,13 @@ jobs:
           done
           bash scripts/test-firewall.sh
           if ! bash scripts/test-network.sh; then
-            docker compose -f infra/docker-compose.yml logs --no-color --tail=100 loki alloy prometheus
+            docker compose -f infra/docker-compose.yml logs --no-color --tail=160 loki alloy prometheus zabbix-db zabbix-server zabbix-web zabbix-agent2 zabbix-bootstrap
+            for service in zabbix-db zabbix-server zabbix-web zabbix-bootstrap; do
+              id="$(docker compose -f infra/docker-compose.yml ps -a -q "$service" | head -n 1)"
+              if [[ -n "$id" ]]; then
+                docker inspect --format "$service state={{.State.Status}} exit={{.State.ExitCode}} oom_killed={{.State.OOMKilled}}" "$id" || true
+              fi
+            done
             exit 1
           fi
           bash scripts/test-load-balancing.sh
