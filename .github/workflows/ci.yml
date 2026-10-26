@@ -38,6 +38,7 @@ jobs:
         run: |
           node --check apps/frontend/server.js
           node --check apps/frontend/public/app.js
+          bash -n scripts/test-network.sh
 
       - name: Smoke-test firewall through the running application stack
         env:
@@ -55,6 +56,7 @@ jobs:
             sleep 2
           done
           bash scripts/test-firewall.sh
+          bash scripts/test-network.sh
 
       - name: Clean up application stack
         if: always()
