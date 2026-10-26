@@ -17,14 +17,14 @@ cópias órfãs `apps/auth-service`, `apps/accounts-api`, `apps/payments-service
 a `apps/backend/*` (verificado com `diff -r`) e nenhum arquivo de build/deploy as referenciava. `apps/portal`
 (cópia idêntica de `apps/frontend`) foi mantida por ser frontend; vale removê-la em separado.
 
-Não há mudança de schema: o banco, as 3 migrações e os dados de seed continuam os mesmos.
+O schema base e os dados de seed continuam compatíveis. A branch `main` agora inclui duas migrações incrementais para papel de aplicação, CPF canônico e idempotência; em volumes existentes, aplique-as com `bash scripts/migrate-db.sh` após backup.
 
 ## 2. Decisões de arquitetura e de stack
 
 | Antes (Node) | Agora (Python) | Justificativa |
 |---|---|---|
 | Express 4 | **FastAPI** sobre Uvicorn | O Node é assíncrono (event loop); o equivalente direto é ASGI. FastAPI é o padrão consolidado, tipado e com injeção de dependências. 1 worker por contêiner, como antes (a escala é por réplica; cabe nos limites de 256Mi/192Mi do K8s — *não medido*, ver §6). |
-| `pg` (SQL cru, pool de 10) | **psycopg 3** assíncrono + `psycopg-pool` (máx. 10) | O código já era SQL puro; um ORM seria camada nova sem ganho. O SQL foi portado com o mesmo texto. |
+| `pg` (SQL cru, pool de 10) | **psycopg 3** assíncrono + `psycopg-pool` (máx. 5 por processo) | O código já era SQL puro; um ORM seria camada nova sem ganho. O SQL foi portado com o mesmo texto. |
 | `jsonwebtoken` | **PyJWT** | Equivalente direto. |
 | `bcryptjs` | **bcrypt** | Hashes `$2a$`/`$2b$` do Node continuam válidos (verificado: o hash do seed confere com `teste123`). |
 | `prom-client` | **prometheus_client** | Mesmos nomes, labels e buckets. |
@@ -47,7 +47,7 @@ configuração.
 
 ## 3. Equivalência de contratos
 
-Preservados **sem alteração**: todos os endpoints e métodos, nomes de campos JSON (camelCase), tipos (`id`
+Preservados: os endpoints e métodos e os nomes de campos JSON (camelCase); o comprovante ganhou o campo aditivo `billerName` para devolver o beneficiário salvo, (`id`
 numérico; `balanceCents` inteiro), formato de data (`2026-09-15T03:29:00.123Z`, idêntico ao `toISOString()`),
 **todas as mensagens de erro** (o frontend as exibe na tela), códigos de status, redirects 302 do OAuth (com
 token no *fragmento* da URL), `404 {"error":"rota nao encontrada"}` inclusive para método errado, nomes e labels
@@ -111,22 +111,24 @@ cada tipo de transação, para a suíte poder rodar de novo no mesmo banco (no o
 `docs/kubernetes-migration.md`); os Deployments do K8s ganharam `DB_USER`/`DB_NAME` (o ConfigMap só tinha
 `POSTGRES_USER`/`POSTGRES_DB`, e os serviços leem `DB_*` — problema que já existia).
 
-## 5. Comportamentos antigos **preservados de propósito**, que merecem uma decisão sua
+## 5. Correções de segurança e confiabilidade adicionadas na branch `main`
 
-Migração não é lugar para mudar regra de negócio em silêncio; estes pontos continuam como estavam:
+Os gaps abaixo foram corrigidos nesta revisão:
 
-- O **`state` do OAuth não é amarrado ao navegador** (sem cookie): protege contra falsificação e expiração,
-  mas não contra *login CSRF* (atacante injeta o próprio `code` no navegador da vítima). Corrigir exige um cookie
-  de nonce — mudança de fluxo.
-- **Deduplicação de CPF compara a string crua**: `111.444.777-35` e `11144477735` coexistem. Corrigir pede
-  normalização e índice funcional no banco.
-- **`accounts.status` não é verificado** em transferências (conta bloqueada ainda movimenta).
-- **Transferência recusada por saldo aparece no extrato do destinatário** como entrada `failed`, revelando o
-  número da conta de quem tentou.
-- **Sem idempotência** em transferências/pagamentos; um 502 por prazo estourado no `payments-service` não
-  garante que o pagamento *não* foi efetivado.
-- O esquema do `Authorization` não é conferido (`Foo <token>` funciona); `JWT_SECRET` é compartilhado entre
-  serviços; cadastro com campos ausentes não conta em `bank_signups_total`.
+- OAuth agora vincula o `state` ao cookie `HttpOnly; SameSite=Lax` do navegador e remove o cookie no callback.
+- O CPF é normalizado para 11 dígitos antes de gravar/checar duplicatas. A migração cria índice único e para com mensagem clara se os dados existentes tiverem conflito.
+- Transferências verificam o status das contas de origem e destino.
+- Tentativas recusadas não aparecem para o destinatário; o titular de origem continua vendo a própria tentativa.
+- Transferências e pagamentos aceitam `Idempotency-Key`, persistem a chave na transação e devolvem o mesmo resultado em replays válidos. Reutilizar a chave com dados diferentes retorna 409.
+- O beneficiário informado para pagamento passa a ser armazenado e disponibilizado no comprovante.
+- Segredos JWT vazios, curtos ou placeholders impedem o serviço de iniciar. O Compose exige senhas configuradas e as APIs usam o papel PostgreSQL `bank_app`, em vez do superusuário.
+- O gateway limita requisições de autenticação, bloqueia métricas públicas e não grava query strings; os logs dos serviços evitam dados pessoais não necessários.
+- Os serviços têm health checks no Compose, o autoscaler com acesso ao socket Docker é opt-in, e o Prometheus usa o nome real do serviço `frontend`.
+- Uma rotina simples de migração para volumes existentes e um workflow de CI para testes automatizados foram adicionados.
+
+**Limitações que permanecem deliberadamente explícitas:** o JWT HS256 ainda usa um segredo compartilhado entre APIs; o cabeçalho `Authorization` mantém a compatibilidade histórica de parsing; não há gerenciamento de chaves Pix para contas sem CPF; e o deploy Kubernetes precisa de domínio, certificado TLS e políticas de rede. O sistema ainda não tem alta disponibilidade real de PostgreSQL/gateway. Esses pontos exigem decisões de deploy/produto e não devem ser tratados como já resolvidos.
+
+Os testes serão executados pela CI após o push; a existência do workflow não significa que seu resultado já seja verde.
 
 ## 6. Estado da validação — leia antes de fazer o deploy
 
