@@ -25,7 +25,7 @@ A interface web do Zabbix é publicada somente no loopback do host:
 - Usuário: `Admin`
 - Senha: valor de `ZABBIX_ADMIN_PASSWORD` em `infra/.env`
 
-Na primeira inicialização, o serviço de bootstrap espera a API do Zabbix e troca a senha padrão por `ZABBIX_ADMIN_PASSWORD`. Depois, cria o grupo `Banco Aurora`, o host `Banco-Aurora-Logs`, os itens ativos e as triggers. Não há usuário/senha de monitoramento real versionado no repositório.
+Na primeira inicialização, o serviço one-shot `zabbix-db-init` importa o schema e os dados iniciais do Zabbix no MySQL; o Compose só inicia `zabbix-server` após esse job concluir com sucesso. Isso evita que o servidor e a interface consultem um banco parcialmente inicializado. Em seguida, o serviço de bootstrap espera a API do Zabbix, troca a senha padrão por `ZABBIX_ADMIN_PASSWORD` e cria o grupo `Banco Aurora`, o host `Banco-Aurora-Logs`, os itens ativos e as triggers. Não há usuário/senha de monitoramento real versionado no repositório.
 
 Configure estes segredos obrigatórios em `infra/.env` antes de iniciar a stack:
 
@@ -73,7 +73,7 @@ Execute os comandos a partir de `infra/`, exceto quando indicado:
 ```bash
 # Conferir serviços
 docker compose ps
-docker compose logs --tail=100 zabbix-db zabbix-server zabbix-web zabbix-agent2 zabbix-bootstrap
+docker compose logs --tail=100 zabbix-db zabbix-db-init zabbix-server zabbix-web zabbix-agent2 zabbix-bootstrap
 
 # Inspecionar itens de métrica e saúde PostgreSQL
 curl -s http://127.0.0.1:9090/api/v1/targets
