@@ -15,6 +15,8 @@ O Zabbix foi adicionado à stack Docker Compose sem substituir as ferramentas j�
 
 **Prometheus não armazena linhas de log**, pois é uma plataforma de métricas. O caminho dos logs é Alloy → Loki; o Zabbix lê agregações de Loki e gera sinais/alertas. As linhas completas permanecem no Loki para consulta no Grafana.
 
+O PostgreSQL também envia eventos operacionais para stdout/stderr, coletados pelo Alloy: conexões, desconexões, esperas por locks e checkpoints. Logs de erros/deadlocks permanecem disponíveis para investigação. Não habilitamos registro de todas as instruções SQL porque elas podem conter dados sensíveis; use auditoria de banco específica e com política de mascaramento se esse requisito existir.
+
 ## Primeiro acesso
 
 A interface web do Zabbix é publicada somente no loopback do host:
