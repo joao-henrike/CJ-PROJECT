@@ -632,6 +632,8 @@ services:
     logging: *default-logging
     image: mysql:8.4.13
     container_name: obs_zabbix_db
+    # Zabbix schema creates routines/triggers while MySQL binary logging is on.
+    command: ["--log-bin-trust-function-creators=1"]
     environment:
       MYSQL_DATABASE: "zabbix"
       MYSQL_USER: "zabbix"
