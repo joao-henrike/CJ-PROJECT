@@ -121,7 +121,7 @@ Todas as portas publicadas são vinculadas a 127.0.0.1. Isso permite acesso loca
 | Loki | http://localhost:3100 | :3100 | Backend de logs. |
 | PostgreSQL para depuração | localhost:5433 | :5432 | Acesso administrativo local; APIs não usam essa porta publicada. |
 | Frontend / APIs / gateways internos | Sem porta HTTP própria no host | :3000 / :80 | Acesso por nomes DNS e redes Docker. |
-| Alloy | Sem porta publicada | :9080 | Agente de coleta de logs. |
+| Alloy | Sem porta publicada | :12345 | Interface interna de prontidão/diagnóstico; coleta logs Docker e envia-os ao Loki. |
 
 Volumes persistentes do Compose: db_data, prometheus_data, grafana_data e loki_data. Reiniciar os containers não limpa os dados. O comando **docker compose down -v** remove os volumes e apaga os dados persistidos.
 
@@ -300,7 +300,7 @@ Nunca rode a suíte de integração no banco de demonstração: os testes execut
 
 ### Logs
 
-Os serviços escrevem logs JSON em stdout/stderr. Alloy descobre os containers através do Docker e encaminha logs ao Loki. Grafana é a interface para consultar as fontes de dados provisionadas. O formato registra URI sem query string nos proxies, evitando gravar o código e o state do callback OAuth na query string do log.
+Os serviços escrevem logs JSON em stdout/stderr. Alloy descobre os containers através do Docker e encaminha logs ao Loki. Grafana é a interface para consultar as fontes de dados provisionadas. Os proxies não registram a query string e normalizam o caminho de `/api/accounts/lookup/:identifier`, evitando gravar OAuth `code`/`state`, CPF ou e-mail nos logs de acesso.
 
 ### Autoscaler opcional
 
