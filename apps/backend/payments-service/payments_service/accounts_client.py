@@ -11,10 +11,12 @@ class HttpAccountsClient:
     def __init__(self, http: httpx.AsyncClient) -> None:
         self._http = http
 
-    async def transfer(self, *, authorization: str, dest_identifier: str, amount_cents: int) -> UpstreamResponse:
-        response = await self._http.post(
-            "/transfers",
-            json={"destIdentifier": dest_identifier, "amountCents": amount_cents},
-            headers={"Authorization": authorization},
-        )
+    async def transfer(self, *, authorization: str, dest_identifier: str, amount_cents: int, idempotency_key: str | None = None, biller_name: str | None = None) -> UpstreamResponse:
+        headers = {"Authorization": authorization}
+        if idempotency_key:
+            headers["Idempotency-Key"] = idempotency_key
+        payload = {"destIdentifier": dest_identifier, "amountCents": amount_cents}
+        if biller_name:
+            payload["billerName"] = biller_name
+        response = await self._http.post("/transfers", json=payload, headers=headers)
         return UpstreamResponse(status_code=response.status_code, body=response.json())
