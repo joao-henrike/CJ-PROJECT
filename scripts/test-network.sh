@@ -66,19 +66,63 @@ assert_status() {
 edge_net="$(network_for gateway edge_net)"
 client_net="$(network_for load-generator client_net)"
 bank_net="$(network_for gateway bank_net)"
+data_net="$(network_for db data_net)"
 observability_net="$(network_for prometheus observability_net)"
 
 # Endereçamento IPAM é fixo; IPs de containers são dinâmicos e acessados por DNS.
 assert_network_addressing "edge_net" "$edge_net" "172.30.10.0/24" "172.30.10.1"
 assert_network_addressing "client_net" "$client_net" "172.30.20.0/24" "172.30.20.1"
 assert_network_addressing "bank_net" "$bank_net" "172.30.30.0/24" "172.30.30.1"
+assert_network_addressing "data_net" "$data_net" "172.30.50.0/24" "172.30.50.1"
 assert_network_addressing "observability_net" "$observability_net" "172.30.40.0/24" "172.30.40.1"
-client_internal="$(docker network inspect --format '{{.Internal}}' "$client_net")"
-if [[ "$client_internal" != "true" ]]; then
-  echo "FAIL: client_net must remain internal" >&2
-  exit 1
-fi
-echo "OK: client_net has internal=true"
+
+assert_internal_network() {
+  local name="$1" network="$2" actual
+  actual="$(docker network inspect --format '{{.Internal}}' "$network")"
+  if [[ "$actual" != "true" ]]; then
+    echo "FAIL: $name must remain internal" >&2
+    exit 1
+  fi
+  echo "OK: $name has internal=true"
+}
+
+container_has_network() {
+  local service="$1" suffix="$2" container_id
+  container_id="$(compose ps -q "$service" | head -n 1)"
+  [[ -n "$container_id" ]] || return 1
+  docker inspect --format '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$container_id" |
+    grep -Eq "_\${suffix}$"
+}
+
+assert_membership() {
+  local service="$1" network="$2" expected="$3" actual
+  if container_has_network "$service" "$network"; then
+    actual=yes
+  else
+    actual=no
+  fi
+  if [[ "$actual" != "$expected" ]]; then
+    echo "FAIL: $service membership in $network is $actual, expected $expected" >&2
+    exit 1
+  fi
+  echo "OK: $service membership in $network = $actual"
+}
+
+assert_internal_network "client_net" "$client_net"
+assert_internal_network "data_net" "$data_net"
+
+# PostgreSQL e as APIs SQL compartilham data_net; gateways e payments não.
+assert_membership "db" "data_net" yes
+assert_membership "auth-service" "data_net" yes
+assert_membership "accounts-api" "data_net" yes
+assert_membership "gateway" "data_net" no
+assert_membership "payments-service" "data_net" no
+assert_membership "db" "bank_net" no
+
+# Verifica DNS + TCP do PostgreSQL usando a rede real, não apenas o YAML.
+docker run --rm --network "$data_net" --pull=missing postgres:16-alpine \
+  pg_isready -h db -p 5432 -U bank_app
+echo "OK: PostgreSQL resolves and accepts connections on data_net"
 
 # Gateway and firewall can see each other only on edge_net.
 probe_group "Edge gateway resolution" "$edge_net" \
