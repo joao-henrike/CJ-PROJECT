@@ -10,7 +10,7 @@ cinco redes com funções diferentes:
 - **`client_net`** (interna): o gerador de carga alcança o firewall, sem rota direta para o gateway.
 - **`bank_net`**: gateways, frontend, APIs e coleta de métricas do plano transacional; não inclui PostgreSQL.
 - **`data_net`** (interna): PostgreSQL, auth-service e accounts-api. O gateway e o payments-service não têm acesso direto à rede do banco.
-- **`observability_net`**: Prometheus, Alertmanager, exporters, Loki, Promtail e Grafana.
+- **`observability_net`**: Prometheus, Alertmanager, exporters, Loki, Alloy e Grafana.
 
 Os containers têm IPs atribuídos dinamicamente e se descobrem pelo DNS interno
 do Docker (`127.0.0.11`). As sub-redes e os gateways das bridges são registrados
@@ -50,10 +50,10 @@ flowchart TB
         NE["node-exporter"]
         CA["cadvisor"]
         Loki["loki"]
-        Promtail["promtail"]
+        Alloy["alloy"]
         Graf["grafana"] -->|"query"| Prom
         Graf -->|"query"| Loki
-        Promtail --> Loki
+        Alloy --> Loki
     end
 
     Prom -.->|"scrape /metrics"| Auth
@@ -62,7 +62,7 @@ flowchart TB
     Prom -.->|"scrape /metrics"| Portal
     Prom -.->|"scrape"| NE
     Prom -.->|"scrape"| CA
-    Promtail -.->|"docker.sock: logs de todos os containers"| GW
+    Alloy -.->|"docker.sock: logs de todos os containers"| GW
 ```
 
 ## Por que os serviços se conectam assim
