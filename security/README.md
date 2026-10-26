@@ -18,7 +18,7 @@
 1. Copie `infra/.env.example` para `infra/.env` e configure valores aleatórios para `POSTGRES_PASSWORD`, `DB_APP_PASSWORD`, `JWT_SECRET` e `GRAFANA_ADMIN_PASSWORD`. Não reutilize senhas entre superusuário e aplicação.
 2. Para banco novo, inicie o Compose normalmente: os scripts em `db/init` são executados automaticamente pelo Postgres no primeiro start.
 3. Para banco/volume já inicializado, faça backup e execute `bash scripts/migrate-db.sh` com o banco em execução. Se a migração detectar CPFs duplicados após normalização, resolva os conflitos e execute-a novamente. Scripts de inicialização do Postgres não são reaplicados automaticamente a volumes existentes.
-4. O autoscaler do Compose fica desativado por padrão porque o acesso a `/var/run/docker.sock` equivale a controle privilegiado do host. Ative-o conscientemente com o perfil `autoscaling`.
+4. O autoscaler do Compose fica desativado por padrão porque o acesso a `/var/run/docker.sock` equivale a controle privilegiado do host. Ative-o conscientemente com o perfil `autoscaling`. O Alloy também monta esse socket para descobrir logs de containers: marcar o bind como `:ro` não limita as operações da API do daemon Docker. Mantenha o socket inacessível para serviços sem necessidade, considere um proxy/socket broker com API allowlist e reavalie essa decisão antes de uso remoto.
 
 ## Monitoramento de logs e alertas
 
