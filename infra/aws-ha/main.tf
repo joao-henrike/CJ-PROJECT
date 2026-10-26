@@ -826,6 +826,59 @@ resource "aws_cloudwatch_metric_alarm" "alb_target_5xx" {
   alarm_actions = [aws_sns_topic.alerts.arn]
   ok_actions    = [aws_sns_topic.alerts.arn]
 }
+resource "aws_cloudwatch_metric_alarm" "alb_no_healthy_targets" {
+  count               = var.enable_application ? 1 : 0
+  alarm_name          = "${local.prefix}-alb-no-healthy-firewall-targets"
+  alarm_description   = "Nenhuma task de firewall saudavel; verificar ECS, health checks e deploy."
+  namespace           = "AWS/ApplicationELB"
+  metric_name         = "HealthyHostCount"
+  statistic           = "Minimum"
+  period              = 60
+  evaluation_periods  = 2
+  threshold           = 1
+  comparison_operator = "LessThanThreshold"
+  treat_missing_data  = "breaching"
+  dimensions = {
+    LoadBalancer = aws_lb.main.arn_suffix
+    TargetGroup  = aws_lb_target_group.firewall.arn_suffix
+  }
+  alarm_actions = [aws_sns_topic.alerts.arn]
+  ok_actions    = [aws_sns_topic.alerts.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "alb_elb_5xx" {
+  alarm_name          = "${local.prefix}-alb-generated-5xx"
+  alarm_description   = "Erros 5xx gerados pelo ALB; revisar saturacao/health de targets/limites de conexao."
+  namespace           = "AWS/ApplicationELB"
+  metric_name         = "HTTPCode_ELB_5XX_Count"
+  statistic           = "Sum"
+  period              = 60
+  evaluation_periods  = 2
+  threshold           = 5
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching"
+  dimensions = {
+    LoadBalancer = aws_lb.main.arn_suffix
+  }
+  alarm_actions = [aws_sns_topic.alerts.arn]
+  ok_actions    = [aws_sns_topic.alerts.arn]
+}
+
+resource "aws_cloudwatch_metric_alarm" "rds_free_storage_low" {
+  alarm_name          = "${local.prefix}-rds-free-storage-low"
+  alarm_description   = "Storage livre do PostgreSQL abaixo de 5 GiB; verificar autogrowth/capacidade."
+  namespace           = "AWS/RDS"
+  metric_name         = "FreeStorageSpace"
+  statistic           = "Minimum"
+  period              = 300
+  evaluation_periods  = 2
+  threshold           = 5368709120
+  comparison_operator = "LessThanThreshold"
+  treat_missing_data  = "notBreaching"
+  dimensions          = { DBInstanceIdentifier = aws_db_instance.bank.id }
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+  ok_actions          = [aws_sns_topic.alerts.arn]
+}
 resource "aws_cloudwatch_metric_alarm" "rds_cpu" {
   alarm_name          = "${local.prefix}-rds-cpu-high"
   alarm_description   = "CPU RDS alta; revise carga, tamanho da instancia e queries."
