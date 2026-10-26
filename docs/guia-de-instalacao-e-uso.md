@@ -22,6 +22,8 @@ Este guia explica como obter o projeto, configurar o ambiente, iniciar a aplica�
 | `apps/autoscaler` | Escalonamento opcional de réplicas por métricas; requer acesso privilegiado ao Docker. |
 | `k8s/` | Manifests de referência para uma futura migração a Kubernetes; não são um deploy pronto para produção. |
 
+Os runtimes e imagens têm versões declaradas nos Dockerfiles e em `infra/docker-compose.yml`; as dependências Python estão fixadas nos arquivos `requirements.txt` de cada serviço. O frontend usa faixas de versão declaradas em `package.json` e ainda não possui `package-lock.json`, portanto a resolução das dependências Node não é tão reprodutível quanto a do backend Python. A declaração de uma versão no repositório não equivale, por si só, a uma verificação de suporte ou disponibilidade da imagem.
+
 A arquitetura, as cinco redes, as sub-redes e os principais fluxos estão detalhados em [architecture.md](architecture.md). A documentação especializada inclui [backend](../apps/backend/README.md), [firewall HTTP](../apps/firewall/README.md), [autoscaler](../apps/autoscaler/README.md), [API Pix](pix-api.md), [migração Kubernetes](kubernetes-migration.md) e [segurança](../security/README.md).
 
 ## 2. Pré-requisitos
@@ -73,7 +75,7 @@ docker compose ps
 - `docker compose up -d --build` constrói as imagens locais e inicia a stack em segundo plano.
 - `docker compose ps` mostra o estado dos serviços.
 
-Na primeira execução, a construção das imagens e a inicialização do banco podem demorar mais. Aguarde os serviços ficarem saudáveis antes de executar os testes. Se um serviço falhar, consulte os logs em [Diagnóstico](#10-diagnóstico).
+Na primeira execução, a construção das imagens e a inicialização do banco podem demorar mais. Aguarde os healthchecks existentes dos serviços de aplicação ficarem saudáveis e confira os demais serviços em `docker compose ps` antes de executar os testes. Nem todos os serviços de monitoramento definem um healthcheck do Compose. Se um serviço falhar, consulte os logs em [Diagnóstico](#10-diagnóstico).
 
 ## 5. Acessar e experimentar
 
