@@ -179,7 +179,7 @@ wait_http() {
     attempt=1
     status="000"
     while [ "$attempt" -le "$max_attempts" ]; do
-      status="$(curl --silent --output /dev/null --write-out "%{http_code}" --max-time 3 "$url" 2>/dev/null || true)"
+      status="$(curl --location --silent --output /dev/null --write-out "%{http_code}" --max-time 3 "$url" 2>/dev/null || true)"
       if [ "$status" = "200" ]; then
         echo "CHECK $label ($url) ... OK"
         exit 0
