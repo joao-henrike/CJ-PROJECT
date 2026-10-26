@@ -20,6 +20,7 @@ locals {
         { name = "DNS_RESOLVER", value = "169.254.169.253" },
         { name = "GATEWAY_HOST", value = local.discovery_fqdns["gateway"] },
         { name = "GATEWAY_STANDBY_HOST", value = local.discovery_fqdns["gateway-standby"] },
+        { name = "TRUSTED_PROXY_CIDR", value = var.vpc_cidr }
       ]
       secrets = []
     }
