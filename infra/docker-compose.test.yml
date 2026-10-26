@@ -13,6 +13,7 @@ services:
       POSTGRES_USER: bank_admin
       POSTGRES_PASSWORD: apenas_para_testes
       DB_APP_PASSWORD: senha-app-apenas-para-testes
+      DB_EXPORTER_PASSWORD: senha-exporter-apenas-para-testes
       POSTGRES_DB: banco_aurora_test
     volumes:
       - ../db/init:/docker-entrypoint-initdb.d:ro
