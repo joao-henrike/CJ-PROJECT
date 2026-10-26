@@ -217,6 +217,8 @@ A stack principal mantém dados em volumes, incluindo `db_data`, `prometheus_dat
 
 **Atenção:** `docker compose down -v` é destrutivo para a stack principal: remove volumes e apaga dados persistidos do banco e da observabilidade. Não use como comando de limpeza habitual.
 
+O MySQL do Zabbix é inicializado com `utf8mb4_bin`, collation exigida pelo Zabbix 7.4. Essa configuração do servidor se aplica à criação de um volume/database novo; mudar o `command` no Compose **não converte** automaticamente um `zabbix_db_data` antigo já inicializado. Se logs do Zabbix indicarem collation incompatível, faça backup do banco de configuração e siga o procedimento de conversão da versão do Zabbix antes de retomar a operação. Como alternativa, somente em uma instalação de laboratório descartável e após confirmar que nada precisa ser preservado, recrie apenas o volume de dados do Zabbix — nunca use `down -v` na stack inteira para corrigir isso.
+
 Os scripts SQL de `db/init` são aplicados automaticamente quando o PostgreSQL inicializa um volume novo. Eles não são reaplicados automaticamente em volumes já inicializados. A migration `005_monitoring_role.sql` cria a role de leitura usada pelo exporter; em volume já existente, faça backup, atualize `infra/.env`, mantenha o banco ativo e execute `bash scripts/migrate-db.sh` a partir da raiz antes de iniciar a stack completa. Antes de migrar uma base existente, faça backup e consulte [security/README.md](../security/README.md#instalação-e-banco-existente) e `scripts/migrate-db.sh`. Alterar senhas no arquivo `.env` não muda por si só a senha já armazenada dentro de um banco inicializado.
 
 ### Backup e restauração do PostgreSQL
