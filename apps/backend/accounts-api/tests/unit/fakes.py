@@ -167,7 +167,7 @@ class FakeRepository:
         self.ledger.lock_events.append((self.name, account_id))
         await asyncio.sleep(0)  # cede a vez: força o entrelaçamento entre transferências
         account = self.ledger.accounts.get(account_id)
-        return LockedAccount(account_id, account["number"], account["balance"]) if account else None
+        return LockedAccount(account_id, account["number"], account["balance"], account["status"]) if account else None
 
     async def debit(self, account_id: int, amount_cents: int) -> None:
         self._maybe_fail("debit")

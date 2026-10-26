@@ -20,6 +20,14 @@ class AuthSettings(DatabaseSettings):
     google_callback_url: str | None = None
     portal_base_url: str = "http://localhost:8080"
 
+    @field_validator("jwt_secret")
+    @classmethod
+    def _validate_jwt_secret(cls, value: SecretStr) -> SecretStr:
+        secret = value.get_secret_value()
+        if len(secret) < 32 or secret.lower().startswith("troque_"):
+            raise ValueError("JWT_SECRET deve ter pelo menos 32 caracteres aleatorios e nao pode ser o valor de exemplo")
+        return value
+
     @field_validator("jwt_expires_in", mode="before")
     @classmethod
     def _parse_expires_in(cls, value: object) -> object:

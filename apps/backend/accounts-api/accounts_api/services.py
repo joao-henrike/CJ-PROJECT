@@ -141,6 +141,9 @@ class AccountsService:
                 if locked is None:
                     raise self._account_not_found(customer_id, command)
                 locked_source, locked_dest = locked
+                if locked_source.status != "active" or locked_dest.status != "active":
+                    self._metrics.record_transfer("failed")
+                    raise AppError(409, "conta de origem ou destino inativa")
                 kind = kind_for(locked_dest.account_number, billers_account_number=self._billers)
 
                 # O saldo só vale porque foi lido DEPOIS da trava da linha.
