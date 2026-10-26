@@ -642,8 +642,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "0.50"
-          memory: 512M
+          cpus: "0.75"
+          memory: 1024M
     networks:
       - observability_net
     restart: unless-stopped
@@ -671,8 +671,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "0.30"
-          memory: 256M
+          cpus: "0.50"
+          memory: 512M
     networks:
       - observability_net
     restart: unless-stopped
@@ -699,8 +699,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "0.30"
-          memory: 256M
+          cpus: "0.50"
+          memory: 384M
     networks:
       - observability_net
     restart: unless-stopped
@@ -741,6 +741,8 @@ services:
     environment:
       ZABBIX_API_URL: "http://zabbix-web:8080/api_jsonrpc.php"
       ZABBIX_ADMIN_PASSWORD: "${ZABBIX_ADMIN_PASSWORD:?Defina ZABBIX_ADMIN_PASSWORD em infra/.env}"
+      ZABBIX_API_MAX_WAIT_SECONDS: "${ZABBIX_API_MAX_WAIT_SECONDS:-300}"
+      ZABBIX_API_RETRY_INTERVAL_SECONDS: "5"
     volumes:
       - ../monitoring/zabbix/bootstrap.py:/opt/bootstrap.py:ro
     command: ["python", "/opt/bootstrap.py"]
