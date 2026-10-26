@@ -15,8 +15,10 @@ class ServiceTestCase(unittest.IsolatedAsyncioTestCase):
         self.metrics = RecordingMetrics()
         self.service = AccountsService(FakeDatabase(self.ledger), self.metrics, billers_account_number=BILLERS)
 
-    async def transfer(self, customer_id: int, dest: str, amount: int):
-        return await self.service.transfer(customer_id, TransferCommand(dest, amount))
+    async def transfer(self, customer_id: int, dest: str, amount: int, *, key: str | None = None, biller_name: str | None = None):
+        return await self.service.transfer(
+            customer_id, TransferCommand(dest, amount, idempotency_key=key, biller_name=biller_name)
+        )
 
     async def failure_of(self, awaitable) -> AppError:
         with self.assertRaises(AppError) as ctx:
@@ -161,6 +163,34 @@ class TransferTests(ServiceTestCase):
     async def test_destino_por_chave_pix_resolve_para_a_mesma_conta(self) -> None:
         await self.transfer(1, "cliente2@aurora.test", 700)
         self.assertEqual(self.ledger.accounts[2]["balance"], 250_700)
+
+    async def test_repetir_idempotency_key_nao_debita_duas_vezes(self) -> None:
+        first = await self.transfer(1, "00002-2", 700, key="transfer-123")
+        second = await self.transfer(1, "00002-2", 700, key="transfer-123")
+        self.assertEqual(first, second)
+        self.assertEqual(self.ledger.accounts[1]["balance"], 499_300)
+        self.assertEqual(self.ledger.accounts[2]["balance"], 250_700)
+        self.assertEqual(len(self.ledger.transactions), 1)
+
+    async def test_idempotency_key_com_payload_diferente_retorna_409(self) -> None:
+        await self.transfer(1, "00002-2", 700, key="transfer-123")
+        error = await self.failure_of(self.transfer(1, "00003-3", 700, key="transfer-123"))
+        self.assertEqual(error.status_code, 409)
+        self.assertEqual(len(self.ledger.transactions), 1)
+
+    async def test_conta_bloqueada_nao_pode_enviar_dinheiro(self) -> None:
+        self.ledger.accounts[1]["status"] = "blocked"
+        error = await self.failure_of(self.transfer(1, "00002-2", 100))
+        self.assertEqual(error.status_code, 403)
+        self.assertEqual(self.ledger.accounts[1]["balance"], 500_000)
+        self.assertEqual(self.ledger.transactions, [])
+
+    async def test_conta_destinataria_bloqueada_nao_pode_receber_dinheiro(self) -> None:
+        self.ledger.accounts[2]["status"] = "blocked"
+        error = await self.failure_of(self.transfer(1, "00002-2", 100))
+        self.assertEqual(error.status_code, 409)
+        self.assertEqual(self.ledger.accounts[1]["balance"], 500_000)
+        self.assertEqual(self.ledger.transactions, [])
 
     async def test_tipo_derivado_do_numero_de_conta_resolvido(self) -> None:
         self.ledger.pix_keys.append((6, "random", "chave-dos-billers"))
