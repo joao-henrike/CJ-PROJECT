@@ -13,11 +13,14 @@ const state = {
   customerName: sessionStorage.getItem('bankCustomerName') || null,
   statement: { offset: 0, total: 0, kind: '' },
   pendingTransfer: null,
+  pendingPayment: null,
 };
 
 const el = (id) => document.getElementById(id);
 
 /* ------------------------------ utilidades ------------------------------ */
+
+const newIdempotencyKey = () => crypto.randomUUID();
 
 const centsToBRL = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -82,6 +85,7 @@ function logout() {
   state.token = null;
   state.customerName = null;
   state.pendingTransfer = null;
+  state.pendingPayment = null;
   sessionStorage.removeItem('bankToken');
   sessionStorage.removeItem('bankCustomerName');
   showLogin();
@@ -367,7 +371,7 @@ el('transfer-form').addEventListener('submit', async (e) => {
   try {
     // Confirma o destinatário antes de mostrar a etapa de confirmação.
     const dest = await api(`/api/accounts/lookup/${encodeURIComponent(destIdentifier)}`);
-    state.pendingTransfer = { destIdentifier, amountCents };
+    state.pendingTransfer = { destIdentifier, amountCents, idempotencyKey: newIdempotencyKey() };
     el('confirm-amount').textContent = centsToBRL(amountCents);
     el('confirm-holder').textContent = dest.holderName;
     el('confirm-account').textContent = dest.accountNumber;
@@ -392,13 +396,20 @@ el('confirm-send').addEventListener('click', async () => {
   try {
     const result = await api('/api/accounts/transfers', {
       method: 'POST',
-      body: JSON.stringify(state.pendingTransfer),
+      headers: { 'Idempotency-Key': state.pendingTransfer.idempotencyKey },
+      body: JSON.stringify({
+        destIdentifier: state.pendingTransfer.destIdentifier,
+        amountCents: state.pendingTransfer.amountCents,
+      }),
     });
     state.pendingTransfer = null;
     el('transfer-form').reset();
     refreshBalance();
     location.hash = `#/comprovante/${result.transactionId}`;
   } catch (err) {
+    if (err.status && err.status < 500 && state.pendingTransfer) {
+      state.pendingTransfer.idempotencyKey = newIdempotencyKey();
+    }
     if (!handleAuthError(err)) showMsg('confirm-msg', err.message, 'err');
   } finally {
     btn.disabled = false;
@@ -414,17 +425,26 @@ el('payment-form').addEventListener('submit', async (e) => {
   if (!Number.isInteger(amountCents) || amountCents <= 0) {
     return showMsg('payment-msg', 'Informe um valor válido.', 'err');
   }
+  const billerName = el('biller-name').value.trim();
+  if (!state.pendingPayment || state.pendingPayment.billerName !== billerName || state.pendingPayment.amountCents !== amountCents) {
+    state.pendingPayment = { billerName, amountCents, idempotencyKey: newIdempotencyKey() };
+  }
   const btn = e.target.querySelector('button[type="submit"]');
   btn.disabled = true;
   try {
     const result = await api('/api/payments/create', {
       method: 'POST',
-      body: JSON.stringify({ billerName: el('biller-name').value.trim(), amountCents }),
+      headers: { 'Idempotency-Key': state.pendingPayment.idempotencyKey },
+      body: JSON.stringify({ billerName, amountCents }),
     });
+    state.pendingPayment = null;
     el('payment-form').reset();
     refreshBalance();
     location.hash = `#/comprovante/${result.transactionId}`;
   } catch (err) {
+    if (err.status && err.status < 500 && state.pendingPayment) {
+      state.pendingPayment.idempotencyKey = newIdempotencyKey();
+    }
     if (!handleAuthError(err)) showMsg('payment-msg', err.message, 'err');
   } finally {
     btn.disabled = false;
@@ -557,6 +577,16 @@ function consumeOAuthRedirect() {
 
 /* ---------------------------- inicialização ------------------------------ */
 
+function configureGoogleLogin() {
+  const link = el('google-login-link');
+  if (!link) return;
+  fetch('/api/auth/health')
+    .then((res) => res.ok ? res.json() : null)
+    .then((health) => { link.style.display = health && health.googleOauth ? '' : 'none'; })
+    .catch(() => { link.style.display = 'none'; });
+}
+
+configureGoogleLogin();
 const cameFromGoogle = consumeOAuthRedirect();
 if (state.token) enterApp();
 else showLogin();
