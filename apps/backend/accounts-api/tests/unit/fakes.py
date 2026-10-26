@@ -12,6 +12,7 @@ from typing import Any
 from accounts_api.models import (
     AccountSummary,
     CreatedTransaction,
+    IdempotentTransaction,
     LockedAccount,
     LookupRow,
     PixKey,
@@ -115,7 +116,10 @@ class FakeRepository:
         return self.ledger.accounts[account_id]["number"] if account_id is not None else None
 
     def _visible(self, account_id: int, kind: str | None) -> list[dict[str, Any]]:
-        rows = [t for t in self.ledger.transactions if account_id in (t["source"], t["dest"])]
+        rows = [
+            t for t in self.ledger.transactions
+            if t["source"] == account_id or (t["dest"] == account_id and t["status"] != "failed")
+        ]
         if kind:
             rows = [t for t in rows if t["kind"] == kind]
         return sorted(rows, key=lambda t: (t["created_at"], t["id"]), reverse=True)
@@ -139,7 +143,7 @@ class FakeRepository:
                     return self.ledger.customers.get(self.ledger.accounts[acc_id]["customer_id"]) if acc_id else None
                 return ReceiptRow(t["id"], t["kind"], t["status"], t["failure_reason"], t["amount"], t["created_at"],
                                   t["source"], self._number(t["source"]), holder(t["source"]),
-                                  self._number(t["dest"]), holder(t["dest"]))
+                                  self._number(t["dest"]), holder(t["dest"]), t.get("biller_name"))
         return None
 
     async def resolve_account_id(self, identifier: str) -> int | None:
@@ -167,7 +171,20 @@ class FakeRepository:
         self.ledger.lock_events.append((self.name, account_id))
         await asyncio.sleep(0)  # cede a vez: força o entrelaçamento entre transferências
         account = self.ledger.accounts.get(account_id)
-        return LockedAccount(account_id, account["number"], account["balance"]) if account else None
+        return LockedAccount(account_id, account["number"], account["balance"], account["status"]) if account else None
+
+    async def find_idempotent_transaction(
+        self, source_account_id: int, idempotency_key: str
+    ) -> IdempotentTransaction | None:
+        self._maybe_fail("find_idempotent_transaction")
+        for tx in self.ledger.transactions:
+            if tx["source"] == source_account_id and tx.get("idempotency_key") == idempotency_key:
+                return IdempotentTransaction(
+                    id=tx["id"], dest_account_id=tx["dest"], amount_cents=tx["amount"],
+                    status=tx["status"], failure_reason=tx["failure_reason"],
+                    biller_name=tx.get("biller_name"), created_at=tx["created_at"],
+                )
+        return None
 
     async def debit(self, account_id: int, amount_cents: int) -> None:
         self._maybe_fail("debit")
@@ -178,13 +195,15 @@ class FakeRepository:
         self.ledger.accounts[account_id]["balance"] += amount_cents
 
     async def insert_transaction(self, *, source_account_id: int, dest_account_id: int, amount_cents: int,
-                                 kind: str, status: str, failure_reason: str | None = None) -> CreatedTransaction:
+                                 kind: str, status: str, failure_reason: str | None = None,
+                                 idempotency_key: str | None = None, biller_name: str | None = None) -> CreatedTransaction:
         self._maybe_fail("insert_transaction")
         tx_id = len(self.ledger.transactions) + 1
         created_at = self.ledger.tick()
         self.ledger.transactions.append({
             "id": tx_id, "source": source_account_id, "dest": dest_account_id, "amount": amount_cents,
             "kind": kind, "status": status, "failure_reason": failure_reason, "created_at": created_at,
+            "idempotency_key": idempotency_key, "biller_name": biller_name,
         })
         return CreatedTransaction(tx_id, created_at)
 
