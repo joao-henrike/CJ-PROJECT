@@ -33,6 +33,8 @@ HTTP_HEALTH_URLS = {
     "gateway": "http://gateway/gateway-health",
     "gateway-standby": "http://gateway-standby/gateway-health",
     "prometheus": "http://prometheus:9090/-/ready",
+    "node-exporter": "http://node-exporter:9100/metrics",
+    "cadvisor": "http://cadvisor:8080/metrics",
     "grafana": "http://grafana:3000/api/health",
     "alertmanager": "http://alertmanager:9093/-/healthy",
     "loki": "http://loki:3100/ready",
