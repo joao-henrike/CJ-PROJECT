@@ -592,8 +592,9 @@ resource "aws_wafv2_web_acl_association" "alb" {
   web_acl_arn  = aws_wafv2_web_acl.main[0].arn
 }
 resource "aws_route53_record" "application" {
-  count   = var.route53_zone_id == "" || !var.enable_application ? 0 : 1
-  zone_id = var.route53_zone_id
+  count      = var.route53_zone_id == "" || !var.enable_application ? 0 : 1
+  depends_on = [aws_ecs_service.app]
+  zone_id    = var.route53_zone_id
   name    = var.domain_name
   type    = "A"
   alias {
@@ -706,7 +707,8 @@ resource "aws_ecs_service" "app" {
   health_check_grace_period_seconds  = each.value.attach_alb ? 90 : null
   deployment_minimum_healthy_percent = 100
   deployment_maximum_percent         = 200
-  wait_for_steady_state              = false
+  # Terraform waits for healthy tasks before later publishing DNS.
+  wait_for_steady_state              = true
   deployment_circuit_breaker {
     enable   = true
     rollback = true
