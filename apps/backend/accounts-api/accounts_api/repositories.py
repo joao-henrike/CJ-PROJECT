@@ -11,6 +11,7 @@ from psycopg_pool import AsyncConnectionPool
 from accounts_api.models import (
     AccountSummary,
     CreatedTransaction,
+    IdempotentTransaction,
     LockedAccount,
     LookupRow,
     PixKey,
@@ -33,7 +34,7 @@ SELECT id, account_number, balance_cents, status
 """
 
 _LOCK_ACCOUNT_SQL = """
-SELECT id, account_number, balance_cents
+SELECT id, account_number, balance_cents, status
   FROM accounts
  WHERE id = %s
    FOR UPDATE
@@ -57,7 +58,7 @@ SELECT t.id, t.amount_cents, t.kind, t.status, t.failure_reason, t.created_at,
   FROM transactions t
   LEFT JOIN accounts src ON src.id = t.source_account_id
   LEFT JOIN accounts dst ON dst.id = t.dest_account_id
- WHERE (t.source_account_id = %(account_id)s OR t.dest_account_id = %(account_id)s) {kind_filter}
+ WHERE (t.source_account_id = %(account_id)s OR (t.dest_account_id = %(account_id)s AND t.status <> 'failed')) {kind_filter}
  ORDER BY t.created_at DESC, t.id DESC
  LIMIT %(limit)s OFFSET %(offset)s
 """
@@ -70,7 +71,7 @@ SELECT COUNT(*)::int AS total
 
 _RECEIPT_SQL = """
 SELECT t.id, t.kind, t.status, t.failure_reason, t.amount_cents, t.created_at,
-       t.source_account_id,
+       t.biller_name, t.source_account_id,
        src.account_number AS source_number, srcc.full_name AS source_name,
        dst.account_number AS dest_number,   dstc.full_name AS dest_name
   FROM transactions t
@@ -79,7 +80,7 @@ SELECT t.id, t.kind, t.status, t.failure_reason, t.amount_cents, t.created_at,
   LEFT JOIN customers srcc ON srcc.id  = src.customer_id
   LEFT JOIN customers dstc ON dstc.id  = dst.customer_id
  WHERE t.id = %(transaction_id)s
-   AND (t.source_account_id = %(account_id)s OR t.dest_account_id = %(account_id)s)
+   AND (t.source_account_id = %(account_id)s OR (t.dest_account_id = %(account_id)s AND t.status <> 'failed'))
 """
 
 # Número de conta tem prioridade sobre chave Pix (mesma ordem usada ao transferir).
@@ -178,6 +179,16 @@ class PostgresAccountsRepository:
         row = await self._one(_LOCK_ACCOUNT_SQL, (account_id,))
         return LockedAccount(**row) if row else None
 
+    async def find_idempotent_transaction(
+        self, source_account_id: int, idempotency_key: str
+    ) -> IdempotentTransaction | None:
+        row = await self._one(
+            "SELECT id, dest_account_id, amount_cents, status, failure_reason, biller_name, created_at "
+            "FROM transactions WHERE source_account_id = %s AND idempotency_key = %s",
+            (source_account_id, idempotency_key),
+        )
+        return IdempotentTransaction(**row) if row else None
+
     async def debit(self, account_id: int, amount_cents: int) -> None:
         await self._conn.execute(
             "UPDATE accounts SET balance_cents = balance_cents - %s WHERE id = %s",
@@ -199,12 +210,14 @@ class PostgresAccountsRepository:
         kind: str,
         status: str,
         failure_reason: str | None = None,
+        idempotency_key: str | None = None,
+        biller_name: str | None = None,
     ) -> CreatedTransaction:
         row = await self._required(
             "INSERT INTO transactions"
-            " (source_account_id, dest_account_id, amount_cents, kind, status, failure_reason)"
-            " VALUES (%s, %s, %s, %s, %s, %s) RETURNING id, created_at",
-            (source_account_id, dest_account_id, amount_cents, kind, status, failure_reason),
+            " (source_account_id, dest_account_id, amount_cents, kind, status, failure_reason, idempotency_key, biller_name)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id, created_at",
+            (source_account_id, dest_account_id, amount_cents, kind, status, failure_reason, idempotency_key, biller_name),
         )
         return CreatedTransaction(id=row["id"], created_at=row["created_at"])
 
