@@ -137,7 +137,7 @@ class DockerfileTests(unittest.TestCase):
         for service, package in SERVICES.items():
             text = self.dockerfile(service)
             with self.subTest(service=service):
-                self.assertIn(f"COPY common/aurora_common ./aurora_common", text)
+                self.assertIn("COPY common/aurora_common ./aurora_common", text)
                 self.assertIn(f"COPY {service}/{package} ./{package}", text)
                 self.assertNotIn("aurora_testing", text)
 
