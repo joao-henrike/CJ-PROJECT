@@ -13,7 +13,7 @@ groups:
   - name: capacidade-de-replicas
     rules:
       - alert: ServicoComReplicasDegradadas
-        expr: count by (job) (up{job=~"frontend|auth-service|accounts-api|payments-service"}) < 2
+        expr: count by (job) (up{job=~"frontend|auth-service|accounts-api|payments-service"} == 1) < 2
         for: 30s
         labels:
           severity: warning
@@ -92,11 +92,52 @@ groups:
 
   - name: alvos-ausentes
     rules:
-      - alert: AlvoPrometheusAusente
-        expr: absent_over_time(up{job="frontend"}[1m]) or absent_over_time(up{job="auth-service"}[1m]) or absent_over_time(up{job="accounts-api"}[1m]) or absent_over_time(up{job="payments-service"}[1m]) or absent_over_time(up{job="postgres"}[1m])
+      - alert: AlvosFrontendAusentes
+        expr: absent_over_time(up{job="frontend"}[1m])
         for: 30s
         labels:
           severity: critical
+          service: frontend
         annotations:
-          summary: "O Prometheus não possui alvos para {{ $labels.job }}"
-          description: "Nenhuma série up foi observada para este job por mais de um minuto. Verifique o DNS-SD, o exporter e os serviços."
+          summary: "O Prometheus não possui alvos para frontend"
+          description: "Nenhuma série up foi observada para frontend por mais de um minuto. Verifique DNS-SD e os containers."
+
+      - alert: AlvosAuthServiceAusentes
+        expr: absent_over_time(up{job="auth-service"}[1m])
+        for: 30s
+        labels:
+          severity: critical
+          service: auth-service
+        annotations:
+          summary: "O Prometheus não possui alvos para auth-service"
+          description: "Nenhuma série up foi observada para auth-service por mais de um minuto. Verifique DNS-SD e os containers."
+
+      - alert: AlvosAccountsApiAusentes
+        expr: absent_over_time(up{job="accounts-api"}[1m])
+        for: 30s
+        labels:
+          severity: critical
+          service: accounts-api
+        annotations:
+          summary: "O Prometheus não possui alvos para accounts-api"
+          description: "Nenhuma série up foi observada para accounts-api por mais de um minuto. Verifique DNS-SD e os containers."
+
+      - alert: AlvosPaymentsServiceAusentes
+        expr: absent_over_time(up{job="payments-service"}[1m])
+        for: 30s
+        labels:
+          severity: critical
+          service: payments-service
+        annotations:
+          summary: "O Prometheus não possui alvos para payments-service"
+          description: "Nenhuma série up foi observada para payments-service por mais de um minuto. Verifique DNS-SD e os containers."
+
+      - alert: AlvosPostgresAusentes
+        expr: absent_over_time(up{job="postgres"}[1m])
+        for: 30s
+        labels:
+          severity: critical
+          service: postgres
+        annotations:
+          summary: "O Prometheus não possui alvo para postgres-exporter"
+          description: "Nenhuma série up foi observada para o job postgres por mais de um minuto. Verifique exporter, DNS e PostgreSQL."
