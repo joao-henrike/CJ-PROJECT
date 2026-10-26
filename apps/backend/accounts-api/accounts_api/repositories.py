@@ -66,7 +66,7 @@ SELECT t.id, t.amount_cents, t.kind, t.status, t.failure_reason, t.created_at,
 _COUNT_SQL = """
 SELECT COUNT(*)::int AS total
   FROM transactions t
- WHERE (t.source_account_id = %(account_id)s OR t.dest_account_id = %(account_id)s) {kind_filter}
+ WHERE (t.source_account_id = %(account_id)s OR (t.dest_account_id = %(account_id)s AND t.status <> 'failed')) {kind_filter}
 """
 
 _RECEIPT_SQL = """
