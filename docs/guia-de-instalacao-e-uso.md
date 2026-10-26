@@ -37,7 +37,7 @@ A arquitetura, as cinco redes, as sub-redes e os principais fluxos estão detalh
 - OpenSSL, para gerar segredos aleatórios.
 - As portas locais `8080`, `8090`, `3001`, `9090`, `9093`, `8081`, `9100`, `3100` e `5433` disponíveis.
 
-O primeiro build baixa imagens-base e instala dependências; por isso o PC precisa de conexão à Internet durante a preparação. Essa conexão serve para obter imagens/pacotes, não para hospedar os serviços da aplicação. Depois de iniciados, os componentes da stack executam em containers locais.
+O primeiro build baixa imagens-base e instala dependências; por isso o PC precisa de conexão à Internet durante a preparação. Essa conexão serve para obter imagens/pacotes, não para hospedar os serviços da aplicação. Depois de iniciados, os componentes da stack executam em containers locais. Os 24 serviços têm limites explícitos de CPU/memória e os logs Docker rotacionam em até 10 MB × 3 arquivos por container; acompanhe o consumo com `docker stats`.
 
 ## 3. Baixar e configurar
 
@@ -218,6 +218,32 @@ A stack principal mantém dados em volumes, incluindo `db_data`, `prometheus_dat
 **Atenção:** `docker compose down -v` é destrutivo para a stack principal: remove volumes e apaga dados persistidos do banco e da observabilidade. Não use como comando de limpeza habitual.
 
 Os scripts SQL de `db/init` são aplicados automaticamente quando o PostgreSQL inicializa um volume novo. Eles não são reaplicados automaticamente em volumes já inicializados. A migration `005_monitoring_role.sql` cria a role de leitura usada pelo exporter; em volume já existente, faça backup, atualize `infra/.env`, mantenha o banco ativo e execute `bash scripts/migrate-db.sh` a partir da raiz antes de iniciar a stack completa. Antes de migrar uma base existente, faça backup e consulte [security/README.md](../security/README.md#instalação-e-banco-existente) e `scripts/migrate-db.sh`. Alterar senhas no arquivo `.env` não muda por si só a senha já armazenada dentro de um banco inicializado.
+
+### Backup e restauração do PostgreSQL
+
+Execute estes scripts a partir da raiz do repositório, com o Compose principal ativo:
+
+~~~bash
+bash scripts/backup-db.sh
+bash scripts/test-backup-restore.sh
+~~~
+
+O backup é gerado em formato PostgreSQL custom, validado com pg_restore --list,
+guardado em backups/postgres/ com permissões restritas e retém sete arquivos
+por padrão. A restauração de teste usa um banco temporário e não sobrescreve
+o banco de demonstração. Os dumps estão ignorados pelo Git.
+
+Para restaurar explicitamente um arquivo, confira primeiro o caminho e faça um
+backup atual. O comando pede confirmação digitando RESTORE:
+
+~~~bash
+bash scripts/restore-db.sh backups/postgres/ARQUIVO.dump
+~~~
+
+A restauração substitui o schema/dados do banco configurado. Após concluí-la,
+execute o smoke test e valide o conteúdo. Uma cópia no mesmo PC não protege
+contra perda total do disco ou computador; para isso, copie os backups para
+outra mídia local sob controle da equipe.
 
 ## 10. Diagnóstico
 
