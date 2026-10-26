@@ -17,6 +17,13 @@ class PrometheusAuthMetrics:
             ["provider", "result"],
             registry=registry,
         )
+        # Pre-create bounded label series so Prometheus observes the zero baseline
+        # before the first failure burst (otherwise an early counter jump can be missed).
+        for result in ("success", "failure"):
+            self._logins.labels(result=result)
+        for provider in ("local", "google"):
+            for result in ("success", "failure"):
+                self._signups.labels(provider=provider, result=result)
 
     def login_attempt(self, result: str) -> None:
         self._logins.labels(result=result).inc()
