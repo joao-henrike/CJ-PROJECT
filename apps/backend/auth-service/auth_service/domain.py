@@ -7,13 +7,18 @@ _NON_ASCII_DIGITS = re.compile(r"\D", re.ASCII)
 MIN_PASSWORD_LENGTH = 8
 
 
+def normalize_cpf(raw: str) -> str:
+    """Representação canônica do CPF: somente dígitos ASCII."""
+    return _NON_ASCII_DIGITS.sub("", raw)
+
+
 def is_valid_cpf(raw: object) -> bool:
     """Valida CPF pelos dígitos verificadores (módulo 11); aceita máscara ou só dígitos.
 
     Só dígitos ASCII contam (como o `\\D` do JS): dígitos de outros alfabetos
     são descartados, não convertidos.
     """
-    cpf = _NON_ASCII_DIGITS.sub("", str(raw or ""))
+    cpf = normalize_cpf(str(raw or ""))
     if len(cpf) != 11 or len(set(cpf)) == 1:
         return False
     return _check_digit(cpf[:9]) == int(cpf[9]) and _check_digit(cpf[:10]) == int(cpf[10])
