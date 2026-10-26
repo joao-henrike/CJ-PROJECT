@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, RedirectResponse
+from urllib.parse import parse_qs, urlparse
 
 from aurora_common.dbcheck import ping
 from aurora_common.errors import error_message
@@ -55,14 +56,29 @@ async def signup(request: Request, service: Service) -> JSONResponse:
 
 
 @router.get("/google")
-async def google_login(service: Service) -> RedirectResponse:
-    return RedirectResponse(service.google_authorization_url(), status_code=302)
+async def google_login(request: Request, service: Service) -> RedirectResponse:
+    target = service.google_authorization_url()
+    state = parse_qs(urlparse(target).query).get("state", [""])[0]
+    response = RedirectResponse(target, status_code=302)
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme).split(",", 1)[0].strip()
+    response.set_cookie(
+        "oauth_state", state, max_age=300, httponly=True, secure=proto == "https",
+        samesite="lax", path="/api/auth/google/callback",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @router.get("/google/callback")
 async def google_callback(request: Request, service: Service) -> RedirectResponse:
     query = request.query_params
     target = await service.google_callback(
-        code=query.get("code"), state=query.get("state"), error=query.get("error")
+        code=query.get("code"), state=query.get("state"), state_cookie=request.cookies.get("oauth_state"),
+        error=query.get("error"),
     )
-    return RedirectResponse(target, status_code=302)
+    response = RedirectResponse(target, status_code=302)
+    response.delete_cookie("oauth_state", path="/api/auth/google/callback", httponly=True, samesite="lax")
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response

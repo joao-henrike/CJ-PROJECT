@@ -44,14 +44,11 @@ class AuthenticatedUser:
 
 
 def parse_bearer_token(authorization_header: str | None) -> str:
-    """Extrai o token do cabeçalho `Authorization`, como o Node fazia.
-
-    `header.split(' ')[1]`: o esquema (`Bearer`) não é conferido — a segurança
-    vem da assinatura do JWT. Retorna `""` quando não há token.
-    """
-    parts = (authorization_header or "").split(" ")
-    return parts[1] if len(parts) > 1 else ""
-
+    """Accept only a well-formed Bearer authorization header."""
+    parts = (authorization_header or "").strip().split()
+    if len(parts) != 2 or parts[0].lower() != "bearer":
+        return ""
+    return parts[1]
 
 def warn_if_secret_is_weak(secret: str) -> None:
     """Avisa (sem impedir a subida) sobre segredo HS256 curto demais."""
