@@ -9,6 +9,7 @@ const PROMETHEUS_URL = process.env.PROMETHEUS_URL || 'http://prometheus:9090';
 const COMPOSE_PROJECT_DIR = process.env.COMPOSE_PROJECT_DIR || '/workspace/infra';
 const COMPOSE_FILE = COMPOSE_PROJECT_DIR + '/docker-compose.yml';
 const POLL_INTERVAL_MS = Number(process.env.POLL_INTERVAL_MS || 20000);
+const RPS_RATE_WINDOW = process.env.RPS_RATE_WINDOW || '2m';
 const SCALE_UP_RPS_PER_REPLICA = Number(process.env.SCALE_UP_RPS_PER_REPLICA || 5);
 const SCALE_DOWN_RPS_PER_REPLICA = Number(process.env.SCALE_DOWN_RPS_PER_REPLICA || 1);
 const SCALE_UP_CPU_CORES_PER_REPLICA = Number(process.env.SCALE_UP_CPU_CORES_PER_REPLICA || 0.65);
@@ -31,6 +32,7 @@ function parseServices(spec) {
 }
 const MANAGED_SERVICES = parseServices(process.env.SERVICES);
 if (!MANAGED_SERVICES.length) { console.error(JSON.stringify({level:'fatal',service:'autoscaler',event:'startup_error',reason:'SERVICES vazio'})); process.exit(1); }
+if (!/^\\d+[smh]$/.test(RPS_RATE_WINDOW)) throw new Error('RPS_RATE_WINDOW deve usar segundos, minutos ou horas, por exemplo 2m');
 if (POLL_INTERVAL_MS < 5000 || SCALE_UP_RPS_PER_REPLICA <= SCALE_DOWN_RPS_PER_REPLICA || SCALE_UP_CPU_CORES_PER_REPLICA <= SCALE_DOWN_CPU_CORES_PER_REPLICA || SCALE_UP_CONSECUTIVE_CYCLES < 1 || SCALE_DOWN_CONSECUTIVE_CYCLES < 1 || SCALE_COOLDOWN_MS < 0) throw new Error('intervalo, thresholds ou cooldown invalidos');
 const state = new Map(MANAGED_SERVICES.map(({service}) => [service,{above:0,below:0,lastScaleAt:0}]));
 let cycleInProgress = false, stopping = false;
@@ -50,7 +52,7 @@ async function metricsHealthy(service, mode) {
 async function currentDemand(service, mode, replicas) {
   try {
     if (mode === 'rps') {
-      const value = await queryPrometheus('sum(rate(bank_http_requests_total{servico="' + service + '"}[2m]))');
+      const value = await queryPrometheus('sum(rate(bank_http_requests_total{servico="' + service + '"}[' + RPS_RATE_WINDOW + ']))');
       return value === null ? 0 : Math.max(0, value / Math.max(replicas, 1));
     }
     const value = await queryPrometheus('sum(rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service="' + service + '",image!=""}[2m]))');
@@ -84,6 +86,6 @@ async function evaluate(target) {
   tracker.above=0;tracker.below=0;
 }
 async function cycle(){if(cycleInProgress||stopping)return;cycleInProgress=true;try{for(const target of MANAGED_SERVICES){if(stopping)break;await evaluate(target).catch(err=>log('evaluate_error',{service:target.service,error:err.message,level:'error'}));}}finally{cycleInProgress=false;}}
-log('startup',{services:MANAGED_SERVICES,pollIntervalMs:POLL_INTERVAL_MS,scaleUpConsecutiveCycles:SCALE_UP_CONSECUTIVE_CYCLES,scaleDownConsecutiveCycles:SCALE_DOWN_CONSECUTIVE_CYCLES,cooldownMs:SCALE_COOLDOWN_MS});
+log('startup',{services:MANAGED_SERVICES,pollIntervalMs:POLL_INTERVAL_MS,rpsRateWindow:RPS_RATE_WINDOW,scaleUpConsecutiveCycles:SCALE_UP_CONSECUTIVE_CYCLES,scaleDownConsecutiveCycles:SCALE_DOWN_CONSECUTIVE_CYCLES,cooldownMs:SCALE_COOLDOWN_MS});
 cycle().catch(err=>log('cycle_error',{error:err.message,level:'error'}));const timer=setInterval(()=>cycle().catch(err=>log('cycle_error',{error:err.message,level:'error'})),POLL_INTERVAL_MS);
 function shutdown(){stopping=true;clearInterval(timer);log('shutdown');}process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
