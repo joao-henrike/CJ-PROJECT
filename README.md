@@ -69,7 +69,7 @@ O Nginx do gateway consulta o DNS embutido do Docker (127.0.0.11) com validade d
 
 ## Redes internas e comunicação entre containers
 
-A aplicação usa quatro redes Docker com propósitos diferentes. Um container só resolve os nomes dos serviços conectados à(s) mesma(s) rede(s); isso é intencional — não queremos acesso irrestrito de todos os containers a todos os outros.
+A aplicação usa cinco redes Docker com propósitos diferentes. Um container só resolve os nomes dos serviços conectados à(s) mesma(s) rede(s); isso é intencional — não queremos acesso irrestrito de todos os containers a todos os outros.
 
 | Rede | Sub-rede IPv4 | Gateway da bridge | Tipo e participantes principais |
 |---|---|---|---|
@@ -390,7 +390,7 @@ Os testes podem consumir a porta 8080 e recursos de CPU/RAM; pare a stack quando
 
 - O firewall é um filtro HTTP de camada 7; não substitui regras nftables/iptables do host nem NetworkPolicy do Kubernetes.
 - HTTP sem TLS é usado porque o alvo é um laboratório local com portas presas a loopback. Não publique isso na Internet sem domínio, HTTPS, certificados, políticas de rede e configuração explícita de proxies confiáveis.
-- client_net é interna. As quatro redes compartilham apenas os containers que precisam conversar; isso não é uma promessa de comunicação irrestrita entre qualquer par de serviços.
+- client_net é interna. As redes compartilham apenas os containers que precisam conversar; isso não é uma promessa de comunicação irrestrita entre qualquer par de serviços.
 - PostgreSQL é uma instância única, sem replicação nem failover automático. O gateway standby é uma via manual, não alta disponibilidade automática.
 - O autoscaler exige o socket Docker e deve permanecer desligado quando não for necessário.
 - JWT usa HS256 com segredo compartilhado; um ambiente de produção de alto risco exigiria gestão/rotação formal de chaves, controles adicionais de identidade e revisão de segurança.
