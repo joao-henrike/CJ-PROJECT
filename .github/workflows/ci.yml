@@ -21,7 +21,7 @@ jobs:
           POSTGRES_PASSWORD: ci-postgres-secret
           POSTGRES_DB: banco_aurora
           DB_APP_PASSWORD: ci-application-secret
-          JWT_SECRET: ${{ secrets.JWT_SECRET || 'ci-jwt-secret-with-at-least-32-characters' }}
+          JWT_SECRET: ci-jwt-secret-with-at-least-32-characters
           GRAFANA_ADMIN_USER: admin
           GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
         run: docker compose -f infra/docker-compose.yml config --quiet
