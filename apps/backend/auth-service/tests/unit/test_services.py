@@ -123,6 +123,7 @@ class SignupTests(AuthTestCase):
         self.assertEqual(result.full_name, "Fulana de Tal")
         (customer,) = self.store.customers.values()
         self.assertEqual(customer["document_id"], "11144477735")  # CPF canonico
+        self.assertEqual(self.store.pix_keys, [{"account_id": 1, "key_type": "cpf", "key_value": "11144477735"}])
         (user,) = self.store.users.values()
         self.assertEqual((user["auth_provider"], user["password_hash"]), ("local", "hashed:senha-forte-123"))
         self.assertEqual(self.store.accounts[0]["balance"], 0)  # saldo zero
@@ -211,6 +212,13 @@ class SignupTests(AuthTestCase):
         self.hasher.reject_passwords.add("senha\x00nula")
         error = await self.failure_of(self.register(password="senha\x00nula"))
         self.assertEqual((error.status_code, error.message), (400, "senha invalida"))
+
+    async def test_falha_ao_criar_chave_pix_desfaz_cadastro(self) -> None:
+        self.store.fail_on = "insert_pix_key"
+        with self.assertLogs("aurora", level="ERROR"):
+            error = await self.failure_of(self.register(document_id=VALID_CPF))
+        self.assertEqual((error.status_code, error.message), (500, "erro interno"))
+        self.assertEqual((self.store.customers, self.store.users, self.store.accounts, self.store.pix_keys), ({}, {}, [], []))
 
     async def test_falha_inesperada_desfaz_tudo(self) -> None:
         self.store.fail_on = "insert_customer"
