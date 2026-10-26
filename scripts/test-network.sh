@@ -91,10 +91,39 @@ probe_group "Observability network" "$observability_net" \
   http://prometheus:9090/-/ready \
   http://alertmanager:9093/-/healthy \
   http://grafana:3000/api/health \
-  http://loki:3100/ready \
-  http://promtail:9080/ready \
   http://node-exporter:9100/metrics \
   http://cadvisor:8080/metrics
+
+# Loki can take longer to initialise its ring on a fresh data volume. It is
+# reachable as soon as it returns any HTTP response, but /ready stays 503
+# until it can accept traffic; allow a separate, explicit readiness window.
+wait_http() {
+  local label="$1" network="$2" url="$3" attempts="$4"
+  echo
+  echo "== Waiting for $label =="
+  docker run --rm --network "$network" --pull=missing --entrypoint sh curlimages/curl:8.10.1 -ec '
+    url="$1"; max_attempts="$2"; label="$3"
+    attempt=1
+    status="000"
+    while [ "$attempt" -le "$max_attempts" ]; do
+      status="$(curl --silent --output /dev/null --write-out "%{http_code}" --max-time 3 "$url" 2>/dev/null || true)"
+      if [ "$status" = "200" ]; then
+        echo "CHECK $label ($url) ... OK"
+        exit 0
+      fi
+      if [ $((attempt % 10)) -eq 0 ]; then
+        echo "WAIT $label: HTTP $status ($attempt/$max_attempts)"
+      fi
+      sleep 1
+      attempt=$((attempt + 1))
+    done
+    echo "FAIL: $label did not become ready; final HTTP status was $status"
+    exit 1
+  ' sh "$url" "$attempts" "$label"
+}
+
+wait_http "Loki readiness" "$observability_net" "http://loki:3100/ready" 60
+wait_http "Promtail readiness" "$observability_net" "http://promtail:9080/ready" 30
 
 # Public paths must route through firewall -> gateway -> correct API.
 assert_status "/api/auth/health" "200"
