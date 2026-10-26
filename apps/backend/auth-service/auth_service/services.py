@@ -52,13 +52,7 @@ class AuthService:
     # ------------------------------------------------------------------- login
     async def login(self, data: LoginData, ip: str | None) -> LoginResult:
         if not data.username or not data.password:
-            log_event(
-                "login_attempt",
-                username=data.username or None,
-                result="failure",
-                reason="campos_ausentes",
-                ip=ip,
-            )
+            log_event("login_attempt", result="failure", reason="campos_ausentes")
             self._metrics.login_attempt("failure")
             raise AppError(400, "username e password sao obrigatorios")
 
@@ -71,27 +65,20 @@ class AuthService:
             password_ok = await self._hasher.verify(password, user.password_hash if user else None)
 
             if user is None or not password_ok:
-                log_event(
-                    "login_attempt",
-                    level="warn",
-                    username=username,
-                    result="failure",
-                    reason="credenciais_invalidas",
-                    ip=ip,
-                )
+                log_event("login_attempt", level="warn", result="failure", reason="credenciais_invalidas")
                 self._metrics.login_attempt("failure")
                 raise AppError(401, "credenciais invalidas")
 
             token = self._tokens.issue_access_token(
                 user_id=user.id, customer_id=user.customer_id, username=username
             )
-            log_event("login_attempt", username=username, result="success", ip=ip)
+            log_event("login_attempt", result="success")
             self._metrics.login_attempt("success")
             return LoginResult(token=token, customer_id=user.customer_id, full_name=user.full_name)
         except AppError:
             raise
         except Exception as exc:
-            log_event("login_error", level="error", username=username, error=error_message(exc))
+            log_event("login_error", level="error", error=error_message(exc))
             raise AppError(500, INTERNAL_ERROR_MESSAGE) from exc
 
     # ------------------------------------------------------------------ cadastro
@@ -127,7 +114,7 @@ class AuthService:
             )
             self._metrics.signup("local", "success")
             log_event(
-                "signup", username=username, customerId=created.customer_id, provider="local", result="success"
+                "signup", customerId=created.customer_id, provider="local", result="success"
             )
             return SignupResult(
                 token=token,
@@ -146,7 +133,7 @@ class AuthService:
             raise self._signup_rejected(400, "senha invalida") from None
         except Exception as exc:
             self._metrics.signup("local", "failure")
-            log_event("signup_error", level="error", username=username, error=error_message(exc))
+            log_event("signup_error", level="error", error=error_message(exc))
             raise AppError(500, INTERNAL_ERROR_MESSAGE) from exc
 
     def _validate_signup(self, data: SignupData, *, full_name: str, username: str, password: str) -> None:
@@ -235,7 +222,7 @@ class AuthService:
         token = self._tokens.issue_access_token(user_id=user.id, customer_id=user.customer_id, username=profile.email)
         if is_new_account:
             self._metrics.signup("google", "success")
-        log_event("google_login", result="success", email=profile.email, newAccount=is_new_account)
+        log_event("google_login", result="success", newAccount=is_new_account)
 
         # Token no *fragmento* da URL: não chega a logs de servidor nem a proxies.
         return self._portal_url(
