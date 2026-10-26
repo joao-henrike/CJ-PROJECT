@@ -33,7 +33,8 @@ VALUES (%s, %s, %s, %s, %s, %s)
 RETURNING id
 """
 
-_INSERT_ACCOUNT_SQL = "INSERT INTO accounts (customer_id, account_number, balance_cents) VALUES (%s, %s, 0)"
+_INSERT_ACCOUNT_SQL = "INSERT INTO accounts (customer_id, account_number, balance_cents) VALUES (%s, %s, 0) RETURNING id"
+_INSERT_PIX_KEY_SQL = "INSERT INTO pix_keys (account_id, key_type, key_value) VALUES (%s, %s, %s)"
 
 
 def _violates(error: errors.UniqueViolation, column: str) -> bool:
@@ -103,8 +104,12 @@ class PostgresAuthRepository:
         row = await self._required("SELECT nextval('account_number_seq') AS n", ())
         return int(row["n"])
 
-    async def insert_account(self, customer_id: int, account_number: str) -> None:
-        await self._conn.execute(_INSERT_ACCOUNT_SQL, (customer_id, account_number))
+    async def insert_account(self, customer_id: int, account_number: str) -> int:
+        row = await self._required(_INSERT_ACCOUNT_SQL, (customer_id, account_number))
+        return int(row["id"])
+
+    async def insert_pix_key(self, account_id: int, key_type: str, key_value: str) -> None:
+        await self._conn.execute(_INSERT_PIX_KEY_SQL, (account_id, key_type, key_value))
 
     # ------------------------------------------------------------------ auxiliares
     async def _one(self, query: str, params: Any) -> DictRow | None:
