@@ -37,7 +37,7 @@ A arquitetura, as cinco redes, as sub-redes e os principais fluxos estão detalh
 - OpenSSL, para gerar segredos aleatórios.
 - As portas locais `8080`, `8090`, `3001`, `9090`, `9093`, `8081`, `9100`, `3100` e `5433` disponíveis.
 
-O primeiro build baixa imagens-base e instala dependências. Docker precisa conseguir acessar os registries e os repositórios de pacotes durante essa etapa.
+O primeiro build baixa imagens-base e instala dependências; por isso o PC precisa de conexão à Internet durante a preparação. Essa conexão serve para obter imagens/pacotes, não para hospedar os serviços da aplicação. Depois de iniciados, os componentes da stack executam em containers locais.
 
 ## 3. Baixar e configurar
 
@@ -60,7 +60,7 @@ done
 
 Copie cada valor para a variável correspondente. Não reutilize senhas entre serviços. Use pelo menos 24 caracteres para `ZABBIX_ADMIN_PASSWORD`; o bootstrap troca a senha inicial de fábrica pela senha configurada. Não compartilhe nem versione `infra/.env`: o arquivo é ignorado pelo Git. O `.env.example` é apenas um modelo e não deve conter segredos reais.
 
-O login com Google é opcional. Deixe as variáveis `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_CALLBACK_URL` vazias para usar somente o login local. Para habilitar OAuth, siga a seção correspondente do [README principal](../README.md#configuração-de-variáveis-e-google-oauth).
+Para uma demonstração 100% local, deixe `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_CALLBACK_URL` vazias e use o cadastro/login local. Google OAuth é uma integração externa opcional e não é necessária para executar a stack.
 
 ## 4. Iniciar a aplicação
 
@@ -104,20 +104,22 @@ docker compose ps
 curl -s 'http://localhost:9090/api/v1/targets?state=active'
 ```
 
-Compose roda em um único host e não oferece tolerância à perda total da máquina.
-No Kubernetes, Ingress/Services balanceiam e HPA ajusta réplicas por CPU. Veja
-docs/kubernetes-migration.md para pré-requisitos e limitações.
+Compose roda em um único PC e não oferece tolerância à perda total da máquina.
+O diretório `k8s/` contém apenas manifests de referência para um experimento
+opcional em Kubernetes local; eles não são necessários para esta demonstração.
+Veja docs/kubernetes-migration.md para o estado e as limitações desses manifests.
 
-### Caminho de alta disponibilidade em cloud
+### Limites do ambiente local
 
-O Compose local é adequado para desenvolvimento e testes de réplica, mas usa
-um único host e um único `edge-lb` local. Para produção, o módulo
-`infra/aws-ha/README.md` provisiona a borda ALB multi-AZ, firewall/tasks
-ECS Fargate em sub-redes privadas e RDS PostgreSQL Multi-AZ. O módulo precisa
-de uma conta AWS, certificado ACM, segredos no Secrets Manager e revisão de custos.
-Ele usa um gate de migrations: serviços e DNS público só são habilitados depois
-que a inicialização do banco conclui com sucesso. Nenhum recurso cloud é criado
-pelo guia de Compose.
+Todos os componentes executáveis desta fase usam Docker Compose no PC: aplicações,
+banco transacional, firewall, gateway, logs, métricas, dashboards e alertas. Não
+há provisionamento de infraestrutura externa nem dependência de serviços gerenciados.
+
+Réplicas permitem observar balanceamento e recuperação de falhas de containers,
+mas não oferecem tolerância à perda do host. `edge-lb` é uma única entrada local,
+e os bancos e componentes principais de observabilidade possuem instâncias únicas.
+A execução e validação de uma futura arquitetura AWS devem ser tratadas como uma
+fase separada; não são parte deste guia de instalação local.
 
 ## 5. Acessar e experimentar
 
