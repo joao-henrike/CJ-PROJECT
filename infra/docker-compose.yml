@@ -540,6 +540,11 @@ services:
     logging: *default-logging
     image: ghcr.io/google/cadvisor:v0.60.6
     container_name: obs_cadvisor
+    # The dashboards/autoscaler only need CPU and memory. Limiting cAdvisor
+    # collectors keeps /metrics small and avoids slow scrapes on the local PC.
+    command:
+      - "--enable_metrics=cpu,memory"
+      - "--docker_only"
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
