@@ -27,6 +27,7 @@ class NewCustomer:
     password_hash: str | None = None
     google_sub: str | None = None
     email: str | None = None
+    email_verified: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,11 +40,12 @@ class ProvisionedCustomer:
 
 @dataclass(frozen=True, slots=True)
 class GoogleProfile:
-    """Identidade já verificada (assinatura, emissor, audiência e validade) do ID token do Google."""
+    """Perfil extraído de ID token validado do Google, incluindo estado de verificação do e-mail."""
 
     sub: str
     email: str | None
     name: str | None
+    email_verified: bool = False
 
 
 @dataclass(frozen=True, slots=True)

@@ -28,8 +28,8 @@ SELECT u.id, u.customer_id, c.full_name
 _INSERT_CUSTOMER_SQL = "INSERT INTO customers (full_name, document_id) VALUES (%s, %s) RETURNING id"
 
 _INSERT_USER_SQL = """
-INSERT INTO users (customer_id, username, password_hash, auth_provider, google_sub, email)
-VALUES (%s, %s, %s, %s, %s, %s)
+INSERT INTO users (customer_id, username, password_hash, auth_provider, google_sub, email, email_verified)
+VALUES (%s, %s, %s, %s, %s, %s, %s)
 RETURNING id
 """
 
@@ -89,10 +89,12 @@ class PostgresAuthRepository:
         auth_provider: str,
         google_sub: str | None,
         email: str | None,
+        email_verified: bool = False,
     ) -> int:
         try:
             row = await self._required(
-                _INSERT_USER_SQL, (customer_id, username, password_hash, auth_provider, google_sub, email)
+                _INSERT_USER_SQL,
+                (customer_id, username, password_hash, auth_provider, google_sub, email, email_verified),
             )
         except errors.UniqueViolation as exc:
             if _violates(exc, "username"):
@@ -110,6 +112,19 @@ class PostgresAuthRepository:
 
     async def insert_pix_key(self, account_id: int, key_type: str, key_value: str) -> None:
         await self._conn.execute(_INSERT_PIX_KEY_SQL, (account_id, key_type, key_value))
+
+    async def update_google_email(self, google_sub: str, email: str | None, email_verified: bool) -> None:
+        await self._conn.execute(
+            "UPDATE users SET email = %s, email_verified = %s WHERE google_sub = %s",
+            (email if email_verified else None, email_verified, google_sub),
+        )
+        # Se o e-mail mudou/deixou de ser verificado, remova a chave Pix antiga.
+        await self._conn.execute(
+            "DELETE FROM pix_keys WHERE key_type = 'email' "
+            "AND account_id IN (SELECT a.id FROM accounts a JOIN users u ON u.customer_id = a.customer_id "
+            "WHERE u.google_sub = %s) AND (%s = FALSE OR key_value <> %s)",
+            (google_sub, email_verified, email if email_verified and email else ""),
+        )
 
     # ------------------------------------------------------------------ auxiliares
     async def _one(self, query: str, params: Any) -> DictRow | None:

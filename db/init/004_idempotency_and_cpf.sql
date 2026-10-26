@@ -43,3 +43,6 @@ ALTER TABLE transactions
 CREATE UNIQUE INDEX IF NOT EXISTS uq_transactions_source_idempotency
     ON transactions (source_account_id, idempotency_key)
  WHERE idempotency_key IS NOT NULL;
+
+-- Só e-mails explicitamente verificados pelo Google podem ser usados como chave Pix.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;

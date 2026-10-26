@@ -51,4 +51,9 @@ class GoogleOAuthClient:
         claims = await asyncio.wait_for(
             asyncio.to_thread(self._verifier.verify, id_token), timeout=VERIFY_TIMEOUT_SECONDS
         )
-        return GoogleProfile(sub=str(claims["sub"]), email=claims.get("email"), name=claims.get("name"))
+        return GoogleProfile(
+            sub=str(claims["sub"]),
+            email=claims.get("email"),
+            name=claims.get("name"),
+            email_verified=claims.get("email_verified") is True,
+        )

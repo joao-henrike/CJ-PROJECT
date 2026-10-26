@@ -164,6 +164,7 @@ class AuthService:
                 auth_provider=customer.auth_provider,
                 google_sub=customer.google_sub,
                 email=customer.email,
+                email_verified=customer.email_verified,
             )
             account_number = format_account_number(await repo.next_account_sequence())
             account_id = await repo.insert_account(customer_id, account_number)
@@ -207,7 +208,8 @@ class AuthService:
         if not code:
             raise ValueError("parametro 'code' ausente no callback")
         profile = await google.fetch_profile(code)
-        full_name = (profile.name or profile.email or "")[:MAX_FULL_NAME_LENGTH]
+        verified_email = profile.email if profile.email and profile.email_verified else None
+        full_name = (profile.name or verified_email or "")[:MAX_FULL_NAME_LENGTH]
         if not full_name:
             raise ValueError("perfil do Google sem nome nem e-mail")
 
@@ -217,11 +219,20 @@ class AuthService:
         is_new_account = user is None
         if user is None:
             created = await self._provision(
-                NewCustomer(full_name=full_name, auth_provider="google", google_sub=profile.sub, email=profile.email)
+                NewCustomer(
+                    full_name=full_name,
+                    auth_provider="google",
+                    google_sub=profile.sub,
+                    email=verified_email,
+                    email_verified=verified_email is not None,
+                )
             )
             user = GoogleUser(id=created.user_id, customer_id=created.customer_id, full_name=created.full_name)
+        else:
+            async with self._db.repository() as repo, repo.transaction():
+                await repo.update_google_email(profile.sub, verified_email, verified_email is not None)
 
-        token = self._tokens.issue_access_token(user_id=user.id, customer_id=user.customer_id, username=profile.email)
+        token = self._tokens.issue_access_token(user_id=user.id, customer_id=user.customer_id, username=verified_email)
         if is_new_account:
             self._metrics.signup("google", "success")
         log_event("google_login", result="success", newAccount=is_new_account)

@@ -296,6 +296,16 @@ class GoogleTests(AuthTestCase):
         self.assertEqual(self.metrics.signups, [("google", "success")])
         self.assertEqual(logs.records[-1].fields, {"result": "success", "newAccount": True})
 
+    async def test_email_nao_verificado_nao_e_salvo_como_chave_pix(self) -> None:
+        self.google.profile = GoogleProfile(
+            sub="unverified", email="nao-verificado@example.test", name="Conta Sem Email Verificado",
+            email_verified=False,
+        )
+        await self.service.google_callback(code="codigo", state=self.state(), error=None)
+        (user,) = self.store.users.values()
+        self.assertIsNone(user["email"])
+        self.assertFalse(user["email_verified"])
+
     async def test_segundo_login_reaproveita_a_conta(self) -> None:
         await self.service.google_callback(code="c1", state=self.state(), error=None)
         self.metrics.signups.clear()
@@ -307,12 +317,12 @@ class GoogleTests(AuthTestCase):
         self.assertEqual(self.fragment(url)["name"], ["Pessoa Google"])
 
     async def test_sem_nome_usa_o_email(self) -> None:
-        self.google.profile = GoogleProfile(sub="s2", email="so.email@gmail.com", name=None)
+        self.google.profile = GoogleProfile(sub="s2", email="so.email@gmail.com", name=None, email_verified=True)
         url = await self.service.google_callback(code="c", state=self.state(), error=None)
         self.assertEqual(self.fragment(url)["name"], ["so.email@gmail.com"])
 
     async def test_nome_muito_longo_e_truncado_para_caber_na_coluna(self) -> None:
-        self.google.profile = GoogleProfile(sub="s3", email="x@gmail.com", name="N" * 300)
+        self.google.profile = GoogleProfile(sub="s3", email="x@gmail.com", name="N" * 300, email_verified=True)
         await self.service.google_callback(code="c", state=self.state(), error=None)
         (customer,) = self.store.customers.values()
         self.assertEqual(len(customer["full_name"]), 120)
