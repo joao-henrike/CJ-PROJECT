@@ -17,9 +17,9 @@ TIMEOUT_SECONDS = 4
 LOG_WINDOW_SECONDS = 300
 
 LOG_PATTERNS = {
-    "critical": r'(?i)("\\"level\\"\\s*:\\s*\\"(error|fatal|critical)\\"|\\[(emerg|alert|crit|error)\\]|panic|uncaught exception|traceback|segmentation fault|oom-kill)',
+    "critical": r'(?i)("[ ]?level"?\s*:\s*"(error|fatal|critical)"|\[(emerg|alert|crit|error)\]|panic|uncaught exception|traceback|segmentation fault|oom-kill)',
     "database": r"(?i)(postgres|psycopg|sqlstate|deadlock|too many connections|database.*(unavailable|error|failure)|connection (refused|reset|timed out)|could not connect|terminating connection)",
-    "http_5xx": r'(?i)("\\"status\\"\\s*:\\s*5[0-9]{2}|upstream prematurely closed|connect\\(\\) failed|upstream timed out|http 5[0-9]{2})',
+    "http_5xx": r'(?i)("[ ]?status"?\s*:\s*5[0-9]{2}|upstream prematurely closed|connect\(\) failed|upstream timed out|http 5[0-9]{2})',
     "auth_failures": r'(?i)(login_attempt.*failure|authentication failed|invalid credentials)',
 }
 
@@ -61,7 +61,7 @@ def postgres_status() -> int:
     try:
         with urlopen(HTTP_HEALTH_URLS["postgres-exporter"], timeout=TIMEOUT_SECONDS) as response:
             body = response.read(2_000_000).decode("utf-8", errors="replace")
-        return 1 if re.search(r"(?m)^pg_up(?:\\{[^}]*\\})?\\s+1(?:\\.0)?$", body) else 0
+        return 1 if re.search(r"(?m)^pg_up(?:\{[^}]*\})?\s+1(?:\.0)?$", body) else 0
     except (OSError, URLError, TimeoutError, ValueError):
         return 0
 
