@@ -7,6 +7,7 @@ não interferir nos cenários de saldo baixo (T4).
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
 
 import jwt
 from aurora_common.security import TokenService
@@ -97,10 +98,10 @@ def test_token_legado_com_iat_no_futuro_por_desvio_de_relogio_e_aceito(client):
     assert client.get("/balance/me", headers=auth(token)).status_code == 200
 
 
-def test_esquema_do_authorization_nao_e_conferido_como_sempre_foi_no_node(client):
-    assert client.get("/balance/me", headers={"Authorization": f"Token {T1}"}).status_code == 200
-    assert client.get("/balance/me", headers={"Authorization": T1}).json() == {"error": "token ausente"}
-    assert client.get("/balance/me", headers={"Authorization": "Bearer"}).json() == {"error": "token ausente"}
+def test_authorization_exige_esquema_bearer(client):
+    for header in (f"Token {T1}", T1, "Bearer", "Bearer  token extra"):
+        res = client.get("/balance/me", headers={"Authorization": header})
+        assert (res.status_code, res.json()) == (401, {"error": "token ausente"})
 
 
 def test_token_valido_de_cliente_sem_conta_retorna_404(client):
@@ -146,11 +147,17 @@ def test_extrato_vem_do_mais_recente_para_o_mais_antigo(client):
     assert [i["id"] for i in items] == sorted((i["id"] for i in items), reverse=True)
 
 
-def test_comprovante_de_pagamento_mostra_o_rotulo_de_billers(client):
-    tx_id = transfer(client, T1, BILLERS, 100).json()["transactionId"]
-    body = client.get(f"/transactions/{tx_id}", headers=auth(T1)).json()
+def test_comprovante_de_pagamento_preserva_o_beneficiario(client):
+    response = client.post(
+        "/transfers",
+        headers={**auth(T1), "Idempotency-Key": str(uuid4())},
+        json={"destIdentifier": BILLERS, "amountCents": 100, "billerName": "Companhia de Energia"},
+    )
+    assert response.status_code == 201
+    body = client.get(f"/transactions/{response.json()['transactionId']}", headers=auth(T1)).json()
     assert body["to"]["holderName"] == "Pagamento de contas"
-    assert list(body) == ["id", "direction", "kind", "status", "failureReason", "amountCents", "createdAt", "from", "to"]
+    assert body["billerName"] == "Companhia de Energia"
+    assert list(body) == ["id", "direction", "kind", "status", "failureReason", "amountCents", "createdAt", "from", "to", "billerName"]
 
 
 # ------------------------------------------------------------------- parâmetros lenientes
@@ -227,3 +234,23 @@ def test_metodo_errado_em_rota_existente_retorna_404_como_o_express(client):
 def test_docs_nao_sao_expostos(client):
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert client.get(path).status_code == 404, path
+
+def test_idempotency_key_replay_nao_debita_duas_vezes(client):
+    before = balance_of(client, T1)
+    key = str(uuid4())
+    headers = {**auth(T1), "Idempotency-Key": key}
+    body = {"destIdentifier": "00002-2", "amountCents": 321}
+    first = client.post("/transfers", headers=headers, json=body)
+    retry = client.post("/transfers", headers=headers, json=body)
+    assert first.status_code == retry.status_code == 201
+    assert first.json()["transactionId"] == retry.json()["transactionId"]
+    assert balance_of(client, T1) == before - 321
+
+
+def test_idempotency_key_nao_pode_ser_reutilizada_com_outro_payload(client):
+    key = str(uuid4())
+    headers = {**auth(T1), "Idempotency-Key": key}
+    first = client.post("/transfers", headers=headers, json={"destIdentifier": "00002-2", "amountCents": 321})
+    second = client.post("/transfers", headers=headers, json={"destIdentifier": "00002-2", "amountCents": 322})
+    assert first.status_code == 201
+    assert second.status_code == 409
