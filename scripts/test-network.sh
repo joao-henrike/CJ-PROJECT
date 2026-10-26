@@ -131,6 +131,16 @@ docker run --rm --network "$data_net" --pull=missing postgres:16-alpine \
   pg_isready -h db -p 5432 -U bank_app
 echo "OK: PostgreSQL resolves and accepts connections on data_net"
 
+# Confirm that PostgreSQL emits operational logs to stderr/stdout for Alloy.
+for setting in log_connections log_disconnections log_lock_waits log_checkpoints; do
+  value="$(compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SHOW '"$1"'"' sh "$setting")"
+  if [[ "$value" != "on" ]]; then
+    echo "FAIL: PostgreSQL setting $setting is '$value'; expected on" >&2
+    exit 1
+  fi
+  echo "OK: PostgreSQL $setting=on"
+done
+
 # Gateway and firewall can see each other only on edge_net.
 probe_group "Edge gateway resolution" "$edge_net" \
   http://gateway/gateway-health \
