@@ -66,7 +66,7 @@ jobs:
           for file in apps/frontend/server.js apps/frontend/public/app.js apps/portal/server.js apps/portal/public/app.js apps/autoscaler/index.js apps/load-generator/index.js; do
             node --check "$file"
           done
-          for file in scripts/test-network.sh scripts/test-firewall.sh scripts/migrate-db.sh scripts/test-autoscaling.sh scripts/backup-db.sh scripts/restore-db.sh scripts/test-backup-restore.sh scripts/test-load-balancing.sh; do
+          for file in scripts/test-network.sh scripts/test-firewall.sh scripts/migrate-db.sh scripts/test-autoscaling.sh scripts/backup-db.sh scripts/restore-db.sh scripts/test-backup-restore.sh scripts/test-load-balancing.sh scripts/test-incident-replica-failure.sh; do
             bash -n "$file"
           done
           python -m py_compile monitoring/zabbix/bootstrap.py monitoring/zabbix/agent2/loki_monitor.py
@@ -161,6 +161,7 @@ jobs:
           # Keep transaction data deterministic during API smoke and backup verification.
           docker compose -f infra/docker-compose.yml stop load-generator
           bash scripts/smoke-test.sh
+          bash scripts/test-incident-replica-failure.sh
           bash scripts/test-backup-restore.sh
 
           # Run a bounded real scale-out/scale-in test with accelerated thresholds.
