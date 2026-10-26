@@ -26,12 +26,14 @@ class AuthRepository(Protocol):
         auth_provider: str,
         google_sub: str | None,
         email: str | None,
+        email_verified: bool = False,
     ) -> int:
         """Levanta `DuplicateUsernameError` se o username já existir."""
 
     async def next_account_sequence(self) -> int: ...
     async def insert_account(self, customer_id: int, account_number: str) -> int: ...
     async def insert_pix_key(self, account_id: int, key_type: str, key_value: str) -> None: ...
+    async def update_google_email(self, google_sub: str, email: str | None, email_verified: bool) -> None: ...
 
 
 class AuthDatabase(Protocol):

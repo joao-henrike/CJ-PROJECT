@@ -49,7 +49,7 @@ class IdTokenVerifierTests(unittest.TestCase):
 
     def token(self, **overrides) -> str:
         claims = {"iss": "https://accounts.google.com", "aud": CLIENT_ID, "sub": "1234567890",
-                  "email": "pessoa@gmail.com", "name": "Pessoa", "iat": self.now, "exp": self.now + 3600}
+                  "email": "pessoa@gmail.com", "email_verified": True, "name": "Pessoa", "iat": self.now, "exp": self.now + 3600}
         claims.update(overrides)
         return jwt.encode({k: v for k, v in claims.items() if v is not None}, self.private_pem, algorithm="RS256")
 

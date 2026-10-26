@@ -79,14 +79,16 @@ class FakeRepository:
         )
 
     async def insert_user(self, *, customer_id: int, username: str | None, password_hash: str | None,
-                          auth_provider: str, google_sub: str | None, email: str | None) -> int:
+                          auth_provider: str, google_sub: str | None, email: str | None,
+                          email_verified: bool = False) -> int:
         if username is not None and (
             self.store.force_duplicate == "username" or any(u["username"] == username for u in self.store.users.values())
         ):
             raise DuplicateUsernameError(username)
         user_id = len(self.store.users) + 500
         self.store.users[user_id] = {"customer_id": customer_id, "username": username, "password_hash": password_hash,
-                                     "auth_provider": auth_provider, "google_sub": google_sub, "email": email}
+                                     "auth_provider": auth_provider, "google_sub": google_sub, "email": email,
+                                     "email_verified": email_verified}
         return user_id
 
     async def next_account_sequence(self) -> int:
@@ -103,6 +105,23 @@ class FakeRepository:
         if any(key["key_value"] == key_value for key in self.store.pix_keys):
             raise DuplicateDocumentError(key_value)
         self.store.pix_keys.append({"account_id": account_id, "key_type": key_type, "key_value": key_value})
+
+    async def update_google_email(self, google_sub: str, email: str | None, email_verified: bool) -> None:
+        for user in self.store.users.values():
+            if user["google_sub"] == google_sub:
+                user["email"] = email if email_verified else None
+                user["email_verified"] = email_verified
+                if not email_verified or any(
+                    key["account_id"] == next((a["id"] for a in self.store.accounts if a["customer_id"] == user["customer_id"]), None)
+                    and key["key_type"] == "email" and key["key_value"] != (email or "")
+                    for key in self.store.pix_keys
+                ):
+                    account_ids = {a["id"] for a in self.store.accounts if a["customer_id"] == user["customer_id"]}
+                    self.store.pix_keys = [
+                        key for key in self.store.pix_keys
+                        if not (key["account_id"] in account_ids and key["key_type"] == "email"
+                                and (not email_verified or key["key_value"] != email))
+                    ]
 
 
 class FakeDatabase:
@@ -136,7 +155,7 @@ class FakeHasher:
 
 class FakeGoogle:
     def __init__(self, profile: GoogleProfile | None = None) -> None:
-        self.profile = profile or GoogleProfile(sub="google-sub-1", email="pessoa@gmail.com", name="Pessoa Google")
+        self.profile = profile or GoogleProfile(sub="google-sub-1", email="pessoa@gmail.com", name="Pessoa Google", email_verified=True)
         self.error: Exception | None = None
         self.codes: list[str] = []
 
