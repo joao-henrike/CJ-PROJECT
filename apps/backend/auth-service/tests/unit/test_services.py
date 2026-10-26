@@ -122,10 +122,11 @@ class SignupTests(AuthTestCase):
         self.assertEqual(result.account_number, "00006-6")      # nextval inicial do schema
         self.assertEqual(result.full_name, "Fulana de Tal")
         (customer,) = self.store.customers.values()
-        self.assertEqual(customer["document_id"], VALID_CPF)    # armazenado como digitado
+        self.assertEqual(customer["document_id"], "".join(ch for ch in VALID_CPF if ch.isdigit()))
         (user,) = self.store.users.values()
         self.assertEqual((user["auth_provider"], user["password_hash"]), ("local", "hashed:senha-forte-123"))
         self.assertEqual(self.store.accounts[0]["balance"], 0)  # saldo zero
+        self.assertIn((1, "cpf", "".join(ch for ch in VALID_CPF if ch.isdigit())), self.store.pix_keys)
         self.assertEqual(self.metrics.signups, [("local", "success")])
         self.assertEqual(logs.records[0].fields, {"username": "fulana", "customerId": result.customer_id,
                                                   "provider": "local", "result": "success"})

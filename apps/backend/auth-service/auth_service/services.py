@@ -181,7 +181,11 @@ class AuthService:
                 email=customer.email,
             )
             account_number = format_account_number(await repo.next_account_sequence())
-            await repo.insert_account(customer_id, account_number)
+            account_id = await repo.insert_account(customer_id, account_number)
+            if customer.document_id:
+                await repo.insert_pix_key(account_id, "cpf", customer.document_id)
+            if customer.email:
+                await repo.insert_pix_key(account_id, "email", customer.email)
         return ProvisionedCustomer(
             user_id=user_id, customer_id=customer_id, full_name=customer.full_name, account_number=account_number
         )
