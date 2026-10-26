@@ -15,7 +15,9 @@ from accounts_api.models import (
     IdempotentTransaction,
     LockedAccount,
     LookupRow,
+    ManagedPixKey,
     PixKey,
+    PixKeyMaterial,
     Profile,
     ReceiptRow,
     StatementRow,
@@ -100,6 +102,15 @@ ORDER BY priority
 LIMIT 1
 """
 
+_PIX_KEY_LOOKUP_SQL = """
+SELECT a.account_number, a.status, c.full_name
+  FROM pix_keys k
+  JOIN accounts a ON a.id = k.account_id
+  LEFT JOIN customers c ON c.id = a.customer_id
+ WHERE k.key_value = %(identifier)s
+ LIMIT 1
+"""
+
 
 class PostgresAccountsRepository:
     """Implementa `AccountsRepository` sobre uma conexão psycopg exclusiva."""
@@ -138,6 +149,51 @@ class PostgresAccountsRepository:
             (account_id,),
         )
         return [PixKey(type=row["key_type"], value=row["key_value"]) for row in rows]
+
+    async def list_managed_pix_keys(self, account_id: int) -> list[ManagedPixKey]:
+        rows = await self._all(
+            "SELECT id, key_type, key_value, created_at FROM pix_keys "
+            "WHERE account_id = %s ORDER BY created_at, id", (account_id,),
+        )
+        return [ManagedPixKey(r["id"], r["key_type"], r["key_value"], r["created_at"]) for r in rows]
+
+    async def get_pix_key_material(self, customer_id: int) -> PixKeyMaterial | None:
+        row = await self._one(
+            "SELECT c.document_id, u.email AS verified_email "
+            "FROM customers c LEFT JOIN users u ON u.customer_id = c.id "
+            "AND u.email_verified IS TRUE AND u.email IS NOT NULL "
+            "WHERE c.id = %s ORDER BY u.id LIMIT 1", (customer_id,),
+        )
+        return PixKeyMaterial(**row) if row else None
+
+    async def find_pix_key_by_type(self, account_id: int, key_type: str) -> ManagedPixKey | None:
+        row = await self._one(
+            "SELECT id, key_type, key_value, created_at FROM pix_keys "
+            "WHERE account_id = %s AND key_type = %s ORDER BY id LIMIT 1", (account_id, key_type),
+        )
+        return ManagedPixKey(row["id"], row["key_type"], row["key_value"], row["created_at"]) if row else None
+
+    async def insert_managed_pix_key(self, account_id: int, key_type: str, key_value: str) -> ManagedPixKey | None:
+        row = await self._one(
+            "INSERT INTO pix_keys (account_id, key_type, key_value) VALUES (%s, %s, %s) "
+            "ON CONFLICT (key_value) DO NOTHING RETURNING id, key_type, key_value, created_at",
+            (account_id, key_type, key_value),
+        )
+        return ManagedPixKey(row["id"], row["key_type"], row["key_value"], row["created_at"]) if row else None
+
+    async def delete_pix_key(self, account_id: int, key_id: int) -> bool:
+        cursor = await self._conn.execute(
+            "DELETE FROM pix_keys WHERE account_id = %s AND id = %s", (account_id, key_id)
+        )
+        return cursor.rowcount > 0
+
+    async def lookup_pix_key(self, identifier: str) -> LookupRow | None:
+        row = await self._one(_PIX_KEY_LOOKUP_SQL, {"identifier": identifier})
+        if row is None:
+            canonical = canonical_pix_identifier(identifier)
+            if canonical and canonical != identifier:
+                row = await self._one(_PIX_KEY_LOOKUP_SQL, {"identifier": canonical})
+        return LookupRow(row["account_number"], row["status"], row["full_name"]) if row else None
 
     async def list_transactions(
         self, account_id: int, *, kind: str | None, limit: int, offset: int

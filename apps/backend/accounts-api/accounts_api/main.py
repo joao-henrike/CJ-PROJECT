@@ -16,6 +16,7 @@ from aurora_common.web import build_app, metrics_router
 from accounts_api import SERVICE_NAME
 from accounts_api.metrics import PrometheusTransferMetrics
 from accounts_api.repositories import PostgresAccountsDatabase
+from accounts_api.pix import PixService
 from accounts_api.routes import router
 from accounts_api.services import AccountsService
 from accounts_api.settings import AccountsSettings
@@ -37,11 +38,14 @@ def create_app(settings: AccountsSettings) -> FastAPI:
             await pool.close()
             raise
         app.state.pool = pool
-        app.state.service = AccountsService(
-            PostgresAccountsDatabase(pool),
+        database = PostgresAccountsDatabase(pool)
+        account_service = AccountsService(
+            database,
             PrometheusTransferMetrics(registry),
             billers_account_number=settings.billers_account_number,
         )
+        app.state.service = account_service
+        app.state.pix_service = PixService(database, account_service)
         log_event("startup", port=settings.port)
         try:
             yield
