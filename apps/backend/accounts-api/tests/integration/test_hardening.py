@@ -262,3 +262,45 @@ def test_metodo_errado_em_rota_existente_retorna_404_como_o_express(client):
 def test_docs_nao_sao_expostos(client):
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert client.get(path).status_code == 404, path
+
+
+# ----------------------------------------------------------------------------- API Pix
+
+def test_pix_keys_sao_autenticadas_e_isoladas_por_titular(client):
+    assert client.get("/pix/keys").status_code == 401
+    listed = client.get("/pix/keys", headers=auth(T1))
+    assert listed.status_code == 200
+    keys = listed.json()["items"]
+    assert keys and all({"id", "type", "value", "createdAt"} <= set(key) for key in keys)
+    other = client.get("/pix/keys", headers=auth(T2)).json()["items"][0]
+    assert client.delete(f"/pix/keys/{other['id']}", headers=auth(T1)).status_code == 404
+
+
+def test_pix_cpf_e_email_respeitam_a_origem_das_chaves(client):
+    cpf = client.post("/pix/keys", headers=auth(T1), json={"keyType": "cpf"})
+    assert cpf.status_code == 200  # o seed já tem a chave CPF do titular
+    assert cpf.json()["type"] == "cpf"
+    email = client.post("/pix/keys", headers=auth(T1), json={"keyType": "email"})
+    assert email.status_code == 400  # a conta seed não tem e-mail Google verificado
+
+
+def test_pix_chave_random_pode_ser_criada_e_excluida(client):
+    created = client.post("/pix/keys", headers=auth(T1), json={"keyType": "random"})
+    assert created.status_code == 201
+    body = created.json()
+    assert body["type"] == "random" and len(body["value"]) >= 24
+    assert client.delete(f"/pix/keys/{body['id']}", headers=auth(T1)).status_code == 204
+    assert client.delete(f"/pix/keys/{body['id']}", headers=auth(T1)).status_code == 404
+
+
+def test_pix_transferencia_reutiliza_ledger_e_idempotencia(client):
+    key = "pix-" + uuid.uuid4().hex
+    headers = {**auth(T1), "Idempotency-Key": key}
+    payload = {"pixKey": "000.000.005-05", "amountCents": 127}
+    first = client.post("/pix/transfers", headers=headers, json=payload)
+    second = client.post("/pix/transfers", headers=headers, json=payload)
+    assert first.status_code == second.status_code == 201
+    assert first.json()["transactionId"] == second.json()["transactionId"]
+    changed = client.post("/pix/transfers", headers=headers, json={**payload, "amountCents": 128})
+    assert changed.status_code == 409
+    assert client.post("/pix/transfers", headers=auth(T1), json={"pixKey": "00003-3", "amountCents": 100}).status_code == 404

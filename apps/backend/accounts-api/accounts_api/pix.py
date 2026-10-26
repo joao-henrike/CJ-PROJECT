@@ -37,21 +37,24 @@ class PixService:
                 raise AppError(403, "conta bloqueada")
 
             async with repo.transaction():
-                if key_type in {"cpf", "email"}:
-                    existing = await repo.find_pix_key_by_type(account.id, key_type)
-                    if existing is not None:
-                        return existing, False
-
                 material = await repo.get_pix_key_material(customer_id)
-                if key_type == "cpf":
-                    key_value = re.sub(r"[^0-9]", "", material.document_id or "") if material else ""
-                    if len(key_value) != 11:
-                        raise AppError(400, "CPF nao cadastrado para esta conta")
-                elif key_type == "email":
+                if key_type == "email":
                     email = material.verified_email if material else None
                     if not email:
                         raise AppError(400, "e-mail verificado do Google indisponivel")
                     key_value = email.strip().lower()
+                    existing = await repo.find_pix_key_by_type(account.id, key_type)
+                    if existing and existing.value == key_value:
+                        return existing, False
+                    if existing:
+                        await repo.delete_pix_key(account.id, existing.id)
+                elif key_type == "cpf":
+                    existing = await repo.find_pix_key_by_type(account.id, key_type)
+                    if existing is not None:
+                        return existing, False
+                    key_value = re.sub(r"[^0-9]", "", material.document_id or "") if material else ""
+                    if len(key_value) != 11:
+                        raise AppError(400, "CPF nao cadastrado para esta conta")
                 else:
                     key_value = ""
 
@@ -63,7 +66,7 @@ class PixService:
                         return created, True
                     if key_type in {"cpf", "email"}:
                         existing = await repo.find_pix_key_by_type(account.id, key_type)
-                        if existing is not None:
+                        if existing is not None and existing.value == key_value:
                             return existing, False
 
                 raise AppError(409, "chave Pix ja cadastrada")
@@ -77,13 +80,13 @@ class PixService:
                 raise AppError(404, "chave Pix nao encontrada")
 
     async def transfer(self, customer_id: int, command: TransferCommand) -> TransferReceipt:
+        # Esta rota aceita só chaves cadastradas, nunca número de conta.
         async with self._db.repository() as repo:
             destination = await repo.lookup_pix_key(command.dest_identifier)
         if destination is None:
             raise AppError(404, "chave Pix nao encontrada")
 
-        # Passa o número de conta resolvido ao ledger: o identificador não pode
-        # mudar de destino entre a validação da chave e a movimentação do saldo.
+        # Usa o número de conta resolvido, mantendo a execução no ledger atômico existente.
         return await self._accounts.transfer(
             customer_id,
             TransferCommand(
