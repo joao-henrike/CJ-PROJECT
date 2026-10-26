@@ -29,5 +29,8 @@ async def health() -> JSONResponse:
 @router.post("/create")
 async def create_payment(request: Request, service: Service) -> JSONResponse:
     command = parse_payment_payload(await read_json_object(request))
-    body = await service.create(request.headers.get("authorization"), command)
+    body = await service.create(
+        request.headers.get("authorization"), command,
+        idempotency_key=request.headers.get("idempotency-key"),
+    )
     return JSONResponse(body, status_code=201)
