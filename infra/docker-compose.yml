@@ -305,6 +305,24 @@ services:
       DB_APP_PASSWORD: "${DB_APP_PASSWORD:?Defina DB_APP_PASSWORD em infra/.env}"
       DB_EXPORTER_PASSWORD: "${DB_EXPORTER_PASSWORD:?Defina DB_EXPORTER_PASSWORD em infra/.env}"
       POSTGRES_DB: "${POSTGRES_DB}"
+    # Keep operational events in stderr/stdout so Alloy can collect them.
+    # Do not log every SQL statement: parameters may contain sensitive data.
+    command:
+      - "postgres"
+      - "-c"
+      - "log_destination=stderr"
+      - "-c"
+      - "logging_collector=off"
+      - "-c"
+      - "log_connections=on"
+      - "-c"
+      - "log_disconnections=on"
+      - "-c"
+      - "log_lock_waits=on"
+      - "-c"
+      - "deadlock_timeout=1s"
+      - "-c"
+      - "log_checkpoints=on"
     volumes:
       - db_data:/var/lib/postgresql/data
       - ../db/init:/docker-entrypoint-initdb.d:ro
