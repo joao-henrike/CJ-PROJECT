@@ -193,7 +193,7 @@ probe_group "Application network" "$bank_net" \
   http://gateway/gateway-health
 
 # The monitoring services must resolve each other on observability_net.
-# cAdvisor's /metrics payload can be several MB; healthz verifies HTTP readiness
+# cAdvisor's /metrics payload can be several MB; the small root UI verifies HTTP readiness
 # without downloading the entire payload. Prometheus target assertions below
 # separately validate that cAdvisor metrics are actually scraped.
 probe_group "Observability network" "$observability_net" \
@@ -201,7 +201,7 @@ probe_group "Observability network" "$observability_net" \
   http://alertmanager:9093/-/healthy \
   http://grafana:3000/api/health \
   http://node-exporter:9100/metrics \
-  http://cadvisor:8080/healthz \
+  http://cadvisor:8080/ \
   http://postgres-exporter:9187/metrics
 
 # Loki can take longer to initialise its ring on a fresh data volume. It is
