@@ -665,6 +665,7 @@ services:
       MYSQL_DATABASE: "zabbix"
       MYSQL_USER: "zabbix"
       MYSQL_PASSWORD: "${ZABBIX_DB_PASSWORD:?Defina ZABBIX_DB_PASSWORD em infra/.env}"
+      MYSQL_ROOT_PASSWORD: "${ZABBIX_DB_ROOT_PASSWORD:?Defina ZABBIX_DB_ROOT_PASSWORD em infra/.env}"
       ZBX_TIMEOUT: "10"
     depends_on:
       zabbix-db:
