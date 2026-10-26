@@ -54,10 +54,9 @@ volumes:
 services:
 
   # ==========================================================================
-  # FIREWALL HTTP — replicas sem portas publicadas. O proxy edge-lb e o ALB cloud
-  # (em produção) são os únicos pontos de entrada; o firewall impõe políticas HTTP.
+  # FIREWALL HTTP — replicas sem portas publicadas. O proxy edge-lb é a entrada
+  # local única e distribui o tráfego entre réplicas do firewall.
   # ==========================================================================
-  # Entrada local de desenvolvimento; o ALB multi-AZ substitui este proxy em cloud.
   edge-lb:
     image: nginx:1.30.6-alpine3.24-slim
     volumes:
