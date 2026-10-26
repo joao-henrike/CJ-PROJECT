@@ -26,14 +26,14 @@ As conexões entre redes são intencionais: firewall entre `edge_net` e
 ```mermaid
 flowchart TB
     Browser["Cliente (navegador)"] -->|"HTTP :8080 local"| ELB["edge-lb local"]
-    ELB --> FW["firewall (2–4 replicas)"]
-    FW -->|balanceamento dinâmico; standby automático| GW["gateway pool (2–4 replicas Nginx)"]
+    ELB --> FW["firewall (Compose 2–4; ECS 2–6)"]
+    FW -->|balanceamento dinâmico; standby automático| GW["gateway pool (Compose 2–4; ECS 2–6 replicas Nginx)"]
 
     subgraph Transacional ["Plano transacional - bank_net"]
-        GW -->|"/ — least_conn"| Frontend["frontend pool (2–6 replicas)"]
-        GW -->|"/api/auth/* — least_conn"| Auth["auth-service pool (2–5 replicas)"]
-        GW -->|"/api/accounts/* — least_conn"| Accounts["accounts-api pool (2–8 replicas)"]
-        GW -->|"/api/payments/* — least_conn"| Payments["payments-service pool (2–5 replicas)"]
+        GW -->|"/ — least_conn"| Frontend["frontend pool (Compose 2–4; ECS 2–8)"]
+        GW -->|"/api/auth/* — least_conn"| Auth["auth-service pool (Compose 2–4; ECS 2–6)"]
+        GW -->|"/api/accounts/* — least_conn"| Accounts["accounts-api pool (Compose 2–6; ECS 2–8)"]
+        GW -->|"/api/payments/* — least_conn"| Payments["payments-service pool (Compose 2–4; ECS 2–6)"]
         GW -->|"/api/pix/* — least_conn"| Accounts
         Payments -->|"debita conta (JWT repassado)"| Accounts
     end

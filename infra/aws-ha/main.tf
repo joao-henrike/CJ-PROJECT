@@ -538,11 +538,15 @@ resource "aws_wafv2_web_acl" "main" {
   name        = "${local.prefix}-web-acl"
   description = "Managed common protections plus per-IP rate limiting"
   scope       = "REGIONAL"
-  default_action { allow {} }
+  default_action {
+    allow {}
+  }
   rule {
     name     = "AWSManagedCommonRuleSet"
     priority = 10
-    override_action { none {} }
+    override_action {
+      none {}
+    }
     statement {
       managed_rule_group_statement {
         name        = "AWSManagedRulesCommonRuleSet"
@@ -558,7 +562,9 @@ resource "aws_wafv2_web_acl" "main" {
   rule {
     name     = "RateLimitByIp"
     priority = 20
-    action { block {} }
+    action {
+      block {}
+    }
     statement {
       rate_based_statement {
         limit              = var.waf_rate_limit_per_5m

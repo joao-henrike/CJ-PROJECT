@@ -5,7 +5,7 @@ name: banco-aurora
 networks:
   # IPAM fixa sub-redes e gateways da bridge. IPs de containers ficam dinâmicos
   # para permitir réplicas; os componentes se encontram pelos nomes DNS do Compose.
-  # Só firewall e gateways compartilham a rede de entrada.
+  # edge-lb, firewalls e gateways compartilham a rede de entrada.
   edge_net:
     driver: bridge
     ipam:
@@ -54,8 +54,8 @@ volumes:
 services:
 
   # ==========================================================================
-  # FIREWALL HTTP — única porta publicada no host. Filtra métodos, rotas,
-  # tamanho de corpo, conexões e taxa por IP antes de chegar ao gateway.
+  # FIREWALL HTTP — replicas sem portas publicadas. O proxy edge-lb e o ALB cloud
+  # (em produção) são os únicos pontos de entrada; o firewall impõe políticas HTTP.
   # ==========================================================================
   # Entrada local de desenvolvimento; o ALB multi-AZ substitui este proxy em cloud.
   edge-lb:
