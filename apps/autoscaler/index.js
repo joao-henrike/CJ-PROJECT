@@ -32,7 +32,7 @@ function parseServices(spec) {
 }
 const MANAGED_SERVICES = parseServices(process.env.SERVICES);
 if (!MANAGED_SERVICES.length) { console.error(JSON.stringify({level:'fatal',service:'autoscaler',event:'startup_error',reason:'SERVICES vazio'})); process.exit(1); }
-if (!/^\\d+[smh]$/.test(RPS_RATE_WINDOW)) throw new Error('RPS_RATE_WINDOW deve usar segundos, minutos ou horas, por exemplo 2m');
+if (!/^\d+[smh]$/.test(RPS_RATE_WINDOW)) throw new Error('RPS_RATE_WINDOW deve usar segundos, minutos ou horas, por exemplo 2m');
 if (POLL_INTERVAL_MS < 5000 || SCALE_UP_RPS_PER_REPLICA <= SCALE_DOWN_RPS_PER_REPLICA || SCALE_UP_CPU_CORES_PER_REPLICA <= SCALE_DOWN_CPU_CORES_PER_REPLICA || SCALE_UP_CONSECUTIVE_CYCLES < 1 || SCALE_DOWN_CONSECUTIVE_CYCLES < 1 || SCALE_COOLDOWN_MS < 0) throw new Error('intervalo, thresholds ou cooldown invalidos');
 const state = new Map(MANAGED_SERVICES.map(({service}) => [service,{above:0,below:0,lastScaleAt:0}]));
 let cycleInProgress = false, stopping = false;
