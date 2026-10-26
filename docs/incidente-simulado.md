@@ -10,9 +10,12 @@ documento do Cenário 1 — Banco ("indisponibilidade da API de
 transferências" e "aumento incomum de tentativas de autenticação"). O
 **Incidente 1 foi executado de ponta a ponta**, com Prometheus real
 coletando métricas e avaliando o alerta — os números abaixo não são
-estimativa. O **Incidente 2 está desenhado e com script pronto**, mas a
-execução ao vivo precisa ser repetida no ambiente Docker da equipe (ver
-nota de transparência na seção 2).
+estimativa. O **Incidente 2 (rajada de autenticações inválidas) continua sem medição ao vivo**:
+a regra foi coberta por séries sintéticas com promtool, mas esse teste não
+substitui requisições reais nem produz MTTD de produção. Foi adicionado também
+um cenário automatizado separado de degradação de réplica (scripts/test-incident-replica-failure.sh);
+ele mede MTTD/MTTR na execução e não deve ser confundido com o incidente de autenticação.
+Consulte os resultados reais da CI antes de marcar qualquer cenário como aprovado.
 
 ---
 
@@ -113,19 +116,17 @@ foi concluída por completo antes da queda. Não houve corrupção de dado.
 | Severidade | Alta — indício de tentativa de comprometimento de conta |
 | Método | Rajada de tentativas de login malsucedidas contra um titular real |
 | Detecção esperada | Alerta Prometheus `PicoDeAutenticacoesMalsucedidas` (`rate(...) > 0.5/s` por ≥1min) |
-| Status | **Desenhado, script pronto** — ver nota de transparência abaixo |
+| Status | **Regra coberta por promtool; execução live e MTTD ainda pendentes** — ver nota de transparência abaixo |
 
 ### Nota de transparência
 
-O Incidente 1 foi executado e medido de ponta a ponta neste ambiente. Para
-o Incidente 2, a rajada de requisições (que envolve bcrypt em cada
-tentativa — proposital, é o mesmo custo computacional que uma tentativa de
-login real tem) ultrapassou o tempo disponível de execução neste sandbox
-específico de teste. Isso é uma limitação do ambiente onde eu testei, não
-do desenho do teste: o script abaixo é o mesmo tipo de script que rodou com
-sucesso no Incidente 1, e o ambiente Docker de vocês (sem as restrições
-deste sandbox) deve executá-lo sem problema. Preferi documentar isso com
-honestidade a apresentar um número inventado.
+O teste monitorando/prometheus/alert-tests.yml confirma que a regra reage
+a uma série sintética sustentada, mas não mede processamento real de bcrypt,
+latência nem MTTD ao vivo. Não vou tratar a taxa calculada pelo promtool
+como resultado de um ataque ou incidente real. A execução manual abaixo continua
+disponível no laboratório; registre os tempos reais antes de substituir esta
+nota. O script scripts/test-incident-replica-failure.sh testa a **perda de
+réplica** como cenário separado.
 
 ### Como reproduzir (no ambiente Docker do projeto)
 
@@ -167,6 +168,23 @@ quando reproduzido.
   não o *impede*.
 
 ---
+
+---
+
+## Cenário adicional automatizado — Réplica de accounts-api degradada
+
+Este teste é separado do Incidente 2 de autenticação. O comando
+~~~bash
+bash scripts/test-incident-replica-failure.sh
+~~~
+interrompe uma réplica de accounts-api, espera o Prometheus detectar uma réplica
+saudável a menos, aguarda o alerta ServicoComReplicasDegradadas, inicia a réplica
+novamente, confirma a recuperação do endpoint e espera o alerta resolver.
+
+**Estado:** script integrado à CI; MTTD/MTTR ainda não são reportados aqui,
+porque dependem de uma execução completa e verde do teste. Copie a saída real
+da CI/terminal e adicione-a à timeline antes de alegar sucesso. Em caso de
+falha do script, o trap tenta iniciar novamente a réplica interrompida.
 
 ## Evidência bruta
 
