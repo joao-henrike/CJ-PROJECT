@@ -40,7 +40,7 @@ jobs:
           node --check apps/frontend/public/app.js
           bash -n scripts/test-network.sh
 
-      - name: Smoke-test firewall through the running application stack
+      - name: Smoke-test firewall, internal networks and API Gateway routes
         env:
           POSTGRES_USER: bank_admin
           POSTGRES_PASSWORD: ci-postgres-secret
@@ -56,7 +56,10 @@ jobs:
             sleep 2
           done
           bash scripts/test-firewall.sh
-          bash scripts/test-network.sh
+          if ! bash scripts/test-network.sh; then
+            docker compose -f infra/docker-compose.yml logs --no-color --tail=100 loki promtail prometheus
+            exit 1
+          fi
 
       - name: Clean up application stack
         if: always()
