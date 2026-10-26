@@ -44,7 +44,7 @@ groups:
   - name: infraestrutura
     rules:
       - alert: ContainerAltoUsoCPU
-        expr: sum by (container_label_com_docker_compose_service, name) (rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service=~"edge-lb|firewall|gateway|frontend|auth-service|accounts-api|payments-service|db|zabbix-db|zabbix-server|zabbix-web|prometheus|grafana|loki|alloy|cadvisor|node-exporter|postgres-exporter"}[2m])) > 0.9
+        expr: sum by (container_label_com_docker_compose_service, name) (rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service!=""}[2m])) > 0.9
         for: 5m
         labels:
           severity: warning
