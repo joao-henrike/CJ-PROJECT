@@ -69,8 +69,8 @@ class StatementTests(ServiceTestCase):
 
     async def test_direcao_contraparte_e_ordem_mais_recente_primeiro(self) -> None:
         statement = await self.service.get_statement(1, limit=25, offset=0, kind=None)
-        self.assertEqual(statement.total, 4)
-        self.assertEqual([i.id for i in statement.items], [4, 3, 2, 1])
+        self.assertEqual(statement.total, 3)
+        self.assertEqual([i.id for i in statement.items], [3, 2, 1])
         by_id = {i.id: i for i in statement.items}
         self.assertEqual((by_id[1].direction, by_id[1].counterparty), ("out", "00002-2"))
         self.assertEqual((by_id[2].direction, by_id[2].counterparty, by_id[2].kind), ("out", BILLERS, "payment"))
@@ -82,13 +82,13 @@ class StatementTests(ServiceTestCase):
 
     async def test_paginacao(self) -> None:
         page = await self.service.get_statement(1, limit=2, offset=1, kind=None)
-        self.assertEqual((page.total, page.limit, page.offset, [i.id for i in page.items]), (4, 2, 1, [3, 2]))
+        self.assertEqual((page.total, page.limit, page.offset, [i.id for i in page.items]), (3, 2, 1, [2, 1]))
 
-    async def test_tentativa_falha_aparece_para_o_destinatario_como_entrada(self) -> None:
-        """Comportamento herdado do Node: a falha por saldo também entra no extrato do destino."""
+    async def test_tentativa_falha_nao_revela_origem_ao_destinatario(self) -> None:
         statement = await self.service.get_statement(1, limit=25, offset=0, kind=None)
-        failed = next(i for i in statement.items if i.status == "failed")
-        self.assertEqual((failed.direction, failed.failure_reason, failed.counterparty), ("in", "saldo_insuficiente", "00004-4"))
+        self.assertTrue(all(item.status != "failed" for item in statement.items))
+        sender = await self.service.get_statement(4, limit=25, offset=0, kind=None)
+        self.assertEqual((sender.items[0].status, sender.items[0].counterparty), ("failed", "00001-1"))
 
     async def test_extrato_so_contem_transacoes_do_titular(self) -> None:
         statement = await self.service.get_statement(3, limit=25, offset=0, kind=None)
@@ -178,7 +178,7 @@ class TransferTests(ServiceTestCase):
         self.assertEqual((tx["status"], tx["failure_reason"], tx["kind"]), ("failed", "saldo_insuficiente", "transfer"))
         self.assertEqual(self.metrics.transfers, ["failed"])
         self.assertEqual(logs.records[0].levelname, "WARNING")
-        self.assertEqual(logs.records[0].fields, {"customerId": 4, "sourceAccountId": 4, "destIdentifier": "00001-1",
+        self.assertEqual(logs.records[0].fields, {"customerId": 4, "sourceAccountId": 4,
                                                   "amountCents": 75_001, "result": "failed", "reason": "saldo_insuficiente"})
 
     async def test_pode_transferir_exatamente_o_saldo(self) -> None:
@@ -191,7 +191,7 @@ class TransferTests(ServiceTestCase):
         self.assertEqual((error.status_code, error.message), (404, "conta de origem ou destino nao encontrada"))
         self.assertEqual(self.ledger.transactions, [])
         self.assertEqual(self.metrics.transfers, ["failed"])
-        self.assertEqual(logs.records[0].fields, {"customerId": 1, "destIdentifier": "99999-9", "amountCents": 100,
+        self.assertEqual(logs.records[0].fields, {"customerId": 1, "amountCents": 100,
                                                   "result": "failed", "reason": "conta_nao_encontrada"})
         self.assertEqual(logs.records[0].levelname, "INFO")
 
