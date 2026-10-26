@@ -101,6 +101,7 @@ class AccountsService:
             created_at=row.created_at,
             sender=Party(row.source_number, self._holder(row.source_number, row.source_name)),
             recipient=Party(row.dest_number, self._holder(row.dest_number, row.dest_name)),
+            biller_name=row.biller_name,
         )
 
     # --------------------------------------------------------------- transferência
@@ -143,6 +144,34 @@ class AccountsService:
                 locked_source, locked_dest = locked
                 kind = kind_for(locked_dest.account_number, billers_account_number=self._billers)
 
+                # A mesma chave do mesmo titular nunca executa a operação duas vezes.
+                if command.idempotency_key:
+                    previous = await repo.find_idempotent_transaction(locked_source.id, command.idempotency_key)
+                    if previous is not None:
+                        same_request = (
+                            previous.dest_account_id == locked_dest.id
+                            and previous.amount_cents == command.amount_cents
+                            and previous.biller_name == (command.biller_name if kind == "payment" else None)
+                        )
+                        if not same_request:
+                            self._metrics.record_transfer("failed")
+                            raise AppError(409, "Idempotency-Key reutilizada com dados diferentes")
+                        if previous.status == "failed":
+                            self._metrics.record_transfer("failed")
+                            raise AppError(422, previous.failure_reason or "operacao recusada")
+                        return TransferReceipt(
+                            transaction_id=previous.id,
+                            amount_cents=previous.amount_cents,
+                            created_at=previous.created_at,
+                        )
+
+                if locked_source.status != "active":
+                    self._metrics.record_transfer("failed")
+                    raise AppError(403, "conta de origem bloqueada")
+                if locked_dest.status != "active":
+                    self._metrics.record_transfer("failed")
+                    raise AppError(409, "conta destinataria indisponivel")
+
                 # O saldo só vale porque foi lido DEPOIS da trava da linha.
                 if locked_source.balance_cents < command.amount_cents:
                     await repo.insert_transaction(
@@ -152,6 +181,8 @@ class AccountsService:
                         kind=kind,
                         status="failed",
                         failure_reason=INSUFFICIENT_FUNDS_REASON,
+                        idempotency_key=command.idempotency_key,
+                        biller_name=command.biller_name if kind == "payment" else None,
                     )
                 else:
                     await repo.debit(locked_source.id, command.amount_cents)
@@ -162,6 +193,8 @@ class AccountsService:
                         amount_cents=command.amount_cents,
                         kind=kind,
                         status="success",
+                        idempotency_key=command.idempotency_key,
+                        biller_name=command.biller_name if kind == "payment" else None,
                     )
 
         # Daqui para baixo a transação já foi confirmada (COMMIT).
@@ -172,7 +205,6 @@ class AccountsService:
                 level="warn",
                 customerId=customer_id,
                 sourceAccountId=source.id,
-                destIdentifier=command.dest_identifier,
                 amountCents=command.amount_cents,
                 result="failed",
                 reason=INSUFFICIENT_FUNDS_REASON,
@@ -216,7 +248,6 @@ class AccountsService:
         log_event(
             "transfer_attempt",
             customerId=customer_id,
-            destIdentifier=command.dest_identifier,
             amountCents=command.amount_cents,
             result="failed",
             reason="conta_nao_encontrada",
