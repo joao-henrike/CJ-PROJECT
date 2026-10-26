@@ -479,7 +479,7 @@ services:
       start_period: 30s
 
   zabbix-server:
-    image: zabbix/zabbix-server-mysql:alpine-7.4.15
+    image: zabbix/zabbix-server-mysql:alpine-7.4.16
     container_name: obs_zabbix_server
     environment:
       DB_SERVER_HOST: "zabbix-db"
@@ -496,7 +496,7 @@ services:
     restart: unless-stopped
 
   zabbix-web:
-    image: zabbix/zabbix-web-nginx-mysql:alpine-7.4.15
+    image: zabbix/zabbix-web-nginx-mysql:alpine-7.4.16
     container_name: obs_zabbix_web
     environment:
       ZBX_SERVER_HOST: "zabbix-server"
