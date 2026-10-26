@@ -338,8 +338,9 @@ services:
     restart: unless-stopped
 
   # ==========================================================================
-  # OBSERVABILIDADE (inalterado — ja solido; HA de monitoramento fica
-  # documentado no k8s/ como evolucao)
+  # OBSERVABILIDADE — Prometheus/Grafana/Loki + Zabbix.
+  # Métricas PostgreSQL são lidas pelo exporter com role pg_monitor; logs
+  # completos permanecem no Loki e o Zabbix gera alertas de contagens.
   # ==========================================================================
 
   prometheus:
