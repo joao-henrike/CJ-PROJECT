@@ -142,7 +142,7 @@ A existência de dashboards ou regras não significa que cada alerta esteja cone
 
 Abra [http://localhost:8082](http://localhost:8082) e entre com o usuário `Admin` e o valor configurado em `ZABBIX_ADMIN_PASSWORD`. Na primeira execução, `zabbix-bootstrap` troca a senha padrão e provisiona um host com itens e triggers. Se o host `Banco-Aurora-Logs` não aparecer, confira os logs com `docker compose logs zabbix-bootstrap` dentro de `infra/`.
 
-O Zabbix monitora a disponibilidade de aplicações, proxies, exporters e componentes de observabilidade. Para logs, consulta Loki e envia somente contagens numéricas — não linhas completas nem dados pessoais. Os logs completos permanecem no Loki. Se o banco transacional já tiver volume antigo, aplique `bash scripts/migrate-db.sh` após configurar `DB_EXPORTER_PASSWORD` no `.env` e antes de depender das métricas do exporter. Notificações externas por e-mail, SMS ou chat não estão configuradas automaticamente.
+O Zabbix monitora a disponibilidade de aplicações, proxies, exporters e componentes de observabilidade. Também conta as entradas recentes de logs no Loki e dispara alerta se nada for recebido por cinco minutos, diferenciando endpoint saudável de pipeline que efetivamente recebe dados. Para logs, consulta Loki e envia somente contagens numéricas — não linhas completas nem dados pessoais. Os logs completos permanecem no Loki. Se o banco transacional já tiver volume antigo, aplique `bash scripts/migrate-db.sh` após configurar `DB_EXPORTER_PASSWORD` no `.env` e antes de depender das métricas do exporter. Notificações externas por e-mail, SMS ou chat não estão configuradas automaticamente.
 
 ## 8. Comandos de operação
 
