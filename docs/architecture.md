@@ -184,17 +184,20 @@ Rotas do app: `#/inicio` (saldo, atalhos, últimos movimentos), `#/transferir`
 | `container_cpu_usage_seconds_total`, `container_memory_usage_bytes` | Saúde de infraestrutura (CPU/memória) | Painéis de CPU/memória por contêiner (cAdvisor) |
 | Logs JSON de todos os serviços | Evidências / rastreabilidade de incidentes | Painel de logs (Loki), rotulado por `container` |
 
-Os 4 painéis sugeridos no documento do cenário ("Saúde dos canais digitais",
-"Transações e comportamento anômalo", "Incidentes e fraude simulada",
-"Riscos e controles prioritários") **não têm mapeamento 1:1** com as 5 visões
-obrigatórias do manual do projeto (executiva, infraestrutura/desempenho,
-segurança/incidentes, vulnerabilidades/riscos, governança/conformidade). O
-dashboard `overview.json` deste MVP cobre principalmente as duas primeiras
-visões obrigatórias; **segurança/incidentes** (parcialmente, via KRIs de
-login), **vulnerabilidades/riscos** e **governança/conformidade** ainda
-precisam de painéis dedicados — previsto para os dashboards v0.2/v1.0
-(Sprints 2 e 3), quando houver registro de riscos, vulnerabilidades e
-controles para alimentá-los.
+Os quatro painéis sugeridos no documento do cenário ("Saúde dos canais
+digitais", "Transações e comportamento anômalo", "Incidentes e fraude simulada",
+"Riscos e controles prioritários") se relacionam com cinco visões obrigatórias
+do manual: executiva, infraestrutura/desempenho, segurança/incidentes,
+vulnerabilidades/riscos e governança/conformidade.
+
+O dashboard `overview.json` apresenta a visão operacional inicial. O dashboard
+`governance.json` mapeia as cinco visões com métricas Prometheus/Loki para
+desempenho e incidentes e painéis textuais para risco/controles. O registro de
+riscos e o plano de testes são links estáticos, e os resultados Trivy/npm audit
+são artefatos da CI — **não** são métricas dinâmicas do Grafana. A existência
+dos painéis não certifica conformidade nem substitui a revisão humana dos riscos.
+Para considerar a entrega validada, consulte o dashboard e o último run verde
+da CI, inclusive os artefatos de dependências/imagens.
 
 ## O que é MVP (Sprint 1) vs próximos passos
 
@@ -208,16 +211,24 @@ accounts-api, MTTD/MTTR reais medidos via Prometheus — ver
 `docs/incidente-simulado.md`), com achados já convertidos em recomendações
 de risco.
 
-**Ainda não entregue (Sprint 2 — Analisar):**
-baseline formal de comportamento normal ao longo do tempo, testes de
-vulnerabilidade adicionais, registro de riscos completo com
-probabilidade/impacto formal, KRIs adicionais, dashboard v0.2, execução
-real (não só desenhada) do Incidente 2.
+**Implementado nesta rodada (parte dos Sprints 2 e 3):**
+registro inicial de riscos com probabilidade/impacto e ações pendentes;
+plano reexecutável de testes; dashboard `governance.json` com as cinco visões
+estruturadas; regras de alerta de réplica degradada; teste automatizado para
+incidente 2 (perda e recuperação de uma réplica), com MTTD/MTTR impressos pela
+execução real; testes de backup/restore, balanceamento e autoscaling na CI;
+artefatos de npm audit e Trivy previstos para revisão.
 
-**Ainda não entregue (Sprint 3 — Integrar e Comunicar):**
-casos de uso de detecção documentados, conformidade/gaps de controle,
-dashboard v1.0 com as 5 visões obrigatórias completas, relatório
-técnico-executivo, defesa em banca.
+**Ainda requer evidência/fechamento:**
+baseline quantitativa em período representativo, triagem humana das descobertas
+dos scanners, resultados medidos do incidente 2 em um run verde, notificação
+externa (se exigida), painel de risco atualizado automaticamente e validação
+final das consultas do dashboard em Grafana rodando. Uma implementação de teste
+não deve ser descrita como teste aprovado antes de haver resultado verde.
+
+**Sprint 3 — Integrar e Comunicar:**
+relatório técnico-executivo e roteiro de defesa estão nos documentos do projeto;
+a defesa em banca depende da apresentação humana e das evidências finais da CI.
 
 
 ## Cadastro e login com Google
