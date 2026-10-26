@@ -230,6 +230,41 @@ if [[ "$bootstrap_ok" != "1" ]]; then
 fi
 echo "OK: Zabbix host, active items and triggers provisioned"
 
+# Exercise the Agent 2 LogQL path against Loki, not just the container health endpoint.
+agent_id="$(compose ps -q zabbix-agent2 | head -n 1)"
+if [[ -z "$agent_id" ]]; then
+  echo "FAIL: Zabbix Agent 2 has no running container" >&2
+  exit 1
+fi
+loki_state="$(docker exec "$agent_id" python3 /usr/local/bin/loki_monitor.py loki-health)" || {
+  echo "FAIL: Zabbix Agent 2 cannot query Loki readiness" >&2
+  exit 1
+}
+if [[ "$loki_state" != "1" ]]; then
+  echo "FAIL: Zabbix Agent 2 reports Loki unavailable" >&2
+  exit 1
+fi
+for category in critical database http_5xx auth_failures transaction_failures security_signals; do
+  value="$(docker exec "$agent_id" python3 /usr/local/bin/loki_monitor.py log-count "$category")" || {
+    echo "FAIL: Zabbix Agent 2 LogQL query failed for category $category" >&2
+    exit 1
+  }
+  if [[ ! "$value" =~ ^[0-9]+$ ]]; then
+    echo "FAIL: Zabbix Agent 2 returned non-numeric count for $category" >&2
+    exit 1
+  fi
+  echo "OK: Zabbix LogQL count $category=$value"
+done
+postgres_state="$(docker exec "$agent_id" python3 /usr/local/bin/loki_monitor.py service-health postgres)" || {
+  echo "FAIL: Zabbix Agent 2 PostgreSQL health check execution failed" >&2
+  exit 1
+}
+if [[ "$postgres_state" != "1" ]]; then
+  echo "FAIL: Zabbix Agent 2 reports PostgreSQL unavailable" >&2
+  exit 1
+fi
+echo "OK: Zabbix Agent 2 confirms PostgreSQL pg_up=1"
+
 # Public paths must route through firewall -> gateway -> correct API.
 assert_status "/api/auth/health" "200"
 assert_status "/api/accounts/health" "200"
