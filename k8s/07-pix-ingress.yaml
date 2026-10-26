@@ -1,0 +1,18 @@
+# Mantém o prefixo /pix porque as rotas de Pix estão no accounts-api.
+# Separado do Ingress principal para que o rewrite não altere as demais APIs.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: banco-aurora-pix
+  namespace: banco-aurora
+  annotations:
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/rewrite-target: /pix/$1
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /api/pix/(.*)
+            pathType: ImplementationSpecific
+            backend: { service: { name: accounts-api, port: { number: 3000 } } }
