@@ -73,15 +73,15 @@ A aplicação usa quatro redes Docker com propósitos diferentes. Um container s
 
 | Rede | Sub-rede IPv4 | Gateway da bridge | Tipo e participantes principais |
 |---|---|---|---|
-| `edge_net` | `172.30.10.0/24` | `172.30.10.1` | `bridge`: firewall, gateway e gateway-standby; entrada HTTP isolada. |
-| `client_net` | `172.30.20.0/24` | `172.30.20.1` | `bridge` com `internal: true`: firewall e load-generator; sem acesso direto ao gateway nem saída para outras redes. |
-| `bank_net` | `172.30.30.0/24` | `172.30.30.1` | `bridge`: gateways, frontend, APIs, PostgreSQL, Prometheus e autoscaler. |
-| `observability_net` | `172.30.40.0/24` | `172.30.40.1` | `bridge`: Prometheus, Alertmanager, exporters, Grafana, Loki, Promtail e autoscaler. |
+| \`edge_net\` | \`172.30.10.0/24\` | \`172.30.10.1\` | \`bridge\`: firewall, gateway e gateway-standby; entrada HTTP isolada. |
+| \`client_net\` | \`172.30.20.0/24\` | \`172.30.20.1\` | \`bridge\` com \`internal: true\`: firewall e load-generator; sem saída direta para outras redes/Internet. |
+| \`bank_net\` | \`172.30.30.0/24\` | \`172.30.30.1\` | \`bridge\`: gateways, frontend, APIs, Prometheus e autoscaler; não inclui PostgreSQL. |
+| \`observability_net\` | \`172.30.40.0/24\` | \`172.30.40.1\` | \`bridge\`: Prometheus, Alertmanager, exporters, Grafana, Loki, Promtail e autoscaler. |
+| \`data_net\` | \`172.30.50.0/24\` | \`172.30.50.1\` | \`bridge\` com \`internal: true\`: somente PostgreSQL, auth-service e accounts-api. |
 
-**DNS e atribuição de IP:** o Docker Embedded DNS atende em `127.0.0.11` dentro dos containers conectados às redes. Os serviços são encontrados por nomes estáveis do Compose — por exemplo, `gateway`, `accounts-api`, `payments-service` e `db` — e não por IP individual. Os IPs dos containers são atribuídos dinamicamente dentro dos CIDRs registrados; isso permite escalar réplicas sem endereços fixos conflitantes. O Nginx do API Gateway já consulta `127.0.0.11` com validade de 10 segundos. Os gateways listados acima são os gateways IP das bridges Docker, não o serviço Nginx chamado API Gateway.
+**DNS e atribuição de IP:** o Docker Embedded DNS atende em \`127.0.0.11\` dentro dos containers conectados às redes. Os serviços são encontrados por nomes estáveis do Compose — por exemplo, \`gateway\`, \`accounts-api\`, \`payments-service\` e \`db\` — e não por IP individual. Os IPs dos containers são atribuídos dinamicamente dentro dos CIDRs registrados; isso permite escalar réplicas sem endereços fixos conflitantes. O Nginx do API Gateway já consulta \`127.0.0.11\` com validade de 10 segundos. Os gateways listados acima são os gateways IP das bridges Docker, não o serviço Nginx chamado API Gateway.
 
-Prometheus participa de `bank_net` e `observability_net`: coleta métricas das APIs/frontend e dos exporters. O autoscaler participa das duas redes para consultar Prometheus e controlar o Compose pelo socket Docker. O firewall participa de `edge_net` e `client_net` para separar o tráfego do navegador do tráfego sintético. Se um CIDR conflitar com uma rede local, VPN ou outra rede Docker do ambiente, altere o bloco correspondente em `infra/docker-compose.yml` e a expectativa em `scripts/test-network.sh`.
-
+**Isolamento do banco:** PostgreSQL não compartilha \`bank_net\` com o gateway e o serviço de pagamentos; ele só está em \`data_net\`, uma rede interna. \`auth-service\` e \`accounts-api\` participam tanto da rede transacional quanto da rede de dados para manter os fluxos necessários. A porta de depuração \`127.0.0.1:5433\` continua publicada apenas no loopback do host; não é uma porta pública da LAN. Prometheus participa de \`bank_net\` e \`observability_net\`; o autoscaler também precisa das duas para consultar métricas. O firewall participa de \`edge_net\` e \`client_net\` para separar o tráfego do navegador do tráfego sintético. Se algum CIDR conflitar com a rede local, VPN ou outra rede Docker da máquina, altere o bloco em \`infra/docker-compose.yml\` e a expectativa em \`scripts/test-network.sh\`.
 ### Matriz dos principais fluxos
 
 | Origem | Destino | Protocolo/porta interna | Finalidade |
