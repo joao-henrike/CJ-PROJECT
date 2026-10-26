@@ -1,0 +1,11 @@
+services:
+  autoscaler:
+    environment:
+      POLL_INTERVAL_MS: "5000"
+      SERVICES: "auth-service:2:3:rps"
+      SCALE_UP_RPS_PER_REPLICA: "0.2"
+      SCALE_DOWN_RPS_PER_REPLICA: "0.1"
+      SCALE_UP_CONSECUTIVE_CYCLES: "1"
+      SCALE_DOWN_CONSECUTIVE_CYCLES: "1"
+      SCALE_COOLDOWN_MS: "5000"
+      RPS_RATE_WINDOW: "30s"
