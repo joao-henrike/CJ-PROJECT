@@ -143,13 +143,13 @@ class SignupTests(AuthTestCase):
         await self.register(username="a2")
         self.assertEqual(len(self.store.customers), 2)
 
-    async def test_campos_obrigatorios_nao_contam_metrica(self) -> None:
+    async def test_campos_obrigatorios_invalidos_contam_falha(self) -> None:
         for field in ("full_name", "username", "password"):
             with self.subTest(field=field):
                 error = await self.failure_of(self.register(**{field: None}))
                 self.assertEqual((error.status_code, error.message),
                                  (400, "fullName, username e password sao obrigatorios"))
-        self.assertEqual(self.metrics.signups, [])
+        self.assertEqual(self.metrics.signups, [("local", "failure")] * 3)
 
     async def test_validacoes_contam_falha(self) -> None:
         cases = [

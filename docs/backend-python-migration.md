@@ -111,22 +111,16 @@ cada tipo de transação, para a suíte poder rodar de novo no mesmo banco (no o
 `docs/kubernetes-migration.md`); os Deployments do K8s ganharam `DB_USER`/`DB_NAME` (o ConfigMap só tinha
 `POSTGRES_USER`/`POSTGRES_DB`, e os serviços leem `DB_*` — problema que já existia).
 
-## 5. Comportamentos antigos **preservados de propósito**, que merecem uma decisão sua
+## 5. Endurecimentos adicionados nesta branch
 
-Migração não é lugar para mudar regra de negócio em silêncio; estes pontos continuam como estavam:
+- O `state` do OAuth é vinculado ao navegador por cookie `HttpOnly` e validado no callback.
+- CPF é normalizado antes de ser salvo; a checagem reconhece também registros antigos com máscara.
+- Transferências exigem contas ativas e tentativas sem saldo não aparecem no extrato do destinatário.
+- Transferências e pagamentos exigem `Idempotency-Key`; repetir a mesma operação devolve o resultado original, e reutilizar a chave com outro payload retorna 409.
+- O comprovante persiste e apresenta `billerName`; cadastros novos registram chaves Pix de CPF/e-mail quando disponíveis.
+- O esquema `Authorization` exige `Bearer`; o gateway corrige as rotas, aplica rate limit às APIs de autenticação e bloqueia os endpoints de health/métricas.
 
-- O **`state` do OAuth não é amarrado ao navegador** (sem cookie): protege contra falsificação e expiração,
-  mas não contra *login CSRF* (atacante injeta o próprio `code` no navegador da vítima). Corrigir exige um cookie
-  de nonce — mudança de fluxo.
-- **Deduplicação de CPF compara a string crua**: `111.444.777-35` e `11144477735` coexistem. Corrigir pede
-  normalização e índice funcional no banco.
-- **`accounts.status` não é verificado** em transferências (conta bloqueada ainda movimenta).
-- **Transferência recusada por saldo aparece no extrato do destinatário** como entrada `failed`, revelando o
-  número da conta de quem tentou.
-- **Sem idempotência** em transferências/pagamentos; um 502 por prazo estourado no `payments-service` não
-  garante que o pagamento *não* foi efetivado.
-- O esquema do `Authorization` não é conferido (`Foo <token>` funciona); `JWT_SECRET` é compartilhado entre
-  serviços; cadastro com campos ausentes não conta em `bank_signups_total`.
+**Limitações restantes:** os serviços ainda compartilham `JWT_SECRET`; a restrição de taxa ocorre no gateway, e não em cada serviço; o cluster Kubernetes ainda precisa de teste real. Cadastros com campos obrigatórios ausentes agora incrementam a métrica de falha.
 
 ## 6. Estado da validação — leia antes de fazer o deploy
 

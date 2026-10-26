@@ -100,7 +100,7 @@ class AuthService:
     async def signup(self, data: SignupData) -> SignupResult:
         """Cria titular, conta (saldo zero) e credencial numa transação; já devolve o token."""
         if not data.full_name or not data.username or not data.password:
-            # Sem métrica: o Node também não contava este caso.
+            self._metrics.signup("local", "failure")
             raise AppError(400, "fullName, username e password sao obrigatorios")
         full_name, username, password = data.full_name, data.username, data.password
         self._validate_signup(data, full_name=full_name, username=username, password=password)

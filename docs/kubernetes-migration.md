@@ -46,7 +46,7 @@ pensando nessa portabilidade.
    ```bash
    kubectl create namespace banco-aurora
    kubectl create configmap db-init-scripts --from-file=db/init -n banco-aurora
-   # O script 004 adiciona colunas e índice para idempotência/beneficiário.
+   # Os scripts 004/005 adicionam idempotência e criam o usuário SQL restrito.
    ```
 5. **Aplique tudo, na ordem dos números do arquivo**:
    ```bash
@@ -80,8 +80,8 @@ pensando nessa portabilidade.
   esse Secret precisa existir no namespace. Configure `SEU_DOMINIO` nos
   manifests e crie o Secret com certificado/chave fornecidos pela plataforma
   ou por um `cert-manager` antes de expor o serviço.
-- Em uma base PostgreSQL já inicializada, aplique também `db/init/004_transaction_safety.sql`;
-  scripts de inicialização não são repetidos para volumes existentes.
+- Em uma base PostgreSQL já inicializada, aplique `004_transaction_safety.sql` e execute
+  `005_app_role.sh`; scripts de inicialização não são repetidos para volumes existentes.
 - Nenhum destes manifests foi testado contra um cluster real (este
   ambiente de desenvolvimento não tem acesso a Kubernetes) — a sintaxe foi
   validada, a lógica segue os padrões documentados do K8s, mas o primeiro

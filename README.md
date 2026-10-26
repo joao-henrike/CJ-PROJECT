@@ -19,6 +19,7 @@ cd projeto-integrador
 cp infra/.env.example infra/.env
 # gere segredos aleatórios locais (não reutilize exemplos em ambientes reais)
 sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" infra/.env
+sed -i "s/^APP_DB_PASSWORD=.*/APP_DB_PASSWORD=$(openssl rand -hex 24)/" infra/.env
 sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" infra/.env
 sed -i "s/^GRAFANA_ADMIN_PASSWORD=.*/GRAFANA_ADMIN_PASSWORD=$(openssl rand -hex 24)/" infra/.env
 
@@ -35,7 +36,11 @@ Se o banco já existia antes desta atualização, aplique a nova migração uma 
 
 ```bash
 docker compose -f infra/docker-compose.yml exec -T db psql -U bank_admin -d banco_aurora < db/init/004_transaction_safety.sql
+docker compose -f infra/docker-compose.yml exec -T db /docker-entrypoint-initdb.d/005_app_role.sh
 ```
+
+A aplicação usa o usuário `bank_app`, com permissões restritas; `bank_admin`
+fica reservado à administração e às migrações.
 
 ## URLs e acessos
 
