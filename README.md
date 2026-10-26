@@ -6,12 +6,12 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 
 ## Escalabilidade
 
-O Compose usa réplicas de serviços stateless, balanceamento Nginx dinâmico,
+O Compose usa réplicas de firewall e serviços stateless, um balanceador local de desenvolvimento e balanceamento Nginx dinâmico,
 descoberta DNS-SD no Prometheus e auto-scaler opcional por RPS. Veja a
 [arquitetura](docs/architecture.md) e o [guia operacional](docs/guia-de-instalacao-e-uso.md)
 antes de ativar autoscaling: ele monta o socket Docker, com acesso privilegiado
 ao host. A redundância local não cobre perda do host nem torna PostgreSQL de
-instância única altamente disponível.
+instância única altamente disponível. Para um desenho cloud multi-AZ, veja [infra/aws-ha](infra/aws-ha/README.md).
 
 ## Comece por aqui
 

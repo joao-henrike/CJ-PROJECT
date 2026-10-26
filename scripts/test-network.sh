@@ -122,12 +122,17 @@ assert_min_replicas() {
   echo "OK: $service has $actual running replicas (minimum $minimum)"
 }
 assert_min_replicas "gateway" 2
+assert_min_replicas "firewall" 2
+assert_min_replicas "edge-lb" 1
 assert_min_replicas "frontend" 2
 assert_min_replicas "auth-service" 2
 assert_min_replicas "accounts-api" 2
 assert_min_replicas "payments-service" 2
 
 # PostgreSQL e as APIs SQL compartilham data_net; gateways e payments não.
+assert_membership "edge-lb" "edge_net" yes
+assert_membership "firewall" "edge_net" yes
+assert_membership "firewall" "client_net" yes
 assert_membership "db" "data_net" yes
 assert_membership "postgres-exporter" "data_net" yes
 assert_membership "postgres-exporter" "observability_net" yes
@@ -372,6 +377,12 @@ if [[ -n "$published_ports" ]]; then
   exit 1
 fi
 echo "OK: gateway has no direct host-published port"
+
+# Firewall replicas must not publish host ports; only edge-lb owns local entry ports.
+firewall_id="$(compose ps -q firewall | head -n 1)"
+fw_ports="$(docker inspect --format '{{range $port, $bindings := .NetworkSettings.Ports}}{{if $bindings}}{{$port}}={{range $bindings}}{{.HostIp}}:{{.HostPort}} {{end}}{{end}}{{end}}' "$firewall_id")"
+if [[ -n "$fw_ports" ]]; then echo "FAIL: firewall replica publishes host ports: $fw_ports" >&2; exit 1; fi
+echo "OK: firewall replicas have no host port conflict"
 
 echo
 echo "OK: internal network and Proxy/API Gateway routes passed."

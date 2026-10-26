@@ -303,10 +303,12 @@ services:
       PROMETHEUS_URL: "http://prometheus:9090"
       COMPOSE_PROJECT_DIR: "/workspace/infra"
       POLL_INTERVAL_MS: "20000"
-      SERVICES: "accounts-api:2:8,auth-service:2:5,payments-service:2:5,frontend:2:6"
+      SERVICES: "firewall:2:4:cpu,gateway:2:4:cpu,accounts-api:2:6:rps,auth-service:2:4:rps,payments-service:2:4:rps,frontend:2:4:rps"
       # formato "servico:min:max", separado por virgula
       SCALE_UP_RPS_PER_REPLICA: "5"
       SCALE_DOWN_RPS_PER_REPLICA: "1"
+      SCALE_UP_CPU_CORES_PER_REPLICA: "0.65"
+      SCALE_DOWN_CPU_CORES_PER_REPLICA: "0.15"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ../:/workspace:ro

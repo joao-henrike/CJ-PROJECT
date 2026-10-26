@@ -6,7 +6,7 @@ Este ambiente simula um banco fictício ("Banco Aurora") para o **Cenário 1 —
 Banco** do Projeto Integrador IV. O Docker Compose separa a comunicação em
 cinco redes com funções diferentes:
 
-- **`edge_net`**: firewall HTTP e gateways; o firewall é a única entrada publicada da aplicação.
+- **`edge_net`**: proxy `edge-lb` de desenvolvimento, firewall escalável e gateways; só `edge-lb` publica portas no host.
 - **`client_net`** (interna): o gerador de carga alcança o firewall, sem rota direta para o gateway.
 - **`bank_net`**: gateways, frontend, APIs e coleta de métricas do plano transacional; não inclui PostgreSQL.
 - **`data_net`** (interna): PostgreSQL, auth-service, accounts-api e `postgres-exporter`. O exporter usa a role restrita `prometheus_exporter`/`pg_monitor` para leitura de métricas; gateway, payments-service e Zabbix não acessam o banco diretamente.
@@ -25,8 +25,9 @@ As conexões entre redes são intencionais: firewall entre `edge_net` e
 
 ```mermaid
 flowchart TB
-    Browser["Cliente (navegador)"] -->|"HTTP :8080"| FW["firewall HTTP (Nginx)"]
-    FW -->|balanceamento entre replicas; standby automatico| GW["gateway pool (2 replicas Nginx)"]
+    Browser["Cliente (navegador)"] -->|"HTTP :8080 local"| ELB["edge-lb local"]
+    ELB --> FW["firewall (2–4 replicas)"]
+    FW -->|balanceamento dinâmico; standby automático| GW["gateway pool (2–4 replicas Nginx)"]
 
     subgraph Transacional ["Plano transacional - bank_net"]
         GW -->|"/ — least_conn"| Frontend["frontend pool (2–6 replicas)"]
@@ -234,9 +235,10 @@ técnico-executivo, defesa em banca.
 
 ### Plano de aplicação — Docker Compose
 
-- frontend, auth-service, accounts-api e payments-service começam com duas
-  réplicas. O gateway principal também tem duas réplicas, upstreams Nginx
-  com least_conn, zone e resolução DNS dinâmica do Docker.
+- firewall, gateway, frontend, auth-service, accounts-api e payments-service
+  começam com duas réplicas. O firewall deixa de publicar portas; `edge-lb`
+  mantém a entrada local em loopback e distribui para o pool de firewall.
+  O gateway usa upstreams Nginx com least_conn, zone e DNS dinâmico do Docker.
 - O firewall atualiza o DNS interno a cada 10 s e distribui tráfego entre
   gateways primários; gateway-standby é backend de backup quando todas as
   instâncias primárias falham. A porta 8090 permanece como caminho manual de
@@ -260,9 +262,11 @@ exigiria Prometheus Adapter, não incluso aqui.
 
 ### Limites explícitos de HA
 
-- Compose executa em um único host. Réplicas recuperam falhas de processo e
-  distribuem carga, mas não protegem contra perda do host, energia, daemon Docker
-  ou firewall único.
+- Compose executa em um único host. Réplicas de firewall, gateway e aplicações
+  recuperam falhas de processo, mas a entrada local `edge-lb`, o daemon Docker,
+  o host e o banco continuam pontos únicos de falha. A infraestrutura cloud de
+  `infra/aws-ha/` é o caminho de HA multi-AZ: ALB gerenciado, tasks Fargate em
+  sub-redes privadas em duas AZs e RDS PostgreSQL Multi-AZ.
 - firewall continua uma instância só com portas publicadas. Produção precisa de
   balanceador externo/cloud LB, idealmente entre zonas, e múltiplas bordas.
 - PostgreSQL transacional, MySQL do Zabbix, Prometheus, Grafana e Loki têm estado
