@@ -18,3 +18,19 @@ tests:
             exp_annotations:
               summary: "Pico de tentativas de login malsucedidas"
               description: "Possivel indicio de forca bruta ou credential stuffing contra o auth-service."
+
+  - name: degraded replicas alert fires when only one target remains
+    interval: 15s
+    input_series:
+      - series: 'up{job="accounts-api",instance="accounts-api-1:3000"}'
+        values: '1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 60s
+        alertname: ServicoComReplicasDegradadas
+        exp_alerts:
+          - exp_labels:
+              job: accounts-api
+              severity: warning
+            exp_annotations:
+              summary: "Serviço accounts-api está com menos de duas réplicas detectadas"
+              description: "O DNS-SD do Prometheus detectou capacidade reduzida. Verifique a réplica, a descoberta DNS e o estado do container."
