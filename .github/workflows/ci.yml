@@ -69,7 +69,7 @@ jobs:
           for file in scripts/test-network.sh scripts/test-firewall.sh scripts/migrate-db.sh scripts/test-autoscaling.sh scripts/backup-db.sh scripts/restore-db.sh scripts/test-backup-restore.sh scripts/test-load-balancing.sh scripts/test-incident-replica-failure.sh; do
             bash -n "$file"
           done
-          python -m py_compile monitoring/zabbix/bootstrap.py monitoring/zabbix/agent2/loki_monitor.py
+          python -m py_compile monitoring/zabbix/bootstrap.py monitoring/zabbix/agent2/loki_monitor.py scripts/collect-baseline.py
 
       - name: Generate frontend lock and audit npm dependencies
         working-directory: apps/frontend
@@ -158,6 +158,9 @@ jobs:
           fi
           bash scripts/test-load-balancing.sh
 
+          # Capture a measured 60-second baseline while the normal synthetic load is active.
+          python3 scripts/collect-baseline.py --duration-seconds 60 --interval-seconds 15 --output "$RUNNER_TEMP/normal-baseline.jsonl"
+
           # Keep transaction data deterministic during API smoke and backup verification.
           docker compose -f infra/docker-compose.yml stop load-generator
           bash scripts/smoke-test.sh
@@ -170,6 +173,15 @@ jobs:
             docker compose -f infra/docker-compose.yml -f infra/docker-compose.autoscaling-test.yml --profile autoscaling logs --no-color --tail=120 autoscaler auth-service prometheus
             exit 1
           fi
+
+      - name: Upload measured baseline
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: normal-load-baseline
+          path: ${{ runner.temp }}/normal-baseline.jsonl
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Scan first-party images with Trivy
         if: always()
