@@ -118,6 +118,7 @@ locals {
     if spec.max > spec.min
   }
   cloudwatch_service_names = toset(concat(keys(local.service_specs), ["db-migrations"]))
+  application_error_services = toset(["auth-service", "accounts-api", "payments-service"])
 }
 
 resource "aws_vpc" "main" {
@@ -908,6 +909,90 @@ resource "aws_cloudwatch_metric_alarm" "rds_connections" {
   dimensions = { DBInstanceIdentifier = aws_db_instance.bank.id }
   alarm_actions = [aws_sns_topic.alerts.arn]
   ok_actions    = [aws_sns_topic.alerts.arn]
+}
+
+resource "aws_cloudwatch_log_metric_filter" "app_errors" {
+  for_each       = local.application_error_services
+  name           = "${local.prefix}-${each.key}-application-errors"
+  log_group_name = aws_cloudwatch_log_group.service[each.key].name
+  pattern        = "{ $.level = \"error\" || $.level = \"fatal\" }"
+  metric_transformation {
+    name       = "ApplicationErrors"
+    namespace  = "${local.prefix}/Application"
+    value      = "1"
+    dimensions = { service = each.key }
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "app_errors" {
+  for_each            = local.application_error_services
+  alarm_name          = "${local.prefix}-${each.key}-application-errors"
+  alarm_description   = "Mais de 5 eventos de erro/fatal em cinco minutos para o servico."
+  namespace           = "${local.prefix}/Application"
+  metric_name         = "ApplicationErrors"
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 5
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  dimensions          = { service = each.key }
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+  ok_actions          = [aws_sns_topic.alerts.arn]
+}
+
+resource "aws_cloudwatch_log_metric_filter" "login_failures" {
+  name           = "${local.prefix}-login-failures"
+  log_group_name = aws_cloudwatch_log_group.service["auth-service"].name
+  pattern        = "{ $.event = \"login_attempt\" && $.result = \"failure\" }"
+  metric_transformation {
+    name           = "LoginFailures"
+    namespace      = "${local.prefix}/Security"
+    value          = "1"
+    default_value  = 0
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "login_failures" {
+  alarm_name          = "${local.prefix}-login-failures-spike"
+  alarm_description   = "Mais de 15 tentativas de login malsucedidas em cinco minutos."
+  namespace           = "${local.prefix}/Security"
+  metric_name         = "LoginFailures"
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 15
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+  ok_actions          = [aws_sns_topic.alerts.arn]
+}
+
+resource "aws_cloudwatch_log_metric_filter" "transfer_failures" {
+  name           = "${local.prefix}-transfer-failures"
+  log_group_name = aws_cloudwatch_log_group.service["accounts-api"].name
+  pattern        = "{ $.event = \"transfer_attempt\" && $.result = \"failed\" }"
+  metric_transformation {
+    name          = "TransferFailures"
+    namespace     = "${local.prefix}/Business"
+    value         = "1"
+    default_value = 0
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "transfer_failures" {
+  alarm_name          = "${local.prefix}-transfer-failures-spike"
+  alarm_description   = "Mais de 20 transferencias recusadas/falhas em cinco minutos; investigar causa antes de classificar como incidente."
+  namespace           = "${local.prefix}/Business"
+  metric_name         = "TransferFailures"
+  statistic           = "Sum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 20
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.alerts.arn]
+  ok_actions          = [aws_sns_topic.alerts.arn]
 }
 
 resource "aws_cloudwatch_log_group" "vpc_flow" {
