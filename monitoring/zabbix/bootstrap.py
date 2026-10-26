@@ -108,8 +108,19 @@ def api(method: str, params: object, token: str | None = None) -> object:
     try:
         with urlopen(request, timeout=8) as response:
             payload = json.loads(response.read(2_000_000).decode("utf-8"))
-    except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
-        raise RuntimeError(f"Zabbix API not ready or unreachable ({method})") from exc
+    except HTTPError as exc:
+        try:
+            detail = exc.read(2048).decode("utf-8", errors="replace").replace("\\n", " ")
+        except OSError:
+            detail = ""
+        raise RuntimeError(
+            f"Zabbix API HTTP {exc.code} ({method}); response={detail[:500]}"
+        ) from exc
+    except (URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        raise RuntimeError(
+            f"Zabbix API not ready or unreachable ({method}): "
+            f"{type(exc).__name__}: {exc}"
+        ) from exc
     if "error" in payload:
         error = payload["error"]
         message = error.get("data") or error.get("message") or "API request rejected"
@@ -118,13 +129,30 @@ def api(method: str, params: object, token: str | None = None) -> object:
 
 
 def wait_for_api() -> None:
-    for _ in range(120):
+    max_wait_seconds = max(15, int(os.getenv("ZABBIX_API_MAX_WAIT_SECONDS", "600")))
+    retry_interval_seconds = max(1, int(os.getenv("ZABBIX_API_RETRY_INTERVAL_SECONDS", "5")))
+    deadline = time.monotonic() + max_wait_seconds
+    attempts = 0
+    last_error = "no request attempted"
+    while time.monotonic() < deadline:
+        attempts += 1
         try:
-            api("apiinfo.version", {})
+            version = api("apiinfo.version", {})
+            print(f"Zabbix API ready: version={version}; attempts={attempts}", flush=True)
             return
-        except Exception:
-            time.sleep(5)
-    raise RuntimeError("Zabbix API did not become ready within 10 minutes")
+        except Exception as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
+            if attempts == 1 or attempts % 12 == 0:
+                print(
+                    f"Waiting for Zabbix API: attempt={attempts}; last_error={last_error}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+            time.sleep(retry_interval_seconds)
+    raise RuntimeError(
+        f"Zabbix API did not become ready within {max_wait_seconds}s "
+        f"after {attempts} attempts; last_error={last_error}"
+    )
 
 
 def login(password: str) -> str:
