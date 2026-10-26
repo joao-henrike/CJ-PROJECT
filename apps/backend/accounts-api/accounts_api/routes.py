@@ -87,7 +87,9 @@ async def transaction_detail(request: Request, user: CurrentUser, service: Servi
 
 @router.post("/transfers")
 async def create_transfer(request: Request, user: CurrentUser, service: Service) -> JSONResponse:
-    command = parse_transfer_payload(await read_json_object(request))
+    command = parse_transfer_payload(
+        await read_json_object(request), idempotency_key=request.headers.get("idempotency-key")
+    )
     if command is None:
         raise service.reject_invalid_payload(user.customer_id)
     receipt = await service.transfer(user.customer_id, command)
