@@ -13,6 +13,14 @@ antes de ativar autoscaling: ele monta o socket Docker, com acesso privilegiado
 ao host. A redundância local não cobre perda do host nem torna PostgreSQL de
 instância única altamente disponível. Para um desenho cloud multi-AZ, veja [infra/aws-ha](infra/aws-ha/README.md).
 
+## Alta disponibilidade em produção
+
+O Compose fornece replicação de processos num host, não tolerância à perda do
+host. Para a opção cloud multi-AZ, veja [infra/aws-ha](infra/aws-ha/README.md):
+ALB/HTTPS/WAF, ECS Fargate com auto-scaling, RDS PostgreSQL Multi-AZ e alertas
+CloudWatch. O módulo precisa de `terraform plan`, provisionamento controlado e
+testes de failover na sua conta; nenhum recurso AWS foi criado por esta alteração.
+
 ## Comece por aqui
 
 O roteiro completo, incluindo configuração, primeiro acesso, testes, operação e diagnóstico, está em [**Guia de instalação e uso**](docs/guia-de-instalacao-e-uso.md). O repositório está privado na data desta documentação; é necessário ter permissão no GitHub para cloná-lo.

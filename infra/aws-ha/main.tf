@@ -544,7 +544,10 @@ resource "aws_wafv2_web_acl" "main" {
     priority = 10
     override_action { none {} }
     statement {
-      managed_rule_group_statement { name = "AWSManagedRulesCommonRuleSet", vendor_name = "AWS" }
+      managed_rule_group_statement {
+        name        = "AWSManagedRulesCommonRuleSet"
+        vendor_name = "AWS"
+      }
     }
     visibility_config {
       cloudwatch_metrics_enabled = true

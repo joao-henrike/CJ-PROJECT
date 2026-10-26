@@ -8,6 +8,14 @@ auto-scaling e alta disponibilidade nativos — a mesma plataforma que o
 manual do curso já recomenda), mas funcionam em qualquer cluster K8s
 padrão.
 
+## Alternativa de HA para produção
+
+Se a meta for operar o Banco Aurora com alta disponibilidade sem administrar
+um cluster Kubernetes, existe também o módulo Terraform `infra/aws-ha/README.md`:
+ALB multi-AZ, firewall e aplicações em ECS Fargate, RDS PostgreSQL Multi-AZ e
+observabilidade inicial via CloudWatch. Esse caminho é independente dos manifests
+de referência em `k8s/` e ainda precisa de provisionamento/testes numa conta AWS.
+
 ## O que muda de um lado pro outro
 
 | Conceito | Docker Compose (agora) | Kubernetes (`k8s/`) |

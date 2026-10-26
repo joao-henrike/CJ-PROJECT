@@ -252,6 +252,19 @@ técnico-executivo, defesa em banca.
   concede acesso privilegiado ao host. Ele não constrói imagens; faça build
   inicial antes de habilitar escala automática.
 
+### Alta disponibilidade em produção: AWS multi-AZ
+
+`infra/aws-ha/` adiciona uma topologia Terraform para operação real em cloud:
+ALB gerenciado em duas AZs, HTTPS/ACM, WAF, tasks ECS Fargate em sub-redes
+privadas, Cloud Map para discovery dos upstreams, autoscaling de firewall por RPS
+do ALB e dos serviços stateless por CPU, RDS PostgreSQL Multi-AZ com failover e
+backups, alarmes CloudWatch/SNS, logs ALB no S3 e VPC Flow Logs.
+
+Este provisionamento ainda não foi aplicado a uma conta AWS. Antes de depender
+dele, execute `terraform plan`, rode migrations e teste deploy/falha de tasks e
+failover RDS. O baseline gerenciado usa CloudWatch; o Prometheus/Grafana/Loki/
+Zabbix atual ainda não está implantado em active-active no perfil cloud.
+
 ### Plano Kubernetes
 
 Service distribui conexões entre Pods prontos e Ingress roteia tráfego externo.
@@ -267,8 +280,9 @@ exigiria Prometheus Adapter, não incluso aqui.
   o host e o banco continuam pontos únicos de falha. A infraestrutura cloud de
   `infra/aws-ha/` é o caminho de HA multi-AZ: ALB gerenciado, tasks Fargate em
   sub-redes privadas em duas AZs e RDS PostgreSQL Multi-AZ.
-- firewall continua uma instância só com portas publicadas. Produção precisa de
-  balanceador externo/cloud LB, idealmente entre zonas, e múltiplas bordas.
+- A entrada `edge-lb` do Compose continua uma única instância local. Em cloud,
+  o ALB multi-AZ substitui essa entrada e balanceia entre tasks de firewall
+  escaláveis; ver `infra/aws-ha/README.md`.
 - PostgreSQL transacional, MySQL do Zabbix, Prometheus, Grafana e Loki têm estado
   e não entram no auto-scaler. PostgreSQL continua uma instância única no lab;
   HA real exige serviço multi-AZ ou replicação/operador testado.
