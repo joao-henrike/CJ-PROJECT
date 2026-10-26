@@ -1,4 +1,4 @@
-# Auto-scaler — Compose local e limites HA
+# Auto-scaler — Compose local e limites da demonstração
 
 O autoscaler escala serviços stateless e requer acesso privilegiado ao Docker.
 Ele usa RPS agregado para frontend e APIs, e CPU agregada do cAdvisor por container
@@ -14,9 +14,9 @@ docker compose --profile autoscaling up -d --build
 docker compose logs -f autoscaler
 ```
 
-A entrada local `edge-lb` publica apenas em loopback e não é uma camada HA.
-Em cloud, o Application Load Balancer multi-AZ substitui `edge-lb` e distribui
-tráfego entre firewall tasks em sub-redes privadas. Ver `infra/aws-ha/README.md`.
+A entrada local `edge-lb` publica apenas em loopback e é uma única instância.
+Ela distribui tráfego entre as réplicas do firewall, mas não protege contra a
+falha do próprio PC ou do daemon Docker. Não há escalonamento multi-host nesta fase.
 
 ## Limites
 
