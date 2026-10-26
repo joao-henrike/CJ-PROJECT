@@ -90,5 +90,8 @@ async def create_transfer(request: Request, user: CurrentUser, service: Service)
     command = parse_transfer_payload(await read_json_object(request))
     if command is None:
         raise service.reject_invalid_payload(user.customer_id)
-    receipt = await service.transfer(user.customer_id, command)
+    idempotency_key = (request.headers.get("idempotency-key") or "").strip()
+    if not idempotency_key or len(idempotency_key) > 100:
+        raise AppError(400, "Idempotency-Key obrigatoria (ate 100 caracteres)")
+    receipt = await service.transfer(user.customer_id, command, idempotency_key)
     return JSONResponse(transfer_json(receipt), status_code=201)

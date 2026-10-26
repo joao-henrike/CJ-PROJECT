@@ -6,6 +6,7 @@ from typing import Any, Protocol
 from accounts_api.models import (
     AccountSummary,
     CreatedTransaction,
+    IdempotentTransaction,
     LockedAccount,
     LookupRow,
     PixKey,
@@ -31,6 +32,7 @@ class AccountsRepository(Protocol):
     async def lookup_account(self, identifier: str) -> LookupRow | None: ...
     async def resolve_account_id(self, identifier: str) -> int | None: ...
     async def lock_account(self, account_id: int) -> LockedAccount | None: ...
+    async def find_idempotent_transaction(self, source_account_id: int, idempotency_key: str) -> IdempotentTransaction | None: ...
     async def debit(self, account_id: int, amount_cents: int) -> None: ...
     async def credit(self, account_id: int, amount_cents: int) -> None: ...
     async def insert_transaction(
@@ -42,6 +44,8 @@ class AccountsRepository(Protocol):
         kind: str,
         status: str,
         failure_reason: str | None = None,
+        idempotency_key: str | None = None,
+        biller_name: str | None = None,
     ) -> CreatedTransaction: ...
 
 

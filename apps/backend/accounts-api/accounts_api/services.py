@@ -101,6 +101,7 @@ class AccountsService:
             created_at=row.created_at,
             sender=Party(row.source_number, self._holder(row.source_number, row.source_name)),
             recipient=Party(row.dest_number, self._holder(row.dest_number, row.dest_name)),
+            biller_name=row.biller_name,
         )
 
     # --------------------------------------------------------------- transferência
@@ -112,10 +113,10 @@ class AccountsService:
             400, "destIdentifier e amountCents (inteiro positivo, em centavos) sao obrigatorios"
         )
 
-    async def transfer(self, customer_id: int, command: TransferCommand) -> TransferReceipt:
-        """Transferência atômica entre a conta do titular e o destino (conta ou chave Pix)."""
+    async def transfer(self, customer_id: int, command: TransferCommand, idempotency_key: str | None = None) -> TransferReceipt:
+        """Transferência atômica; uma chave repetida devolve a operação original."""
         try:
-            return await self._execute_transfer(customer_id, command)
+            return await self._execute_transfer(customer_id, command, idempotency_key)
         except AppError:
             raise
         except Exception as exc:
@@ -123,8 +124,9 @@ class AccountsService:
             log_event("transfer_error", level="error", customerId=customer_id, error=error_message(exc))
             raise AppError(500, INTERNAL_ERROR_MESSAGE) from exc
 
-    async def _execute_transfer(self, customer_id: int, command: TransferCommand) -> TransferReceipt:
+    async def _execute_transfer(self, customer_id: int, command: TransferCommand, idempotency_key: str | None) -> TransferReceipt:
         created: CreatedTransaction | None = None
+        previous = None
 
         async with self._db.repository() as repo:
             # Resolução sem trava: só o que for efetivamente usado é travado abaixo.
@@ -141,33 +143,60 @@ class AccountsService:
                 if locked is None:
                     raise self._account_not_found(customer_id, command)
                 locked_source, locked_dest = locked
-                if locked_source.status != "active" or locked_dest.status != "active":
-                    self._metrics.record_transfer("failed")
-                    raise AppError(409, "conta de origem ou destino inativa")
                 kind = kind_for(locked_dest.account_number, billers_account_number=self._billers)
-
-                # O saldo só vale porque foi lido DEPOIS da trava da linha.
-                if locked_source.balance_cents < command.amount_cents:
-                    await repo.insert_transaction(
-                        source_account_id=locked_source.id,
-                        dest_account_id=locked_dest.id,
-                        amount_cents=command.amount_cents,
-                        kind=kind,
-                        status="failed",
-                        failure_reason=INSUFFICIENT_FUNDS_REASON,
-                    )
+                biller_name = command.biller_name if kind == "payment" else None
+                previous = (
+                    await repo.find_idempotent_transaction(locked_source.id, idempotency_key)
+                    if idempotency_key else None
+                )
+                if previous is not None:
+                    if (
+                        previous.dest_account_id != locked_dest.id
+                        or previous.amount_cents != command.amount_cents
+                        or previous.kind != kind
+                        or previous.biller_name != biller_name
+                    ):
+                        raise AppError(409, "Idempotency-Key ja usada com outra operacao")
                 else:
-                    await repo.debit(locked_source.id, command.amount_cents)
-                    await repo.credit(locked_dest.id, command.amount_cents)
-                    created = await repo.insert_transaction(
-                        source_account_id=locked_source.id,
-                        dest_account_id=locked_dest.id,
-                        amount_cents=command.amount_cents,
-                        kind=kind,
-                        status="success",
-                    )
+                    if locked_source.status != "active" or locked_dest.status != "active":
+                        self._metrics.record_transfer("failed")
+                        raise AppError(409, "conta de origem ou destino inativa")
+
+                    # O saldo só vale porque foi lido DEPOIS da trava da linha.
+                    if locked_source.balance_cents < command.amount_cents:
+                        await repo.insert_transaction(
+                            source_account_id=locked_source.id,
+                            dest_account_id=locked_dest.id,
+                            amount_cents=command.amount_cents,
+                            kind=kind,
+                            status="failed",
+                            failure_reason=INSUFFICIENT_FUNDS_REASON,
+                            idempotency_key=idempotency_key,
+                            biller_name=biller_name,
+                        )
+                    else:
+                        await repo.debit(locked_source.id, command.amount_cents)
+                        await repo.credit(locked_dest.id, command.amount_cents)
+                        created = await repo.insert_transaction(
+                            source_account_id=locked_source.id,
+                            dest_account_id=locked_dest.id,
+                            amount_cents=command.amount_cents,
+                            kind=kind,
+                            status="success",
+                            idempotency_key=idempotency_key,
+                            biller_name=biller_name,
+                        )
 
         # Daqui para baixo a transação já foi confirmada (COMMIT).
+        if previous is not None:
+            if previous.status != "success":
+                self._metrics.record_transfer("failed")
+                raise AppError(422, "saldo insuficiente")
+            self._metrics.record_transfer("success")
+            return TransferReceipt(
+                transaction_id=previous.id, amount_cents=previous.amount_cents, created_at=previous.created_at
+            )
+
         if created is None:
             self._metrics.record_transfer("failed")
             log_event(

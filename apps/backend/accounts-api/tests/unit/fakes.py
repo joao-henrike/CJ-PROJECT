@@ -18,6 +18,7 @@ from accounts_api.models import (
     Profile,
     ReceiptRow,
     StatementRow,
+    IdempotentTransaction,
 )
 
 EPOCH = datetime(2026, 9, 1, 12, 0, 0, tzinfo=timezone.utc)
@@ -115,7 +116,7 @@ class FakeRepository:
         return self.ledger.accounts[account_id]["number"] if account_id is not None else None
 
     def _visible(self, account_id: int, kind: str | None) -> list[dict[str, Any]]:
-        rows = [t for t in self.ledger.transactions if account_id in (t["source"], t["dest"])]
+        rows = [t for t in self.ledger.transactions if t["source"] == account_id or (t["dest"] == account_id and t["status"] == "success")]
         if kind:
             rows = [t for t in rows if t["kind"] == kind]
         return sorted(rows, key=lambda t: (t["created_at"], t["id"]), reverse=True)
@@ -139,7 +140,7 @@ class FakeRepository:
                     return self.ledger.customers.get(self.ledger.accounts[acc_id]["customer_id"]) if acc_id else None
                 return ReceiptRow(t["id"], t["kind"], t["status"], t["failure_reason"], t["amount"], t["created_at"],
                                   t["source"], self._number(t["source"]), holder(t["source"]),
-                                  self._number(t["dest"]), holder(t["dest"]))
+                                  self._number(t["dest"]), holder(t["dest"]), t.get("biller_name"))
         return None
 
     async def resolve_account_id(self, identifier: str) -> int | None:
@@ -160,6 +161,12 @@ class FakeRepository:
         return LookupRow(account["number"], account["status"], self.ledger.customers.get(account["customer_id"]))
 
     # --------------------------------------------------------------------- escritas
+    async def find_idempotent_transaction(self, source_account_id: int, idempotency_key: str) -> IdempotentTransaction | None:
+        for t in self.ledger.transactions:
+            if t["source"] == source_account_id and t.get("idempotency_key") == idempotency_key:
+                return IdempotentTransaction(t["id"], t["dest"], t["amount"], t["kind"], t["status"], t["failure_reason"], t["created_at"], t.get("biller_name"))
+        return None
+
     async def lock_account(self, account_id: int) -> LockedAccount | None:
         assert self._in_transaction, "FOR UPDATE fora de transação não trava nada no Postgres"
         await self.ledger.lock_for(account_id).acquire()
@@ -178,13 +185,15 @@ class FakeRepository:
         self.ledger.accounts[account_id]["balance"] += amount_cents
 
     async def insert_transaction(self, *, source_account_id: int, dest_account_id: int, amount_cents: int,
-                                 kind: str, status: str, failure_reason: str | None = None) -> CreatedTransaction:
+                                 kind: str, status: str, failure_reason: str | None = None,
+                                 idempotency_key: str | None = None, biller_name: str | None = None) -> CreatedTransaction:
         self._maybe_fail("insert_transaction")
         tx_id = len(self.ledger.transactions) + 1
         created_at = self.ledger.tick()
         self.ledger.transactions.append({
             "id": tx_id, "source": source_account_id, "dest": dest_account_id, "amount": amount_cents,
             "kind": kind, "status": status, "failure_reason": failure_reason, "created_at": created_at,
+            "idempotency_key": idempotency_key, "biller_name": biller_name,
         })
         return CreatedTransaction(tx_id, created_at)
 

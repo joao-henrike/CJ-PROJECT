@@ -11,6 +11,7 @@ from psycopg_pool import AsyncConnectionPool
 from accounts_api.models import (
     AccountSummary,
     CreatedTransaction,
+    IdempotentTransaction,
     LockedAccount,
     LookupRow,
     PixKey,
@@ -57,7 +58,7 @@ SELECT t.id, t.amount_cents, t.kind, t.status, t.failure_reason, t.created_at,
   FROM transactions t
   LEFT JOIN accounts src ON src.id = t.source_account_id
   LEFT JOIN accounts dst ON dst.id = t.dest_account_id
- WHERE (t.source_account_id = %(account_id)s OR t.dest_account_id = %(account_id)s) {kind_filter}
+ WHERE (t.source_account_id = %(account_id)s OR (t.dest_account_id = %(account_id)s AND t.status = 'success')) {kind_filter}
  ORDER BY t.created_at DESC, t.id DESC
  LIMIT %(limit)s OFFSET %(offset)s
 """
@@ -65,14 +66,15 @@ SELECT t.id, t.amount_cents, t.kind, t.status, t.failure_reason, t.created_at,
 _COUNT_SQL = """
 SELECT COUNT(*)::int AS total
   FROM transactions t
- WHERE (t.source_account_id = %(account_id)s OR t.dest_account_id = %(account_id)s) {kind_filter}
+ WHERE (t.source_account_id = %(account_id)s OR (t.dest_account_id = %(account_id)s AND t.status = 'success')) {kind_filter}
 """
 
 _RECEIPT_SQL = """
 SELECT t.id, t.kind, t.status, t.failure_reason, t.amount_cents, t.created_at,
        t.source_account_id,
        src.account_number AS source_number, srcc.full_name AS source_name,
-       dst.account_number AS dest_number,   dstc.full_name AS dest_name
+       dst.account_number AS dest_number,   dstc.full_name AS dest_name,
+       t.biller_name AS biller_name
   FROM transactions t
   LEFT JOIN accounts src   ON src.id   = t.source_account_id
   LEFT JOIN accounts dst   ON dst.id   = t.dest_account_id
@@ -93,9 +95,16 @@ UNION ALL
    FROM pix_keys k
    JOIN accounts a ON a.id = k.account_id
    LEFT JOIN customers c ON c.id = a.customer_id
-  WHERE k.key_value = %(identifier)s)
+   WHERE k.key_value = %(identifier)s
+     OR (k.key_type = 'cpf' AND regexp_replace(k.key_value, '[^0-9]', '', 'g') = regexp_replace(%(identifier)s, '[^0-9]', '', 'g')))
 ORDER BY priority
 LIMIT 1
+"""
+
+_IDEMPOTENCY_SQL = """
+SELECT id, dest_account_id, amount_cents, kind, status, failure_reason, created_at, biller_name
+  FROM transactions
+ WHERE source_account_id = %s AND idempotency_key = %s
 """
 
 
@@ -178,6 +187,10 @@ class PostgresAccountsRepository:
         row = await self._one(_LOCK_ACCOUNT_SQL, (account_id,))
         return LockedAccount(**row) if row else None
 
+    async def find_idempotent_transaction(self, source_account_id: int, idempotency_key: str) -> IdempotentTransaction | None:
+        row = await self._one(_IDEMPOTENCY_SQL, (source_account_id, idempotency_key))
+        return IdempotentTransaction(**row) if row else None
+
     async def debit(self, account_id: int, amount_cents: int) -> None:
         await self._conn.execute(
             "UPDATE accounts SET balance_cents = balance_cents - %s WHERE id = %s",
@@ -199,12 +212,14 @@ class PostgresAccountsRepository:
         kind: str,
         status: str,
         failure_reason: str | None = None,
+        idempotency_key: str | None = None,
+        biller_name: str | None = None,
     ) -> CreatedTransaction:
         row = await self._required(
             "INSERT INTO transactions"
-            " (source_account_id, dest_account_id, amount_cents, kind, status, failure_reason)"
-            " VALUES (%s, %s, %s, %s, %s, %s) RETURNING id, created_at",
-            (source_account_id, dest_account_id, amount_cents, kind, status, failure_reason),
+            " (source_account_id, dest_account_id, amount_cents, kind, status, failure_reason, idempotency_key, biller_name)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id, created_at",
+            (source_account_id, dest_account_id, amount_cents, kind, status, failure_reason, idempotency_key, biller_name),
         )
         return CreatedTransaction(id=row["id"], created_at=row["created_at"])
 

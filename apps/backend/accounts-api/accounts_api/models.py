@@ -55,6 +55,19 @@ class ReceiptRow:
     source_name: str | None
     dest_number: str | None
     dest_name: str | None
+    biller_name: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class IdempotentTransaction:
+    id: int
+    dest_account_id: int
+    amount_cents: int
+    kind: str
+    status: str
+    failure_reason: str | None
+    created_at: datetime
+    biller_name: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,6 +146,7 @@ class ReceiptView:
     created_at: datetime
     sender: Party
     recipient: Party
+    biller_name: str | None
 
 
 @dataclass(frozen=True, slots=True)
