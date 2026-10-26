@@ -19,8 +19,7 @@ em `infra/docker-compose.yml` e verificados por `scripts/test-network.sh`.
 As conexões entre redes são intencionais: firewall entre `edge_net` e
 `client_net`; gateways entre `edge_net` e `bank_net`; auth/accounts entre
 `bank_net` e `data_net`; Prometheus e autoscaler entre `bank_net` e
-`observability_net`; o Zabbix Agent 2 usa essas redes para checar endpoints internos e consultar o Loki, sem montar o socket Docker. O autoscaler e o Alloy mantêm acesso ao socket Docker por razões distintas, ambos com privilégio elevado.
-um privilégio elevado que permanece opcional no perfil Compose `autoscaling`.
+`observability_net`; o Zabbix Agent 2 usa essas redes para checar endpoints internos e consultar o Loki, sem montar o socket Docker. O autoscaler e o Alloy mantêm acesso ao socket Docker por razões distintas, ambos com privilégio elevado. O autoscaler permanece opcional no perfil Compose `autoscaling`.
 
 ## Diagrama de conexões
 
@@ -78,6 +77,8 @@ flowchart TB
     ZAgent -.->|"HTTP health checks"| Auth
     ZAgent -.->|"HTTP health checks"| Accounts
     ZAgent -.->|"HTTP health checks"| Payments
+    ZAgent -.->|"HTTP health checks"| NE
+    ZAgent -.->|"HTTP health checks"| CA
 ```
 
 ## Matriz de conexões do monitoramento
@@ -90,7 +91,7 @@ flowchart TB
 | Alloy | Docker Engine do host | Socket Unix `/var/run/docker.sock` | Descoberta dos containers e leitura de logs Docker; o mount `:ro` **não** limita quais operações da API Docker podem ser requisitadas. | Configuração estática e validação Alloy na CI. |
 | Alloy | Loki | HTTP :3100, push de logs | Envia as linhas de stdout/stderr dos containers ao armazenamento de logs. | Configuração estática; readiness Alloy/Loki é testada no script de rede. |
 | Grafana | Prometheus / Loki | HTTP :9090 / :3100 | Dashboards e investigação das métricas e linhas de log. | Configuração provisionada; verificação dinâmica no teste de rede. |
-| Zabbix Agent 2 | frontend, APIs e gateways | HTTP interno :3000 / :80 | Healthchecks em endpoints allowlisted; agente fica em `bank_net` e `observability_net`. | Os checks são criados pelo bootstrap; o teste de rede verifica a associação das redes e o acesso HTTP. |
+| Zabbix Agent 2 | frontend, APIs, gateways, node-exporter, cAdvisor e serviços de observabilidade | HTTP interno :3000 / :80 / :9100 / :8080 | Healthchecks em endpoints allowlisted; agente fica em `bank_net` e `observability_net`. | Os checks são criados pelo bootstrap; o teste de rede verifica as associações e os endpoints essenciais. |
 | Zabbix Agent 2 | Loki | HTTP :3100, consulta LogQL | Lê contagens agregadas de seis categorias em uma janela móvel de cinco minutos; não copia linhas brutas para o Zabbix. | Itens e triggers provisionados pelo bootstrap; runtime é coberto pela stack CI. |
 | Zabbix Agent 2 | Zabbix Server | TCP :10051, active checks | Envia resultados dos itens e heartbeat; não é necessária porta passiva publicada no host. | Host e itens provisionados pelo bootstrap. |
 | Zabbix Web / Server | MySQL `zabbix-db` | MySQL :3306 | Banco exclusivo de configuração e histórico do Zabbix, separado do PostgreSQL transacional. | Healthcheck MySQL e teste de prontidão da interface. |
