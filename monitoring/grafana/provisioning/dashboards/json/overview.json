@@ -16,7 +16,7 @@
       "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "refId": "A", "expr": "avg(up{job=~\"portal|auth-service|accounts-api|payments-service\"}) * 100" }
+        { "refId": "A", "expr": "avg(up{job=~\"frontend|auth-service|accounts-api|payments-service\"}) * 100" }
       ],
       "fieldConfig": {
         "defaults": {
@@ -40,7 +40,7 @@
       "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
-        { "refId": "A", "expr": "sum(up{job=~\"portal|auth-service|accounts-api|payments-service\"})" }
+        { "refId": "A", "expr": "sum(up{job=~\"frontend|auth-service|accounts-api|payments-service\"})" }
       ],
       "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] }
     },
