@@ -21,6 +21,20 @@ class PixKey:
 
 
 @dataclass(frozen=True, slots=True)
+class ManagedPixKey:
+    id: int
+    type: str
+    value: str
+    created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class PixKeyMaterial:
+    document_id: str | None
+    verified_email: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class Profile:
     customer_id: int
     full_name: str
