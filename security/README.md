@@ -1,87 +1,36 @@
-# Seguranca do laboratorio — Banco Aurora (fictício)
+# Segurança — Banco Aurora (laboratório fictício)
 
-## Regras seguidas neste MVP
+## Controles implementados
 
-- Todos os dados são fictícios/sintéticos (clientes, CPFs, contas, saldos).
-- Nenhuma credencial real aparece neste repositório. `infra/.env` é
-  gitignored; apenas `infra/.env.example` (com placeholders) é versionado.
-- Segredos (senha do Postgres, `JWT_SECRET`, senha do Grafana) são lidos de
-  variáveis de ambiente, nunca hardcoded no código ou nos arquivos YAML.
-- O gateway (Nginx) é o único ponto de entrada do plano transacional a partir
-  da rede do host; os demais serviços só são alcançáveis dentro da rede
-  Docker `bank_net`.
-- O plano de observabilidade (`observability_net`) é uma rede separada do
-  plano transacional — só o Prometheus tem uma perna nas duas, pelo motivo
-  estritamente necessário de fazer scrape dos serviços do banco.
-- `accounts-api` nunca aceita a conta de origem da transferência vinda do
-  cliente — ela é sempre derivada do JWT autenticado, e a consulta de saldo
-  usa `/balance/me` (não `/balance/:id`) para eliminar qualquer superfície de
-  IDOR (não há como um cliente "adivinhar" o id de conta de outro cliente).
+- Dados e contas de teste são sintéticos; nunca use dados ou credenciais reais.
+- Os segredos de execução ficam em `infra/.env` (ignorado pelo Git). O Compose recusa senhas vazias e a aplicação recusa `JWT_SECRET` curto ou com valor de exemplo. Gere um segredo novo com `openssl rand -hex 32`.
+- O banco inicializa um usuário de execução `bank_app`, separado do superusuário `POSTGRES_USER`. As APIs usam apenas o usuário de execução.
+- As portas publicadas no host — gateway, banco e observabilidade — ficam vinculadas a `127.0.0.1` por padrão. Para acesso remoto, exponha somente um gateway atrás de HTTPS e firewall; não publique o Postgres, Prometheus, Grafana ou Loki.
+- O Nginx remove os prefixos `/api/auth`, `/api/accounts` e `/api/payments` antes de encaminhar às APIs. Aplica rate limit por IP nas rotas de autenticação, não registra query strings e não encaminha `/metrics` publicamente.
+- OAuth Google exige state assinado, expiração curta e correspondência com cookie `HttpOnly; SameSite=Lax` do navegador. O cookie é removido após o callback.
+- Transferências derivam a conta de origem do JWT, travam origem/destino em ordem determinística e atualizam saldo/ledger na mesma transação. Contas bloqueadas não podem enviar ou receber. `Idempotency-Key` evita débitos duplicados em repetição da mesma operação.
+- CPF é guardado apenas com dígitos, verificado contra duplicatas e usado como chave Pix quando informado no cadastro. A migração do banco interrompe se encontrar CPFs duplicados após normalização, em vez de escolher um registro silenciosamente.
+- Tentativas de transferência recusadas aparecem apenas no extrato de quem as iniciou; o destinatário não recebe o número de conta de origem nem comprovante da tentativa.
+- Logs de autenticação e pagamento evitam gravar username, e-mail, IP do cliente ou nome livre do beneficiário. Os comprovantes persistem e devolvem o nome de beneficiário informado no pagamento.
 
-## Cadastro e login com Google
+## Instalação e banco existente
 
-- Senha de cadastro local exige mínimo de 8 caracteres; CPF, quando
-  informado, passa por validação de dígito verificador antes de ser aceito.
-- `/signup` não tem rate limiting (mesmo gap já citado para `/login`) — um
-  script poderia criar centenas de contas fictícias em sequência. Mitigação
-  real ficaria para Sprint 2/3 (rate limiting por IP, CAPTCHA, ou exigir
-  e-mail confirmado).
-- O `state` do OAuth é um JWT assinado com o mesmo segredo da aplicação, de
-  curta duração (5 min) — evita que alguém force um login/cadastro por CSRF,
-  sem precisar de sessão no servidor.
-- `GOOGLE_CLIENT_SECRET` segue a mesma regra de todo segredo neste projeto:
-  só em variável de ambiente, nunca no repositório.
+1. Copie `infra/.env.example` para `infra/.env` e configure valores aleatórios para `POSTGRES_PASSWORD`, `DB_APP_PASSWORD`, `JWT_SECRET` e `GRAFANA_ADMIN_PASSWORD`. Não reutilize senhas entre superusuário e aplicação.
+2. Para banco novo, inicie o Compose normalmente: os scripts em `db/init` são executados automaticamente pelo Postgres no primeiro start.
+3. Para banco/volume já inicializado, faça backup e execute `bash scripts/migrate-db.sh` com o banco em execução. Se a migração detectar CPFs duplicados após normalização, resolva os conflitos e execute-a novamente. Scripts de inicialização do Postgres não são reaplicados automaticamente a volumes existentes.
+4. O autoscaler do Compose fica desativado por padrão porque o acesso a `/var/run/docker.sock` equivale a controle privilegiado do host. Ative-o conscientemente com o perfil `autoscaling`.
 
-## Chaves Pix e resolução de identificador
+## Limitações restantes
 
-`/transfers` e `/lookup` aceitam tanto número de conta quanto chave Pix no
-mesmo campo (`destIdentifier`). A classificação pagamento/transferência é
-sempre derivada do **número de conta resolvido no servidor**, nunca do
-identificador bruto enviado pelo cliente — isso evita que uma chave Pix mal
-formada ou coincidente engane a classificação.
+- O stack é um MVP/laboratório: o Postgres continua sendo uma instância única; não há failover automático real de banco/gateway.
+- O Ingress Kubernetes ainda exige configuração de domínio, certificado TLS e políticas de rede pelo operador. O tráfego entre contêineres não usa TLS por padrão.
+- O rate limit do Nginx é por IP e protege a borda; não substitui controle distribuído de abuso, proteção de credenciais comprometidas ou limitação na aplicação. Em proxy/CDN, configure corretamente a origem de IP confiável.
+- Clientes que não informam CPF no cadastro (por exemplo, Google) ficam sem chave Pix própria; ainda não existe rota/tela de gerenciamento de chaves Pix.
+- O JWT HS256 é validado pelas APIs com um segredo compartilhado. Para ambientes de maior risco, prefira assinatura assimétrica ou um serviço de identidade separado e rotação formal de chaves.
+- Contas e pagamentos aqui são fictícios. Não use esse projeto para movimentar dinheiro real nem como evidência de conformidade regulatória.
 
-## Simplificações conhecidas do MVP (a endurecer no Sprint 2/3)
+## Testes de segurança sugeridos
 
-- O usuário do Postgres (`POSTGRES_USER`) é efetivamente super-usuário do
-  banco de dados de desenvolvimento — em produção/Sprint 2, criar um usuário
-  de aplicação com `GRANT` restrito apenas às tabelas necessárias (princípio
-  do menor privilégio).
-- Não há rate limiting no `/api/auth/login` — é exatamente essa ausência que
-  o cenário de "pico de autenticações malsucedidas" (Sprint 2) deve explorar
-  e depois mitigar.
-- A comunicação entre contêineres não usa TLS (tráfego interno em texto
-  claro dentro da rede Docker) — aceitável para o ambiente de laboratório
-  isolado, mas deve ser citado como gap na análise de risco.
-- Chaves SSH: ao provisionar a VM/nuvem (Binario.cloud ou equivalente), usar
-  autenticação por chave (nunca senha) e desabilitar login root direto —
-  regra do manual do projeto, não implementada neste repositório porque
-  depende da infraestrutura de nuvem escolhida pela equipe.
+Use exclusivamente o laboratório autorizado e os dados sintéticos do repositório: força bruta controlada para verificar o rate limit, chamadas a rotas de métricas pela borda, tentativas de transferência com conta bloqueada, replay da mesma `Idempotency-Key`, CPFs com/sem máscara e indisponibilidade deliberada de um serviço.
 
-## Incidente simulado (Sprint 2)
-
-Execução completa, com MTTD/MTTR reais medidos via Prometheus, em
-`docs/incidente-simulado.md` — indisponibilidade do `accounts-api` (MTTD
-40,2s, MTTR 10,1s, sem perda de dado) e um segundo cenário de pico de
-autenticação maliciosa, desenhado e com script pronto para reprodução.
-
-## Backlog de casos de teste ofensivo (Sprint 2 — "ANALISAR")
-
-Categorias de teste a projetar e documentar (sem payloads prontos aqui —
-cada caso deve ser desenhado, executado e registrado como evidência dentro
-do laboratório autorizado da equipe):
-
-- Força bruta / credential stuffing contra `/api/auth/login` (o
-  `load-generator` já gera uma taxa-base de falhas; o teste real deve
-  aumentar essa taxa de forma controlada e observar o alerta
-  `PicoDeAutenticacoesMalsucedidas` disparar).
-- Tentativa de acesso a conta de terceiro via manipulação de parâmetros
-  (validar que `/balance/me` realmente não vaza dados de outra conta).
-- Indisponibilidade proposital de um serviço (`docker stop` em
-  `accounts-api`, por exemplo) para validar o alerta `ServicoIndisponivel`
-  e medir MTTD/MTTR manualmente.
-- Envio de payloads malformados/extremos nos endpoints de transferência e
-  pagamento (validação de entrada).
-
-## Referências
-
-NIST CSF 2.0 · ISO/IEC 27001:2022 · ISO 31000:2018 · NIST SP 800-61 Rev.3 · COBIT 2019
+Referências gerais: NIST CSF 2.0 · ISO/IEC 27001:2022 · ISO 31000:2018 · NIST SP 800-61 Rev. 3.
