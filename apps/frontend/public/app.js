@@ -13,6 +13,7 @@ const state = {
   customerName: sessionStorage.getItem('bankCustomerName') || null,
   statement: { offset: 0, total: 0, kind: '' },
   pendingTransfer: null,
+  pendingPayment: null,
 };
 
 const el = (id) => document.getElementById(id);
@@ -346,6 +347,7 @@ function renderPixKeys(keys) {
 /* ------------------------- transferir (2 etapas) -------------------------- */
 
 function resetTransferForm() {
+  state.pendingTransfer = null;
   el('transfer-form').classList.remove('hidden');
   el('transfer-confirm').classList.add('hidden');
   clearMsg('transfer-msg');
@@ -367,7 +369,7 @@ el('transfer-form').addEventListener('submit', async (e) => {
   try {
     // Confirma o destinatário antes de mostrar a etapa de confirmação.
     const dest = await api(`/api/accounts/lookup/${encodeURIComponent(destIdentifier)}`);
-    state.pendingTransfer = { destIdentifier, amountCents };
+    state.pendingTransfer = { destIdentifier, amountCents, idempotencyKey: crypto.randomUUID() };
     el('confirm-amount').textContent = centsToBRL(amountCents);
     el('confirm-holder').textContent = dest.holderName;
     el('confirm-account').textContent = dest.accountNumber;
@@ -392,7 +394,8 @@ el('confirm-send').addEventListener('click', async () => {
   try {
     const result = await api('/api/accounts/transfers', {
       method: 'POST',
-      body: JSON.stringify(state.pendingTransfer),
+      headers: { 'Idempotency-Key': state.pendingTransfer.idempotencyKey },
+      body: JSON.stringify({ destIdentifier: state.pendingTransfer.destIdentifier, amountCents: state.pendingTransfer.amountCents }),
     });
     state.pendingTransfer = null;
     el('transfer-form').reset();
@@ -414,14 +417,20 @@ el('payment-form').addEventListener('submit', async (e) => {
   if (!Number.isInteger(amountCents) || amountCents <= 0) {
     return showMsg('payment-msg', 'Informe um valor válido.', 'err');
   }
+  const billerName = el('biller-name').value.trim();
+  if (!state.pendingPayment || state.pendingPayment.billerName !== billerName || state.pendingPayment.amountCents !== amountCents) {
+    state.pendingPayment = { billerName, amountCents, idempotencyKey: crypto.randomUUID() };
+  }
   const btn = e.target.querySelector('button[type="submit"]');
   btn.disabled = true;
   try {
     const result = await api('/api/payments/create', {
       method: 'POST',
-      body: JSON.stringify({ billerName: el('biller-name').value.trim(), amountCents }),
+      headers: { 'Idempotency-Key': state.pendingPayment.idempotencyKey },
+      body: JSON.stringify({ billerName, amountCents }),
     });
     el('payment-form').reset();
+    state.pendingPayment = null;
     refreshBalance();
     location.hash = `#/comprovante/${result.transactionId}`;
   } catch (err) {
