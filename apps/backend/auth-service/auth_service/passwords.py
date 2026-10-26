@@ -34,7 +34,7 @@ class BcryptPasswordHasher:
         return await asyncio.to_thread(self._verify, password, password_hash)
 
     def _hash(self, password: str) -> str:
-        if "\\x00" in password:
+        if "\x00" in password:
             raise InvalidPasswordError("senha invalida")
         try:
             return bcrypt.hashpw(_password_bytes(password), bcrypt.gensalt(self._rounds)).decode("ascii")
@@ -44,7 +44,7 @@ class BcryptPasswordHasher:
     def _verify(self, password: str, password_hash: str | None) -> bool:
         # bcrypt pode falhar de forma diferente entre versões quando recebe
         # hashes truncados; valide o formato antes de chamar a biblioteca nativa.
-        if "\\x00" in password:
+        if "\x00" in password:
             return False
         if password_hash is not None and _BCRYPT_HASH.fullmatch(password_hash) is None:
             return False
