@@ -54,9 +54,12 @@ jobs:
         run: |
           docker run --rm -v "$PWD/logging/alloy/config.alloy:/etc/alloy/config.alloy:ro" grafana/alloy:v1.21.2 validate /etc/alloy/config.alloy
 
-      - name: Validate Prometheus alert rules with synthetic time series
+      - name: Validate Prometheus and Alertmanager configuration and synthetic alerts
         run: |
+          docker run --rm -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" --entrypoint promtool prom/prometheus:v3.13.5 check config /etc/prometheus/prometheus.yml
+          docker run --rm -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" --entrypoint promtool prom/prometheus:v3.13.5 check rules /etc/prometheus/alert-rules.yml
           docker run --rm -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" --entrypoint promtool prom/prometheus:v3.13.5 test rules /etc/prometheus/alert-tests.yml
+          docker run --rm -v "$PWD/monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro" --entrypoint amtool prom/alertmanager:v0.34.1 check-config /etc/alertmanager/alertmanager.yml
 
       - name: Test Python backend with temporary PostgreSQL
         run: docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests
@@ -108,6 +111,7 @@ jobs:
           python -m pip install --disable-pip-version-check PyYAML==6.0.2
           python - <<'PY'
           from pathlib import Path
+          import json
           import yaml
 
           paths = [
@@ -124,6 +128,23 @@ jobs:
               if not docs:
                   raise SystemExit(f"{path}: no YAML documents found")
               print(f"OK: {path} ({len(docs)} YAML document(s))")
+
+          dashboard_paths = sorted(Path("monitoring/grafana/provisioning/dashboards/json").glob("*.json"))
+          if not dashboard_paths:
+              raise SystemExit("No Grafana dashboards found")
+          for path in dashboard_paths:
+              with path.open(encoding="utf-8") as stream:
+                  dashboard = json.load(stream)
+              panels = dashboard.get("panels", [])
+              ids = [panel.get("id") for panel in panels]
+              if None in ids or len(ids) != len(set(ids)):
+                  raise SystemExit(f"{path}: panel IDs are missing or duplicated")
+              print(f"OK: {path} ({len(panels)} panels)")
+          governance = json.loads(Path("monitoring/grafana/provisioning/dashboards/json/governance.json").read_text(encoding="utf-8"))
+          titles = [panel.get("title", "") for panel in governance.get("panels", [])]
+          for view in ("01/05", "02/05", "03/05", "04/05", "05/05"):
+              if not any(view in title for title in titles):
+                  raise SystemExit(f"governance dashboard is missing required perspective {view}")
           PY
 
       - name: Smoke-test firewall, internal networks and API Gateway routes
