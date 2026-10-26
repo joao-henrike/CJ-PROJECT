@@ -1,4 +1,4 @@
-FROM node:20-alpine
+FROM node:24.21.0-alpine3.24
 
 # docker-cli + compose plugin: o autoscaler comanda o Docker do HOST atraves
 # do socket montado (Docker-outside-of-Docker) - ele mesmo nao roda containers,
