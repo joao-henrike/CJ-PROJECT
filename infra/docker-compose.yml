@@ -3,6 +3,13 @@ name: banco-aurora
 #   o gateway e o autoscaler dependem desse nome ser previsivel.
 
 networks:
+  # Só firewall e gateways compartilham a rede de entrada.
+  edge_net:
+    driver: bridge
+  # O gerador conversa apenas com o firewall, não com o gateway diretamente.
+  client_net:
+    driver: bridge
+    internal: true
   bank_net:
     driver: bridge
   observability_net:
@@ -17,10 +24,36 @@ volumes:
 services:
 
   # ==========================================================================
-  # GATEWAY — unico ponto de entrada, faz load balancing dinamico entre as
-  # replicas de cada servico (resolve DNS do Docker a cada 10s, nao fixo)
+  # FIREWALL HTTP — única porta publicada no host. Filtra métodos, rotas,
+  # tamanho de corpo, conexões e taxa por IP antes de chegar ao gateway.
   # ==========================================================================
+  firewall:
+    image: nginx:1.27-alpine
+    container_name: bank_firewall
+    depends_on:
+      gateway:
+        condition: service_healthy
+      gateway-standby:
+        condition: service_healthy
+    volumes:
+      - ../apps/firewall/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "127.0.0.1:8080:80"
+      - "127.0.0.1:8090:8081"
+    networks:
+      - edge_net
+      - client_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/firewall-health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
 
+  # ==========================================================================
+  # GATEWAY — interno, faz load balancing dinamico entre replicas
+  # ==========================================================================
   gateway:
     image: nginx:1.27-alpine
     container_name: bank_gateway
@@ -35,9 +68,8 @@ services:
         condition: service_healthy
     volumes:
       - ../apps/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
-    ports:
-      - "127.0.0.1:8080:80"
     networks:
+      - edge_net
       - bank_net
     restart: unless-stopped
     healthcheck:
@@ -47,12 +79,8 @@ services:
       retries: 3
       start_period: 5s
 
-  # Segunda instância do gateway, em outra porta do host — ponto de partida
-  # para failover manual/DNS round-robin. Eliminar o SPOF de verdade (uma
-  # única URL sempre no ar mesmo se uma instância cair) exige um balanceador
-  # de camada 4 na frente das duas — fora do que o Compose sozinho resolve;
-  # é exatamente isso que o Ingress do Kubernetes faz nativamente (ver
-  # docs/kubernetes-migration.md).
+  # Segunda instância interna: o firewall expõe a via alternativa na porta 8090.
+  # Isto continua sendo failover manual, não alta disponibilidade automática.
   gateway-standby:
     image: nginx:1.27-alpine
     container_name: bank_gateway_standby
@@ -67,9 +95,8 @@ services:
         condition: service_healthy
     volumes:
       - ../apps/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
-    ports:
-      - "127.0.0.1:8090:80"
     networks:
+      - edge_net
       - bank_net
     restart: unless-stopped
     healthcheck:
@@ -228,12 +255,13 @@ services:
     build: ../apps/load-generator
     container_name: bank_load_generator
     environment:
-      GATEWAY_URL: "http://gateway"
+      GATEWAY_URL: "http://firewall"
       REQUEST_INTERVAL_MS: "1000"
     depends_on:
-      - gateway
+      firewall:
+        condition: service_healthy
     networks:
-      - bank_net
+      - client_net
     restart: unless-stopped
 
   db:
