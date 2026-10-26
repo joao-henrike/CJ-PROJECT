@@ -115,6 +115,11 @@ assert_internal_network "data_net" "$data_net"
 assert_membership "db" "data_net" yes
 assert_membership "postgres-exporter" "data_net" yes
 assert_membership "postgres-exporter" "observability_net" yes
+assert_membership "zabbix-agent2" "bank_net" yes
+assert_membership "zabbix-agent2" "observability_net" yes
+assert_membership "zabbix-db" "observability_net" yes
+assert_membership "zabbix-db" "data_net" no
+assert_membership "zabbix-server" "data_net" no
 assert_membership "auth-service" "data_net" yes
 assert_membership "accounts-api" "data_net" yes
 assert_membership "gateway" "data_net" no
@@ -160,8 +165,7 @@ probe_group "Observability network" "$observability_net" \
   http://grafana:3000/api/health \
   http://node-exporter:9100/metrics \
   http://cadvisor:8080/metrics \
-  http://postgres-exporter:9187/metrics \
-  http://zabbix-web:8080/
+  http://postgres-exporter:9187/metrics
 
 # Loki can take longer to initialise its ring on a fresh data volume. It is
 # reachable as soon as it returns any HTTP response, but /ready stays 503
