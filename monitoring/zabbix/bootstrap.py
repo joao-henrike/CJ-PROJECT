@@ -41,6 +41,8 @@ LOG_ITEMS = [
     ("bank.logs.database.count", "Erros de banco/conexão nos logs (últimos 5 min)", 60),
     ("bank.logs.http_5xx.count", "Respostas HTTP 5xx nos logs (últimos 5 min)", 60),
     ("bank.logs.auth_failures.count", "Falhas de autenticação nos logs (últimos 5 min)", 60),
+    ("bank.logs.transaction_failures.count", "Falhas transacionais nos logs (últimos 5 min)", 60),
+    ("bank.logs.security_signals.count", "Sinais de segurança nos logs (últimos 5 min)", 60),
 ]
 
 TRIGGERS = [
@@ -68,6 +70,16 @@ TRIGGERS = [
         "Volume elevado de falhas de autenticação (mais de 20 em 5 min)",
         "last(/Banco-Aurora-Logs/bank.logs.auth_failures.count)>20",
         2,
+    ),
+    (
+        "Falhas transacionais excessivas (mais de 20 em 5 min)",
+        "last(/Banco-Aurora-Logs/bank.logs.transaction_failures.count)>20",
+        2,
+    ),
+    (
+        "Sinais de segurança elevados (mais de 10 em 5 min)",
+        "last(/Banco-Aurora-Logs/bank.logs.security_signals.count)>10",
+        3,
     ),
     (
         "Zabbix Agent 2 deixou de enviar dados",
