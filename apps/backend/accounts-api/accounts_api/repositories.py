@@ -8,6 +8,7 @@ from psycopg import AsyncConnection
 from psycopg.rows import DictRow
 from psycopg_pool import AsyncConnectionPool
 
+from accounts_api.domain import canonical_pix_identifier
 from accounts_api.models import (
     AccountSummary,
     CreatedTransaction,
@@ -162,6 +163,10 @@ class PostgresAccountsRepository:
     async def lookup_account(self, identifier: str) -> LookupRow | None:
         row = await self._one(_LOOKUP_SQL, {"identifier": identifier})
         if row is None:
+            canonical = canonical_pix_identifier(identifier)
+            if canonical and canonical != identifier:
+                row = await self._one(_LOOKUP_SQL, {"identifier": canonical})
+        if row is None:
             return None
         return LookupRow(
             account_number=row["account_number"], status=row["status"], full_name=row["full_name"]
@@ -172,6 +177,13 @@ class PostgresAccountsRepository:
         if direct:
             return int(direct["id"])
         via_key = await self._one("SELECT account_id AS id FROM pix_keys WHERE key_value = %s", (identifier,))
+        if via_key:
+            return int(via_key["id"])
+        canonical = canonical_pix_identifier(identifier)
+        if canonical and canonical != identifier:
+            via_key = await self._one(
+                "SELECT account_id AS id FROM pix_keys WHERE key_value = %s", (canonical,)
+            )
         return int(via_key["id"]) if via_key else None
 
     # ------------------------------------------------------------------- escritas
