@@ -654,6 +654,30 @@ services:
       retries: 12
       start_period: 30s
 
+  # Inicializa o schema em um job one-shot; o server só inicia após esse job concluir.
+  zabbix-db-init:
+    logging: *default-logging
+    image: zabbix/zabbix-server-mysql:alpine-7.4.16
+    container_name: obs_zabbix_db_init
+    command: ["init_db_only"]
+    environment:
+      DB_SERVER_HOST: "zabbix-db"
+      MYSQL_DATABASE: "zabbix"
+      MYSQL_USER: "zabbix"
+      MYSQL_PASSWORD: "${ZABBIX_DB_PASSWORD:?Defina ZABBIX_DB_PASSWORD em infra/.env}"
+      ZBX_TIMEOUT: "10"
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 512M
+    networks:
+      - observability_net
+    restart: "no"
+
   zabbix-server:
     logging: *default-logging
     image: zabbix/zabbix-server-mysql:alpine-7.4.16
@@ -668,6 +692,8 @@ services:
     depends_on:
       zabbix-db:
         condition: service_healthy
+      zabbix-db-init:
+        condition: service_completed_successfully
     deploy:
       resources:
         limits:
