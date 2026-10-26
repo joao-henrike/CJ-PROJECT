@@ -25,7 +25,9 @@ class PaymentService:
         self._metrics = metrics
         self._billers = billers_account_number
 
-    async def create(self, authorization: str | None, command: PaymentCommand | None) -> dict[str, Any]:
+    async def create(
+        self, authorization: str | None, command: PaymentCommand | None, *, idempotency_key: str | None = None
+    ) -> dict[str, Any]:
         """Devolve o corpo do 201: o do accounts-api acrescido de `billerName`."""
         if not authorization:
             self._metrics.payment("failed")
@@ -37,7 +39,11 @@ class PaymentService:
 
         try:
             upstream = await self._accounts.transfer(
-                authorization=authorization, dest_identifier=self._billers, amount_cents=command.amount_cents
+                authorization=authorization,
+                dest_identifier=self._billers,
+                amount_cents=command.amount_cents,
+                idempotency_key=idempotency_key,
+                biller_name=command.biller_name,
             )
         except Exception as exc:
             self._metrics.payment("failed")
