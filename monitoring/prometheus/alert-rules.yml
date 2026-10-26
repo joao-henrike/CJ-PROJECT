@@ -68,7 +68,7 @@ groups:
           severity: warning
         annotations:
           summary: "PostgreSQL está com mais de 80 conexões/sessões"
-          description: "Verifique atividade, transações abertas e o limite max_connections. Ajuste datname se POSTGRES_DB tiver outro valor."
+          description: "Verifique atividade, transações abertas e o limite max_connections; a regra soma as sessões expostas pelo exporter."
 
       - alert: TaxaHTTP5xxDetectada
         expr: sum(rate(bank_http_requests_total{status=~"5.."}[5m])) > 0
