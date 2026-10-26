@@ -49,7 +49,7 @@ def test_destino_que_nao_e_texto_retorna_400(client):
 def test_valor_inteiro_escrito_como_decimal_em_json_e_aceito_como_no_javascript(client):
     for literal in (b"100.0", b"1e2"):
         body = b'{"destIdentifier":"00002-2","amountCents":' + literal + b"}"
-        res = client.post("/transfers", headers={**auth(T1), **JSON}, content=body)
+        res = client.post("/transfers", headers={**auth(T1), **JSON, "Idempotency-Key": str(time.time_ns())}, content=body)
         assert res.status_code == 201, literal
         assert res.json()["amountCents"] == 100
 

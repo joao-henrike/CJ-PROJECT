@@ -5,6 +5,7 @@ O serviço não tinha testes no Node; estes fixam o comportamento do `index.js` 
 """
 
 import json
+from uuid import uuid4
 
 import httpx
 from aurora_testing import metric_value
@@ -37,7 +38,7 @@ def build(accounts: FakeAccountsApi, **settings) -> TestClient:
 
 
 def pay(client: TestClient, body=BODY, headers=AUTH):
-    return client.post("/create", json=body, headers=headers)
+    return client.post("/create", json=body, headers={**headers, "Idempotency-Key": str(uuid4())})
 
 
 def test_pagamento_com_sucesso_responde_201_com_o_corpo_do_accounts_api_mais_billername():

@@ -179,10 +179,14 @@ class PostgresAccountsRepository:
         direct = await self._one("SELECT id FROM accounts WHERE account_number = %s", (identifier,))
         if direct:
             return int(direct["id"])
-        via_key = await self._one("SELECT account_id AS id FROM pix_keys WHERE key_value = %s", (identifier,))
+        via_key = await self._one(
+            "SELECT account_id AS id FROM pix_keys WHERE key_value = %s OR "
+            "(key_type = 'cpf' AND regexp_replace(key_value, '[^0-9]', '', 'g') = "
+            "regexp_replace(%s, '[^0-9]', '', 'g')) LIMIT 1",
+            (identifier, identifier),
+        )
         return int(via_key["id"]) if via_key else None
 
-    # ------------------------------------------------------------------- escritas
     async def lock_account(self, account_id: int) -> LockedAccount | None:
         row = await self._one(_LOCK_ACCOUNT_SQL, (account_id,))
         return LockedAccount(**row) if row else None

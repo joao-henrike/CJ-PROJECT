@@ -19,8 +19,13 @@ class FakeAccounts:
         self.error = error
         self.calls: list[dict[str, Any]] = []
 
-    async def transfer(self, *, authorization: str, dest_identifier: str, amount_cents: int) -> UpstreamResponse:
-        self.calls.append({"authorization": authorization, "dest_identifier": dest_identifier, "amount_cents": amount_cents})
+    async def transfer(self, *, authorization: str, dest_identifier: str, amount_cents: int, idempotency_key: str | None = None, biller_name: str | None = None) -> UpstreamResponse:
+        call = {"authorization": authorization, "dest_identifier": dest_identifier, "amount_cents": amount_cents}
+        if idempotency_key is not None:
+            call["idempotency_key"] = idempotency_key
+        if biller_name is not None:
+            call["biller_name"] = biller_name
+        self.calls.append(call)
         if self.error:
             raise self.error
         return self.response
@@ -52,7 +57,7 @@ class PaymentServiceTests(unittest.IsolatedAsyncioTestCase):
     async def test_sucesso_repassa_o_jwt_e_paga_para_a_conta_de_billers(self) -> None:
         with self.assertLogs("aurora", level="INFO") as logs:
             body = await self.service.create(AUTH, COMMAND)
-        self.assertEqual(self.accounts.calls, [{"authorization": AUTH, "dest_identifier": "BILLERS-0", "amount_cents": 4500}])
+        self.assertEqual(self.accounts.calls, [{"authorization": AUTH, "dest_identifier": "BILLERS-0", "amount_cents": 4500, "idempotency_key": None, "biller_name": COMMAND.biller_name}])
         self.assertEqual(list(body), ["transactionId", "status", "amountCents", "createdAt", "billerName"])
         self.assertEqual(body["billerName"], "Companhia de Água (fictícia)")
         self.assertEqual(self.metrics.payments, ["success"])
