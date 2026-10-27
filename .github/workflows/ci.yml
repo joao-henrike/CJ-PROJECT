@@ -24,10 +24,10 @@ jobs:
           JWT_SECRET: ci-jwt-secret-with-at-least-32-characters
           GRAFANA_ADMIN_USER: admin
           GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
-          ZABBIX_DB_PASSWORD: ci-zabbix-db-secret
-          ZABBIX_ADMIN_PASSWORD: ci-zabbix-admin-secret
-          ZABBIX_GRAFANA_PASSWORD: ci-zabbix-grafana-secret
-          ZABBIX_PG_MONITOR_PASSWORD: ci-zabbix-pg-secret
+          ZABBIX_DB_PASSWORD: 0e7a91c4b6d82f350e1a78c49d2f6b03
+          ZABBIX_ADMIN_PASSWORD: 7b1e9c4d6a203f85d7c2a9e4b6031f8d
+          ZABBIX_GRAFANA_PASSWORD: 5c8f2a1e7d4b9036a2f5c8e1d7b40963
+          ZABBIX_PG_MONITOR_PASSWORD: 8d2f5a7c1e904b63d7a2c5e8f1b4096c
         run: docker compose -f infra/docker-compose.yml config --quiet
 
       - name: Validate Nginx firewall and gateway configurations
@@ -90,10 +90,10 @@ jobs:
           JWT_SECRET: ci-jwt-secret-with-at-least-32-characters
           GRAFANA_ADMIN_USER: admin
           GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
-          ZABBIX_DB_PASSWORD: ci-zabbix-db-secret
-          ZABBIX_ADMIN_PASSWORD: ci-zabbix-admin-secret
-          ZABBIX_GRAFANA_PASSWORD: ci-zabbix-grafana-secret
-          ZABBIX_PG_MONITOR_PASSWORD: ci-zabbix-pg-secret
+          ZABBIX_DB_PASSWORD: 0e7a91c4b6d82f350e1a78c49d2f6b03
+          ZABBIX_ADMIN_PASSWORD: 7b1e9c4d6a203f85d7c2a9e4b6031f8d
+          ZABBIX_GRAFANA_PASSWORD: 5c8f2a1e7d4b9036a2f5c8e1d7b40963
+          ZABBIX_PG_MONITOR_PASSWORD: 8d2f5a7c1e904b63d7a2c5e8f1b4096c
         run: |
           if ! docker compose -f infra/docker-compose.yml up --build -d; then
             docker compose -f infra/docker-compose.yml logs --no-color --tail=200 \
@@ -120,10 +120,10 @@ jobs:
           JWT_SECRET: ci-jwt-secret-with-at-least-32-characters
           GRAFANA_ADMIN_USER: admin
           GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
-          ZABBIX_DB_PASSWORD: ci-zabbix-db-secret
-          ZABBIX_ADMIN_PASSWORD: ci-zabbix-admin-secret
-          ZABBIX_GRAFANA_PASSWORD: ci-zabbix-grafana-secret
-          ZABBIX_PG_MONITOR_PASSWORD: ci-zabbix-pg-secret
+          ZABBIX_DB_PASSWORD: 0e7a91c4b6d82f350e1a78c49d2f6b03
+          ZABBIX_ADMIN_PASSWORD: 7b1e9c4d6a203f85d7c2a9e4b6031f8d
+          ZABBIX_GRAFANA_PASSWORD: 5c8f2a1e7d4b9036a2f5c8e1d7b40963
+          ZABBIX_PG_MONITOR_PASSWORD: 8d2f5a7c1e904b63d7a2c5e8f1b4096c
         run: docker compose -f infra/docker-compose.yml down -v
 
       - name: Clean up test containers
