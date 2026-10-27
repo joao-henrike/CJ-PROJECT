@@ -38,5 +38,5 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "Contêiner {{ $labels.name }} com uso de CPU sustentado acima de 90%"
+          summary: "Contêiner {{ $labels.name }} com consumo sustentado acima de 0,9 CPU (aprox. 90% de um núcleo)"
           description: "Pode indicar sobrecarga, loop de erro ou necessidade de escalar o servico."
