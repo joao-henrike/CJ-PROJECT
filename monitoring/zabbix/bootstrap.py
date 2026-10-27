@@ -134,7 +134,6 @@ def ensure_template(api: ZabbixAPI) -> dict[str, Any]:
         "triggers": {"createMissing": True, "updateExisting": True},
         "graphs": {"createMissing": True, "updateExisting": True},
         "valueMaps": {"createMissing": True, "updateExisting": True},
-        "templateDashboards": {"createMissing": False, "updateExisting": False},
     }
     api.call(
         "configuration.import",

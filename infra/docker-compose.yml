@@ -341,7 +341,7 @@ services:
       - zabbix_net
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$\${POSTGRES_USER}\" -d \"$\${POSTGRES_DB}\""]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -412,9 +412,14 @@ services:
       - /bin/sh
       - -ec
       - |
-        export PGPASSWORD="$\${POSTGRES_PASSWORD}"
-        until psql -h db -U "$\${POSTGRES_USER}" -d "$\${POSTGRES_DB}" -v ON_ERROR_STOP=1 -c 'SELECT 1' >/dev/null 2>&1; do sleep 2; done
-        psql -h db -U "$\${POSTGRES_USER}" -d "$\${POSTGRES_DB}" -v ON_ERROR_STOP=1 -v monitor_password="$\${ZABBIX_PG_MONITOR_PASSWORD}" <<'SQL'
+        export PGPASSWORD="$${POSTGRES_PASSWORD}"
+        attempt=1
+        until psql -h db -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}" -v ON_ERROR_STOP=1 -c 'SELECT 1' >/dev/null 2>&1; do
+          if [ "$$attempt" -ge 60 ]; then echo "PostgreSQL monitor-role setup could not connect after 120 seconds" >&2; exit 1; fi
+          sleep 2
+          attempt=$$((attempt + 1))
+        done
+        psql -h db -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}" -v ON_ERROR_STOP=1 -v monitor_password="$${ZABBIX_PG_MONITOR_PASSWORD}" <<'SQL'
         SELECT format('CREATE ROLE zbx_monitor LOGIN PASSWORD %L INHERIT', :'monitor_password')
         WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'zbx_monitor')
         \gexec
@@ -422,8 +427,8 @@ services:
         GRANT pg_monitor TO zbx_monitor;
         SQL
 
-  # O agent conecta-se ao PostgreSQL da aplicacao pela data_net. A senha so e
-  # escrita no arquivo de sessao dentro do container, com permissao restrita.
+  # O agent conecta-se ao PostgreSQL da aplicacao pela data_net. A URI da
+  # sessao nao contem credenciais; a senha e macro secreta no Zabbix.
   zabbix-agent2:
     image: zabbix/zabbix-agent2:alpine-7.4.16
     environment:
@@ -432,7 +437,6 @@ services:
       ZBX_PASSIVE_ALLOW: "true"
       ZBX_ACTIVE_ALLOW: "false"
       ZBX_TIMEOUT: "5"
-      ZABBIX_PG_MONITOR_PASSWORD: "${ZABBIX_PG_MONITOR_PASSWORD:?Defina ZABBIX_PG_MONITOR_PASSWORD em infra/.env}"
       POSTGRES_DB: "${POSTGRES_DB}"
     depends_on:
       zabbix-db-monitor-setup:
