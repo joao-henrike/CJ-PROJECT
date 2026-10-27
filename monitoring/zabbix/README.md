@@ -12,7 +12,7 @@ Esta integração acrescenta o Zabbix ao Docker Compose sem substituir o Prometh
 - `zabbix-agent2`: agente oficial 7.4.16, conectado a `zabbix_net` e `data_net`; não publica porta no host. A senha PostgreSQL é definida como macro secreta no Zabbix e não é gravada no arquivo de configuração do agente.
 - `zabbix-db-monitor-setup`: job idempotente que cria/atualiza o papel de monitoramento no PostgreSQL do app, inclusive em volumes existentes.
 - `zabbix-bootstrap`: importa template, cria o host e provisiona o usuário de leitura para Grafana via JSON-RPC API.
-- Grafana: instala e habilita o app plugin Zabbix 6.10.0, provisiona a fonte de dados `zabbix`; não há dashboard Zabbix provisionado.
+- Grafana: instala e habilita o app plugin Zabbix 6.10.1, provisiona a fonte de dados `zabbix`; não há dashboard Zabbix provisionado.
 
 `zabbix_net` é interna (`172.30.60.0/24`). O banco da aplicação fica em `data_net`, também interna. O Zabbix Server não participa da rede de dados do banco da aplicação: somente Agent 2 consulta o PostgreSQL, usando o usuário `zbx_monitor` com o papel `pg_monitor`. Não conceda permissões de escrita a esse usuário.
 
