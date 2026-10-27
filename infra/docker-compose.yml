@@ -1,6 +1,6 @@
-name: banco-aurora
-# ^ fixa o prefixo dos containers (banco-aurora-accounts-api-1, -2...) —
-#   o gateway e o autoscaler dependem desse nome ser previsivel.
+name: ${COMPOSE_PROJECT_NAME:-cj-project}
+# O nome do projeto e configuravel para isolar clones/instalacoes.
+# Os servicos usam DNS do Compose; nao fixe container_name, para evitar colisoes.
 
 networks:
   # IPAM fixa sub-redes e gateways da bridge. IPs de containers ficam dinâmicos
@@ -58,7 +58,6 @@ services:
   # ==========================================================================
   firewall:
     image: nginx:1.30.6-alpine3.24-slim
-    container_name: bank_firewall
     depends_on:
       gateway:
         condition: service_healthy
@@ -85,7 +84,6 @@ services:
   # ==========================================================================
   gateway:
     image: nginx:1.30.6-alpine3.24-slim
-    container_name: bank_gateway
     depends_on:
       frontend:
         condition: service_healthy
@@ -112,7 +110,6 @@ services:
   # Isto continua sendo failover manual, não alta disponibilidade automática.
   gateway-standby:
     image: nginx:1.30.6-alpine3.24-slim
-    container_name: bank_gateway_standby
     depends_on:
       frontend:
         condition: service_healthy
@@ -263,7 +260,6 @@ services:
     # O socket Docker equivale a acesso root ao host: habilite conscientemente.
     profiles: ["autoscaling"]
     build: ../apps/autoscaler
-    container_name: bank_autoscaler
     environment:
       PROMETHEUS_URL: "http://prometheus:9090"
       COMPOSE_PROJECT_DIR: "/workspace/infra"
@@ -284,7 +280,6 @@ services:
 
   load-generator:
     build: ../apps/load-generator
-    container_name: bank_load_generator
     environment:
       GATEWAY_URL: "http://firewall"
       REQUEST_INTERVAL_MS: "1000"
@@ -297,7 +292,6 @@ services:
 
   db:
     image: postgres:16-alpine
-    container_name: bank_db
     environment:
       POSTGRES_USER: "${POSTGRES_USER}"
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD em infra/.env}"
@@ -312,10 +306,12 @@ services:
       - data_net
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      # Verifica autenticacao real como usuario de runtime, nao apenas que o servidor escuta.
+      test: ["CMD-SHELL", "PGPASSWORD=\"${DB_APP_PASSWORD}\" psql -h 127.0.0.1 -U bank_app -d \"${POSTGRES_DB}\" -v ON_ERROR_STOP=1 -Atqc 'SELECT 1' | grep -qx 1"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 15s
 
   # ==========================================================================
   # OBSERVABILIDADE (inalterado — ja solido; HA de monitoramento fica
@@ -324,7 +320,6 @@ services:
 
   prometheus:
     image: prom/prometheus:v3.13.5
-    container_name: obs_prometheus
     volumes:
       - ../monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ../monitoring/prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
@@ -342,7 +337,6 @@ services:
 
   alertmanager:
     image: prom/alertmanager:v0.34.1
-    container_name: obs_alertmanager
     volumes:
       - ../monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
     ports:
@@ -353,7 +347,6 @@ services:
 
   node-exporter:
     image: prom/node-exporter:v1.12.1
-    container_name: obs_node_exporter
     pid: host
     volumes:
       - /proc:/host/proc:ro
@@ -372,7 +365,6 @@ services:
 
   cadvisor:
     image: ghcr.io/google/cadvisor:v0.60.6
-    container_name: obs_cadvisor
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
@@ -387,7 +379,6 @@ services:
 
   grafana:
     image: grafana/grafana:13.2.4
-    container_name: obs_grafana
     environment:
       GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER}"
       GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?Defina GRAFANA_ADMIN_PASSWORD em infra/.env}"
@@ -406,7 +397,6 @@ services:
 
   loki:
     image: grafana/loki:3.7.8
-    container_name: obs_loki
     volumes:
       - ../logging/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
       - loki_data:/loki
@@ -420,7 +410,6 @@ services:
   # Alloy substitui o Promtail, que chegou ao fim de suporte em março de 2026.
   alloy:
     image: grafana/alloy:v1.21.2
-    container_name: obs_alloy
     command:
       - run
       - --server.http.listen-addr=0.0.0.0:12345
