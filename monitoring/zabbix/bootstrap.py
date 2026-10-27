@@ -93,13 +93,27 @@ def wait_for_api(api: ZabbixAPI) -> None:
 def authenticate_admin(api: ZabbixAPI) -> None:
     last_error: Exception | None = None
     accepted_password: str | None = None
-    for candidate in dict.fromkeys([ADMIN_PASSWORD, "zabbix"]):
-        try:
-            api.login("Admin", candidate)
-            accepted_password = candidate
+    candidates = dict.fromkeys([ADMIN_PASSWORD, "zabbix"])
+
+    # The web UI can become healthy a little before the server finishes
+    # initializing its PostgreSQL schema. Retry login to avoid a startup race.
+    for attempt in range(1, 61):
+        for candidate in candidates:
+            try:
+                api.login("Admin", candidate)
+                accepted_password = candidate
+                break
+            except RuntimeError as exc:
+                last_error = exc
+        if accepted_password is not None:
             break
-        except RuntimeError as exc:
-            last_error = exc
+        if attempt % 10 == 0:
+            print(
+                f"Waiting for Zabbix Admin API login ({attempt}/60): {last_error}",
+                flush=True,
+            )
+        time.sleep(2)
+
     if accepted_password is None:
         raise RuntimeError(
             "Could not authenticate the Zabbix Admin user with the configured password "
