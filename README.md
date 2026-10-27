@@ -204,6 +204,14 @@ cd CJ-PROJECT
 cp infra/.env.example infra/.env
 ~~~
 
+A stack usa `COMPOSE_PROJECT_NAME=cj-project` por padrão e não fixa nomes globais de containers. Isso evita reutilizar acidentalmente o volume de outro projeto chamado `banco-aurora`. Se estiver atualizando uma instalação antiga que usava esse nome, pare os containers antigos **sem apagar volumes** antes de iniciar a nova configuração:
+
+~~~bash
+sudo docker compose -p banco-aurora --env-file infra/.env -f infra/docker-compose.yml down
+~~~
+
+Esse comando remove os containers e as redes da stack antiga, mas preserva o volume `banco-aurora_db_data`. A stack nova usa o volume do projeto `cj-project`; não execute `down -v` a menos que queira apagar dados persistidos.
+
 Edite infra/.env. Gere segredos fortes e independentes para POSTGRES_PASSWORD, DB_APP_PASSWORD, JWT_SECRET e GRAFANA_ADMIN_PASSWORD. Uma maneira simples de gerar cada valor é executar:
 
 ~~~bash
@@ -284,7 +292,7 @@ A definição e os dados iniciais ficam em db/init. Entre as entidades do domín
 - **Volume existente:** os scripts de bootstrap do PostgreSQL não são reaplicados automaticamente quando o diretório de dados já contém uma base inicializada.
 - **Atualização de um banco existente:** faça backup antes e use bash scripts/migrate-db.sh conforme descrito em security/README.md. Essa rotina aplica somente as migrações incrementais previstas para esta versão.
 - **CPFs duplicados após normalização:** a migração é interrompida deliberadamente para que o conflito seja corrigido, em vez de escolher um cliente silenciosamente.
-- **Segredos do banco:** mudar variáveis de senha no .env não altera automaticamente a senha armazenada em um volume PostgreSQL já inicializado. Rotação de senha precisa ser feita no próprio PostgreSQL e refletida no ambiente.
+- **Segredos do banco:** mudar variáveis de senha no .env não altera automaticamente a senha armazenada em um volume PostgreSQL já inicializado. Rotação de senha precisa ser feita no próprio PostgreSQL e refletida no ambiente. O healthcheck do serviço `db` testa a autenticação real de `bank_app`; se falhar, não apague o volume como primeiro passo. Confira se está usando um volume antigo e siga a seção de atualização da instalação acima.
 
 Nunca rode a suíte de integração no banco de demonstração: os testes executam operações financeiras fictícias e criam registros. Use o Postgres descartável definido em infra/docker-compose.test.yml.
 
