@@ -95,7 +95,11 @@ jobs:
           ZABBIX_GRAFANA_PASSWORD: ci-zabbix-grafana-secret
           ZABBIX_PG_MONITOR_PASSWORD: ci-zabbix-pg-secret
         run: |
-          docker compose -f infra/docker-compose.yml up --build -d
+          if ! docker compose -f infra/docker-compose.yml up --build -d; then
+            docker compose -f infra/docker-compose.yml logs --no-color --tail=200 \
+              zabbix-db zabbix-server zabbix-web zabbix-db-monitor-setup zabbix-agent2 zabbix-bootstrap grafana
+            exit 1
+          fi
           for i in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:8080/firewall-health >/dev/null; then break; fi
             sleep 2
