@@ -307,7 +307,6 @@ services:
       - data_net
     restart: unless-stopped
     healthcheck:
-      # Verifica autenticacao real como usuario de runtime, nao apenas que o servidor escuta.
       # Confirma que bank_app autentica com DB_APP_PASSWORD, via script montado.
       test: ["CMD", "sh", "/usr/local/bin/db-healthcheck.sh"]
       interval: 10s
