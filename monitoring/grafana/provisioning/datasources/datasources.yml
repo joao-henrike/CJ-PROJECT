@@ -30,5 +30,7 @@ datasources:
       trendsFrom: "7d"
       trendsRange: "4d"
       cacheTTL: "1h"
+      disableReadOnlyUsersAck: true
+      disableDataAlignment: false
     secureJsonData:
       password: "$ZABBIX_GRAFANA_PASSWORD"

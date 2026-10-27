@@ -57,4 +57,4 @@ A coleta do host pode levar um intervalo adicional após o bootstrap; verifique 
 Template mantido pelo Zabbix, importado sem dashboards:
 https://github.com/zabbix/zabbix/blob/release/7.4/templates/db/postgresql_agent2/template_db_postgresql_agent2.yaml
 
-A automação ativa atualização de itens/descobertas/triggers do template, mas não apaga objetos ausentes do arquivo e desabilita explicitamente a criação/atualização de dashboards de template.
+A automação importa e atualiza itens, regras de descoberta e triggers do template oficial, sem apagar objetos ausentes do arquivo. O template upstream utilizado não contém dashboards; nenhum dashboard é provisionado pelo projeto.

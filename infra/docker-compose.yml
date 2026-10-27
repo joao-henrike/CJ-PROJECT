@@ -437,7 +437,8 @@ services:
       ZBX_PASSIVE_ALLOW: "true"
       ZBX_ACTIVE_ALLOW: "false"
       ZBX_TIMEOUT: "5"
-      POSTGRES_DB: "${POSTGRES_DB}"
+    volumes:
+      - ../monitoring/zabbix/agent/postgresql-bank.conf:/etc/zabbix/zabbix_agent2.d/plugins.d/postgresql-bank.conf:ro
     depends_on:
       zabbix-db-monitor-setup:
         condition: service_completed_successfully
@@ -445,15 +446,7 @@ services:
       - zabbix_net
       - data_net
     restart: unless-stopped
-    command:
-      - /bin/sh
-      - -ec
-      - |
-        umask 077
-        cat > /etc/zabbix/zabbix_agent2.d/plugins.d/postgresql-bank.conf <<EOF
-        Plugins.PostgreSQL.Sessions.bank.Uri=tcp://db:5432
-        EOF
-        exec /usr/bin/docker-entrypoint.sh /usr/sbin/zabbix_agent2 --foreground -c /etc/zabbix/zabbix_agent2.conf
+
 
   # Provisionamento idempotente: template oficial, host PostgreSQL e usuario
   # somente-leitura para o datasource Grafana, sem dashboard predefinido.
