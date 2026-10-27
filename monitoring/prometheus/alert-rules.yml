@@ -33,7 +33,7 @@ groups:
   - name: infraestrutura
     rules:
       - alert: ContainerAltoUsoCPU
-        expr: sum by (name) (rate(container_cpu_usage_seconds_total{name=~"bank_.+"}[2m])) > 0.9
+        expr: sum by (name) (rate(container_cpu_usage_seconds_total{name=~".*-(firewall|gateway|gateway-standby|frontend|auth-service|accounts-api|payments-service|load-generator|db|zabbix-db|zabbix-server|zabbix-web|zabbix-agent2|zabbix-bootstrap|zabbix-db-monitor-setup|prometheus|alertmanager|node-exporter|cadvisor|grafana|loki|alloy|autoscaler)-[0-9]+"}[2m])) > 0.9
         for: 5m
         labels:
           severity: warning
