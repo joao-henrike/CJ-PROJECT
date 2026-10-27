@@ -4,13 +4,14 @@
 
 Este ambiente simula um banco fictício ("Banco Aurora") para o **Cenário 1 —
 Banco** do Projeto Integrador IV. O Docker Compose separa a comunicação em
-cinco redes com funções diferentes:
+seis redes com funções diferentes:
 
 - **`edge_net`**: firewall HTTP e gateways; o firewall é a única entrada publicada da aplicação.
 - **`client_net`** (interna): o gerador de carga alcança o firewall, sem rota direta para o gateway.
 - **`bank_net`**: gateways, frontend, APIs e coleta de métricas do plano transacional; não inclui PostgreSQL.
 - **`data_net`** (interna): PostgreSQL, auth-service e accounts-api. O gateway e o payments-service não têm acesso direto à rede do banco.
 - **`observability_net`**: Prometheus, Alertmanager, exporters, Loki, Alloy e Grafana.
+- **`zabbix_net`** (interna): PostgreSQL próprio do Zabbix, Zabbix Server, Web/API, Agent 2 e bootstrap. O Agent 2 também participa de `data_net` para consultar o PostgreSQL de negócio; o Zabbix Server não participa dessa rede.
 
 Os containers têm IPs atribuídos dinamicamente e se descobrem pelo DNS interno
 do Docker (`127.0.0.11`). As sub-redes e os gateways das bridges são registrados
@@ -130,7 +131,7 @@ Rotas do app: `#/inicio` (saldo, atalhos, últimos movimentos), `#/transferir`
 
 | Ativo / evento | KPI ou KRI alimentado | Como é medido no MVP |
 |---|---|---|
-| `up{job=...}` de portal/auth/accounts/payments | Disponibilidade dos canais digitais | Painel "Disponibilidade" (Prometheus `up`) |
+| `up{job=...}` de frontend/auth/accounts/payments | Disponibilidade dos canais digitais | Painel "Disponibilidade" (Prometheus `up`) |
 | `bank_transfers_total{status}` | % de transações concluídas com sucesso | Painel "% transferências com sucesso" |
 | `bank_http_request_duration_seconds` | Tempo médio de resposta da API | Painel "Tempo médio de resposta" |
 | `bank_login_attempts_total{result="failure"}` | Nº de autenticações suspeitas (KRI) | Painel "Logins malsucedidos" + alerta `PicoDeAutenticacoesMalsucedidas` |
