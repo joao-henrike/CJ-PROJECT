@@ -618,8 +618,24 @@ host_port_security_check() {
 mount_check() {
   python3 - <<'PY'
 import json
+import shutil
 import subprocess
 import sys
+
+docker_cmd = ["docker"]
+docker_probe = subprocess.run(
+    ["docker", "info"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+)
+if docker_probe.returncode != 0:
+    if shutil.which("sudo") and subprocess.run(
+        ["sudo", "-n", "docker", "info"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    ).returncode == 0:
+        docker_cmd = ["sudo", "-n", "docker"]
+    else:
+        print("ERRO: Docker não acessível para verificar mounts.")
+        sys.exit(1)
 
 services = [
     ("db", "/var/lib/postgresql/data", "volume", True),
@@ -641,8 +657,8 @@ errors = []
 for service, destination, expected_type, expected_rw in services:
     try:
         ids_text = subprocess.check_output(
-            ["docker", "compose", "--env-file", "infra/.env",
-             "-f", "infra/docker-compose.yml", "ps", "-q", service],
+            docker_cmd + ["compose", "--env-file", "infra/.env",
+                          "-f", "infra/docker-compose.yml", "ps", "-q", service],
             stderr=subprocess.DEVNULL,
             text=True,
         ).strip()
@@ -657,7 +673,7 @@ for service, destination, expected_type, expected_rw in services:
     container_id = ids_text.splitlines()[0]
     try:
         raw = subprocess.check_output(
-            ["docker", "inspect", "--format", "{{json .Mounts}}", container_id],
+            docker_cmd + ["inspect", "--format", "{{json .Mounts}}", container_id],
             text=True,
         )
         mounts = json.loads(raw)
@@ -777,10 +793,18 @@ firewall_test() {
 }
 
 network_test() {
-  COMPOSE_FILE="infra/docker-compose.yml" \
-  ENV_FILE="infra/.env" \
-  BASE_URL="http://127.0.0.1:8080" \
-    bash scripts/test-network.sh
+  if [[ "${DOCKER[0]}" == "sudo" ]]; then
+    sudo -n env \
+      COMPOSE_FILE="infra/docker-compose.yml" \
+      ENV_FILE="infra/.env" \
+      BASE_URL="http://127.0.0.1:8080" \
+      bash scripts/test-network.sh
+  else
+    COMPOSE_FILE="infra/docker-compose.yml" \
+    ENV_FILE="infra/.env" \
+    BASE_URL="http://127.0.0.1:8080" \
+      bash scripts/test-network.sh
+  fi
 }
 
 # ------------------------------------------------
