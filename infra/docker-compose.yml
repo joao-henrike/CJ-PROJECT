@@ -307,7 +307,7 @@ services:
     restart: unless-stopped
     healthcheck:
       # Verifica autenticacao real como usuario de runtime, nao apenas que o servidor escuta.
-      test: ["CMD-SHELL", "PGPASSWORD="${DB_APP_PASSWORD}" psql -h 127.0.0.1 -U bank_app -d "${POSTGRES_DB}" -v ON_ERROR_STOP=1 -Atqc 'SELECT 1' | grep -qx 1"]
+      test: ["CMD-SHELL", "PGPASSWORD=\"${DB_APP_PASSWORD}\" psql -h 127.0.0.1 -U bank_app -d \"${POSTGRES_DB}\" -v ON_ERROR_STOP=1 -Atqc 'SELECT 1' | grep -qx 1"]
       interval: 10s
       timeout: 5s
       retries: 5
