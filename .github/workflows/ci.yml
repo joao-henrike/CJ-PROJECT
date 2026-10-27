@@ -109,6 +109,31 @@ jobs:
             docker compose -f infra/docker-compose.yml logs --no-color --tail=100 loki alloy prometheus zabbix-server zabbix-web zabbix-agent2 zabbix-bootstrap
             exit 1
           fi
+          # Prove Grafana can authenticate to the Zabbix API using the provisioned datasource.
+          datasource_health=""
+          for i in $(seq 1 30); do
+            datasource_health="$(curl --silent --show-error --user "${GRAFANA_ADMIN_USER}:${GRAFANA_ADMIN_PASSWORD}" \
+              http://127.0.0.1:3001/api/datasources/uid/zabbix/health 2>/dev/null || true)"
+            if printf '%s' "$datasource_health" | python3 -c '
+          import json
+          import sys
+          try:
+              result = json.load(sys.stdin)
+          except (json.JSONDecodeError, ValueError):
+              raise SystemExit(1)
+          raise SystemExit(0 if result.get("status") == "OK" else 1)
+          '; then
+              echo "OK: Grafana Zabbix datasource is healthy"
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "FAIL: Grafana Zabbix datasource did not become healthy"
+              printf '%s\n' "$datasource_health"
+              docker compose -f infra/docker-compose.yml logs --no-color --tail=100 grafana zabbix-web zabbix-server zabbix-agent2 zabbix-bootstrap
+              exit 1
+            fi
+            sleep 2
+          done
 
       - name: Clean up application stack
         if: always()
