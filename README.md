@@ -129,7 +129,7 @@ Todas as portas publicadas são vinculadas a 127.0.0.1. Isso permite acesso loca
 | Frontend / APIs / gateways internos | Sem porta HTTP própria no host | :3000 / :80 | Acesso por nomes DNS e redes Docker. |
 | Alloy | Sem porta publicada | :12345 | Interface interna de prontidão/diagnóstico; coleta logs Docker e envia-os ao Loki. |
 
-Volumes persistentes do Compose: db_data, prometheus_data, grafana_data e loki_data. Reiniciar os containers não limpa os dados. O comando **docker compose down -v** remove os volumes e apaga os dados persistidos.
+Volumes persistentes do Compose: db_data, prometheus_data, grafana_data, loki_data e zabbix_db_data. Reiniciar os containers não limpa os dados. O comando **docker compose down -v** remove os volumes e apaga os dados persistidos.
 
 ## Rotas do firewall e do API Gateway
 
@@ -258,7 +258,7 @@ Isso preserva os volumes. Para apagar também todos os dados persistidos:
 docker compose down -v
 ~~~
 
-O segundo comando é destrutivo: apaga o banco, o histórico local de métricas, os dados do Grafana e o armazenamento do Loki.
+O segundo comando é destrutivo: apaga os dados do Banco Aurora e do banco próprio do Zabbix, além do histórico do Prometheus, dados do Grafana e armazenamento do Loki.
 
 ## Configuração de variáveis e Google OAuth
 
