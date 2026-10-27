@@ -180,7 +180,7 @@ As configurações são validadas na inicialização por Pydantic. Variável vaz
 | **ACCOUNTS_API_URL** | Payments | **http://accounts-api:3000** |
 | **ACCOUNTS_API_TIMEOUT_SECONDS** | Payments | **10** segundos; deve ser maior que zero e no máximo 60 |
 
-As três variáveis **GOOGLE_*** precisam estar preenchidas para habilitar o login Google. Sem elas, o serviço continua podendo fazer login e cadastro locais, mas o fluxo Google não fica operacional. A resposta de health do auth-service inclui **googleOauth** para indicar a configuração reconhecida.
+As três variáveis **GOOGLE_CLIENT_ID**, **GOOGLE_CLIENT_SECRET** e **GOOGLE_CALLBACK_URL** precisam estar preenchidas para habilitar o login Google. Sem elas, o serviço continua podendo fazer login e cadastro locais, mas o fluxo Google não fica operacional. A resposta de health do auth-service inclui **googleOauth** para indicar a configuração reconhecida.
 
 O payments-service **não** recebe **JWT_SECRET** e não consulta o banco: ele encaminha o token do cliente para o accounts-api, que autentica a requisição.
 
@@ -214,10 +214,10 @@ O banco é **PostgreSQL 16**. Auth-service e accounts-api usam pool assíncrono 
 
 As rotas abaixo são expostas pelo gateway através do firewall local em **http://localhost:8080**. Os prefixos externos são removidos antes da chamada interna:
 
-- **/api/auth/*** → auth-service, removendo **/api/auth**.
-- **/api/accounts/*** → accounts-api, removendo **/api/accounts**.
-- **/api/pix/*** → accounts-api, reescrevendo para **/pix/***.
-- **/api/payments/*** → payments-service, removendo **/api/payments**.
+- O prefixo **/api/auth/** encaminha para auth-service; o gateway remove **/api/auth**.
+- O prefixo **/api/accounts/** encaminha para accounts-api; o gateway remove **/api/accounts**.
+- O prefixo **/api/pix/** encaminha para accounts-api, reescrevendo o caminho para o prefixo **/pix/**.
+- O prefixo **/api/payments/** encaminha para payments-service; o gateway remove **/api/payments**.
 
 As rotas locais de cada processo usam o caminho sem prefixo de gateway. Os exemplos a seguir mostram caminhos externos, exceto quando indicado.
 
@@ -601,7 +601,7 @@ Exemplo para executar o accounts-api a partir da pasta **apps/backend**:
     export PORT=3000
     PYTHONPATH=accounts-api:common python -m accounts_api
 
-O exemplo usa a porta de host **5433** que o Compose publica para o PostgreSQL por padrão. Use os valores reais do seu **infra/.env**. Não reutilize o banco de demonstração para testes destrutivos. Para auth-service, instale **auth-service/requirements-dev.txt**, configure também **JWT_EXPIRES_IN** e opcionalmente **GOOGLE_***, então execute **PYTHONPATH=auth-service:common python -m auth_service**. Para payments-service, instale **payments-service/requirements-dev.txt**, configure **ACCOUNTS_API_URL** e inicie com **PYTHONPATH=payments-service:common python -m payments_service**.
+O exemplo usa a porta de host **5433** que o Compose publica para o PostgreSQL por padrão. Use os valores reais do seu **infra/.env**. Não reutilize o banco de demonstração para testes destrutivos. Para auth-service, instale **auth-service/requirements-dev.txt**, configure também **JWT_EXPIRES_IN** e opcionalmente **GOOGLE_CLIENT_ID**, **GOOGLE_CLIENT_SECRET** e **GOOGLE_CALLBACK_URL**, então execute **PYTHONPATH=auth-service:common python -m auth_service**. Para payments-service, instale **payments-service/requirements-dev.txt**, configure **ACCOUNTS_API_URL** e inicie com **PYTHONPATH=payments-service:common python -m payments_service**.
 
 ## 11. Testes e qualidade
 
@@ -626,7 +626,7 @@ A partir de **apps/backend**:
     python -m pip install -r requirements-test.txt
     sh run-tests.sh
 
-Os testes unitários rodam sem banco; os de integração dependem das variáveis **DB_*** e são pulados quando o banco de teste não é configurado. A suíte não deve escrever no banco usado por pessoas.
+Os testes unitários rodam sem banco; os de integração dependem das variáveis **DB_HOST**, **DB_PORT**, **DB_USER**, **DB_PASSWORD** e **DB_NAME**, e são pulados quando o banco de teste não é configurado. A suíte não deve escrever no banco usado por pessoas.
 
 Cobertura organizada por componente:
 
@@ -669,7 +669,7 @@ Mensagens comuns:
 
 - **Serviço encerra na inicialização:** confira as variáveis obrigatórias, a força de **JWT_SECRET** e o log **startup_error**.
 - **Auth/accounts ficam unhealthy:** verifique se o PostgreSQL está saudável, se **DB_HOST**, **DB_PORT**, **DB_USER**, **DB_PASSWORD** e **DB_NAME** batem com a configuração do Compose e se o usuário **bank_app** tem permissões.
-- **Google OAuth não funciona:** confirme se as três variáveis **GOOGLE_*** estão preenchidas, se **GOOGLE_CALLBACK_URL** corresponde exatamente à URL cadastrada no projeto Google e se **PORTAL_BASE_URL** aponta para o portal correto.
+- **Google OAuth não funciona:** confirme se **GOOGLE_CLIENT_ID**, **GOOGLE_CLIENT_SECRET** e **GOOGLE_CALLBACK_URL** estão preenchidas, se **GOOGLE_CALLBACK_URL** corresponde exatamente à URL cadastrada no projeto Google e se **PORTAL_BASE_URL** aponta para o portal correto.
 - **Pagamento retorna 502:** verifique conectividade e saúde entre payments-service e accounts-api, bem como **ACCOUNTS_API_URL**.
 - **401 nas APIs de conta:** confira se o token é válido, se não expirou e se o **JWT_SECRET** é o mesmo no auth-service e no accounts-api.
 - **Transferência retorna 422:** a regra de saldo insuficiente é esperada; confirme o saldo da conta de origem e o valor inteiro em centavos.
