@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/cj-bank-banner.jpg" alt="CJ BANK — Banco Aurora" width="100%" />
+</p>
+
 # Banco Aurora — Plataforma de demonstração de banco e governança em cibersegurança
 
 Projeto acadêmico de um banco fictício, executado em Docker Compose, com frontend, APIs Python/FastAPI, PostgreSQL, proxy reverso, firewall HTTP, monitoramento, logs centralizados e um autoscaler opcional.
@@ -7,6 +11,7 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 ## Índice
 
 - [Visão geral](#visão-geral)
+- [Estado atual da implementação](#estado-atual-da-implementação)
 - [Arquitetura e fluxo de requisições](#arquitetura-e-fluxo-de-requisições)
 - [Redes internas e comunicação entre containers](#redes-internas-e-comunicação-entre-containers)
 - [Serviços e portas](#serviços-e-portas)
@@ -18,6 +23,7 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 - [Observabilidade](#observabilidade)
 - [Zabbix: monitoramento do PostgreSQL](#zabbix-monitoramento-do-postgresql)
 - [Testes e CI](#testes-e-ci)
+- [Validador extremo local](#validador-extremo-local)
 - [Operação e diagnóstico](#operação-e-diagnóstico)
 - [Segurança: controles e limites](#segurança-controles-e-limites)
 - [Kubernetes](#kubernetes)
@@ -38,6 +44,21 @@ O projeto divide responsabilidades em serviços pequenos e com contratos HTTP ex
 - **Observabilidade:** Prometheus, Grafana, Alertmanager, cAdvisor, node-exporter, Loki e Alloy; Zabbix complementa as métricas nativas do PostgreSQL.
 - **Load generator:** cria tráfego sintético para demonstrar métricas e dashboards.
 - **Autoscaler opcional:** lê métricas do Prometheus e ajusta o número de réplicas pelo Docker Engine.
+
+### Estado atual da implementação
+
+A branch `main` reúne a aplicação de demonstração, os controles de rede, os testes automatizados e a stack de observabilidade. Os pontos importantes da versão atual são:
+
+- **Aplicação:** frontend Node.js/Express, serviços Python para autenticação, contas e pagamentos, PostgreSQL 16, firewall Nginx e dois gateways (principal e standby manual).
+- **Redes:** seis redes Compose com sub-redes declaradas; `data_net` e `zabbix_net` são internas. O PostgreSQL transacional continua sendo uma instância única.
+- **Métricas e alertas:** Prometheus coleta `frontend`, `auth-service`, `accounts-api`, `payments-service`, node-exporter e cAdvisor. As regras cobrem indisponibilidade, falhas de transferências, falhas de login e consumo de CPU.
+- **Dashboards e logs:** o dashboard provisionado `Banco Aurora — Visão Geral (v0.1)` consulta Prometheus e Loki. Alloy descobre logs dos containers e os envia ao Loki.
+- **PostgreSQL no Zabbix:** Zabbix Server/Agent 2 e banco próprio, provisionamento automatizado do host `Banco Aurora - PostgreSQL`, template oficial `PostgreSQL by Zabbix agent 2` e datasource Zabbix no Grafana. **Não há dashboard Zabbix dedicado provisionado.**
+- **Documentação:** [monitoring/README.md](monitoring/README.md) é o guia operacional central; [monitoring/zabbix/README.md](monitoring/zabbix/README.md) detalha o monitoramento do PostgreSQL.
+- **Validação:** `scripts/validate-extreme.sh` agrega testes estáticos, runtime, rede, segurança básica, serviços de observabilidade, Zabbix, testes de backend em ambiente temporário e build de imagens.
+- **CI:** `.github/workflows/ci.yml` executa verificações em pushes e pull requests direcionados à `main`. O resultado deve ser conferido na execução associada ao commit; uma execução pendente não é uma aprovação.
+
+Essa stack é para laboratório acadêmico. Pix, clientes e pagamentos são simulados; não há conexão com sistemas de pagamento reais. Alertmanager não possui destino externo de notificação configurado, o banco não tem replicação/failover automático e o autoscaler permanece opcional por exigir acesso privilegiado ao Docker Engine.
 
 ## Arquitetura e fluxo de requisições
 
@@ -77,7 +98,7 @@ A aplicação usa seis redes Docker com propósitos diferentes. Um container só
 | `edge_net` | `172.30.10.0/24` | `172.30.10.1` | `bridge`: firewall, gateway e gateway-standby; entrada HTTP isolada. |
 | `client_net` | `172.30.20.0/24` | `172.30.20.1` | `bridge` com `internal: true`: firewall e load-generator; sem saída direta para outras redes/Internet. |
 | `bank_net` | `172.30.30.0/24` | `172.30.30.1` | `bridge`: gateways, frontend, APIs, Prometheus e autoscaler; não inclui PostgreSQL. |
-| `observability_net` | `172.30.40.0/24` | `172.30.40.1` | `bridge`: Prometheus, Alertmanager, exporters, Grafana, Loki, Alloy e autoscaler. |
+| `observability_net` | `172.30.40.0/24` | `172.30.40.1` | `bridge`: Prometheus, Alertmanager, exporters, Grafana, Loki, Alloy, `zabbix-web` (API para o Grafana) e autoscaler. |
 | `data_net` | `172.30.50.0/24` | `172.30.50.1` | `bridge` com `internal: true`: PostgreSQL, auth-service, accounts-api e agente Zabbix de leitura. |
 | `zabbix_net` | `172.30.60.0/24` | `172.30.60.1` | `bridge` com `internal: true`: banco próprio do Zabbix, server, web, agente e bootstrap. A interface web também participa de `observability_net`. |
 
@@ -129,7 +150,7 @@ Todas as portas publicadas são vinculadas a 127.0.0.1. Isso permite acesso loca
 | Frontend / APIs / gateways internos | Sem porta HTTP própria no host | :3000 / :80 | Acesso por nomes DNS e redes Docker. |
 | Alloy | Sem porta publicada | :12345 | Interface interna de prontidão/diagnóstico; coleta logs Docker e envia-os ao Loki. |
 
-Volumes persistentes do Compose: db_data, prometheus_data, grafana_data, loki_data e zabbix_db_data. Reiniciar os containers não limpa os dados. O comando **docker compose down -v** remove os volumes e apaga os dados persistidos.
+Volumes persistentes do Compose: `db_data`, `prometheus_data`, `grafana_data`, `loki_data`, `alloy_data` e `zabbix_db_data`. Reiniciar os containers não limpa os dados. O comando **docker compose down -v** remove os volumes e apaga os dados persistidos.
 
 ## Rotas do firewall e do API Gateway
 
@@ -346,7 +367,28 @@ Com a aplicação principal em execução e o arquivo infra/.env configurado:
 - bash scripts/test-firewall.sh valida health do firewall, frontend, bloqueios de rotas internas/arquivos sensíveis e rejeição de TRACE.
 - bash scripts/test-network.sh valida o DNS e HTTP de cada rede, o acesso dos clientes apenas através do firewall, rotas de auth/accounts/payments/Pix e alvos saudáveis no Prometheus.
 
-A GitHub Actions executa validação do Compose, sintaxe dos dois Nginx, testes backend com PostgreSQL temporário, verificações de sintaxe JavaScript, sobe a stack completa e executa os testes do firewall e da rede. O resultado da CI é a verificação automatizada de integração da revisão mais recente.
+O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda em pushes e pull requests direcionados à `main`. Ele valida a configuração Compose, sintaxe do Nginx e Alloy, testes do backend com PostgreSQL temporário, sintaxe de JavaScript/Shell/Python, lint Ruff, arquivos YAML, sobe a stack de smoke test, executa os testes de firewall e rede e confirma que o datasource Zabbix está saudável no Grafana. Consulte a aba **Actions** e confira o status da execução do commit em questão: uma execução ainda em andamento não deve ser tratada como sucesso.
+
+## Validador extremo local
+
+O script `scripts/validate-extreme.sh` concentra verificações locais da stack sem apagar volumes persistentes nem reiniciar os serviços da aplicação. Execute-o na raiz do clone com o arquivo `infra/.env` configurado:
+
+~~~bash
+cd ~/Projects/CJ-PROJECT
+bash scripts/validate-extreme.sh
+~~~
+
+O validador cobre:
+
+- **Repositório e segredos:** estrutura esperada, estado do Git, variáveis obrigatórias, proteção de `infra/.env`, permissões do arquivo e padrões comuns de segredos nos arquivos versionados.
+- **Configuração e código:** Compose, sintaxe de Shell/JavaScript/Python, parse YAML quando PyYAML está disponível, Ruff quando instalado, Nginx e Alloy.
+- **Runtime e rede:** estado e saúde dos serviços, quantidade mínima esperada de réplicas, bind das portas em loopback, mounts persistentes/read-only, papéis PostgreSQL, firewall e isolamento/rotas das redes.
+- **Observabilidade:** endpoints do Prometheus, estado dos targets, Grafana e seus datasources, Loki, Alertmanager, exporters e API do Zabbix, incluindo host/template e o health do datasource Zabbix.
+- **Testes e build:** suíte de backend com banco PostgreSQL temporário e build das imagens definidas no Compose.
+
+O relatório completo é criado em `/tmp/cj-project-validation-<data-hora>.log`; o terminal apresenta o resumo de `PASS`, `FAIL`, `WARN` e `SKIP`. Ausência de ferramentas opcionais pode fazer algumas verificações serem marcadas como ignoradas.
+
+**Impacto e limites:** o teste de backend cria um projeto Compose isolado e temporário; a etapa de build pode consumir CPU, memória, disco e rede. O validador não recria os containers existentes, não executa migrações no banco de demonstração e não chama `down -v`. Ele é uma bateria de diagnóstico, não um scanner de segurança completo: um resultado limpo não prova ausência de todas as vulnerabilidades nem substitui revisão manual e CI.
 
 ## Operação e diagnóstico
 
@@ -416,34 +458,44 @@ Antes de aplicar em um cluster real, revise namespace, ingressClassName, políti
 
 ~~~text
 .
+├── assets/
+│   └── cj-bank-banner.jpg          # Banner do README principal
 ├── infra/
-│   ├── docker-compose.yml          # Stack principal, redes, volumes, healthchecks
-│   ├── docker-compose.test.yml     # Postgres temporário e testes backend
-│   └── .env.example                # Modelo de configuração, sem segredos
+│   ├── docker-compose.yml          # Stack principal, serviços, redes e volumes
+│   ├── docker-compose.test.yml     # PostgreSQL temporário para testes do backend
+│   └── .env.example                # Modelo de configuração sem segredos
 ├── apps/
-│   ├── frontend/                   # Interface web
+│   ├── frontend/                   # Interface Node.js/Express e métricas HTTP
 │   ├── firewall/                   # Nginx: regras HTTP da borda
-│   ├── gateway/                    # Nginx: Proxy/API Gateway e balanceamento
+│   ├── gateway/                    # Nginx: roteamento e balanceamento dinâmico
 │   ├── backend/
-│   │   ├── common/                 # JWT, configuração, métricas, logs, erros e DB
-│   │   ├── auth-service/           # Login, cadastro e OAuth Google
-│   │   ├── accounts-api/           # Conta, transferências, ledger e Pix
+│   │   ├── auth-service/           # Login, cadastro, JWT e OAuth Google
+│   │   ├── accounts-api/           # Contas, ledger, transferências e Pix
 │   │   └── payments-service/       # Casos de uso de pagamento
-│   ├── autoscaler/                 # Escala opcional via Docker Engine
+│   ├── autoscaler/                 # Escalonamento opcional via Docker Engine
 │   └── load-generator/             # Tráfego sintético
-├── db/init/                        # Schema, seed e migrações de inicialização
+├── db/init/                        # Schema, seed e SQL de inicialização
 ├── scripts/
 │   ├── migrate-db.sh               # Migrações incrementais em banco existente
-│   ├── test-firewall.sh            # Smoke test da borda HTTP
-│   └── test-network.sh             # DNS/HTTP por rede e teste de rotas
-├── monitoring/                     # Prometheus, Zabbix, alertas, Grafana
-├── logging/                        # Loki e Alloy
-├── monitoring/zabbix/               # Bootstrap idempotente, template PostgreSQL e agente
+│   ├── test-firewall.sh            # Testes de segurança da borda HTTP
+│   ├── test-network.sh             # DNS, redes, isolamento e rotas
+│   └── validate-extreme.sh         # Auditoria local da stack e relatório
+├── monitoring/
+│   ├── README.md                   # Manual central de observabilidade
+│   ├── prometheus/                 # Scrape jobs e regras de alerta
+│   ├── grafana/provisioning/       # Datasources e dashboard geral versionado
+│   ├── alertmanager/               # Agrupamento e inibição de alertas
+│   └── zabbix/                     # Agent 2, template PostgreSQL e bootstrap
+├── logging/
+│   ├── alloy/                      # Descoberta e encaminhamento de logs
+│   └── loki/                       # Armazenamento/consulta local de logs
 ├── security/                       # Controles, operação e limitações de segurança
 ├── k8s/                            # Manifests de evolução para Kubernetes
-├── docs/                           # Arquitetura, Pix, incidentes e migração K8s/backend
+├── docs/                           # Arquitetura, Pix, incidentes e migrações
+├── README.md                       # Entrada principal do projeto
 └── .github/workflows/ci.yml        # Pipeline automatizado
 ~~~
+
 
 ## Limitações e próximos passos
 
