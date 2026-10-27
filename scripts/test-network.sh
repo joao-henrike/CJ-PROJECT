@@ -68,6 +68,7 @@ client_net="$(network_for load-generator client_net)"
 bank_net="$(network_for gateway bank_net)"
 data_net="$(network_for db data_net)"
 observability_net="$(network_for prometheus observability_net)"
+zabbix_net="$(network_for zabbix-server zabbix_net)"
 
 # Endereçamento IPAM é fixo; IPs de containers são dinâmicos e acessados por DNS.
 assert_network_addressing "edge_net" "$edge_net" "172.30.10.0/24" "172.30.10.1"
@@ -75,6 +76,7 @@ assert_network_addressing "client_net" "$client_net" "172.30.20.0/24" "172.30.20
 assert_network_addressing "bank_net" "$bank_net" "172.30.30.0/24" "172.30.30.1"
 assert_network_addressing "data_net" "$data_net" "172.30.50.0/24" "172.30.50.1"
 assert_network_addressing "observability_net" "$observability_net" "172.30.40.0/24" "172.30.40.1"
+assert_network_addressing "zabbix_net" "$zabbix_net" "172.30.60.0/24" "172.30.60.1"
 
 assert_internal_network() {
   local name="$1" network="$2" actual
@@ -110,6 +112,7 @@ assert_membership() {
 
 assert_internal_network "client_net" "$client_net"
 assert_internal_network "data_net" "$data_net"
+assert_internal_network "zabbix_net" "$zabbix_net"
 
 # PostgreSQL e as APIs SQL compartilham data_net; gateways e payments não.
 assert_membership "db" "data_net" yes
@@ -118,6 +121,15 @@ assert_membership "accounts-api" "data_net" yes
 assert_membership "gateway" "data_net" no
 assert_membership "payments-service" "data_net" no
 assert_membership "db" "bank_net" no
+
+# Zabbix tem banco e plano de controle isolados; apenas o agente toca data_net.
+assert_membership "zabbix-db" "zabbix_net" yes
+assert_membership "zabbix-server" "zabbix_net" yes
+assert_membership "zabbix-server" "data_net" no
+assert_membership "zabbix-db" "data_net" no
+assert_membership "zabbix-web" "observability_net" yes
+assert_membership "zabbix-agent2" "zabbix_net" yes
+assert_membership "zabbix-agent2" "data_net" yes
 
 # Verifica DNS + TCP do PostgreSQL usando a rede real, não apenas o YAML.
 docker run --rm --network "$data_net" --pull=missing postgres:16-alpine \
@@ -189,6 +201,7 @@ wait_http() {
 
 wait_http "Loki readiness" "$observability_net" "http://loki:3100/ready" 60
 wait_http "Alloy readiness" "$observability_net" "http://alloy:12345/-/ready" 30
+wait_http "Zabbix web readiness" "$observability_net" "http://zabbix-web:8080/" 120
 
 # Public paths must route through firewall -> gateway -> correct API.
 assert_status "/api/auth/health" "200"

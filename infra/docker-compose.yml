@@ -42,6 +42,14 @@ networks:
       config:
         - subnet: 172.30.40.0/24
           gateway: 172.30.40.1
+  # Control plane do Zabbix; interno e separado das redes da aplicacao.
+  zabbix_net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.60.0/24
+          gateway: 172.30.60.1
 
 volumes:
   db_data:
@@ -49,6 +57,7 @@ volumes:
   grafana_data:
   loki_data:
   alloy_data:
+  zabbix_db_data:
 
 services:
 
@@ -315,8 +324,161 @@ services:
       start_period: 15s
 
   # ==========================================================================
-  # OBSERVABILIDADE (inalterado — ja solido; HA de monitoramento fica
-  # documentado no k8s/ como evolucao)
+  # ZABBIX — monitoramento nativo do PostgreSQL transacional
+  # Database proprio; o agente possui acesso somente de leitura a data_net.
+  # Nenhuma porta interna do server/agent e publicada no host.
+  # ==========================================================================
+
+  zabbix-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: zabbix
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: "${ZABBIX_DB_PASSWORD:?Defina ZABBIX_DB_PASSWORD em infra/.env}"
+    volumes:
+      - zabbix_db_data:/var/lib/postgresql/data
+    networks:
+      - zabbix_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$\${POSTGRES_USER}\" -d \"$\${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  zabbix-server:
+    image: zabbix/zabbix-server-pgsql:alpine-7.4.16
+    environment:
+      DB_SERVER_HOST: zabbix-db
+      POSTGRES_DB: zabbix
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: "${ZABBIX_DB_PASSWORD:?Defina ZABBIX_DB_PASSWORD em infra/.env}"
+      ZBX_CACHESIZE: "32M"
+      ZBX_HISTORYCACHESIZE: "16M"
+      ZBX_STARTPOLLERS: "5"
+      ZBX_STARTDBSYNCERS: "2"
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+    networks:
+      - zabbix_net
+    restart: unless-stopped
+
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-pgsql:alpine-7.4.16
+    environment:
+      ZBX_SERVER_HOST: zabbix-server
+      DB_SERVER_HOST: zabbix-db
+      POSTGRES_DB: zabbix
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: "${ZABBIX_DB_PASSWORD:?Defina ZABBIX_DB_PASSWORD em infra/.env}"
+      ZBX_SERVER_NAME: Banco Aurora
+      PHP_TZ: America/Sao_Paulo
+    ports:
+      - "127.0.0.1:8082:8080"
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+      zabbix-server:
+        condition: service_started
+    networks:
+      - zabbix_net
+      - observability_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  # Atualiza o papel read-only mesmo se o volume do PostgreSQL da aplicacao
+  # ja existia antes da integracao (scripts initdb nao rodam em volumes usados).
+  zabbix-db-monitor-setup:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD em infra/.env}"
+      POSTGRES_DB: "${POSTGRES_DB}"
+      ZABBIX_PG_MONITOR_PASSWORD: "${ZABBIX_PG_MONITOR_PASSWORD:?Defina ZABBIX_PG_MONITOR_PASSWORD em infra/.env}"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - data_net
+    restart: "no"
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        export PGPASSWORD="$\${POSTGRES_PASSWORD}"
+        until psql -h db -U "$\${POSTGRES_USER}" -d "$\${POSTGRES_DB}" -v ON_ERROR_STOP=1 -c 'SELECT 1' >/dev/null 2>&1; do sleep 2; done
+        psql -h db -U "$\${POSTGRES_USER}" -d "$\${POSTGRES_DB}" -v ON_ERROR_STOP=1 -v monitor_password="$\${ZABBIX_PG_MONITOR_PASSWORD}" <<'SQL'
+        SELECT format('CREATE ROLE zbx_monitor LOGIN PASSWORD %L INHERIT', :'monitor_password')
+        WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'zbx_monitor')
+        \gexec
+        ALTER ROLE zbx_monitor WITH LOGIN PASSWORD :'monitor_password' INHERIT;
+        GRANT pg_monitor TO zbx_monitor;
+        SQL
+
+  # O agent conecta-se ao PostgreSQL da aplicacao pela data_net. A senha so e
+  # escrita no arquivo de sessao dentro do container, com permissao restrita.
+  zabbix-agent2:
+    image: zabbix/zabbix-agent2:alpine-7.4.16
+    environment:
+      ZBX_SERVER_HOST: zabbix-server
+      ZBX_HOSTNAME: bank-db-postgresql
+      ZBX_PASSIVE_ALLOW: "true"
+      ZBX_ACTIVE_ALLOW: "false"
+      ZBX_TIMEOUT: "5"
+      ZABBIX_PG_MONITOR_PASSWORD: "${ZABBIX_PG_MONITOR_PASSWORD:?Defina ZABBIX_PG_MONITOR_PASSWORD em infra/.env}"
+      POSTGRES_DB: "${POSTGRES_DB}"
+    depends_on:
+      zabbix-db-monitor-setup:
+        condition: service_completed_successfully
+    networks:
+      - zabbix_net
+      - data_net
+    restart: unless-stopped
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        umask 077
+        cat > /etc/zabbix/zabbix_agent2.d/plugins.d/postgresql-bank.conf <<EOF
+        Plugins.PostgreSQL.Sessions.bank.Uri=tcp://db:5432
+        EOF
+        exec /usr/bin/docker-entrypoint.sh /usr/sbin/zabbix_agent2 --foreground -c /etc/zabbix/zabbix_agent2.conf
+
+  # Provisionamento idempotente: template oficial, host PostgreSQL e usuario
+  # somente-leitura para o datasource Grafana, sem dashboard predefinido.
+  zabbix-bootstrap:
+    image: python:3.12-alpine
+    environment:
+      ZABBIX_API_URL: http://zabbix-web:8080/api_jsonrpc.php
+      ZABBIX_ADMIN_PASSWORD: "${ZABBIX_ADMIN_PASSWORD:?Defina ZABBIX_ADMIN_PASSWORD em infra/.env}"
+      ZABBIX_GRAFANA_PASSWORD: "${ZABBIX_GRAFANA_PASSWORD:?Defina ZABBIX_GRAFANA_PASSWORD em infra/.env}"
+      ZABBIX_PG_MONITOR_PASSWORD: "${ZABBIX_PG_MONITOR_PASSWORD:?Defina ZABBIX_PG_MONITOR_PASSWORD em infra/.env}"
+      POSTGRES_DB: "${POSTGRES_DB}"
+    volumes:
+      - ../monitoring/zabbix/bootstrap.py:/bootstrap/bootstrap.py:ro
+      - ../monitoring/zabbix/templates/template_db_postgresql_agent2.yaml:/bootstrap/template.yaml:ro
+    command: ["python", "/bootstrap/bootstrap.py"]
+    depends_on:
+      zabbix-web:
+        condition: service_healthy
+      zabbix-db-monitor-setup:
+        condition: service_completed_successfully
+      zabbix-agent2:
+        condition: service_started
+    networks:
+      - zabbix_net
+    restart: "no"
+
+  # ==========================================================================
+  # OBSERVABILIDADE — Prometheus para metricas de app/host, Zabbix para
+  # metricas especializadas do PostgreSQL, Loki/Alloy para logs.
   # ==========================================================================
 
   prometheus:
@@ -384,14 +546,20 @@ services:
       GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER}"
       GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?Defina GRAFANA_ADMIN_PASSWORD em infra/.env}"
       GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_PLUGINS_PREINSTALL_SYNC: "alexanderzobnin-zabbix-app@6.10.0"
+      ZABBIX_GRAFANA_PASSWORD: "${ZABBIX_GRAFANA_PASSWORD:?Defina ZABBIX_GRAFANA_PASSWORD em infra/.env}"
     volumes:
       - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana_data:/var/lib/grafana
     ports:
       - "127.0.0.1:3001:3000"
     depends_on:
-      - prometheus
-      - loki
+      prometheus:
+        condition: service_started
+      loki:
+        condition: service_started
+      zabbix-bootstrap:
+        condition: service_completed_successfully
     networks:
       - observability_net
     restart: unless-stopped

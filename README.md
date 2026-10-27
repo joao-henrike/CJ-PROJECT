@@ -16,6 +16,7 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 - [Configuração de variáveis e Google OAuth](#configuração-de-variáveis-e-google-oauth)
 - [Banco de dados e migrações](#banco-de-dados-e-migrações)
 - [Observabilidade](#observabilidade)
+- [Zabbix: monitoramento do PostgreSQL](#zabbix-monitoramento-do-postgresql)
 - [Testes e CI](#testes-e-ci)
 - [Operação e diagnóstico](#operação-e-diagnóstico)
 - [Segurança: controles e limites](#segurança-controles-e-limites)
@@ -34,7 +35,7 @@ O projeto divide responsabilidades em serviços pequenos e com contratos HTTP ex
 - **Firewall HTTP:** filtro Nginx na borda; única entrada HTTP publicada para a aplicação.
 - **API Gateway:** Nginx interno que roteia caminhos, resolve nomes via DNS do Docker e distribui tráfego entre réplicas.
 - **PostgreSQL:** persistência das contas, usuários, chaves e transações fictícias.
-- **Observabilidade:** Prometheus, Grafana, Alertmanager, cAdvisor, node-exporter, Loki e Alloy.
+- **Observabilidade:** Prometheus, Grafana, Alertmanager, cAdvisor, node-exporter, Loki e Alloy; Zabbix complementa as métricas nativas do PostgreSQL.
 - **Load generator:** cria tráfego sintético para demonstrar métricas e dashboards.
 - **Autoscaler opcional:** lê métricas do Prometheus e ajusta o número de réplicas pelo Docker Engine.
 
@@ -69,7 +70,7 @@ O Nginx do gateway consulta o DNS embutido do Docker (127.0.0.11) com validade d
 
 ## Redes internas e comunicação entre containers
 
-A aplicação usa cinco redes Docker com propósitos diferentes. Um container só resolve os nomes dos serviços conectados à(s) mesma(s) rede(s); isso é intencional — não queremos acesso irrestrito de todos os containers a todos os outros.
+A aplicação usa seis redes Docker com propósitos diferentes. Um container só resolve os nomes dos serviços conectados à(s) mesma(s) rede(s); isso é intencional — não queremos acesso irrestrito de todos os containers a todos os outros.
 
 | Rede | Sub-rede IPv4 | Gateway da bridge | Tipo e participantes principais |
 |---|---|---|---|
@@ -77,11 +78,12 @@ A aplicação usa cinco redes Docker com propósitos diferentes. Um container s�
 | `client_net` | `172.30.20.0/24` | `172.30.20.1` | `bridge` com `internal: true`: firewall e load-generator; sem saída direta para outras redes/Internet. |
 | `bank_net` | `172.30.30.0/24` | `172.30.30.1` | `bridge`: gateways, frontend, APIs, Prometheus e autoscaler; não inclui PostgreSQL. |
 | `observability_net` | `172.30.40.0/24` | `172.30.40.1` | `bridge`: Prometheus, Alertmanager, exporters, Grafana, Loki, Alloy e autoscaler. |
-| `data_net` | `172.30.50.0/24` | `172.30.50.1` | `bridge` com `internal: true`: somente PostgreSQL, auth-service e accounts-api. |
+| `data_net` | `172.30.50.0/24` | `172.30.50.1` | `bridge` com `internal: true`: PostgreSQL, auth-service, accounts-api e agente Zabbix de leitura. |
+| `zabbix_net` | `172.30.60.0/24` | `172.30.60.1` | `bridge` com `internal: true`: banco próprio do Zabbix, server, web, agente e bootstrap. A interface web também participa de `observability_net`. |
 
 **DNS e atribuição de IP:** o Docker Embedded DNS atende em `127.0.0.11` dentro dos containers conectados às redes. Os serviços são encontrados por nomes estáveis do Compose — por exemplo, `gateway`, `accounts-api`, `payments-service` e `db` — e não por IP individual. Os IPs dos containers são atribuídos dinamicamente dentro dos CIDRs registrados; isso permite escalar réplicas sem endereços fixos conflitantes. O Nginx do API Gateway já consulta `127.0.0.11` com validade de 10 segundos. Os gateways listados acima são os gateways IP das bridges Docker, não o serviço Nginx chamado API Gateway.
 
-**Isolamento do banco:** PostgreSQL não compartilha `bank_net` com o gateway e o serviço de pagamentos; ele só está em `data_net`, uma rede interna. `auth-service` e `accounts-api` participam tanto da rede transacional quanto da rede de dados para manter os fluxos necessários. A porta de depuração `127.0.0.1:5433` continua publicada apenas no loopback do host; não é uma porta pública da LAN. Prometheus participa de `bank_net` e `observability_net`; o autoscaler também precisa das duas para consultar métricas. O firewall participa de `edge_net` e `client_net` para separar o tráfego do navegador do tráfego sintético. Se algum CIDR conflitar com a rede local, VPN ou outra rede Docker da máquina, altere o bloco em `infra/docker-compose.yml` e a expectativa em `scripts/test-network.sh`.
+**Isolamento do banco:** PostgreSQL não compartilha `bank_net` com o gateway e o serviço de pagamentos; fica em `data_net`, uma rede interna. `auth-service` e `accounts-api` acessam o banco para operações de negócio. O `zabbix-agent2` participa de `data_net` somente para entregar métricas, usando o papel `zbx_monitor` com privilégio `pg_monitor`. O banco de histórico do Zabbix usa outro volume e fica somente em `zabbix_net`; o Zabbix Server não recebe acesso direto a `data_net`. A porta de depuração `127.0.0.1:5433` continua publicada apenas no loopback do host; não é uma porta pública da LAN. Prometheus participa de `bank_net` e `observability_net`; o autoscaler também precisa das duas para consultar métricas. O firewall participa de `edge_net` e `client_net` para separar o tráfego do navegador do tráfego sintético. Se algum CIDR conflitar com a rede local, VPN ou outra rede Docker da máquina, altere o bloco em `infra/docker-compose.yml` e a expectativa em `scripts/test-network.sh`.
 ### Matriz dos principais fluxos
 
 | Origem | Destino | Protocolo/porta interna | Finalidade |
@@ -101,6 +103,9 @@ A aplicação usa cinco redes Docker com propósitos diferentes. Um container s�
 | Prometheus | Alertmanager | HTTP :9093 | Publicação de alertas. |
 | Grafana | Prometheus / Loki | HTTP :9090 / :3100 | Consultas de métricas e logs. |
 | Alloy | Loki | HTTP :3100 | Enviar logs coletados dos containers. |
+| Zabbix Server | Zabbix Agent 2 | TCP :10050 (rede interna) | Consultar métricas do PostgreSQL através do plugin oficial. |
+| Zabbix Agent 2 | PostgreSQL `db` | TCP :5432 (somente `data_net`) | Consultas de monitoramento com papel `zbx_monitor` e `pg_monitor`. |
+| Grafana | Zabbix Web/API | HTTP :8080 (rede interna) | Fonte de dados Zabbix; credencial `grafana_reader` com permissões de leitura. |
 | Autoscaler | Prometheus | HTTP :9090 | Calcular escala usando tráfego observado. |
 
 **Como verificar de verdade:** com a stack ligada, execute **bash scripts/test-network.sh** na raiz do repositório. O script identifica os nomes de rede criados pelo Compose, inicia probes temporários em cada rede e verifica serviços por DNS interno. Também confirma que o firewall responde em client_net, mas que o gateway não fica diretamente acessível dessa rede; testa as rotas pelo firewall e aguarda os alvos do Prometheus ficarem saudáveis. A CI executa os mesmos testes no GitHub Actions.
@@ -118,6 +123,7 @@ Todas as portas publicadas são vinculadas a 127.0.0.1. Isso permite acesso loca
 | Alertmanager | http://localhost:9093 | :9093 | Estado dos alertas. |
 | cAdvisor | http://localhost:8081 | :8080 | Métricas dos containers; não confundir com a porta interna 8081 do firewall. |
 | node-exporter | http://localhost:9100 | :9100 | Métricas do host. |
+| Zabbix Web | http://127.0.0.1:8082 | :8080 | Interface web; acesso local, login Admin com senha definida em infra/.env. |
 | Loki | http://localhost:3100 | :3100 | Backend de logs. |
 | PostgreSQL para depuração | localhost:5433 | :5432 | Acesso administrativo local; APIs não usam essa porta publicada. |
 | Frontend / APIs / gateways internos | Sem porta HTTP própria no host | :3000 / :80 | Acesso por nomes DNS e redes Docker. |
@@ -192,7 +198,7 @@ Clientes de demonstração: cliente1 a cliente5, senha teste123. Troque/rotacion
 - Docker Engine instalado e ativo.
 - Plugin Docker Compose v2 (docker compose version).
 - Git e OpenSSL.
-- Portas locais livres: 8080, 8090, 3001, 9090, 9093, 8081, 9100, 3100 e 5433.
+- Portas locais livres: 8080, 8090, 3001, 9090, 9093, 8081, 8082, 9100, 3100 e 5433.
 
 ### Passo a passo
 
@@ -218,7 +224,7 @@ Edite infra/.env. Gere segredos fortes e independentes para POSTGRES_PASSWORD, D
 openssl rand -hex 32
 ~~~
 
-Copie uma saída diferente para cada variável de senha/segredo. Não reutilize a senha do superusuário PostgreSQL na aplicação e nunca versione o arquivo infra/.env.
+Copie uma saída diferente para cada variável de senha/segredo, incluindo as quatro variáveis `ZABBIX_*` do exemplo. Não reutilize a senha do superusuário PostgreSQL na aplicação, no Zabbix ou no Grafana e nunca versione o arquivo infra/.env.
 
 Suba o projeto a partir da pasta infra:
 
@@ -267,6 +273,10 @@ O arquivo de referência é infra/.env.example. O Compose interrompe a inicializ
 | JWT_SECRET | Sim | Segredo compartilhado usado para validar tokens; use pelo menos 32 caracteres aleatórios. |
 | GRAFANA_ADMIN_USER | Tem valor padrão | Usuário administrador do Grafana. |
 | GRAFANA_ADMIN_PASSWORD | Sim | Senha administrativa do Grafana. |
+| ZABBIX_DB_PASSWORD | Sim | Senha do banco PostgreSQL exclusivo do Zabbix. |
+| ZABBIX_ADMIN_PASSWORD | Sim | Senha administrativa da interface do Zabbix; o bootstrap troca a senha inicial padrão. |
+| ZABBIX_GRAFANA_PASSWORD | Sim | Senha do usuário Zabbix `grafana_reader`, com permissões de leitura limitadas aos grupos monitorados. |
+| ZABBIX_PG_MONITOR_PASSWORD | Sim | Senha do papel `zbx_monitor` no PostgreSQL do Banco Aurora; recebe apenas o papel integrado `pg_monitor`. |
 | GOOGLE_CLIENT_ID | Opcional em conjunto | Identificador do OAuth client do Google. |
 | GOOGLE_CLIENT_SECRET | Opcional em conjunto | Segredo do OAuth client. |
 | GOOGLE_CALLBACK_URL | Opcional em conjunto | URL de callback autorizada no Google Cloud. |
@@ -321,6 +331,34 @@ docker compose --profile autoscaling up -d --build
 ~~~
 
 Veja apps/autoscaler/README.md para os limiares, limites de réplicas e detalhes operacionais.
+
+## Zabbix: monitoramento do PostgreSQL
+
+O Zabbix complementa o Prometheus; não o substitui. O Prometheus continua coletando métricas HTTP da aplicação, host e containers, enquanto Loki/Alloy centraliza logs. O Zabbix usa o template oficial **PostgreSQL by Zabbix agent 2** para métricas específicas do motor PostgreSQL.
+
+- A interface local fica em `http://127.0.0.1:8082`. Use o usuário `Admin` e o valor de `ZABBIX_ADMIN_PASSWORD` em `infra/.env`.
+- O bootstrap importa e atualiza o template oficial, registra o host `bank-db-postgresql` e cria o usuário `grafana_reader`. O processo é idempotente e não cria dashboard no Grafana.
+- O template cobre conexões e sessões, uso de conexões, estatísticas por banco, commits/rollbacks, deadlocks, locks, cache hits, checkpoints/buffers, arquivos temporários, consultas lentas, WAL e status de arquivamento, conforme os itens e triggers incluídos pelo template upstream.
+- O papel PostgreSQL `zbx_monitor` recebe `pg_monitor`; não é superusuário e não altera dados de negócio. O monitoramento usa credencial própria, separada da conta `bank_app`.
+- O Zabbix mantém seu próprio PostgreSQL em `zabbix_db_data` dentro de `zabbix_net`. O Zabbix Server não participa de `data_net`; somente o agente conecta ao banco da aplicação para consultas de leitura. A porta web e os outros serviços não são publicados na LAN/Internet.
+- No Grafana, a fonte provisionada chama-se **Zabbix** (UID `zabbix`). O app plugin e a fonte de dados são provisionados automaticamente. Nenhum dashboard Zabbix é provisionado.
+
+São necessárias quatro novas variáveis secretas em `infra/.env`: `ZABBIX_DB_PASSWORD`, `ZABBIX_ADMIN_PASSWORD`, `ZABBIX_GRAFANA_PASSWORD` e `ZABBIX_PG_MONITOR_PASSWORD`. Gere quatro valores independentes com `openssl rand -hex 32`; não os publique em logs/issues. Para iniciar a integração após atualizar o clone:
+
+~~~bash
+docker compose --env-file infra/.env -f infra/docker-compose.yml config --quiet
+sudo docker compose --env-file infra/.env -f infra/docker-compose.yml up -d
+sudo docker compose --env-file infra/.env -f infra/docker-compose.yml ps
+~~~
+
+Verifique a interface do Zabbix e, no Grafana, a saúde do datasource:
+`http://127.0.0.1:8082`, `http://127.0.0.1:3001` e
+`/api/datasources/uid/zabbix/health` em `http://127.0.0.1:3001`.
+A primeira inicialização pode levar alguns minutos para criar o schema do Zabbix e começar a receber amostras do agente.
+
+O template vem do repositório oficial do Zabbix, branch `release/7.4`, arquivo
+[`template_db_postgresql_agent2.yaml`](https://github.com/zabbix/zabbix/blob/release/7.4/templates/db/postgresql_agent2/template_db_postgresql_agent2.yaml).
+Consulte `monitoring/zabbix/README.md` para topologia e diagnóstico.
 
 ## Testes e CI
 
@@ -436,8 +474,9 @@ Antes de aplicar em um cluster real, revise namespace, ingressClassName, políti
 │   ├── migrate-db.sh               # Migrações incrementais em banco existente
 │   ├── test-firewall.sh            # Smoke test da borda HTTP
 │   └── test-network.sh             # DNS/HTTP por rede e teste de rotas
-├── monitoring/                     # Prometheus, alertas, Grafana
+├── monitoring/                     # Prometheus, Zabbix, alertas, Grafana
 ├── logging/                        # Loki e Alloy
+├── monitoring/zabbix/               # Bootstrap idempotente, template PostgreSQL e agente
 ├── security/                       # Controles, operação e limitações de segurança
 ├── k8s/                            # Manifests de evolução para Kubernetes
 ├── docs/                           # Arquitetura, Pix, incidentes e migração K8s/backend

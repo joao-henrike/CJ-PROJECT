@@ -24,6 +24,10 @@ jobs:
           JWT_SECRET: ci-jwt-secret-with-at-least-32-characters
           GRAFANA_ADMIN_USER: admin
           GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
+          ZABBIX_DB_PASSWORD: ci-zabbix-db-secret
+          ZABBIX_ADMIN_PASSWORD: ci-zabbix-admin-secret
+          ZABBIX_GRAFANA_PASSWORD: ci-zabbix-grafana-secret
+          ZABBIX_PG_MONITOR_PASSWORD: ci-zabbix-pg-secret
         run: docker compose -f infra/docker-compose.yml config --quiet
 
       - name: Validate Nginx firewall and gateway configurations
@@ -46,6 +50,7 @@ jobs:
           for file in scripts/test-network.sh scripts/test-firewall.sh scripts/migrate-db.sh; do
             bash -n "$file"
           done
+          python -m py_compile monitoring/zabbix/bootstrap.py
           sh -n db/healthcheck.sh
 
       - name: Check Python static correctness
@@ -62,6 +67,7 @@ jobs:
 
           paths = [
               *Path("k8s").glob("*.yaml"),
+              *Path("monitoring").rglob("*.yaml"),
               *Path("monitoring").rglob("*.yml"),
               *Path("logging").rglob("*.yml"),
           ]
@@ -84,6 +90,10 @@ jobs:
           JWT_SECRET: ci-jwt-secret-with-at-least-32-characters
           GRAFANA_ADMIN_USER: admin
           GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
+          ZABBIX_DB_PASSWORD: ci-zabbix-db-secret
+          ZABBIX_ADMIN_PASSWORD: ci-zabbix-admin-secret
+          ZABBIX_GRAFANA_PASSWORD: ci-zabbix-grafana-secret
+          ZABBIX_PG_MONITOR_PASSWORD: ci-zabbix-pg-secret
         run: |
           docker compose -f infra/docker-compose.yml up --build -d
           for i in $(seq 1 60); do
@@ -92,7 +102,7 @@ jobs:
           done
           bash scripts/test-firewall.sh
           if ! bash scripts/test-network.sh; then
-            docker compose -f infra/docker-compose.yml logs --no-color --tail=100 loki alloy prometheus
+            docker compose -f infra/docker-compose.yml logs --no-color --tail=100 loki alloy prometheus zabbix-server zabbix-web zabbix-agent2 zabbix-bootstrap
             exit 1
           fi
 
@@ -106,6 +116,10 @@ jobs:
           JWT_SECRET: ci-jwt-secret-with-at-least-32-characters
           GRAFANA_ADMIN_USER: admin
           GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
+          ZABBIX_DB_PASSWORD: ci-zabbix-db-secret
+          ZABBIX_ADMIN_PASSWORD: ci-zabbix-admin-secret
+          ZABBIX_GRAFANA_PASSWORD: ci-zabbix-grafana-secret
+          ZABBIX_PG_MONITOR_PASSWORD: ci-zabbix-pg-secret
         run: docker compose -f infra/docker-compose.yml down -v
 
       - name: Clean up test containers
