@@ -131,6 +131,7 @@ def authenticate_admin(api: ZabbixAPI) -> None:
             {
                 "userid": admin["userid"],
                 "passwd": ADMIN_PASSWORD,
+                "current_passwd": accepted_password,
             },
         )
         api.login("Admin", ADMIN_PASSWORD)
