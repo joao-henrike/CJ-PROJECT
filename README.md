@@ -308,57 +308,19 @@ Nunca rode a suíte de integração no banco de demonstração: os testes execut
 
 ## Observabilidade
 
-### Métricas e dashboards
+A stack de monitoramento é documentada de ponta a ponta em [monitoring/README.md](monitoring/README.md). O guia central descreve Prometheus, Grafana, Alertmanager, cAdvisor, node-exporter, Alloy/Loki, Zabbix, métricas, dashboard, alertas, autoscaler, portas, testes, troubleshooting e limites de segurança.
 
-- Prometheus coleta métricas de frontend, auth-service, accounts-api, payments-service, node-exporter e cAdvisor.
-- Grafana apresenta o dashboard provisionado a partir de monitoring/grafana/provisioning.
-- Alertmanager recebe as regras de monitoring/prometheus/alert-rules.yml.
-- Métricas da aplicação incluem requisições e latência HTTP, falhas de login, transferências e pagamentos. Os nomes de métricas e labels são contratos usados por dashboards e autoscaler.
-- Prometheus expõe o estado dos alvos em http://localhost:9090/targets.
-
-### Logs
-
-Os serviços escrevem logs JSON em stdout/stderr. Alloy descobre os containers através do Docker e encaminha logs ao Loki. Grafana é a interface para consultar as fontes de dados provisionadas. Os proxies não registram a query string e normalizam o caminho de `/api/accounts/lookup/:identifier`, evitando gravar OAuth `code`/`state`, CPF ou e-mail nos logs de acesso.
-
-### Autoscaler opcional
-
-O perfil autoscaling inicia apps/autoscaler. Ele consulta a taxa de requisições no Prometheus e ajusta réplicas via docker compose up --scale. Para evitar conceder controle privilegiado do host sem intenção, o perfil fica desativado por padrão. Ele monta o socket /var/run/docker.sock, cuja posse equivale, na prática, a amplo controle sobre o Docker do host. Construa todas as imagens antes de ativá-lo; o autoscaler escala contêineres, mas não deve ser usado para buildar imagens.
-
-Para ativar conscientemente, a partir da pasta infra:
-
-~~~bash
-docker compose --profile autoscaling up -d --build
-~~~
-
-Veja apps/autoscaler/README.md para os limiares, limites de réplicas e detalhes operacionais.
+Resumo:
+- Prometheus coleta as métricas instrumentadas da aplicação e métricas de host/containers.
+- Grafana provisiona o dashboard geral do Banco Aurora e datasources Prometheus, Loki e Zabbix.
+- Alertmanager recebe alertas do Prometheus, mas não há canal de notificação externo configurado.
+- Alloy descobre logs de containers Docker e os encaminha ao Loki.
+- Zabbix complementa o monitoramento do PostgreSQL com o template oficial PostgreSQL by Zabbix agent 2.
+- O autoscaler é opcional e exige acesso privilegiado ao Docker socket; veja o guia dedicado antes de ativá-lo.
 
 ## Zabbix: monitoramento do PostgreSQL
 
-O Zabbix complementa o Prometheus; não o substitui. O Prometheus continua coletando métricas HTTP da aplicação, host e containers, enquanto Loki/Alloy centraliza logs. O Zabbix usa o template oficial **PostgreSQL by Zabbix agent 2** para métricas específicas do motor PostgreSQL.
-
-- A interface local fica em `http://127.0.0.1:8082`. Use o usuário `Admin` e o valor de `ZABBIX_ADMIN_PASSWORD` em `infra/.env`.
-- O bootstrap importa e atualiza o template oficial, registra o host `bank-db-postgresql` e cria o usuário `grafana_reader`. O processo é idempotente e não cria dashboard no Grafana.
-- O template cobre conexões e sessões, uso de conexões, estatísticas por banco, commits/rollbacks, deadlocks, locks, cache hits, checkpoints/buffers, arquivos temporários, consultas lentas, WAL e status de arquivamento, conforme os itens e triggers incluídos pelo template upstream.
-- O papel PostgreSQL `zbx_monitor` recebe `pg_monitor`; não é superusuário e não altera dados de negócio. O monitoramento usa credencial própria, separada da conta `bank_app`.
-- O Zabbix mantém seu próprio PostgreSQL em `zabbix_db_data` dentro de `zabbix_net`. O Zabbix Server não participa de `data_net`; somente o agente conecta ao banco da aplicação para consultas de leitura. A porta web e os outros serviços não são publicados na LAN/Internet.
-- No Grafana, a fonte provisionada chama-se **Zabbix** (UID `zabbix`). O app plugin e a fonte de dados são provisionados automaticamente. Nenhum dashboard Zabbix é provisionado.
-
-São necessárias quatro novas variáveis secretas em `infra/.env`: `ZABBIX_DB_PASSWORD`, `ZABBIX_ADMIN_PASSWORD`, `ZABBIX_GRAFANA_PASSWORD` e `ZABBIX_PG_MONITOR_PASSWORD`. Gere quatro valores independentes com `openssl rand -hex 32`; não os publique em logs/issues. Para iniciar a integração após atualizar o clone:
-
-~~~bash
-docker compose --env-file infra/.env -f infra/docker-compose.yml config --quiet
-sudo docker compose --env-file infra/.env -f infra/docker-compose.yml up -d
-sudo docker compose --env-file infra/.env -f infra/docker-compose.yml ps
-~~~
-
-Verifique a interface do Zabbix e, no Grafana, a saúde do datasource:
-`http://127.0.0.1:8082`, `http://127.0.0.1:3001` e
-`/api/datasources/uid/zabbix/health` em `http://127.0.0.1:3001`.
-A primeira inicialização pode levar alguns minutos para criar o schema do Zabbix e começar a receber amostras do agente.
-
-O template vem do repositório oficial do Zabbix, branch `release/7.4`, arquivo
-[`template_db_postgresql_agent2.yaml`](https://github.com/zabbix/zabbix/blob/release/7.4/templates/db/postgresql_agent2/template_db_postgresql_agent2.yaml).
-Consulte `monitoring/zabbix/README.md` para topologia e diagnóstico.
+A integração do Zabbix é detalhada em [monitoring/zabbix/README.md](monitoring/zabbix/README.md). O host Banco Aurora - PostgreSQL usa o template oficial PostgreSQL by Zabbix agent 2, e o Grafana possui o datasource Zabbix provisionado. O dashboard geral atual usa Prometheus e Loki; **não há um dashboard Zabbix dedicado provisionado**.
 
 ## Testes e CI
 
