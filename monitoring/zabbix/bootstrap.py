@@ -114,11 +114,10 @@ def authenticate_admin(api: ZabbixAPI) -> None:
             raise RuntimeError("Zabbix Admin account was not found")
         api.call(
             "user.update",
-            [{
+            {
                 "userid": admin["userid"],
                 "passwd": ADMIN_PASSWORD,
-                "current_passwd": accepted_password,
-            }],
+            },
         )
         api.login("Admin", ADMIN_PASSWORD)
         print("Rotated the initial Zabbix Admin password", flush=True)
