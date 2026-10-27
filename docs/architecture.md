@@ -30,7 +30,7 @@ flowchart TB
     FW --> GW["gateway (Nginx interno)"]
 
     subgraph Transacional [Plano transacional - bank_net]
-        GW -->|"/"| Portal["portal"]
+        GW -->|"/"| Frontend["frontend"]
         GW -->|"/api/auth/*"| Auth["auth-service"]
         GW -->|"/api/accounts/*"| Accounts["accounts-api"]
         GW -->|"/api/payments/*"| Payments["payments-service"]
@@ -59,7 +59,7 @@ flowchart TB
     Prom -.->|"scrape /metrics"| Auth
     Prom -.->|"scrape /metrics"| Accounts
     Prom -.->|"scrape /metrics"| Payments
-    Prom -.->|"scrape /metrics"| Portal
+    Prom -.->|"scrape /metrics"| Frontend
     Prom -.->|"scrape"| NE
     Prom -.->|"scrape"| CA
 ```
