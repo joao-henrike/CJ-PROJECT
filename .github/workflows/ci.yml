@@ -46,6 +46,7 @@ jobs:
           for file in scripts/test-network.sh scripts/test-firewall.sh scripts/migrate-db.sh; do
             bash -n "$file"
           done
+          sh -n db/healthcheck.sh
 
       - name: Check Python static correctness
         run: |
