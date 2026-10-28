@@ -131,7 +131,10 @@
 
   function continueToConfirmation() {
     showError(elements.pixAmountError, '');
-    const key = elements.pixKey?.value.trim() || '';
+    const rawKey = elements.pixKey?.value.trim() || '';
+    const keyType = elements.pixKeyType?.value || '';
+    const key = keyType === 'cpf' ? rawKey.replace(/\D/g, '') :
+      keyType === 'email' ? rawKey.toLowerCase() : rawKey;
     const cents = parseMoneyCents(elements.pixAmount?.value);
     if (!state.recipient || key !== state.key) return showError(elements.pixKeyError, 'Consulte novamente o destinatário antes de continuar.');
     if (!Number.isSafeInteger(cents) || cents <= 0) return showError(elements.pixAmountError, 'Informe um valor maior que R$ 0,00.');
@@ -211,6 +214,13 @@
     if (elements.recipientCard) elements.recipientCard.hidden = true;
     showError(elements.pixKeyError, '');
   });
+  elements.pixKeyType?.addEventListener('change', () => {
+    state.recipient = null;
+    state.key = '';
+    state.idempotencyKey = null;
+    if (elements.recipientCard) elements.recipientCard.hidden = true;
+    showError(elements.pixKeyError, '');
+  });
   elements.pixAmount?.addEventListener('input', () => {
     if (parseMoneyCents(elements.pixAmount.value) !== state.amountCents) state.idempotencyKey = null;
     showError(elements.pixAmountError, '');
@@ -228,3 +238,13 @@
   setStep(1);
   loadAccount();
 })();
+
+
+/* Ação única de logout para as páginas originais, sem modificar o HTML. */
+document.querySelectorAll('a.logout, .nav-item.logout').forEach((link) => {
+  link.addEventListener('click', () => {
+    sessionStorage.removeItem('bankToken');
+    sessionStorage.removeItem('bankCustomerName');
+    sessionStorage.removeItem('bankAuthMessage');
+  });
+});
