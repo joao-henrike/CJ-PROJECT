@@ -1,110 +1,121 @@
-# Banco Aurora — Painel de Governança em Cibersegurança (MVP)
+# Projeto Integrador — Banco de Dados (MariaDB)
 
-MVP (Sprint 1 — "Construir") do Projeto Integrador IV — Cenário 1 (Banco).
-Todos os dados são fictícios, gerados para fins acadêmicos. Ver
-`docs/architecture.md` para o diagrama completo de conexões e
-`security/README.md` para as regras de segurança do laboratório.
+Este repositório contém **somente o banco de dados** do sistema bancário simulado. Cada pasta em `telas/` corresponde a uma tela do frontend. Não contém HTML, API ou backend.
 
-## Pré-requisitos
+## 1. Encontre a tela e suas tabelas
 
-- Docker Engine + plugin Docker Compose v2 (`docker compose version`)
-- Portas livres no host: `8080, 3001, 9090, 9093, 8081, 9100, 3100, 5433`
+| Tela do frontend | Pasta SQL | Tabelas utilizadas | Para que serve |
+|---|---|---|---|
+| cadastro.html | [01_cadastro](telas/01_cadastro/tabelas.sql) | `clientes` | Dados cadastrais |
+| login.html | [02_login](telas/02_login/tabelas.sql) | `usuarios`, `sessoes` | Login, hash de senha, sessões |
+| conta.html | [03_conta](telas/03_conta/tabelas.sql) | `contas`, `saldos` | Agência, conta e saldo |
+| transferencias.html | [04_transferencias](telas/04_transferencias/tabelas.sql) | `transacoes`, `transferencias` | Histórico e transferências |
+| pix.html | [05_pix](telas/05_pix/tabelas.sql) | `chaves_pix`, `pix_transferencias` | Chaves e registros PIX |
+| pagamentos.html | [06_pagamentos](telas/06_pagamentos/tabelas.sql) | `pagamentos` + `transacoes` | Registro de pagamentos |
+| perfil.html | [07_perfil](telas/07_perfil/tabelas.sql) | Consulta `clientes` + `usuarios` | Dados do perfil, sem duplicar tabela |
+| dashboard.html | [08_dashboard](telas/08_dashboard/tabelas.sql) | Consulta `contas`, `saldos`, `transacoes` | Resumo e movimentações |
+| Segurança (interna) | [09_seguranca](telas/09_seguranca/tabelas.sql) | `logs_auditoria` | Registro de eventos |
 
-## Como rodar
+**São 11 tabelas ao todo.** As pastas de Perfil e Dashboard contêm consultas `SELECT`, pois essas telas reutilizam dados existentes. `transacoes` é compartilhada por transferências, PIX e pagamentos; não deve ser recriada em cada tela.
+
+## 2. Estrutura do repositório
+
+```text
+Projeto-Integrador-Banco-de-dados/
+├── README.md                  ← Você está aqui
+├── compose.yaml               ← Container MariaDB 11.4
+├── .env.example               ← Exemplo de configuração, sem segredos
+├── .gitignore                 ← Proteção de credenciais e backups
+├── telas/
+│   ├── 01_cadastro/tabelas.sql
+│   ├── 02_login/tabelas.sql
+│   ├── 03_conta/tabelas.sql
+│   ├── 04_transferencias/tabelas.sql
+│   ├── 05_pix/tabelas.sql
+│   ├── 06_pagamentos/tabelas.sql
+│   ├── 07_perfil/tabelas.sql
+│   ├── 08_dashboard/tabelas.sql
+│   └── 09_seguranca/tabelas.sql
+└── sql/
+    ├── 01_schema.sql         ← Instala todas as 11 tabelas de uma vez
+    ├── 02_procedures.sql     ← Transferência interna segura
+    ├── 03_verificacao.sql    ← Confere o banco
+    ├── 04_clientes_ficticios.sql ← 10 clientes de teste
+    └── 05_contas_saldos_ficticios.sql ← 10 contas e saldos de teste
+```
+
+## 3. Como usar no laboratório (Kali Linux)
+
+**Antes de tudo:** se você já tem tabelas ou dados no MariaDB, faça backup e compare as estruturas. Este esquema foi projetado para **banco novo**. Não execute a instalação sobre o banco existente sem revisão.
+
+Para criar um laboratório novo:
 
 ```bash
-git clone <seu-repositorio>
-cd projeto-integrador
-
-cp infra/.env.example infra/.env
-# edite infra/.env e troque todos os valores de exemplo
-
-cd infra
-docker compose up -d --build
-docker compose ps        # confirme que todos os servicos estao "healthy"/"running"
+git clone https://github.com/Alissonbrsp/Projeto-Integrador-Banco-de-dados.git
+cd Projeto-Integrador-Banco-de-dados
+cp .env.example .env
+nano .env
+docker compose up -d
+docker compose ps
 ```
 
-Para parar tudo: `docker compose down` (ou `down -v` para também apagar os
-volumes/dados).
+Defina senhas fortes e diferentes no `.env`. O banco fica acessível somente em `127.0.0.1:3306` no host.
 
-## URLs e acessos
+**Escolha apenas UMA forma de criar as tabelas:**
 
-| Serviço | URL | Credenciais |
-|---|---|---|
-| Portal (app do banco) | http://localhost:8080 | `cliente1`…`cliente5` / `teste123` |
-| Grafana | http://localhost:3001 | valores definidos em `infra/.env` (`GRAFANA_ADMIN_USER`/`PASSWORD`) |
-| Prometheus | http://localhost:9090 | — |
-| Alertmanager | http://localhost:9093 | — |
-| cAdvisor | http://localhost:8081 | — |
-| Postgres (debug, ex.: DBeaver/psql) | `localhost:5433` | valores definidos em `infra/.env` |
+**Opção A — mais simples:** execute o arquivo `sql/01_schema.sql` uma única vez. Ele cria todas as tabelas na ordem correta.
 
-Assim que o ambiente sobe, o serviço `load-generator` já começa a gerar
-login/transferência/pagamento sintéticos automaticamente — o dashboard no
-Grafana deve começar a mostrar dados em poucos minutos, sem precisar de
-nenhuma ação manual.
+**Opção B — didática:** execute os arquivos `telas/01_cadastro` até `telas/06_pagamentos` e depois `telas/09_seguranca`, **nessa ordem**. As pastas 07 e 08 são consultas, não criam tabelas. Primeiro crie o banco com `CREATE DATABASE banco_integrador;`.
 
-## Estrutura do repositório
-
-```
-projeto-integrador/
-├── infra/            # docker-compose.yml + .env.example
-├── apps/             # codigo dos servicos simulados (gateway, portal, apis, load-generator)
-├── db/               # schema + seed fictício do Postgres
-├── monitoring/       # Prometheus, regras de alerta, Alertmanager, provisioning do Grafana
-├── logging/          # Loki + Promtail
-├── security/         # regras de seguranca do laboratorio e backlog de testes ofensivos
-├── docs/             # arquitetura e diagrama de conexoes
-└── evidence/         # evidencias tecnicas autorizadas (prints, exports) - a preencher pela equipe
-```
-
-## O que este MVP entrega (Sprint 1)
-
-- [x] Ambiente funcional em Docker Compose (7 serviços de negócio + 7 de
-      observabilidade, 2 redes segmentadas)
-- [x] Dashboard v0.1 com KPIs iniciais do Cenário Banco (disponibilidade,
-      % transferências com sucesso, tempo médio de resposta, logins
-      malsucedidos, CPU/memória por contêiner, logs centralizados)
-- [x] Alertas testáveis (indisponibilidade de serviço, taxa de erro alta em
-      transferências, pico de login malsucedido, CPU alta)
-- [x] Dados fictícios + tráfego sintético contínuo (para já nascer com
-      tendência histórica no dashboard)
-- [x] Documentação de arquitetura e regras de segurança
-- [x] Chave Pix (CPF/e-mail) como alternativa ao número de conta
-- [x] Suíte de testes automatizados (33 testes: auth-service + accounts-api, incluindo concorrência/atomicidade)
-
-## O que ainda falta (Sprints 2 e 3)
-
-Ver a seção final de `docs/architecture.md` — registro formal de riscos,
-testes de vulnerabilidade documentados, KRIs adicionais, dashboard v0.2/v1.0
-com as 5 visões obrigatórias completas, relatório técnico-executivo e
-preparação da defesa em banca.
-
-## Rodando os testes automatizados
-
-`auth-service` e `accounts-api` têm suíte de testes de integração real
-(contra Postgres, sem mocks) — ver `docs/architecture.md#testes-automatizados`
-para o passo a passo completo. Resumo:
+Para executar a **Opção A**, copie os arquivos ao container:
 
 ```bash
-psql -c "CREATE DATABASE banco_aurora_test"
-psql -d banco_aurora_test -f db/init/001_init.sql
-psql -d banco_aurora_test -f db/init/002_pix_keys.sql
-
-cd apps/accounts-api && npm install && \
-  JWT_SECRET=x BILLERS_ACCOUNT_NUMBER=BILLERS-0 DB_HOST=localhost DB_USER=bank_admin DB_PASSWORD=<senha> DB_NAME=banco_aurora_test \
-  npm test
+docker cp sql/01_schema.sql banco_integrador:/tmp/01_schema.sql
+docker cp sql/02_procedures.sql banco_integrador:/tmp/02_procedures.sql
+docker cp sql/03_verificacao.sql banco_integrador:/tmp/03_verificacao.sql
+docker exec -it banco_integrador mariadb -u root -p
 ```
 
-**Nunca rode os testes contra o mesmo banco usado para demonstração** — eles
-criam transferências de verdade.
+Dentro do MariaDB:
 
-## Solução de problemas
+```sql
+SOURCE /tmp/01_schema.sql;
+SOURCE /tmp/02_procedures.sql;
+SOURCE /tmp/03_verificacao.sql;
+```
 
-- **Algum serviço reinicia em loop**: `docker compose logs -f <servico>` —
-  o `auth-service` e o `accounts-api` esperam o Postgres ficar saudável
-  (até ~40s na primeira subida) antes de aceitar tráfego.
-- **Grafana sem dados**: confira em Prometheus (`http://localhost:9090/targets`)
-  se todos os alvos estão "UP". Se algum estiver "DOWN", o serviço
-  correspondente provavelmente ainda está inicializando ou falhou no build.
-- **Porta já em uso**: ajuste o mapeamento de portas em
-  `infra/docker-compose.yml` (lado esquerdo do `:`) e reinicie.
+## 4. Como conferir
+
+```sql
+USE banco_integrador;
+SHOW TABLES;
+SELECT COUNT(*) AS total_clientes FROM clientes;
+SELECT COUNT(*) AS total_contas FROM contas;
+```
+
+Para popular um **banco de teste vazio**, após criar as tabelas, execute `sql/04_clientes_ficticios.sql` e depois `sql/05_contas_saldos_ficticios.sql`. Os scripts criam 10 clientes fictícios, 10 contas correntes e 10 saldos iniciais zerados. Não rode scripts de instalação em um banco existente sem backup e revisão. Os e-mails ilustrativos podem coincidir com endereços reais; não envie mensagens para eles.
+
+Para conferir o ambiente de testes existente e consultar os dados sem modificá-los, veja [docs/ESTADO_E_VERIFICACAO.md](docs/ESTADO_E_VERIFICACAO.md).
+
+## 5. Segurança e responsabilidades
+
+- **Banco de dados:** armazena dados e garante integridade por chaves estrangeiras e transações ACID.
+- **Backend:** valida permissões, autentica usuários, gera hashes de senha (Argon2id/bcrypt), implementa regras de negócio e chama o banco.
+- **Frontend:** mostra telas e envia solicitações à API; não deve conectar diretamente ao MariaDB.
+- **Transferência interna:** `sql/02_procedures.sql` implementa débito e crédito atômicos. Precisa de contas e saldos de teste previamente criados.
+- **PIX e pagamentos:** as tabelas armazenam registros, mas não executam transferências externas automaticamente.
+- Nunca publique `.env`, senhas, dados reais de clientes ou backups. Este é um projeto **educacional**, não pronto para produção bancária.
+
+## 6. Próximos passos do projeto
+
+O frontend possui telas de cadastro, login, dashboard, conta, perfil, transferências, PIX e pagamentos. A equipe decidiu planejar um **novo backend Python/FastAPI integrado ao MariaDB**. O código desse backend **ainda não foi implementado neste repositório**. Plano de trabalho:
+
+1. Estrutura FastAPI, configuração segura e conexão com MariaDB.
+2. Cadastro de clientes e criação transacional de conta/saldo.
+3. Usuários, hash Argon2id, login, sessões e autorização.
+4. Consultas de perfil, conta, saldo e dashboard.
+5. Transferências atômicas, idempotência e auditoria.
+6. PIX simulado e pagamentos simulados.
+7. Segurança, Docker, testes automatizados e integração com frontend.
+
+**Status de execução:** os scripts de estrutura e dados fictícios foram executados e conferidos no ambiente de testes durante o desenvolvimento, mas o estado atual do container deve ser verificado localmente. Não há confirmação de que `sql/02_procedures.sql` esteja instalado ou testado, nem de usuários, PIX ou pagamentos cadastrados. Não considere uma funcionalidade pronta apenas por existir uma tabela ou um script no GitHub.
