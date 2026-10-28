@@ -1,76 +1,82 @@
 # Frontend — Banco Aurora
 
-O frontend é servido pelo Express em `apps/frontend`. As oito telas originais da branch `Tiago` foram copiadas para `apps/frontend/public`; **todos os arquivos HTML, CSS e a imagem original foram preservados byte a byte**. A integração com as APIs é feita nos JavaScripts de cada tela, mais um endpoint de backend para troca de senha autenticada.
+O frontend usado pelo Docker Compose fica em apps/frontend. É um servidor Node.js 24/Express que entrega HTML, CSS, JavaScript e a marca na mesma origem do gateway. Regras de saldo/ledger ficam nas APIs FastAPI.
 
-## Telas originais e endereços
+apps/portal também existe no repositório, mas não é referenciado pelo Compose principal; apps/frontend é a fonte de verdade.
 
-| URL | HTML/CSS/JS |
-| --- | --- |
-| `/login.html` | `login.html`, `assets/css/login.css`, `assets/js/login.js` |
-| `/cadastro.html` | `cadastro.html`, `assets/css/cadastro.css`, `assets/js/cadastro.js` |
-| `/dashboard.html` | `dashboard.html`, `assets/css/dashboard.css`, `assets/js/dashboard.js` |
-| `/conta.html` | `conta.html`, `assets/css/conta.css`, `assets/js/conta.js` |
-| `/transferencias.html` | `transferencias.html`, `assets/css/transferencias.css`, `assets/js/transferencias.js` |
-| `/pagamentos.html` | `pagamentos.html`, `assets/css/pagamentos.css`, `assets/js/pagamentos.js` |
-| `/pix.html` | `pix.html`, `assets/css/pix.css`, `assets/js/pix.js` |
-| `/perfil.html` | `perfil.html`, `assets/css/perfil.css`, `assets/js/perfil.js` |
+## Telas
 
-A imagem original da marca permanece em `assets/images/logo.png`. O Express serve essas páginas como estáticos pela mesma origem. Cada tela mantém seu HTML e CSS próprios; nenhum redirecionamento para um shell alternativo é necessário.
+| URL | Conteúdo |
+|---|---|
+| / | Landing page |
+| /app.html | Ponte de navegação/retorno OAuth |
+| /login.html | Login |
+| /cadastro.html | Cadastro |
+| /dashboard.html | Dashboard |
+| /conta.html | Conta, extrato e comprovantes |
+| /transferencias.html | Transferências imediatas/agendadas |
+| /pagamentos.html | Pagamentos fictícios |
+| /pix.html | Transferência Pix simulada |
+| /perfil.html | Perfil e segurança |
 
-## Contratos usados no backend
+As oito telas originais da branch Tiago têm CSS e JavaScript próprios; assets/images/logo.png é a marca. A CI compara hashes de oito HTML, oito CSS e logo com os originais, e verifica contratos dos JavaScripts.
 
-As chamadas são same-origin e passam pelo gateway Nginx. Endpoints de API recebem o JWT por `Authorization: Bearer`.
+## Funcionalidades conectadas
 
-- **Autenticação/cadastro:** `POST /api/auth/login`, `POST /api/auth/signup`.
-- **Saldo/perfil de conta:** `GET /api/accounts/balance/me`, `GET /api/accounts/me`.
-- **Extrato/comprovante:** `GET /api/accounts/transactions?limit=...`, `GET /api/accounts/transactions/:id`.
-- **Destinatários e transferências:** `GET /api/accounts/lookup/:identifier`, `POST /api/accounts/transfers`.
-- **Pagamentos simulados:** `POST /api/payments/create` com `billerName` e `amountCents`.
-- **Pix:** `GET/POST /api/accounts/pix/keys`, `DELETE /api/accounts/pix/keys/:id`, `POST /api/accounts/pix/transfers`.
-- **Troca de senha:** `PUT /api/auth/password`, exige JWT, senha atual e nova senha.
+- Login/cadastro local, dashboard, conta, saldo, perfil, extrato paginado e comprovantes.
+- Consulta de destinatário e transferência imediata.
+- Transferências agendadas: a API reserva saldo, worker accounts-api processa vencimentos, perfil lista/cancela pendências.
+- Pagamento fictício via payments-service para BILLERS-0; sem integração bancária/código de barras real.
+- Transferência Pix simulada no ledger local.
+- Perfil/segurança: contato, flags persistidas, MFA TOTP transacional, histórico de acesso, sessões revogáveis e saldo total/bloqueado/disponível.
+- Troca de senha local via PUT /api/auth/password; contas Google não têm senha local.
 
-As transferências, pagamentos e Pix geram uma chave `Idempotency-Key` quando a API suporta o cabeçalho. Os dados e todas as operações são fictícios, não há conexão com sistemas bancários reais.
+## Endpoints usados pela UI
 
-## Segurança, contatos e operações agendadas
+| Função | Endpoint |
+|---|---|
+| Login/cadastro | POST /api/auth/login, POST /api/auth/signup |
+| Perfil/saldo | GET /api/accounts/me, GET /api/accounts/balance/me |
+| Extrato/comprovante | GET /api/accounts/transactions, GET /api/accounts/transactions/{id} |
+| Destinatário/transferência | GET /api/accounts/lookup/{identifier}, POST /api/accounts/transfers |
+| Pagamento | POST /api/payments/create |
+| Pix | GET/POST /api/pix/keys, DELETE /api/pix/keys/{id}, POST /api/pix/transfers |
+| Contato/preferências | GET/PUT /api/accounts/security/settings |
+| Verificação telefone | POST /api/accounts/security/phone/send-code, POST /api/accounts/security/phone/verify |
+| MFA | GET /api/accounts/security/mfa, POST /api/accounts/security/mfa/setup, POST /api/accounts/security/mfa/enable, DELETE /api/accounts/security/mfa |
+| Sessões/histórico | GET /api/accounts/security/sessions, DELETE /api/accounts/security/sessions/{session_id}, GET /api/accounts/security/access-history |
+| Agendamentos | POST/GET /api/accounts/scheduled-transfers, DELETE /api/accounts/scheduled-transfers/{transfer_id} |
+| Senha local | PUT /api/auth/password |
 
-A tela de perfil oferece e-mail/telefone de contato, preferências, configuração TOTP, histórico de acessos, sessões revogáveis e saldo disponível/bloqueado. Para habilitar MFA, configure-o na seção de segurança; transferências, Pix e pagamentos passam a pedir o código TOTP. O telefone só pode virar chave Pix após verificação por SMS real via SMS_PROVIDER_URL e SMS_PROVIDER_TOKEN.
+A UI Pix também usa /api/accounts/pix/* como alias para handlers /pix/* em accounts-api. Quando MFA está habilitado, TOTP é enviado por X-Transaction-TOTP conforme pedido pela API.
 
-A página de transferências permite escolher uma data futura. O backend reserva esse valor e executa o agendamento no ledger demonstrativo; a área de perfil permite listar e cancelar os agendamentos.
+## Limites e dependências externas
 
-## Limites funcionais explícitos
+- Contas, saldos e transações são fictícios; não existe ligação ao SPI/DICT.
+- Chaves Pix: CPF, e-mail Google verificado, aleatória e telefone verificado. Telefone depende de SMS_PROVIDER_URL/TOKEN; sem eles, envio de código retorna 503.
+- Preferências emailNotifications, smsNotifications, loginAlerts e transferAlerts são armazenadas, mas não existe envio automático desses alertas. SMS é usado para verificação telefônica.
+- O MFA precisa de hardening antes de uso real: o endpoint de habilitação pode substituir segredo ativo sem fator antigo/forte reautenticação.
+- Trocar senha não revoga todas as sessões automaticamente. Apagar token em sessionStorage não equivale a revogação no servidor.
 
-Os scripts antigos da branch `Tiago` apontavam para rotas que não existem no backend atual. Eles foram adaptados nos arquivos JS, preservando os HTML/CSS. Não foi inventado comportamento no navegador para encobrir APIs ausentes.
+## Testes
 
-- O backend aceita transferências imediatas; agendamento futuro não é oferecido pelo endpoint atual.
-- Pagamentos são registros simulados. Não existe consulta a código de barras/boletos reais.
-- Pix suporta as chaves e os identificadores que o `accounts-api` consegue resolver; chave de telefone não é suportada atualmente.
-- O backend ainda não oferece MFA de transação, histórico de acessos, lista de dispositivos, preferências de segurança, e-mail/telefone do perfil ou saldo bloqueado/saldo após transação.
-- A troca de senha está integrada para credenciais locais; login social não tem senha local para alterar.
-- Campos auxiliares estritamente necessários (por exemplo, nome completo no cadastro e beneficiário/valor do pagamento simulado) podem ser inseridos pelo JavaScript em runtime; os arquivos fonte HTML e CSS não são editados para isso.
+scripts/test-frontend-integration.cjs verifica hashes originais, referências CSS/JavaScript/logo e tokens de contratos dos JavaScripts.
 
-## Validação e preservação visual
+~~~bash
+docker run --rm --network none \
+  -v "$PWD:/workspace:ro" -w /workspace \
+  node:24.21.0-alpine3.24 \
+  node scripts/test-frontend-integration.cjs
+~~~
 
-A CI executa `scripts/test-frontend-integration.cjs`, que:
-- compara os Git blob hashes das oito páginas HTML, oito folhas CSS e logo com a versão original da branch `Tiago`;
-- confere que cada tela continua referenciando sua folha CSS, seu JavaScript e o logo;
-- verifica contratos importantes das chamadas ao backend, incluindo o comprovante, o pagamento simulado, Pix e troca de senha.
+A CI verifica sintaxe JavaScript, serve as oito páginas/assets pela borda e roda os testes backend em PostgreSQL temporário.
 
-Execute localmente, sem subir Docker:
+## Execução
 
-```bash
-node scripts/test-frontend-integration.cjs
-```
-
-Esse teste é complementar: valida preservação dos arquivos e contratos estáticos, enquanto o smoke test da CI verifica se páginas/assets são servidos pelo gateway e os testes do backend verificam seus serviços.
-
-## Executar
-
-Na raiz do projeto, configure `infra/.env` de acordo com `infra/.env.example` e suba a stack:
-
-```bash
+~~~bash
 sudo docker compose --env-file infra/.env -f infra/docker-compose.yml config --quiet
-sudo docker compose --env-file infra/.env -f infra/docker-compose.yml up -d --build frontend gateway firewall auth-service accounts-api payments-service
+sudo docker compose --env-file infra/.env -f infra/docker-compose.yml up -d --build frontend gateway gateway-standby firewall auth-service accounts-api payments-service
 sudo docker compose --env-file infra/.env -f infra/docker-compose.yml ps
-```
+~~~
 
-A página `http://127.0.0.1:8080/` é a landing page. O link de entrada abre `/app.html`, cujo JavaScript mantém a URL histórica e encaminha para `/login.html` ou `/dashboard.html` conforme a sessão; ele também consome o fragmento do Google OAuth sem alterar HTML/CSS. As telas originais podem ser abertas diretamente pelas URLs da tabela. Use contas fictícias. Não use senhas, CPFs ou dinheiro reais.
+Acesso: http://127.0.0.1:8080. Seeds cliente1 a cliente5 / teste123 são somente para laboratório.
