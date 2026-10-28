@@ -97,6 +97,22 @@ document.addEventListener('DOMContentLoaded', () => {
     window.location.assign('/cadastro.html');
   });
 
+  // Mostra o login Google apenas se o backend confirmar que OAuth está configurado.
+  const googleLink = document.createElement('a');
+  googleLink.href = '/api/auth/google';
+  googleLink.className = 'login-button';
+  googleLink.style.display = 'block';
+  googleLink.style.marginTop = '12px';
+  googleLink.style.textAlign = 'center';
+  googleLink.textContent = 'Entrar com Google';
+  googleLink.hidden = true;
+  firstAccess?.before(googleLink);
+
+  fetch('/api/auth/health', { headers: { Accept: 'application/json' }, cache: 'no-store' })
+    .then((response) => response.ok ? response.json() : null)
+    .then((data) => { googleLink.hidden = data?.googleOauth !== true; })
+    .catch(() => { googleLink.hidden = true; });
+
   form?.addEventListener('submit', async (event) => {
     event.preventDefault();
     clearErrors();
