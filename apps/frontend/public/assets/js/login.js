@@ -1,552 +1,152 @@
-
 'use strict';
 
 document.addEventListener('DOMContentLoaded', () => {
+  const $ = (id) => document.getElementById(id);
+  const form = $('loginForm');
+  const cpf = $('cpf');
+  const senha = $('senha');
+  const loginError = $('loginError');
+  const cpfError = $('cpfError');
+  const senhaError = $('senhaError');
+  const togglePassword = $('togglePassword');
+  const eyeIcon = $('eyeIcon');
+  const loginButton = $('loginButton');
+  const loginButtonText = $('loginButtonText');
+  const loginSpinner = $('loginSpinner');
+  const firstAccess = $('firstAccess');
 
-    // ELEMENTOS
+  const digits = (value) => String(value || '').replace(/\D/g, '');
+  const tokenKey = 'bankToken';
+  const nameKey = 'bankCustomerName';
 
-    const form = document.getElementById('loginForm');
-    const cpf = document.getElementById('cpf');
-    const senha = document.getElementById('senha');
+  function messageFrom(data, fallback) {
+    return data && (data.error || data.detail || data.message || data.mensagem) || fallback;
+  }
 
-    const cpfError = document.getElementById('cpfError');
-    const senhaError = document.getElementById('senhaError');
-    const loginError = document.getElementById('loginError');
+  function showFieldError(input, errorElement, message) {
+    if (errorElement) errorElement.textContent = message || '';
+    if (input) {
+      input.classList.toggle('input-error', Boolean(message));
+      input.setAttribute('aria-invalid', message ? 'true' : 'false');
+    }
+  }
 
-    const loginButton = document.getElementById('loginButton');
-    const loginButtonText = document.getElementById('loginButtonText');
-    const loginSpinner = document.getElementById('loginSpinner');
+  function clearErrors() {
+    showFieldError(cpf, cpfError, '');
+    showFieldError(senha, senhaError, '');
+    if (loginError) {
+      loginError.textContent = '';
+      loginError.hidden = true;
+    }
+  }
 
-    const togglePassword = document.getElementById('togglePassword');
-    const eyeIcon = document.getElementById('eyeIcon');
+  function showLoginError(message) {
+    if (!loginError) return;
+    loginError.textContent = message;
+    loginError.hidden = false;
+  }
 
-    const mfaModal = document.getElementById('mfaModal');
-    const mfaForm = document.getElementById('mfaForm');
-    const mfaCode = document.getElementById('mfaCode');
-    const mfaError = document.getElementById('mfaError');
-    const mfaButton = document.getElementById('mfaButton');
-    const closeMfa = document.getElementById('closeMfa');
-
-    const messageModal = document.getElementById('messageModal');
-    const messageTitle = document.getElementById('messageTitle');
-    const messageText = document.getElementById('messageText');
-    const messageIcon = document.getElementById('messageIcon');
-    const closeMessage = document.getElementById('closeMessage');
-
-    const elementosObrigatorios = [
-        form, cpf, senha, cpfError, senhaError, loginError,
-        loginButton, loginButtonText, loginSpinner,
-        togglePassword, eyeIcon, mfaModal, mfaForm,
-        mfaCode, mfaError, mfaButton, closeMfa,
-        messageModal, messageTitle, messageText,
-        messageIcon, closeMessage
-    ];
-
-    if (elementosObrigatorios.some(elemento => !elemento)) {
-        console.error(
-            'Login: um ou mais elementos necessários não foram encontrados no HTML.'
-        );
-        return;
+  async function postJson(url, body) {
+    let response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify(body)
+      });
+    } catch {
+      throw new Error('Não foi possível conectar ao servidor.');
     }
 
-    let loginLoading = false;
-    let mfaLoading = false;
-
-    // CONFIGURACAO
-
-    const API = {
-        login: '/api/auth/login',
-        mfa: '/api/auth/mfa'
-    };
-
-    const PAGINA_DASHBOARD = 'dashboard.html';
-
-
-    let mfaChallengeId = null;
-
-    // UTILITARIOS
-
-    function apenasNumeros(valor) {
-        return String(valor).replace(/\D/g, '');
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(messageFrom(data, 'Não foi possível realizar o login.'));
+      error.status = response.status;
+      throw error;
     }
+    return data;
+  }
 
-    function formatarCPF(valor) {
-        const numeros = apenasNumeros(valor).slice(0, 11);
-
-        if (numeros.length <= 3) {
-            return numeros;
-        }
-
-        if (numeros.length <= 6) {
-            return numeros.replace(
-                /^(\d{3})(\d+)$/,
-                '$1.$2'
-            );
-        }
-
-        if (numeros.length <= 9) {
-            return numeros.replace(
-                /^(\d{3})(\d{3})(\d+)$/,
-                '$1.$2.$3'
-            );
-        }
-
-        return numeros.replace(
-            /^(\d{3})(\d{3})(\d{3})(\d{1,2})$/,
-            '$1.$2.$3-$4'
-        );
-    }
-
-    function normalizarIdentificador(valor) {
-        const texto = valor.trim();
-
-        if (/^[\d.\-/\s]+$/.test(texto)) {
-            const numeros = apenasNumeros(texto);
-
-            if (numeros.length === 11) {
-                return numeros;
-            }
-        }
-
-        return texto;
-    }
-
-    function erroCampo(input, elemento, mensagem) {
-        elemento.textContent = mensagem;
-
-        input.setAttribute(
-            'aria-invalid',
-            mensagem ? 'true' : 'false'
-        );
-
-        input.classList.toggle(
-            'input-error',
-            Boolean(mensagem)
-        );
-    }
-
-    function limparErros() {
-        erroCampo(cpf, cpfError, '');
-        erroCampo(senha, senhaError, '');
-
-        loginError.textContent = '';
-        loginError.hidden = true;
-    }
-
-    function mostrarErro(mensagem) {
-        loginError.textContent = mensagem;
-        loginError.hidden = false;
-    }
-
-    function loadingLogin(ativo) {
-        loginLoading = ativo;
-
-        loginButton.disabled = ativo;
-        cpf.disabled = ativo;
-        senha.disabled = ativo;
-        togglePassword.disabled = ativo;
-
-        loginButton.classList.toggle('loading', ativo);
-        loginSpinner.hidden = !ativo;
-
-        loginButtonText.textContent = ativo
-            ? 'Entrando...'
-            : 'Entrar';
-    }
-
-    function loadingMfa(ativo) {
-        mfaLoading = ativo;
-
-        mfaButton.disabled = ativo;
-        mfaCode.disabled = ativo;
-        closeMfa.disabled = ativo;
-
-        mfaButton.textContent = ativo
-            ? 'Confirmando...'
-            : 'Confirmar código';
-    }
-
-    // COMUNICACAO COM O BACKEND
-
-    async function requisicaoAPI(url, dados) {
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-            },
-            credentials: 'same-origin',
-            cache: 'no-store',
-            body: JSON.stringify(dados)
-        });
-
-        let resposta;
-
-        try {
-            resposta = await response.json();
-        } catch {
-            throw new Error('INVALID_SERVER_RESPONSE');
-        }
-
-        return {
-            httpOk: response.ok,
-            statusCode: response.status,
-            dados: resposta
-        };
-    }
-
-    // FORMATACAO DO CPF
-
-    cpf.addEventListener('input', () => {
-        const valorOriginal = cpf.value;
-        const posicaoOriginal =
-            cpf.selectionStart ?? valorOriginal.length;
-
-        if (/[a-zA-Z]/.test(valorOriginal)) {
-            erroCampo(cpf, cpfError, '');
-            loginError.hidden = true;
-            return;
-        }
-
-        const digitosAntesCursor = apenasNumeros(
-            valorOriginal.slice(0, posicaoOriginal)
-        ).length;
-
-        const valorFormatado = formatarCPF(valorOriginal);
-
-        cpf.value = valorFormatado;
-
-        let novaPosicao = 0;
-        let digitosContados = 0;
-
-        while (
-            novaPosicao < valorFormatado.length &&
-            digitosContados < digitosAntesCursor
-        ) {
-            if (/\d/.test(valorFormatado[novaPosicao])) {
-                digitosContados++;
-            }
-
-            novaPosicao++;
-        }
-
-        if (
-            digitosAntesCursor > 0 &&
-            digitosContados === digitosAntesCursor &&
-            novaPosicao < valorFormatado.length &&
-            /[.-]/.test(valorFormatado[novaPosicao])
-        ) {
-            novaPosicao++;
-        }
-
-        if (document.activeElement === cpf) {
-            cpf.setSelectionRange(novaPosicao, novaPosicao);
-        }
-
-        erroCampo(cpf, cpfError, '');
-        loginError.hidden = true;
-    });
-
-    // VALIDACAO
-
-    function validarLogin() {
-        limparErros();
-
-        const usuario = cpf.value.trim();
-        const password = senha.value;
-
-        let valido = true;
-
-        if (usuario.length < 3 || usuario.length > 50) {
-            erroCampo(
-                cpf,
-                cpfError,
-                'Digite um CPF ou usuário válido.'
-            );
-
-            valido = false;
-
-        } else if (
-            /^[\d.\-/\s]+$/.test(usuario) &&
-            apenasNumeros(usuario).length !== 11
-        ) {
-            erroCampo(
-                cpf,
-                cpfError,
-                'O CPF deve possuir 11 dígitos.'
-            );
-
-            valido = false;
-        }
-
-        if (!password) {
-            erroCampo(
-                senha,
-                senhaError,
-                'Digite sua senha.'
-            );
-
-            valido = false;
-        }
-
-        if (!valido) {
-            form.querySelector(
-                '[aria-invalid="true"]'
-            )?.focus();
-        }
-
-        return valido;
-    }
-
-    // LOGIN
-
-    form.addEventListener('submit', async event => {
-        event.preventDefault();
-
-        if (loginLoading || mfaLoading || !validarLogin()) {
-            return;
-        }
-
-        loadingLogin(true);
-
-        const usuario = normalizarIdentificador(cpf.value);
-        const password = senha.value;
-
-        try {
-            const resultado = await requisicaoAPI(API.login, {
-                username: usuario,
-                password
-            });
-
-            const resposta = resultado.dados;
-
-            senha.value = '';
-
-
-            const mfaObrigatorio =
-                resposta?.mfaRequired === true ||
-                resposta?.status === 'MFA_REQUIRED';
-
-            if (resultado.httpOk && resposta?.ok === true) {
-                if (mfaObrigatorio) {
-                    mfaChallengeId =
-                        typeof resposta.challengeId === 'string' &&
-                        resposta.challengeId.length > 0
-                            ? resposta.challengeId
-                            : null;
-
-                    abrirMfa();
-                    return;
-                }
-
-                if (resposta.status === 'AUTHENTICATED') {
-                    window.location.assign(PAGINA_DASHBOARD);
-                    return;
-                }
-            }
-
-            if (
-                resposta?.status === 'INVALID_CREDENTIALS' ||
-                resultado.statusCode === 401
-            ) {
-                mostrarErro('Usuário ou senha inválidos.');
-                return;
-            }
-
-            mostrarErro(
-                'Não foi possível realizar o login. Tente novamente.'
-            );
-
-        } catch (erro) {
-            console.error('Erro durante o login:', erro);
-
-            senha.value = '';
-
-            mostrarErro(
-                'Não foi possível realizar o login. Tente novamente.'
-            );
-
-        } finally {
-            loadingLogin(false);
-        }
-    });
-
-    // MFA
-
-    mfaForm.addEventListener('submit', async event => {
-        event.preventDefault();
-
-        if (mfaLoading || mfaModal.hidden) {
-            return;
-        }
-
-        const code = mfaCode.value.trim();
-
-        erroCampo(mfaCode, mfaError, '');
-
-        if (!/^\d{6}$/.test(code)) {
-            erroCampo(
-                mfaCode,
-                mfaError,
-                'Digite um código de 6 dígitos.'
-            );
-
-            mfaCode.focus();
-            return;
-        }
-
-        loadingMfa(true);
-
-        try {
-            const dadosMfa = { code };
-
-
-            if (mfaChallengeId) {
-                dadosMfa.challengeId = mfaChallengeId;
-            }
-
-            const resultado = await requisicaoAPI(
-                API.mfa,
-                dadosMfa
-            );
-
-            const resposta = resultado.dados;
-
-            if (
-                resultado.httpOk &&
-                resposta?.ok === true &&
-                resposta.status === 'AUTHENTICATED'
-            ) {
-                mfaChallengeId = null;
-                mfaCode.value = '';
-                mfaModal.hidden = true;
-
-                window.location.assign(PAGINA_DASHBOARD);
-                return;
-            }
-
-            if (
-                resposta?.status === 'INVALID_MFA' ||
-                resposta?.status === 'MFA_EXPIRED' ||
-                resultado.statusCode === 401 ||
-                resultado.statusCode === 422
-            ) {
-                erroCampo(
-                    mfaCode,
-                    mfaError,
-                    resposta?.status === 'MFA_EXPIRED'
-                        ? 'O código expirou. Faça login novamente.'
-                        : 'Código inválido ou expirado.'
-                );
-
-                if (resposta?.status === 'MFA_EXPIRED') {
-                    mfaChallengeId = null;
-                }
-
-                mfaCode.focus();
-                return;
-            }
-
-            mfaError.textContent =
-                'Não foi possível validar o código. Tente novamente.';
-
-        } catch (erro) {
-            console.error('Erro durante o MFA:', erro);
-
-            mfaError.textContent =
-                'Não foi possível validar o código. Tente novamente.';
-
-        } finally {
-            loadingMfa(false);
-        }
-    });
-
-    // MOSTRAR / OCULTAR SENHA
-
+  if (togglePassword && senha) {
     togglePassword.addEventListener('click', () => {
-        const mostrar = senha.type === 'password';
-
-        senha.type = mostrar ? 'text' : 'password';
-
-        togglePassword.setAttribute(
-            'aria-label',
-            mostrar ? 'Ocultar senha' : 'Mostrar senha'
-        );
-
-        eyeIcon.textContent = mostrar ? '○' : '◉';
-
-        senha.focus();
+      const show = senha.type === 'password';
+      senha.type = show ? 'text' : 'password';
+      togglePassword.setAttribute('aria-label', show ? 'Ocultar senha' : 'Mostrar senha');
+      if (eyeIcon) eyeIcon.textContent = show ? '○' : '◉';
+      senha.focus();
     });
+  }
 
-    // MODAL MFA
-
-    function abrirMfa() {
-        mfaError.textContent = '';
-        mfaCode.value = '';
-
-        mfaCode.setAttribute('aria-invalid', 'false');
-        mfaCode.classList.remove('input-error');
-
-        mfaModal.hidden = false;
-        mfaCode.focus();
+  cpf?.addEventListener('input', () => {
+    if (/^[\d.\-/\s]*$/.test(cpf.value)) {
+      const value = digits(cpf.value).slice(0, 11);
+      let formatted = value;
+      if (value.length > 9) formatted = value.replace(/^(\d{3})(\d{3})(\d{3})(\d{1,2}).*$/, '$1.$2.$3-$4');
+      else if (value.length > 6) formatted = value.replace(/^(\d{3})(\d{3})(\d+).*$/, '$1.$2.$3');
+      else if (value.length > 3) formatted = value.replace(/^(\d{3})(\d+).*$/, '$1.$2');
+      cpf.value = formatted;
     }
+    showFieldError(cpf, cpfError, '');
+  });
 
-    closeMfa.addEventListener('click', () => {
-        if (!mfaLoading) {
-            mfaModal.hidden = true;
-            mfaCode.value = '';
-            mfaChallengeId = null;
-        }
-    });
+  senha?.addEventListener('input', () => showFieldError(senha, senhaError, ''));
 
-    // MODAL DE MENSAGEM
+  firstAccess?.addEventListener('click', (event) => {
+    event.preventDefault();
+    window.location.assign('/cadastro.html');
+  });
 
-    function mostrarMensagem(titulo, texto, sucesso) {
-        messageTitle.textContent = titulo;
-        messageText.textContent = texto;
-        messageIcon.textContent = sucesso ? '✓' : '!';
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clearErrors();
 
-        messageModal.hidden = false;
-        closeMessage.focus();
+    const rawUser = cpf?.value.trim() || '';
+    const username = /^[\d.\-/\s]+$/.test(rawUser) && digits(rawUser).length === 11
+      ? digits(rawUser)
+      : rawUser;
+    const password = senha?.value || '';
+    let valid = true;
+
+    if (username.length < 3 || username.length > 60) {
+      showFieldError(cpf, cpfError, 'Informe um CPF ou usuário válido.');
+      valid = false;
+    } else if (/^[\d.\-/\s]+$/.test(rawUser) && digits(rawUser).length !== 11) {
+      showFieldError(cpf, cpfError, 'O CPF deve possuir 11 dígitos.');
+      valid = false;
     }
+    if (!password) {
+      showFieldError(senha, senhaError, 'Informe sua senha.');
+      valid = false;
+    }
+    if (!valid) return;
 
-    closeMessage.addEventListener('click', () => {
-        messageModal.hidden = true;
-    });
+    if (loginButton) loginButton.disabled = true;
+    if (loginButtonText) loginButtonText.textContent = 'Entrando...';
+    if (loginSpinner) loginSpinner.hidden = false;
 
-    // ENTRADA DO MFA
+    try {
+      const data = await postJson('/api/auth/login', { username, password });
+      if (!data.token || !data.customer) {
+        throw new Error('O servidor não retornou uma sessão válida.');
+      }
+      sessionStorage.setItem(tokenKey, data.token);
+      sessionStorage.setItem(nameKey, data.customer.fullName || '');
+      form.reset();
+      window.location.assign('/dashboard.html');
+    } catch (error) {
+      showLoginError(error.status === 401
+        ? 'Usuário ou senha inválidos.'
+        : error.message || 'Não foi possível realizar o login. Tente novamente.');
+      if (senha) senha.value = '';
+    } finally {
+      if (loginButton) loginButton.disabled = false;
+      if (loginButtonText) loginButtonText.textContent = 'Entrar';
+      if (loginSpinner) loginSpinner.hidden = true;
+    }
+  });
 
-    mfaCode.addEventListener('input', () => {
-        mfaCode.value = apenasNumeros(mfaCode.value).slice(0, 6);
-
-        if (mfaCode.getAttribute('aria-invalid') === 'true') {
-            erroCampo(mfaCode, mfaError, '');
-        }
-    });
-
-    // LIMPEZA DE ERROS
-
-    senha.addEventListener('input', () => {
-        erroCampo(senha, senhaError, '');
-        loginError.hidden = true;
-    });
-
-    // TECLA ESC
-
-    document.addEventListener('keydown', event => {
-        if (event.key !== 'Escape') {
-            return;
-        }
-
-        if (!mfaModal.hidden && !mfaLoading) {
-            mfaModal.hidden = true;
-            mfaCode.value = '';
-            mfaChallengeId = null;
-        }
-
-        if (!messageModal.hidden) {
-            messageModal.hidden = true;
-        }
-    });
-
+  if (sessionStorage.getItem(tokenKey)) {
+    window.location.replace('/dashboard.html');
+  }
 });
