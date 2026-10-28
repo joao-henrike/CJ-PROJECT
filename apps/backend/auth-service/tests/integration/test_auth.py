@@ -127,6 +127,26 @@ def test_post_login_password_ausente_retorna_400(client):
     assert client.post("/login", json={"username": "cliente1"}).status_code == 400
 
 
+def test_put_password_altera_senha_com_token_valido(client):
+    username = unique_username()
+    created = signup(client, username=username)
+    token = created.json()["token"]
+    changed = client.put(
+        "/password",
+        headers={"Authorization": "Bearer " + token},
+        json={"currentPassword": PASSWORD, "newPassword": "novaSenha456"},
+    )
+    assert changed.status_code == 200
+    assert changed.json() == {"status": "ok"}
+    assert client.post("/login", json={"username": username, "password": PASSWORD}).status_code == 401
+    assert client.post("/login", json={"username": username, "password": "novaSenha456"}).status_code == 200
+
+
+def test_put_password_exige_token(client):
+    response = client.put("/password", json={"currentPassword": PASSWORD, "newPassword": "novaSenha456"})
+    assert response.status_code == 401
+
+
 # ----------------------------------------------------------------- infraestrutura
 def test_get_health_retorna_status_ok_quando_o_banco_esta_acessivel(client):
     res = client.get("/health")
