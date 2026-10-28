@@ -25,6 +25,7 @@ from accounts_api.presenters import (
     pix_key_json,
 )
 from accounts_api.services import AccountsService
+from accounts_api.banking_extras import router as banking_extras_router, require_transaction_mfa
 
 router = APIRouter()
 
@@ -96,6 +97,7 @@ async def transaction_detail(request: Request, user: CurrentUser, service: Servi
 
 @router.post("/transfers")
 async def create_transfer(request: Request, user: CurrentUser, service: Service) -> JSONResponse:
+    await require_transaction_mfa(request, user)
     command = parse_transfer_payload(
         await read_json_object(request), idempotency_key=request.headers.get("idempotency-key")
     )
@@ -133,6 +135,7 @@ async def delete_pix_key(request: Request, user: CurrentUser, pix: Pix) -> Respo
 
 @router.post("/pix/transfers")
 async def pix_transfer(request: Request, user: CurrentUser, pix: Pix) -> JSONResponse:
+    await require_transaction_mfa(request, user)
     body = await read_json_object(request)
     command = parse_transfer_payload(
         {"destIdentifier": body.get("pixKey"), "amountCents": body.get("amountCents")},
@@ -142,3 +145,7 @@ async def pix_transfer(request: Request, user: CurrentUser, pix: Pix) -> JSONRes
         raise AppError(400, "pixKey e amountCents (inteiro positivo, em centavos) sao obrigatorios")
     receipt = await pix.transfer(user.customer_id, command)
     return JSONResponse(transfer_json(receipt), status_code=201)
+
+
+# Endpoints de segurança, contatos, verificação telefônica e agendamentos.
+router.include_router(banking_extras_router)

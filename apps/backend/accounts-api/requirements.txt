@@ -9,3 +9,5 @@ psycopg[binary]==3.2.3      # driver PostgreSQL (async) com libpq embutida
 psycopg-pool==3.2.3         # pool de conexoes
 PyJWT==2.10.1               # validacao dos JWT (HS256, so stdlib: nao precisa de cryptography)
 prometheus-client==0.21.1   # metricas
+cryptography==44.0.0       # criptografia autenticada dos segredos TOTP em repouso
+httpx==0.28.1              # entrega de OTP por SMS ao provedor configurado

@@ -211,6 +211,9 @@ services:
       PORT: "3000"
       JWT_SECRET: "${JWT_SECRET:?Defina JWT_SECRET em infra/.env}"
       BILLERS_ACCOUNT_NUMBER: "BILLERS-0"
+      MFA_ENCRYPTION_KEY: "${MFA_ENCRYPTION_KEY:-}"
+      SMS_PROVIDER_URL: "${SMS_PROVIDER_URL:-}"
+      SMS_PROVIDER_TOKEN: "${SMS_PROVIDER_TOKEN:-}"
       DB_HOST: db
       DB_PORT: "5432"
       DB_USER: "bank_app"
