@@ -207,6 +207,22 @@ wait_http "Zabbix web readiness" "$observability_net" "http://zabbix-web:8080/" 
 assert_status "/api/auth/health" "200"
 assert_status "/api/accounts/health" "200"
 assert_status "/api/payments/health" "200"
+# Protected routes must reach backend auth; HTTP 405 means the firewall blocked the method.
+put_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+  -X PUT -H 'Content-Type: application/json' --data '{}' \
+  "$BASE_URL/api/accounts/security/settings" || true)"
+if [[ "$put_status" != "401" ]]; then
+  echo "FAIL: PUT /api/accounts/security/settings returned HTTP $put_status; expected 401 without JWT" >&2
+  exit 1
+fi
+echo "OK: PUT security settings -> HTTP 401 (method passed firewall; JWT required)"
+delete_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+  -X DELETE "$BASE_URL/api/accounts/security/sessions/sessao-inexistente" || true)"
+if [[ "$delete_status" != "401" ]]; then
+  echo "FAIL: DELETE /api/accounts/security/sessions returned HTTP $delete_status; expected 401 without JWT" >&2
+  exit 1
+fi
+echo "OK: DELETE security sessions -> HTTP 401 (method passed firewall; JWT required)"
 assert_status "/api/accounts/balance/me" "401"
 assert_status "/api/pix/keys" "401"
 assert_status "/api/pix/metrics" "404"
