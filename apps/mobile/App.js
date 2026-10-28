@@ -493,19 +493,19 @@ function BankApp() {
       if (!payment.requestIdFromTag) idempotencyKeysRef.current.clear(retryFingerprint);
       setNfcTag(null);
       setScreen("history");
-      const receipt = payment.merchant + "\\nValor: " + money(result.amountCents || payment.amountCents) + "\\nTransação nº " + result.transactionId;
+      const receipt = payment.merchant + "\nValor: " + money(result.amountCents || payment.amountCents) + "\\nTransação nº " + result.transactionId;
       try {
         await loadData();
         Alert.alert("Pagamento demonstrativo aprovado", receipt);
       } catch (_) {
-        Alert.alert("Pagamento aprovado", receipt + "\\nA movimentação foi registrada, mas não consegui atualizar o saldo/extrato. Use Atualizar extrato.");
+        Alert.alert("Pagamento aprovado", receipt + "\nA movimentação foi registrada, mas não consegui atualizar o saldo/extrato. Use Atualizar extrato.");
       }
     } catch (error) {
       if (!payment.requestIdFromTag && !shouldKeepIdempotencyKey(error)) {
         idempotencyKeysRef.current.clear(retryFingerprint);
       }
       Alert.alert("Pagamento não concluído", (error.message || "Não foi possível concluir o pagamento.") +
-        "\\nSe a conexão caiu, tente novamente; a chave de idempotência será reutilizada.");
+        "\nSe a conexão caiu, tente novamente; a chave de idempotência será reutilizada.");
     } finally { setBusy(false); }
   }
 
