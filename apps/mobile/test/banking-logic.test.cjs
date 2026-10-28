@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { centsOf, keyForRequest, parsePaymentTag, buildPaymentTag, createIdempotencyKeyStore, shouldKeepIdempotencyKey } = require("../banking-logic.js");
+const { centsOf, keyForRequest, parsePaymentTag, nfcPaymentFingerprint, buildPaymentTag, createIdempotencyKeyStore, shouldKeepIdempotencyKey } = require("../banking-logic.js");
 
 const validTag = {
   type: "CJ_BANK_PAY_V1",
@@ -33,17 +33,40 @@ test("gera chave de requisição compatível com o contrato", () => {
 
 test("grava e lê etiqueta CJ Bank sem alterar a referência de idempotência", () => {
   const raw = buildPaymentTag({ amountCents: 1250, merchant: "  Loja demonstrativa  ", requestId: "pedido-123" });
-  assert.deepEqual(parsePaymentTag(raw), { ...validTag, merchant: "Loja demonstrativa" });
+  assert.deepEqual(parsePaymentTag(raw), { ...validTag, merchant: "Loja demonstrativa", requestIdFromTag: true });
 });
 
 test("mantém compatibilidade de leitura com etiquetas antigas da versão Aurora", () => {
   const oldTag = JSON.stringify({ ...validTag, type: "CJ_AURORA_PAY_V1" });
-  assert.deepEqual(parsePaymentTag(oldTag), validTag);
+  assert.deepEqual(parsePaymentTag(oldTag), { ...validTag, requestIdFromTag: true });
 });
 
 test("gera requestId para etiquetas antigas sem referência", () => {
   const oldTag = JSON.stringify({ type: "CJ_AURORA_PAY_V1", destination: "BILLERS-0", amountCents: 100, merchant: "Loja" });
-  assert.match(parsePaymentTag(oldTag).requestId, /^[A-Za-z0-9._~-]{1,128}$/);
+  const payment = parsePaymentTag(oldTag);
+  assert.match(payment.requestId, /^[A-Za-z0-9._~-]{1,128}$/);
+  assert.equal(payment.requestIdFromTag, false);
+});
+
+test("reutiliza a idempotência ao reler etiqueta antiga sem requestId", () => {
+  const raw = JSON.stringify({
+    type: "CJ_AURORA_PAY_V1",
+    destination: "BILLERS-0",
+    amountCents: 100,
+    merchant: "Loja",
+  });
+  const first = parsePaymentTag(raw);
+  const second = parsePaymentTag(raw);
+  assert.notEqual(first.requestId, second.requestId);
+  assert.equal(first.requestIdFromTag, false);
+  assert.equal(nfcPaymentFingerprint(first), nfcPaymentFingerprint(second));
+
+  const store = createIdempotencyKeyStore();
+  const fingerprint = nfcPaymentFingerprint(first);
+  const firstKey = store.get(fingerprint);
+  assert.equal(store.get(nfcPaymentFingerprint(second)), firstKey);
+  store.clear(fingerprint);
+  assert.notEqual(store.get(fingerprint), firstKey);
 });
 
 test("gera um requestId quando a etiqueta não o recebe explicitamente", () => {
