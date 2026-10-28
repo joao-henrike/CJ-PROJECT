@@ -115,6 +115,42 @@ class LoginTests(AuthTestCase):
         self.assertNotIn("username", logs.records[0].fields)
 
 
+class PasswordChangeTests(AuthTestCase):
+    async def asyncSetUp(self) -> None:
+        await self.register()
+        self.metrics.signups.clear()
+
+    async def test_altera_senha_apenas_com_senha_atual_correta(self) -> None:
+        await self.service.change_password(
+            username="fulana",
+            current_password="senha-forte-123",
+            new_password="nova-senha-456",
+        )
+        result = await self.service.login(LoginData("fulana", "nova-senha-456"), None)
+        self.assertEqual(result.full_name, "Fulana de Tal")
+        async with self.service._db.repository() as repo:
+            user = await repo.find_local_user("fulana")
+        self.assertFalse(await self.hasher.verify("senha-forte-123", user.password_hash))
+
+    async def test_rejeita_senha_atual_incorreta(self) -> None:
+        error = await self.failure_of(self.service.change_password(
+            username="fulana", current_password="senha-errada", new_password="nova-senha-456"
+        ))
+        self.assertEqual((error.status_code, error.message), (400, "senha atual invalida"))
+
+    async def test_rejeita_nova_senha_curta(self) -> None:
+        error = await self.failure_of(self.service.change_password(
+            username="fulana", current_password="senha-forte-123", new_password="curta"
+        ))
+        self.assertEqual((error.status_code, error.message), (400, "a senha deve ter no minimo 8 caracteres"))
+
+    async def test_rejeita_troca_para_mesma_senha(self) -> None:
+        error = await self.failure_of(self.service.change_password(
+            username="fulana", current_password="senha-forte-123", new_password="senha-forte-123"
+        ))
+        self.assertEqual((error.status_code, error.message), (400, "a nova senha deve ser diferente da atual"))
+
+
 class SignupTests(AuthTestCase):
     async def test_sucesso(self) -> None:
         with self.assertLogs("aurora", level="INFO") as logs:
