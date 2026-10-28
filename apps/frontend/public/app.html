@@ -259,9 +259,11 @@
       <a href="/" class="wordmark-link"><span class="wordmark">Banco Aurora</span></a>
       <nav>
         <a href="#/inicio"     data-route="inicio"><i aria-hidden="true">◈</i>Início</a>
+        <a href="#/conta"      data-route="conta"><i aria-hidden="true">▣</i>Conta</a>
         <a href="#/transferir" data-route="transferir"><i aria-hidden="true">↗</i>Transferir</a>
         <a href="#/pagar"      data-route="pagar"><i aria-hidden="true">▤</i>Pagar</a>
         <a href="#/extrato"    data-route="extrato"><i aria-hidden="true">≡</i>Extrato</a>
+        <a href="#/pix"        data-route="pix"><i aria-hidden="true">◇</i>Pix</a>
         <a href="#/perfil"     data-route="perfil"><i aria-hidden="true">◎</i>Perfil</a>
       </nav>
       <div class="foot">
@@ -372,6 +374,51 @@
           <button type="button" class="ghost" id="next-page">Próxima</button>
           <span class="count" id="page-count"></span>
         </div>
+      </section>
+
+      <!-- Conta: dados reais do titular, saldo e movimentações -->
+      <section class="view hidden" id="view-conta">
+        <div class="view-head">
+          <h2 class="serif">Minha conta</h2>
+          <p>Dados carregados da sessão autenticada e do backend.</p>
+        </div>
+        <dl class="profile" id="account-details"></dl>
+        <div class="tx-head" style="margin-top:28px"><h3>Movimentações recentes</h3><a href="#/extrato">ver extrato</a></div>
+        <ul class="tx" id="account-recent-tx"></ul>
+      </section>
+
+      <!-- Pix: transferências e gestão de chaves suportadas pela API -->
+      <section class="view hidden" id="view-pix">
+        <div class="view-head">
+          <h2 class="serif">Pix</h2>
+          <p>Transfira usando uma chave Pix e gerencie suas próprias chaves.</p>
+        </div>
+        <form id="pix-transfer-form" class="form-narrow">
+          <div class="field">
+            <label for="pix-dest-key">Chave Pix do destinatário</label>
+            <input id="pix-dest-key" type="text" autocomplete="off" required placeholder="CPF, e-mail ou chave aleatória" />
+          </div>
+          <div class="field">
+            <label for="pix-transfer-amount">Valor (R$)</label>
+            <input id="pix-transfer-amount" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="50,00" />
+          </div>
+          <button type="submit" class="block">Enviar Pix</button>
+          <div id="pix-transfer-msg" class="msg" role="status" aria-live="polite"></div>
+        </form>
+        <div class="tx-head" style="margin-top:34px"><h3>Minhas chaves Pix</h3></div>
+        <form id="pix-key-form" class="form-narrow" style="margin-top:14px">
+          <div class="field">
+            <label for="pix-key-type">Tipo de chave</label>
+            <select id="pix-key-type" required>
+              <option value="cpf">CPF</option>
+              <option value="email">E-mail</option>
+              <option value="random">Aleatória</option>
+            </select>
+          </div>
+          <button type="submit" class="block">Cadastrar chave</button>
+          <div id="pix-key-msg" class="msg" role="status" aria-live="polite"></div>
+        </form>
+        <ul class="tx" id="manage-pix-keys-list"></ul>
       </section>
 
       <!-- Comprovante -->
