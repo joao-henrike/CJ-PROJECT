@@ -106,6 +106,14 @@ class FakeRepository:
             raise DuplicateDocumentError(key_value)
         self.store.pix_keys.append({"account_id": account_id, "key_type": key_type, "key_value": key_value})
 
+    async def update_local_password(self, username: str, expected_hash: str, new_hash: str) -> bool:
+        self._maybe_fail("update_local_password")
+        for user in self.store.users.values():
+            if user["username"] == username and user["auth_provider"] == "local" and user["password_hash"] == expected_hash:
+                user["password_hash"] = new_hash
+                return True
+        return False
+
     async def update_google_email(self, google_sub: str, email: str | None, email_verified: bool) -> None:
         for user in self.store.users.values():
             if user["google_sub"] == google_sub:
