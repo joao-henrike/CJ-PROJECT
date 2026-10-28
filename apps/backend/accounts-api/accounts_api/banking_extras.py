@@ -342,25 +342,31 @@ async def enable_mfa(request: Request, user: CurrentUser) -> JSONResponse:
 @router.delete("/security/mfa")
 async def disable_mfa(request: Request, user: CurrentUser) -> JSONResponse:
     body = await request.json()
+    code = body.get("code")
     async with request.app.state.pool.connection() as conn:
-        cur = await conn.execute(
-            "SELECT transaction_mfa_enabled, totp_secret_encrypted FROM account_security_settings WHERE customer_id=%s",
-            (user.customer_id,)
-        )
-        row = await cur.fetchone()
-    if not row or not row["transaction_mfa_enabled"]:
-        return JSONResponse({"enabled": False})
-    try:
-        secret = _cipher(request).decrypt(row["totp_secret_encrypted"].encode()).decode()
-    except Exception as exc:
-        raise AppError(503, "MFA indisponivel; reconfigure a autenticacao") from exc
-    if not isinstance(body.get("code"), str) or not valid_totp(secret, body["code"]):
-        raise AppError(403, "codigo MFA invalido")
-    async with request.app.state.pool.connection() as conn:
-        await conn.execute(
-            "UPDATE account_security_settings SET transaction_mfa_enabled=FALSE, totp_secret_encrypted=NULL, last_totp_step=-1, updated_at=now() "
-            "WHERE customer_id=%s", (user.customer_id,)
-        )
+        async with conn.transaction():
+            cur = await conn.execute(
+                "SELECT transaction_mfa_enabled, totp_secret_encrypted, last_totp_step "
+                "FROM account_security_settings WHERE customer_id=%s FOR UPDATE",
+                (user.customer_id,)
+            )
+            row = await cur.fetchone()
+            if not row or not row["transaction_mfa_enabled"]:
+                return JSONResponse({"enabled": False})
+            try:
+                secret = _cipher(request).decrypt(row["totp_secret_encrypted"].encode()).decode()
+            except Exception as exc:
+                raise AppError(503, "MFA indisponivel; reconfigure a autenticacao") from exc
+            matched_step = matching_totp_step(secret, code) if isinstance(code, str) else None
+            if matched_step is None:
+                raise AppError(403, "codigo MFA invalido")
+            if matched_step <= row["last_totp_step"]:
+                raise AppError(403, "codigo MFA ja utilizado")
+            await conn.execute(
+                "UPDATE account_security_settings SET transaction_mfa_enabled=FALSE, "
+                "totp_secret_encrypted=NULL, last_totp_step=-1, updated_at=now() WHERE customer_id=%s",
+                (user.customer_id,)
+            )
     return JSONResponse({"enabled": False})
 
 
