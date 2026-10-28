@@ -143,19 +143,3 @@ button.block, .btn.block { display: block; width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
-
-
-/* Campos adicionais usados na tela Pix. */
-.field select {
-  width: 100%;
-  padding: 11px 12px;
-  border: 1px solid var(--hairline-2);
-  border-radius: 8px;
-  background: var(--ink-2);
-  color: var(--ivory);
-  font: inherit;
-}
-.field select:focus {
-  outline: 2px solid var(--dawn-2);
-  outline-offset: 2px;
-}
