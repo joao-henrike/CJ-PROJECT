@@ -218,3 +218,40 @@ def test_get_health_retorna_ok(client):
     res = client.get("/health")
     assert res.status_code == 200
     assert res.json() == {"status": "ok", "service": "accounts-api"}
+
+
+
+# ----------------------------------------------------------------------- cartões do app móvel
+def test_cartao_virtual_requer_token(client):
+    assert client.get("/cards").status_code == 401
+    assert client.post("/cards", json={"type": "virtual"}).status_code == 401
+
+
+def test_cartao_virtual_congela_e_pagamento_nfc_demo_e_idempotente(client):
+    created = client.post("/cards", headers=auth(T1), json={"type": "virtual"})
+    assert created.status_code == 201
+    card = created.json()
+    assert card["cardType"] == "virtual"
+    assert len(card["last4"]) == 4
+    assert "pan" not in card and "cvv" not in card
+
+    frozen = client.post(f"/cards/{card['id']}/status", headers=auth(T1), json={"status": "frozen"})
+    assert frozen.status_code == 200
+    denied = client.post(
+        "/cards/payments",
+        headers={**auth(T1), "Idempotency-Key": "nfc-frozen-card"},
+        json={"cardId": card["id"], "destIdentifier": BILLERS, "amountCents": 1000, "billerName": "Loja demo"},
+    )
+    assert denied.status_code == 403
+
+    active = client.post(f"/cards/{card['id']}/status", headers=auth(T1), json={"status": "active"})
+    assert active.status_code == 200
+    before = balance_of(client, T1)
+    headers = {**auth(T1), "Idempotency-Key": "nfc-mobile-payment-1"}
+    payload = {"cardId": card["id"], "destIdentifier": BILLERS, "amountCents": 1000, "billerName": "Loja demo"}
+    first = client.post("/cards/payments", headers=headers, json=payload)
+    second = client.post("/cards/payments", headers=headers, json=payload)
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert first.json()["kind"] == "nfc_demo_payment"
+    assert balance_of(client, T1) == before - 1000

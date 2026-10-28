@@ -9,6 +9,7 @@ from accounts_api.models import (
     ManagedPixKey,
     Party,
     ProfileView,
+    PaymentCard,
     ReceiptView,
     Statement,
     TransferReceipt,
@@ -99,4 +100,17 @@ def pix_key_json(key: ManagedPixKey) -> dict[str, Any]:
         "type": key.type,
         "value": key.value,
         "createdAt": to_js_iso(key.created_at),
+    }
+
+
+def payment_card_json(card: PaymentCard) -> dict[str, Any]:
+    """Public projection for demo cards: never returns a PAN or CVV."""
+    return {
+        "id": card.id,
+        "cardType": card.card_type,
+        "brand": card.brand,
+        "last4": card.last_four,
+        "status": card.status,
+        "createdAt": to_js_iso(card.created_at),
+        "expiresAt": to_js_iso(card.expires_at),
     }

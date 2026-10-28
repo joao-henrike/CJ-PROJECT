@@ -50,6 +50,7 @@ jobs:
           for file in apps/frontend/public/assets/js/*.js; do
             node --check "$file"
           done
+          node -e "JSON.parse(require('fs').readFileSync('apps/mobile/package.json', 'utf8')); JSON.parse(require('fs').readFileSync('apps/mobile/app.json', 'utf8')); JSON.parse(require('fs').readFileSync('apps/mobile/eas.json', 'utf8'));"
           for file in scripts/test-network.sh scripts/test-firewall.sh scripts/migrate-db.sh; do
             bash -n "$file"
           done
@@ -58,6 +59,11 @@ jobs:
 
       - name: Verify preserved frontend and backend contracts
         run: node scripts/test-frontend-integration.cjs
+
+      - name: Bundle Expo mobile app
+        run: |
+          docker build --tag cj-project-mobile-ci --file apps/mobile/Dockerfile apps/mobile
+          docker run --rm cj-project-mobile-ci npx expo export --platform android
 
       - name: Check Python static correctness
         run: |

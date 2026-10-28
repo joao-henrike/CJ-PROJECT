@@ -315,6 +315,21 @@ O botão Google só fica ativo quando as variáveis necessárias estão configur
 
 Para uma URL diferente de localhost, a callback cadastrada no Google, GOOGLE_CALLBACK_URL e PORTAL_BASE_URL precisam ser coerentes. HTTPS, domínio real e proxy confiável precisam ser configurados antes de expor o sistema remotamente.
 
+## App móvel Expo
+
+A branch de desenvolvimento móvel adiciona `apps/mobile`, um app React Native/Expo executado em um container Node separado, com login/cadastro, saldo, cartões virtuais demonstrativos, histórico, transferências, Pix e fluxo NFC NDEF de pagamento demonstrativo.
+
+Configure `EXPO_PUBLIC_API_URL` com o IP LAN do computador que executa o Docker e `API_BIND_ADDRESS` com esse mesmo IP, mantendo o endpoint restrito à rede privada. O exemplo está em `apps/mobile/README.md`. Depois, a partir da raiz:
+
+~~~bash
+sudo docker compose --env-file infra/.env -f infra/docker-compose.yml config --quiet
+sudo docker compose --env-file infra/.env -f infra/docker-compose.yml up -d --build
+sudo docker compose --profile mobile --env-file infra/.env -f infra/docker-compose.yml up -d --build mobile
+sudo docker compose --profile mobile --env-file infra/.env -f infra/docker-compose.yml logs -f mobile
+~~~
+
+O terminal do container mostra o QR code do Expo. O app integra-se ao backend fictício e não movimenta dinheiro real. Etiquetas NDEF são dados não confiáveis e não assinados: o app valida o formato e o destino e pede confirmação antes de registrar uma operação no ledger de demonstração. Para NFC nativo, gere e instale um development build Android/iOS conforme `apps/mobile/README.md`; o Expo Go não inclui o módulo NFC. O recurso não implementa EMV, tokenização de carteira, secure element ou homologação de adquirente.
+
 ## Banco de dados e migrações
 
 A definição e os dados iniciais ficam em db/init. Entre as entidades do domínio estão clientes, usuários, contas, transações e chaves Pix. O banco usa PostgreSQL 16; o aplicativo conecta como bank_app, não como o usuário administrativo.

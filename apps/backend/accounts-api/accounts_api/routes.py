@@ -12,6 +12,7 @@ from aurora_common.auth import CurrentUser, require_user
 from aurora_common.web import read_json_object
 
 from accounts_api import SERVICE_NAME
+from accounts_api.cards import CardsService
 from accounts_api.params import parse_kind, parse_limit, parse_offset, parse_transaction_id
 from accounts_api.payloads import parse_transfer_payload
 from accounts_api.pix import PixService
@@ -23,6 +24,7 @@ from accounts_api.presenters import (
     statement_json,
     transfer_json,
     pix_key_json,
+    payment_card_json,
 )
 from accounts_api.services import AccountsService
 
@@ -41,6 +43,13 @@ def get_pix_service(request: Request) -> PixService:
 
 
 Pix = Annotated[PixService, Depends(get_pix_service)]
+
+
+def get_cards_service(request: Request) -> CardsService:
+    return request.app.state.cards_service
+
+
+Cards = Annotated[CardsService, Depends(get_cards_service)]
 
 
 @router.get("/health")
@@ -142,3 +151,66 @@ async def pix_transfer(request: Request, user: CurrentUser, pix: Pix) -> JSONRes
         raise AppError(400, "pixKey e amountCents (inteiro positivo, em centavos) sao obrigatorios")
     receipt = await pix.transfer(user.customer_id, command)
     return JSONResponse(transfer_json(receipt), status_code=201)
+
+
+# Cartões virtuais demonstrativos. O backend não gera PAN/CVV nem tokeniza cartão EMV.
+@router.get("/cards")
+async def list_cards(user: CurrentUser, cards: Cards) -> JSONResponse:
+    items = await cards.list_cards(user.customer_id)
+    return JSONResponse({"items": [payment_card_json(card) for card in items]})
+
+
+@router.post("/cards")
+async def create_card(request: Request, user: CurrentUser, cards: Cards) -> JSONResponse:
+    body = await read_json_object(request)
+    card_type = body.get("type", "virtual")
+    if not isinstance(card_type, str):
+        raise AppError(400, "type deve ser virtual")
+    card = await cards.create_card(user.customer_id, card_type)
+    return JSONResponse(payment_card_json(card), status_code=201)
+
+
+@router.post("/cards/{card_id}/status")
+async def update_card_status(request: Request, user: CurrentUser, cards: Cards) -> JSONResponse:
+    raw_id = request.path_params["card_id"]
+    if not raw_id.isascii() or not raw_id.isdigit() or int(raw_id) < 1:
+        raise AppError(400, "identificador de cartao invalido")
+    body = await read_json_object(request)
+    status = body.get("status")
+    if not isinstance(status, str):
+        raise AppError(400, "status deve ser active ou frozen")
+    card = await cards.set_status(user.customer_id, int(raw_id), status)
+    return JSONResponse(payment_card_json(card))
+
+
+@router.post("/cards/payments")
+async def create_nfc_card_payment(request: Request, user: CurrentUser, service: Service, cards: Cards) -> JSONResponse:
+    """Confirma pagamento NDEF demonstrativo usando um cartão ativo e o ledger fictício."""
+    body = await read_json_object(request)
+    card_id = body.get("cardId")
+    if isinstance(card_id, bool) or not isinstance(card_id, int) or card_id < 1:
+        raise AppError(400, "cardId invalido")
+    card = await cards.get_card(user.customer_id, card_id)
+    if card is None:
+        raise AppError(404, "cartao nao encontrado")
+    if card.status != "active":
+        raise AppError(403, "cartao bloqueado")
+
+    destination = body.get("destIdentifier")
+    merchant = body.get("billerName")
+    amount_cents = body.get("amountCents")
+    if destination != cards.biller_account_number:
+        raise AppError(400, "pagamentos NFC demonstrativos so aceitam o destino de lojista configurado")
+    if not isinstance(merchant, str) or not merchant.strip():
+        raise AppError(400, "nome do lojista obrigatorio")
+
+    command = parse_transfer_payload(
+        {"destIdentifier": destination, "amountCents": amount_cents, "billerName": merchant.strip()},
+        idempotency_key=request.headers.get("idempotency-key"),
+    )
+    if command is None:
+        raise service.reject_invalid_payload(user.customer_id)
+    receipt = await service.transfer(user.customer_id, command)
+    result = transfer_json(receipt)
+    result.update({"cardId": card.id, "kind": "nfc_demo_payment", "merchant": merchant.strip()})
+    return JSONResponse(result, status_code=201)

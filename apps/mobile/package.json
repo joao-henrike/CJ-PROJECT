@@ -1,0 +1,26 @@
+{
+  "name": "aurora-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "node_modules/expo/AppEntry.js",
+  "scripts": {
+    "start": "expo start --port 8081",
+    "start:tunnel": "expo start --tunnel --port 8081",
+    "start:lan": "expo start --host lan --port 8081",
+    "prebuild:android": "expo prebuild --platform android",
+    "android": "expo run:android --device"
+  },
+  "dependencies": {
+    "expo": "~57.0.31",
+    "expo-dev-client": "~57.0.20",
+    "expo-secure-store": "~57.0.4",
+    "expo-status-bar": "~57.0.1",
+    "react": "19.2.3",
+    "react-native": "0.86.3",
+    "react-native-nfc-manager": "4.1.0",
+    "react-native-safe-area-context": "~5.7.0"
+  },
+  "devDependencies": {
+    "@expo/ngrok": "^4.1.3"
+  }
+}
