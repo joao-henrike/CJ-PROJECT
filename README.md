@@ -367,11 +367,11 @@ Com a aplicação principal em execução e o arquivo infra/.env configurado:
 - bash scripts/test-firewall.sh valida health do firewall, frontend, bloqueios de rotas internas/arquivos sensíveis e rejeição de TRACE.
 - bash scripts/test-network.sh valida o DNS e HTTP de cada rede, o acesso dos clientes apenas através do firewall, rotas de auth/accounts/payments/Pix e alvos saudáveis no Prometheus.
 
-O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda em pushes e pull requests direcionados à `main`. Ele valida a configuração Compose, sintaxe do Nginx e Alloy, testes do backend com PostgreSQL temporário, sintaxe de JavaScript/Shell/Python, lint Ruff, arquivos YAML, sobe a stack de smoke test, executa os testes de firewall e rede e confirma que o datasource Zabbix está saudável no Grafana. Consulte a aba **Actions** e confira o status da execução do commit em questão: uma execução ainda em andamento não deve ser tratada como sucesso.
+O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda em pushes e pull requests direcionados às branches `main` e `JoaoH`. Ele valida a configuração Compose, sintaxe do Nginx e Alloy, testes do backend com PostgreSQL temporário, sintaxe de JavaScript/Shell/Python, lint Ruff, arquivos YAML, sobe a stack de smoke test, executa os testes de firewall e rede e confirma que o datasource Zabbix está saudável no Grafana. Consulte a aba **Actions** e confira o status da execução do commit em questão: uma execução ainda em andamento não deve ser tratada como sucesso.
 
 ## Validador extremo local
 
-O script `scripts/validate-extreme.sh` concentra verificações locais da stack sem apagar volumes persistentes nem reiniciar os serviços da aplicação. Execute-o na raiz do clone com o arquivo `infra/.env` configurado:
+O script `scripts/validate-extreme.sh` concentra verificações locais da stack sem apagar volumes persistentes nem reiniciar os serviços da aplicação. Pode ser executado em um clone Git ou em um ZIP extraído; em ZIP, as verificações que dependem do histórico/índice Git são marcadas como `SKIP`. Execute-o na raiz do projeto com o arquivo `infra/.env` configurado:
 
 ~~~bash
 cd ~/Projects/CJ-PROJECT
@@ -380,13 +380,13 @@ bash scripts/validate-extreme.sh
 
 O validador cobre:
 
-- **Repositório e segredos:** estrutura esperada, estado do Git, variáveis obrigatórias, proteção de `infra/.env`, permissões do arquivo e padrões comuns de segredos nos arquivos versionados.
-- **Configuração e código:** Compose, sintaxe de Shell/JavaScript/Python, parse YAML quando PyYAML está disponível, Ruff quando instalado, Nginx e Alloy.
+- **Repositório e segredos:** estrutura esperada, estado do Git quando houver metadados `.git`, variáveis obrigatórias, proteção de `infra/.env`, permissões do arquivo e varredura de padrões comuns de segredos nos arquivos locais.
+- **Configuração e código:** Compose, sintaxe Shell/JavaScript/Python, parse YAML quando PyYAML está disponível, Ruff quando instalado, Nginx e Alloy. A verificação de JavaScript e os contratos de integração do frontend são executados em um container Node; não exigem Node.js instalado no host.
 - **Runtime e rede:** estado e saúde dos serviços, quantidade mínima esperada de réplicas, bind das portas em loopback, mounts persistentes/read-only, papéis PostgreSQL, firewall e isolamento/rotas das redes.
-- **Observabilidade:** endpoints do Prometheus, estado dos targets, Grafana e seus datasources, Loki, Alertmanager, exporters e API do Zabbix, incluindo host/template e o health do datasource Zabbix.
+- **Observabilidade:** endpoints do Prometheus, estado dos targets, Grafana e seus datasources, Loki, Alertmanager, exporters e API do Zabbix, incluindo consulta de linhas recentes no Loki e health do datasource Zabbix.
 - **Testes e build:** suíte de backend com banco PostgreSQL temporário e build das imagens definidas no Compose.
 
-O relatório completo é criado em `/tmp/cj-project-validation-<data-hora>.log`; o terminal apresenta o resumo de `PASS`, `FAIL`, `WARN` e `SKIP`. Ausência de ferramentas opcionais pode fazer algumas verificações serem marcadas como ignoradas.
+O relatório completo é criado em `/tmp/cj-project-validation-<data-hora>.log`; o terminal apresenta o resumo de `PASS`, `FAIL`, `WARN` e `SKIP`. Em ZIP extraído, só as verificações que dependem de metadados/histórico Git são ignoradas; validações de código e runtime continuam disponíveis.
 
 **Impacto e limites:** o teste de backend cria um projeto Compose isolado e temporário; a etapa de build pode consumir CPU, memória, disco e rede. O validador não recria os containers existentes, não executa migrações no banco de demonstração e não chama `down -v`. Ele é uma bateria de diagnóstico, não um scanner de segurança completo: um resultado limpo não prova ausência de todas as vulnerabilidades nem substitui revisão manual e CI.
 
