@@ -42,6 +42,21 @@ Os scripts antigos da branch `Tiago` apontavam para rotas que não existem no ba
 - A troca de senha está integrada para credenciais locais; login social não tem senha local para alterar.
 - Campos auxiliares estritamente necessários (por exemplo, nome completo no cadastro e beneficiário/valor do pagamento simulado) podem ser inseridos pelo JavaScript em runtime; os arquivos fonte HTML e CSS não são editados para isso.
 
+## Validação e preservação visual
+
+A CI executa `scripts/test-frontend-integration.cjs`, que:
+- compara os Git blob hashes das oito páginas HTML, oito folhas CSS e logo com a versão original da branch `Tiago`;
+- confere que cada tela continua referenciando sua folha CSS, seu JavaScript e o logo;
+- verifica contratos importantes das chamadas ao backend, incluindo o comprovante, o pagamento simulado, Pix e troca de senha.
+
+Execute localmente, sem subir Docker:
+
+```bash
+node scripts/test-frontend-integration.cjs
+```
+
+Esse teste é complementar: valida preservação dos arquivos e contratos estáticos, enquanto o smoke test da CI verifica se páginas/assets são servidos pelo gateway e os testes do backend verificam seus serviços.
+
 ## Executar
 
 Na raiz do projeto, configure `infra/.env` de acordo com `infra/.env.example` e suba a stack:
