@@ -54,7 +54,8 @@ class PresenterTests(unittest.TestCase):
 
     def test_saldo(self) -> None:
         self.assertEqual(list(balance_json(self.account).items()),
-                         [("id", 7), ("accountNumber", "00007-7"), ("balanceCents", 12345), ("status", "active")])
+                         [("id", 7), ("accountNumber", "00007-7"), ("balanceCents", 12345),
+                          ("blockedBalanceCents", 0), ("availableBalanceCents", 12345), ("status", "active")])
 
     def test_perfil(self) -> None:
         view = ProfileView(Profile(3, "Fulana de Tal", None, WHEN, self.account), [PixKey("email", "f@t.com")])

@@ -244,7 +244,7 @@ def test_mfa_protege_transferencia_e_pode_ser_desativado(client):
         assert invalid.status_code == 403
 
         # Use the next valid step: the code used to enroll MFA is consumed and cannot be replayed.
-        valid_code = totp_code(secret, time.time() + 30)
+        valid_code = totp_code(secret, int(time.time() // 30 + 1) * 30 + 1)
         valid = client.post(
             "/transfers",
             headers={**auth(T1), "X-Transaction-TOTP": valid_code},
