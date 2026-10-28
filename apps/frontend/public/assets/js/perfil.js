@@ -90,6 +90,156 @@ document.addEventListener('DOMContentLoaded', () => {
     if (accountMeta && profile.account && accountNumber) accountMeta.title = 'Conta ' + accountNumber;
   }
 
+  function createPixKeysSection() {
+    const container = qs('.profile-content');
+    if (!container) return null;
+    let section = qs('.pix-keys-card', container);
+    if (section) return section;
+
+    section = document.createElement('section');
+    section.className = 'profile-card pix-keys-card';
+
+    const header = document.createElement('div');
+    header.className = 'profile-card-header';
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'profile-card-title';
+    const icon = document.createElement('div');
+    icon.className = 'profile-section-icon personal';
+    icon.textContent = '◇';
+    const titleContent = document.createElement('div');
+    const eyebrow = document.createElement('span');
+    eyebrow.className = 'section-label';
+    eyebrow.textContent = 'Pagamentos';
+    const title = document.createElement('h3');
+    title.textContent = 'Minhas chaves Pix';
+    const description = document.createElement('p');
+    description.textContent = 'Cadastre e remova as chaves Pix disponíveis para esta conta.';
+    titleContent.append(eyebrow, title, description);
+    titleWrap.append(icon, titleContent);
+    header.appendChild(titleWrap);
+
+    const actions = document.createElement('div');
+    actions.className = 'profile-fields';
+    const keyOptions = [
+      ['cpf', 'Cadastrar chave CPF'],
+      ['email', 'Cadastrar chave e-mail'],
+      ['random', 'Gerar chave aleatória']
+    ];
+    keyOptions.forEach(([type, label]) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'secondary-button';
+      button.textContent = label;
+      button.addEventListener('click', () => createPixKey(type, button));
+      actions.appendChild(button);
+    });
+
+    const status = document.createElement('p');
+    status.className = 'form-message';
+    status.setAttribute('role', 'status');
+    status.hidden = true;
+
+    const list = document.createElement('div');
+    list.className = 'profile-fields pix-key-list';
+    list.setAttribute('aria-label', 'Chaves Pix cadastradas');
+
+    section.append(header, actions, status, list);
+    const anchor = qs('.access-history-card', container) || qs('.security-notice', container);
+    if (anchor) container.insertBefore(section, anchor);
+    else container.appendChild(section);
+    return section;
+  }
+
+  function setPixKeyMessage(message, kind) {
+    const section = qs('.pix-keys-card');
+    const status = qs('.form-message', section);
+    if (!status) return;
+    status.textContent = message || '';
+    status.className = 'form-message ' + (kind || '');
+    status.hidden = !message;
+  }
+
+  async function loadPixKeys() {
+    const section = createPixKeysSection();
+    if (!section) return;
+    const list = qs('.pix-key-list', section);
+    if (!list) return;
+    list.replaceChildren();
+
+    try {
+      const data = await api('/accounts/pix/keys');
+      const items = Array.isArray(data.items) ? data.items : [];
+      if (!items.length) {
+        const empty = document.createElement('p');
+        empty.className = 'form-message';
+        empty.textContent = 'Nenhuma chave Pix cadastrada.';
+        list.appendChild(empty);
+        return;
+      }
+
+      items.forEach((key) => {
+        const field = document.createElement('div');
+        field.className = 'profile-field';
+
+        const label = document.createElement('span');
+        label.textContent = key.type === 'random' ? 'Chave aleatória' :
+          key.type === 'cpf' ? 'CPF' : key.type === 'email' ? 'E-mail' : String(key.type || 'Chave Pix');
+
+        const value = document.createElement('strong');
+        value.textContent = String(key.value || '—');
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'secondary-button';
+        remove.textContent = 'Remover';
+        remove.setAttribute('aria-label', 'Remover chave Pix ' + String(key.type || ''));
+
+        remove.addEventListener('click', async () => {
+          remove.disabled = true;
+          try {
+            await api('/accounts/pix/keys/' + encodeURIComponent(key.id), { method: 'DELETE' });
+            setPixKeyMessage('Chave Pix removida.', 'success');
+            await loadPixKeys();
+          } catch (error) {
+            remove.disabled = false;
+            setPixKeyMessage(error.message || 'Não foi possível remover a chave Pix.', 'error');
+          }
+        });
+
+        field.append(label, value, remove);
+        list.appendChild(field);
+      });
+    } catch (error) {
+      setPixKeyMessage(error.message || 'Não foi possível carregar as chaves Pix.', 'error');
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'secondary-button';
+      retry.textContent = 'Tentar novamente';
+      retry.addEventListener('click', loadPixKeys);
+      list.appendChild(retry);
+    }
+  }
+
+  async function createPixKey(type, button) {
+    if (!button || button.disabled) return;
+    button.disabled = true;
+    const original = button.textContent;
+    button.textContent = 'Processando...';
+    try {
+      await api('/accounts/pix/keys', {
+        method: 'POST',
+        body: JSON.stringify({ keyType: type })
+      });
+      setPixKeyMessage('Chave Pix cadastrada ou já existente.', 'success');
+      await loadPixKeys();
+    } catch (error) {
+      setPixKeyMessage(error.message || 'Não foi possível cadastrar a chave Pix.', 'error');
+    } finally {
+      button.disabled = false;
+      button.textContent = original;
+    }
+  }
+
   function openPasswordModal() {
     const modal = $('passwordModal');
     if (!modal) return;
@@ -168,4 +318,5 @@ document.addEventListener('DOMContentLoaded', () => {
     state.profile = profile;
     renderProfile(profile);
   }).catch((error) => setLoadError(error.message));
+  loadPixKeys();
 });
