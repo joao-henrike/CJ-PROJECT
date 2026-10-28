@@ -59,6 +59,23 @@ app.get('/metrics', async (req, res) => {
   res.end(await register.metrics());
 });
 
+
+/* Rotas compatíveis com as oito telas da branch Tiago.
+   O frontend atual centraliza estado/sessão para evitar duplicar clientes de API. */
+const screenAliases = {
+  '/login.html': 'login',
+  '/cadastro.html': 'cadastro',
+  '/dashboard.html': 'dashboard',
+  '/conta.html': 'conta',
+  '/transferencias.html': 'transferencias',
+  '/pagamentos.html': 'pagamentos',
+  '/pix.html': 'pix',
+  '/perfil.html': 'perfil',
+};
+for (const [route, screen] of Object.entries(screenAliases)) {
+  app.get(route, (req, res) => res.redirect(302, `/app.html?screen=${screen}`));
+}
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.listen(PORT, () => log('startup', { port: PORT }));
