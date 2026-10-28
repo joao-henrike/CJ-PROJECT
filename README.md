@@ -500,3 +500,16 @@ Antes de aplicar em um cluster real, revise namespace, ingressClassName, políti
 ## Limitações e próximos passos
 
 O escopo atual prioriza uma stack local funcional, testes reproduzíveis, observabilidade básica e separação de serviços. Itens para evoluir incluem: TLS e domínio para deployment remoto; NetworkPolicies; revisão final de compatibilidade de contratos; lockfile do frontend; dashboards adicionais para as cinco visões de governança; mais testes de segurança autorizados; e uma estratégia de alta disponibilidade/backup/restore de PostgreSQL. Integração com sistemas de pagamentos reais exigiria um projeto separado, credenciais e homologação formal — não é parte desta simulação.
+
+
+## Recursos adicionais de conta e segurança
+
+A migração db/init/005_extended_banking.sql adiciona contatos, preferências de notificação, MFA TOTP, sessões revogáveis, histórico de acessos, verificação de telefone e transferências agendadas com reserva de saldo. Para uma base existente, faça backup e execute bash scripts/migrate-db.sh; uma base nova aplica as migrações da pasta db/init automaticamente.
+
+- Transferências agendadas são executadas pelo worker do accounts-api a cada cinco segundos, exclusivamente no ledger de demonstração. O saldo é reservado, aparece como indisponível e é liberado ao cancelar ou se o processamento falhar.
+- O MFA usa TOTP em aplicativo autenticador; seu segredo é criptografado em repouso. Defina MFA_ENCRYPTION_KEY e mantenha-a estável em ambientes persistentes.
+- Novas sessões têm um identificador server-side e podem ser revogadas; tokens antigos sem identificador continuam válidos até vencerem naturalmente.
+- Pix por telefone exige SMS_PROVIDER_URL e SMS_PROVIDER_TOKEN configurados para um gateway que aceite POST com JSON {"to":"+E164","message":"..."} e Bearer token. Sem isso, a verificação falha fechada.
+- Preferências e contatos são armazenados; o envio efetivo de alertas por e-mail/SMS exige provedores de entrega configurados.
+- Limite externo: Pix real, pagamento/liquidação de boleto e movimentação bancária continuam indisponíveis. É necessário integrar uma instituição/provedor de pagamentos real, com sandbox, credenciais, webhooks, reconciliação e homologação; o projeto não deve indicar operações fictícias como liquidação real.
+

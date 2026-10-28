@@ -123,7 +123,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const keyOptions = [
       ['cpf', 'Cadastrar chave CPF'],
       ['email', 'Cadastrar chave e-mail'],
-      ['random', 'Gerar chave aleatória']
+      ['random', 'Gerar chave aleatória'],
+      ['phone', 'Cadastrar chave por telefone verificado']
     ];
     keyOptions.forEach(([type, label]) => {
       const button = document.createElement('button');
@@ -303,8 +304,375 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+
+  function addSecurityButton(label, action, className) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = className || 'secondary-button';
+    button.textContent = label;
+    button.addEventListener('click', action);
+    return button;
+  }
+
+  function fieldLabel(labelText, input) {
+    const label = document.createElement('label');
+    label.className = 'profile-field';
+    const caption = document.createElement('span');
+    caption.textContent = labelText;
+    label.append(caption, input);
+    return label;
+  }
+
+  function makeInput(type, value, placeholder, autocomplete) {
+    const input = document.createElement('input');
+    input.type = type;
+    input.value = value || '';
+    input.placeholder = placeholder || '';
+    if (autocomplete) input.autocomplete = autocomplete;
+    input.maxLength = type === 'email' ? 160 : 16;
+    return input;
+  }
+
+  function sectionHeading(titleText, descriptionText) {
+    const block = document.createElement('div');
+    block.className = 'profile-card-header';
+    const title = document.createElement('div');
+    title.className = 'profile-card-title';
+    const h = document.createElement('h3');
+    h.textContent = titleText;
+    const p = document.createElement('p');
+    p.textContent = descriptionText;
+    title.append(h, p);
+    block.appendChild(title);
+    return block;
+  }
+
+  function createExtendedSecurityCard() {
+    const container = qs('.profile-content');
+    if (!container || qs('.extended-security-card', container)) return;
+    const card = document.createElement('section');
+    card.className = 'profile-card extended-security-card';
+    card.appendChild(sectionHeading('Conta e segurança', 'Contatos, autenticação, sessões e saldo disponível.'));
+
+    const status = document.createElement('p');
+    status.className = 'form-message';
+    status.setAttribute('role', 'status');
+    status.hidden = true;
+    card.appendChild(status);
+    function report(message, kind) {
+      status.textContent = message || '';
+      status.className = 'form-message ' + (kind || '');
+      status.hidden = !message;
+    }
+
+    const balance = document.createElement('div');
+    balance.className = 'profile-fields balance-summary';
+    const balanceText = document.createElement('p');
+    balanceText.textContent = 'Carregando saldo...';
+    balance.appendChild(balanceText);
+    card.appendChild(balance);
+
+    const contactForm = document.createElement('form');
+    contactForm.className = 'profile-fields security-contact-form';
+    const emailInput = makeInput('email', '', 'nome@exemplo.com', 'email');
+    emailInput.maxLength = 160;
+    const phoneInput = makeInput('tel', '', '+5511999999999', 'tel');
+    phoneInput.maxLength = 16;
+    const saveContacts = document.createElement('button');
+    saveContacts.type = 'submit';
+    saveContacts.className = 'secondary-button';
+    saveContacts.textContent = 'Salvar contato e preferências';
+    contactForm.append(fieldLabel('E-mail de contato', emailInput), fieldLabel('Telefone em formato internacional (+55...)', phoneInput));
+    const preferences = document.createElement('div');
+    preferences.className = 'profile-fields security-preferences';
+    const preferenceInputs = {};
+    const preferenceLabels = [
+      ['emailNotifications', 'Preferir notificações por e-mail'],
+      ['smsNotifications', 'Preferir notificações por SMS'],
+      ['loginAlerts', 'Alertas de login'],
+      ['transferAlerts', 'Alertas de transferência']
+    ];
+    preferenceLabels.forEach(([key, labelText]) => {
+      const label = document.createElement('label');
+      label.className = 'profile-field';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      preferenceInputs[key] = input;
+      const caption = document.createElement('span');
+      caption.textContent = labelText;
+      label.append(input, caption);
+      preferences.appendChild(label);
+    });
+    contactForm.append(preferences, saveContacts);
+    card.appendChild(sectionHeading('Contato e preferências', 'As preferências são armazenadas; o envio de avisos depende de provedores externos configurados.'));
+    card.appendChild(contactForm);
+
+    const phoneStatus = document.createElement('p');
+    phoneStatus.className = 'form-message';
+    phoneStatus.setAttribute('role', 'status');
+    const phoneCodeInput = makeInput('text', '', 'Código SMS de 6 dígitos', 'one-time-code');
+    phoneCodeInput.inputMode = 'numeric';
+    phoneCodeInput.maxLength = 6;
+    const sendSms = addSecurityButton('Enviar código SMS', async () => {
+      try {
+        await api('/accounts/security/phone/send-code', { method: 'POST', body: '{}' });
+        phoneStatus.textContent = 'Código enviado. Ele expira em 5 minutos.';
+        phoneStatus.className = 'form-message success';
+      } catch (error) {
+        phoneStatus.textContent = error.message || 'Não foi possível enviar o SMS.';
+        phoneStatus.className = 'form-message error';
+      }
+    });
+    const verifyPhone = addSecurityButton('Verificar telefone', async () => {
+      try {
+        await api('/accounts/security/phone/verify', {
+          method: 'POST', body: JSON.stringify({ code: phoneCodeInput.value.trim() })
+        });
+        phoneStatus.textContent = 'Telefone verificado. Agora a chave Pix por telefone pode ser cadastrada.';
+        phoneStatus.className = 'form-message success';
+        await loadSecuritySettings();
+      } catch (error) {
+        phoneStatus.textContent = error.message || 'Código inválido ou expirado.';
+        phoneStatus.className = 'form-message error';
+      }
+    });
+    card.appendChild(sectionHeading('Verificação de telefone', 'A ativação exige um gateway SMS real configurado no servidor.'));
+    card.append(fieldLabel('Código recebido por SMS', phoneCodeInput), sendSms, verifyPhone, phoneStatus);
+
+    const mfaArea = document.createElement('div');
+    mfaArea.className = 'profile-fields mfa-settings';
+    const mfaStatus = document.createElement('p');
+    mfaStatus.className = 'form-message';
+    const mfaSecretView = document.createElement('p');
+    mfaSecretView.className = 'form-message';
+    const mfaUriView = document.createElement('p');
+    mfaUriView.className = 'form-message';
+    const mfaCode = makeInput('text', '', 'Código autenticador de 6 dígitos', 'one-time-code');
+    mfaCode.inputMode = 'numeric';
+    mfaCode.maxLength = 6;
+    let pendingMfaSecret = '';
+    const enableMfa = addSecurityButton('Ativar MFA com este código', async () => {
+      if (!pendingMfaSecret) {
+        report('Primeiro gere um segredo MFA.', 'error');
+        return;
+      }
+      try {
+        await api('/accounts/security/mfa/enable', {
+          method: 'POST', body: JSON.stringify({ secret: pendingMfaSecret, code: mfaCode.value.trim() })
+        });
+        pendingMfaSecret = '';
+        mfaSecretView.textContent = '';
+        mfaUriView.textContent = '';
+        mfaCode.value = '';
+        report('MFA ativado. As próximas transferências, Pix e pagamentos exigirão o código TOTP.', 'success');
+        await loadSecuritySettings();
+      } catch (error) {
+        report(error.message || 'Não foi possível ativar MFA.', 'error');
+      }
+    });
+    const setupMfa = addSecurityButton('Configurar MFA (aplicativo autenticador)', async () => {
+      try {
+        const data = await api('/accounts/security/mfa/setup', { method: 'POST', body: '{}' });
+        pendingMfaSecret = data.secret;
+        mfaSecretView.textContent = 'Segredo de configuração (guarde em local privado): ' + data.secret;
+        mfaUriView.textContent = 'URI para o aplicativo autenticador: ' + data.otpauthUri;
+        mfaStatus.textContent = 'Adicione esse segredo no aplicativo autenticador e informe o código abaixo.';
+      } catch (error) {
+        report(error.message || 'Não foi possível iniciar configuração MFA.', 'error');
+      }
+    });
+    const disableMfa = addSecurityButton('Desativar MFA', async () => {
+      const code = window.prompt('Digite o código TOTP atual para desativar o MFA:');
+      if (!code) return;
+      try {
+        await api('/accounts/security/mfa', { method: 'DELETE', body: JSON.stringify({ code: code.trim() }) });
+        report('MFA desativado.', 'success');
+        await loadSecuritySettings();
+      } catch (error) {
+        report(error.message || 'Não foi possível desativar MFA.', 'error');
+      }
+    });
+    mfaArea.append(mfaStatus, mfaSecretView, mfaUriView, fieldLabel('Código TOTP', mfaCode), setupMfa, enableMfa, disableMfa);
+    card.appendChild(sectionHeading('Autenticação multifator (MFA)', 'TOTP compatível com aplicativos autenticadores; os segredos são criptografados no banco.'));
+    card.appendChild(mfaArea);
+
+    const sessionsList = document.createElement('div');
+    sessionsList.className = 'profile-fields security-sessions-list';
+    const historyList = document.createElement('div');
+    historyList.className = 'profile-fields security-access-history';
+    const schedulesList = document.createElement('div');
+    schedulesList.className = 'profile-fields security-schedules-list';
+    card.appendChild(sectionHeading('Dispositivos e sessões', 'Revogue sessões para bloquear imediatamente seus próximos pedidos.'));
+    card.append(addSecurityButton('Atualizar sessões', loadSessions), sessionsList);
+    card.appendChild(sectionHeading('Histórico de acessos', 'Últimos eventos de autenticação registrados pelo servidor.'));
+    card.append(addSecurityButton('Atualizar histórico', loadAccessHistory), historyList);
+    card.appendChild(sectionHeading('Transferências agendadas', 'O valor reservado sai do saldo disponível e é liberado se cancelar ou se o agendamento falhar.'));
+    card.append(addSecurityButton('Atualizar agendamentos', loadScheduledTransfers), schedulesList);
+
+    async function loadSecuritySettings() {
+      try {
+        const data = await api('/accounts/security/settings');
+        emailInput.value = data.contactEmail || '';
+        phoneInput.value = data.phoneE164 || '';
+        preferenceLabels.forEach(([key]) => { preferenceInputs[key].checked = Boolean(data[key]); });
+        balanceText.textContent = 'Saldo contábil: ' + money(data.balanceCents) +
+          ' · Saldo bloqueado: ' + money(data.blockedBalanceCents) +
+          ' · Saldo disponível: ' + money(data.availableBalanceCents);
+        setText('profileEmail', data.contactEmail || 'Não informado');
+        setText('fieldEmail', data.contactEmail || 'Não informado');
+        setText('fieldPhone', data.phoneE164 ? data.phoneE164 + (data.phoneVerified ? ' (verificado)' : ' (não verificado)') : 'Não informado');
+        mfaStatus.textContent = data.transactionMfaEnabled ? 'MFA de transação ativado.' : 'MFA de transação desativado.';
+        setupMfa.hidden = Boolean(data.transactionMfaEnabled);
+        enableMfa.hidden = Boolean(data.transactionMfaEnabled);
+        disableMfa.hidden = !data.transactionMfaEnabled;
+        phoneStatus.textContent = data.phoneVerified ? 'Telefone verificado.' : 'Telefone ainda não verificado.';
+        phoneStatus.className = data.phoneVerified ? 'form-message success' : 'form-message';
+        return data;
+      } catch (error) {
+        report(error.message || 'Não foi possível carregar as preferências.', 'error');
+      }
+    }
+
+    async function loadSessions() {
+      sessionsList.replaceChildren();
+      try {
+        const data = await api('/accounts/security/sessions');
+        const items = Array.isArray(data.items) ? data.items : [];
+        if (!items.length) {
+          const p = document.createElement('p');
+          p.textContent = 'Nenhuma sessão registrada para este usuário ainda.';
+          sessionsList.appendChild(p);
+          return;
+        }
+        items.forEach((item) => {
+          const line = document.createElement('div');
+          line.className = 'profile-field';
+          const description = document.createElement('span');
+          description.textContent = (item.deviceLabel || item.userAgent || 'Dispositivo') + ' · IP ' +
+            (item.ipAddress || 'desconhecido') + ' · criada em ' + new Date(item.createdAt).toLocaleString('pt-BR') +
+            (item.current ? ' · sessão atual' : '') + (item.revoked ? ' · revogada' : '');
+          line.appendChild(description);
+          if (!item.revoked) {
+            line.appendChild(addSecurityButton('Revogar', async () => {
+              try {
+                await api('/accounts/security/sessions/' + encodeURIComponent(item.sessionId), { method: 'DELETE' });
+                if (item.current) {
+                  sessionStorage.removeItem('bankToken');
+                  sessionStorage.removeItem('bankCustomerName');
+                  window.location.replace('/login.html');
+                  return;
+                }
+                await loadSessions();
+                report('Sessão revogada.', 'success');
+              } catch (error) {
+                report(error.message || 'Não foi possível revogar a sessão.', 'error');
+              }
+            }));
+          }
+          sessionsList.appendChild(line);
+        });
+      } catch (error) {
+        const p = document.createElement('p');
+        p.textContent = error.message || 'Não foi possível carregar as sessões.';
+        sessionsList.appendChild(p);
+      }
+    }
+
+    async function loadAccessHistory() {
+      historyList.replaceChildren();
+      try {
+        const data = await api('/accounts/security/access-history');
+        const items = Array.isArray(data.items) ? data.items : [];
+        if (!items.length) {
+          const p = document.createElement('p');
+          p.textContent = 'Nenhum evento de acesso registrado.';
+          historyList.appendChild(p);
+          return;
+        }
+        items.forEach((item) => {
+          const p = document.createElement('p');
+          p.className = 'profile-field';
+          p.textContent = new Date(item.createdAt).toLocaleString('pt-BR') + ' · ' +
+            (item.eventType || 'acesso') + ' · ' + (item.success ? 'sucesso' : 'falha') +
+            ' · IP ' + (item.ipAddress || 'desconhecido') + ' · ' + (item.userAgent || 'cliente desconhecido');
+          historyList.appendChild(p);
+        });
+      } catch (error) {
+        const p = document.createElement('p');
+        p.textContent = error.message || 'Não foi possível carregar o histórico.';
+        historyList.appendChild(p);
+      }
+    }
+
+    async function loadScheduledTransfers() {
+      schedulesList.replaceChildren();
+      try {
+        const data = await api('/accounts/scheduled-transfers');
+        const items = Array.isArray(data.items) ? data.items : [];
+        if (!items.length) {
+          const p = document.createElement('p');
+          p.textContent = 'Nenhuma transferência agendada.';
+          schedulesList.appendChild(p);
+          return;
+        }
+        items.forEach((item) => {
+          const row = document.createElement('div');
+          row.className = 'profile-field';
+          const text = document.createElement('span');
+          text.textContent = '#' + item.id + ' · ' + money(item.amountCents) + ' · ' +
+            new Date(item.scheduledFor).toLocaleString('pt-BR') + ' · status: ' + item.status;
+          row.appendChild(text);
+          if (item.status === 'scheduled') {
+            row.appendChild(addSecurityButton('Cancelar e liberar saldo', async () => {
+              try {
+                await api('/accounts/scheduled-transfers/' + encodeURIComponent(item.id), { method: 'DELETE' });
+                report('Agendamento cancelado; o saldo reservado foi liberado.', 'success');
+                await loadScheduledTransfers();
+                await loadSecuritySettings();
+              } catch (error) {
+                report(error.message || 'Não foi possível cancelar o agendamento.', 'error');
+              }
+            }));
+          }
+          schedulesList.appendChild(row);
+        });
+      } catch (error) {
+        const p = document.createElement('p');
+        p.textContent = error.message || 'Não foi possível carregar agendamentos.';
+        schedulesList.appendChild(p);
+      }
+    }
+
+    contactForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      saveContacts.disabled = true;
+      try {
+        const payload = {
+          contactEmail: emailInput.value.trim(),
+          phoneE164: phoneInput.value.trim()
+        };
+        preferenceLabels.forEach(([key]) => { payload[key] = preferenceInputs[key].checked; });
+        const data = await api('/accounts/security/settings', { method: 'PUT', body: JSON.stringify(payload) });
+        await loadSecuritySettings();
+        report(data.phoneVerified ? 'Contatos e preferências salvos. Telefone verificado.' :
+          'Contatos e preferências salvos. Para usar o telefone como chave Pix, verifique-o por SMS.', 'success');
+      } catch (error) {
+        report(error.message || 'Não foi possível salvar os contatos e preferências.', 'error');
+      } finally {
+        saveContacts.disabled = false;
+      }
+    });
+
+    container.appendChild(card);
+    void loadSecuritySettings();
+    void loadSessions();
+    void loadAccessHistory();
+    void loadScheduledTransfers();
+    return card;
+  }
+
   $('securityPreferencesButton')?.addEventListener('click', () => {
-    window.alert('Preferências de segurança e MFA ainda não possuem API no backend. Nenhuma configuração foi alterada.');
+    qs('.extended-security-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   qs('.profile-button')?.addEventListener('click', () => window.location.assign('/perfil.html'));
   $$('.modal-overlay').forEach((modal) => modal.addEventListener('click', (event) => {

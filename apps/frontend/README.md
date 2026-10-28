@@ -31,6 +31,12 @@ As chamadas são same-origin e passam pelo gateway Nginx. Endpoints de API receb
 
 As transferências, pagamentos e Pix geram uma chave `Idempotency-Key` quando a API suporta o cabeçalho. Os dados e todas as operações são fictícios, não há conexão com sistemas bancários reais.
 
+## Segurança, contatos e operações agendadas
+
+A tela de perfil oferece e-mail/telefone de contato, preferências, configuração TOTP, histórico de acessos, sessões revogáveis e saldo disponível/bloqueado. Para habilitar MFA, configure-o na seção de segurança; transferências, Pix e pagamentos passam a pedir o código TOTP. O telefone só pode virar chave Pix após verificação por SMS real via SMS_PROVIDER_URL e SMS_PROVIDER_TOKEN.
+
+A página de transferências permite escolher uma data futura. O backend reserva esse valor e executa o agendamento no ledger demonstrativo; a área de perfil permite listar e cancelar os agendamentos.
+
 ## Limites funcionais explícitos
 
 Os scripts antigos da branch `Tiago` apontavam para rotas que não existem no backend atual. Eles foram adaptados nos arquivos JS, preservando os HTML/CSS. Não foi inventado comportamento no navegador para encobrir APIs ausentes.
