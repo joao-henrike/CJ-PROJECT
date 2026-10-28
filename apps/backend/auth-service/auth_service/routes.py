@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
+from aurora_common.auth import CurrentUser
 from aurora_common.dbcheck import ping
 from aurora_common.errors import error_message
 from aurora_common.jsonlog import log_event
@@ -53,6 +54,17 @@ async def signup(request: Request, service: Service) -> JSONResponse:
         "account": {"accountNumber": result.account_number},
     }
     return JSONResponse(body, status_code=201)
+
+
+@router.put("/password")
+async def change_password(request: Request, user: CurrentUser, service: Service) -> JSONResponse:
+    body = await read_json_object(request)
+    await service.change_password(
+        username=user.username,
+        current_password=body.get("currentPassword") if isinstance(body.get("currentPassword"), str) else None,
+        new_password=body.get("newPassword") if isinstance(body.get("newPassword"), str) else None,
+    )
+    return JSONResponse({"status": "ok"})
 
 
 @router.get("/google")
