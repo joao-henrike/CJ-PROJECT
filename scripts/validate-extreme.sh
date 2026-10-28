@@ -95,11 +95,6 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 2
 fi
 
-if ! command -v git >/dev/null 2>&1; then
-  say "ERRO: git não encontrado."
-  exit 2
-fi
-
 if docker info >/dev/null 2>&1; then
   DOCKER=(docker)
 elif command -v sudo >/dev/null 2>&1; then
@@ -183,24 +178,24 @@ repository_structure() {
 }
 
 repository_git_check() {
-  git rev-parse --is-inside-work-tree >/dev/null
+  if ! command -v git >/dev/null 2>&1 ||
+     ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "Este diretório não contém metadados Git."
+    return 2
+  fi
+
   printf 'Branch: '
   git branch --show-current
-
   printf 'Commit atual: '
   git log -1 --format='%h %s'
-
   printf 'Arquivos rastreados: '
   git ls-files | wc -l
-
   printf 'Diferenças de whitespace no working tree:\n'
   git diff --check
   git diff --cached --check
-
   printf 'Status local:\n'
   git status --short
 }
-
 environment_check() {
   python3 - <<'PY'
 from pathlib import Path
@@ -284,31 +279,41 @@ PY
 }
 
 env_git_safety() {
-  if git ls-files --error-unmatch infra/.env >/dev/null 2>&1; then
-    echo "ERRO: infra/.env está versionado no Git."
-    return 1
+  if command -v git >/dev/null 2>&1 &&
+     git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    if git ls-files --error-unmatch infra/.env >/dev/null 2>&1; then
+      echo "ERRO: infra/.env está versionado no Git."
+      return 1
+    fi
+    if ! git check-ignore -q infra/.env; then
+      echo "ERRO: infra/.env não está protegido pelo .gitignore."
+      return 1
+    fi
+  else
+    if [[ ! -f .gitignore ]] ||
+       ! grep -Eq '(^|/)\.env([/[:space:]]|$)|infra/\.env' .gitignore; then
+      echo "ERRO: não foi encontrada regra para .env no .gitignore."
+      return 1
+    fi
+    echo "ZIP sem .git: regra do .gitignore verificada; o índice Git não está disponível."
   fi
-
-  if ! git check-ignore -q infra/.env; then
-    echo "ERRO: infra/.env não está protegido pelo .gitignore."
-    return 1
-  fi
-
-  echo "PASS: infra/.env não está versionado e está ignorado."
+  echo "PASS: infra/.env está protegido contra inclusão acidental."
 }
-
 secret_scan() {
   python3 - <<'PY'
 import re
-import subprocess
 import sys
+from pathlib import Path
 
-try:
-    raw = subprocess.check_output(["git", "ls-files", "-z"])
-except subprocess.CalledProcessError:
-    sys.exit(1)
+excluded = {".git", "node_modules", "__pycache__", ".venv", "venv"}
+files = []
+for path in Path(".").rglob("*"):
+    if not path.is_file() or any(part in excluded for part in path.parts):
+        continue
+    if path.as_posix() == "infra/.env":
+        continue
+    files.append(path)
 
-files = [x for x in raw.decode().split("\0") if x]
 patterns = [
     re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
     re.compile(rb"\bAKIA[0-9A-Z]{16}\b"),
@@ -317,18 +322,15 @@ patterns = [
     re.compile(rb"\bsk_live_[A-Za-z0-9]{16,}\b"),
 ]
 findings = []
-
-for filename in files:
+for path in files:
     try:
-        data = open(filename, "rb").read()
-    except (OSError, IsADirectoryError):
+        data = path.read_bytes()
+    except OSError:
         continue
     if b"\0" in data[:4096]:
         continue
-    for pattern in patterns:
-        if pattern.search(data):
-            findings.append(filename)
-            break
+    if any(pattern.search(data) for pattern in patterns):
+        findings.append(path.as_posix())
 
 if findings:
     print("Possíveis segredos de alta confiança encontrados:")
@@ -336,12 +338,11 @@ if findings:
         print("  ", filename)
     sys.exit(1)
 
-print(f"PASS: {len(files)} arquivos rastreados examinados.")
+print(f"PASS: {len(files)} arquivos locais examinados.")
 print("Nenhum padrão de segredo de alta confiança encontrado.")
 print("Nota: esta verificação não substitui um scanner dedicado de segredos.")
 PY
 }
-
 compose_config_check() {
   "${COMPOSE[@]}" config --quiet
 }
@@ -355,77 +356,70 @@ shell_syntax_check() {
       printf 'Erro de sintaxe shell: %s\n' "$file"
       bad=1
     fi
-  done < <(git ls-files -z -- '*.sh')
-
-  bash -n scripts/validate-extreme.sh || bad=1
+  done < <(find . -type f -name '*.sh' \
+    -not -path './.git/*' -not -path '*/node_modules/*' \
+    -not -path '*/.venv/*' -print0)
 
   (( bad == 0 ))
 }
-
 javascript_syntax_check() {
-  command -v node >/dev/null 2>&1 || {
-    echo "Node.js não está instalado no host."
-    return 1
-  }
+  local image="node:24.21.0-alpine3.24"
 
-  local file
-  local bad=0
-  local count=0
-
-  while IFS= read -r -d '' file; do
-    count=$((count + 1))
-    if ! node --check "$file"; then
-      printf 'Erro JavaScript: %s\n' "$file"
-      bad=1
-    fi
-  done < <(find apps -type f -name '*.js' -not -path '*/node_modules/*' -print0)
-
-  printf 'Arquivos JavaScript verificados: %s\n' "$count"
-  (( bad == 0 ))
+  # Node belongs to the frontend runtime image; the host does not need Node.js.
+  # Source is mounted read-only and the check container receives no network.
+  "${DOCKER[@]}" run --rm --network none \
+    -v "$ROOT:/workspace:ro" -w /workspace --entrypoint sh "$image" -ec '
+      find apps -type f -name "*.js" -not -path "*/node_modules/*" -print > /tmp/jsfiles
+      count=0
+      while IFS= read -r file; do
+        [ -n "$file" ] || continue
+        node --check "$file"
+        count=$((count + 1))
+      done < /tmp/jsfiles
+      echo "Arquivos JavaScript verificados no container Node: $count"
+      if [ -f scripts/test-frontend-integration.cjs ]; then
+        node scripts/test-frontend-integration.cjs
+      fi
+    '
 }
-
 python_syntax_check() {
   python3 - <<'PY'
 from pathlib import Path
-import subprocess
 import sys
 
-files = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
-paths = [Path(f) for f in files if f.endswith(".py") and Path(f).is_file()]
+excluded = {".git", "node_modules", "__pycache__", ".venv", "venv"}
+paths = sorted(
+    p for p in Path(".").rglob("*.py")
+    if p.is_file() and not any(part in excluded for part in p.parts)
+)
 errors = []
-
 for path in paths:
     try:
         compile(path.read_text(encoding="utf-8"), str(path), "exec")
     except Exception as exc:
         errors.append((path, exc))
-
 for path, exc in errors:
     print(f"ERRO: {path}: {exc}")
-
 print(f"Arquivos Python examinados: {len(paths)}")
 sys.exit(bool(errors))
 PY
 }
-
 yaml_syntax_check() {
   python3 - <<'PY'
 from pathlib import Path
-import subprocess
 import sys
-
 try:
     import yaml
 except ImportError:
     print("PyYAML não está instalado no host.")
     sys.exit(2)
 
-files = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+excluded = {".git", "node_modules", "__pycache__", ".venv", "venv"}
 paths = sorted(
-    Path(f) for f in files
-    if f.endswith((".yaml", ".yml")) and Path(f).is_file()
+    p for p in Path(".").rglob("*")
+    if p.is_file() and p.suffix in {".yaml", ".yml"}
+    and not any(part in excluded for part in p.parts)
 )
-
 errors = []
 for path in paths:
     try:
@@ -435,15 +429,12 @@ for path in paths:
             errors.append((path, "nenhum documento YAML"))
     except Exception as exc:
         errors.append((path, str(exc)))
-
 for path, error in errors:
     print(f"ERRO YAML: {path}: {error}")
-
 print(f"Arquivos YAML examinados: {len(paths)}")
 sys.exit(bool(errors))
 PY
 }
-
 ruff_check() {
   if ! command -v ruff >/dev/null 2>&1; then
     echo "Ruff não instalado no host."
@@ -879,6 +870,11 @@ http_check("Métricas não expostas publicamente", base + "/metrics", 404)
 http_check("Métricas da autenticação não expostas", base + "/api/auth/metrics", 404)
 http_check("Arquivo .env bloqueado pela borda", base + "/.env", 404)
 http_check("Método HTTP TRACE bloqueado", base + "/", 405, method="TRACE")
+http_check("PUT permitido pelo firewall; autenticação exigida",
+           base + "/api/accounts/security/settings", 401, method="PUT")
+http_check("DELETE permitido pelo firewall; autenticação exigida",
+           base + "/api/accounts/security/sessions/sessao-inexistente",
+           401, method="DELETE")
 
 # Prometheus: saúde, prontidão e todos os targets esperados.
 prom = "http://127.0.0.1:9090"
@@ -969,6 +965,39 @@ report(zabbix_health, "Grafana → Zabbix datasource",
 # Loki, Alertmanager, exporters.
 status, body = request("http://127.0.0.1:3100/ready")
 report(status == 200, "Loki ready", f"HTTP {status}")
+
+# Emit a fresh proxy log and verify actual line streams with query_range.
+request(base + "/api/auth/health")
+from urllib.parse import urlencode
+loki_logs_found = False
+loki_status = 0
+loki_endpoint = "http://127.0.0.1:3100/loki/api/v1/query_range"
+for attempt in range(10):
+    start_ns = int((time.time() - 900) * 1_000_000_000)
+    end_ns = int(time.time() * 1_000_000_000)
+    query = urlencode({
+        "query": '{job="containers"}',
+        "start": str(start_ns),
+        "end": str(end_ns),
+        "limit": "10",
+    })
+    loki_status, loki_body = request(loki_endpoint + "?" + query)
+    try:
+        loki_data = json.loads(loki_body)
+        streams = loki_data.get("data", {}).get("result", [])
+        loki_logs_found = (
+            loki_status == 200
+            and loki_data.get("status") == "success"
+            and any(item.get("values") for item in streams)
+        )
+    except Exception:
+        loki_logs_found = False
+    if loki_logs_found:
+        break
+    time.sleep(2)
+report(loki_logs_found, "Alloy -> Loki entrega logs recentes",
+       f"HTTP {loki_status}; logs encontrados" if loki_logs_found else
+       f"HTTP {loki_status}; nenhum log recente retornado")
 
 status, body = request("http://127.0.0.1:9093/-/healthy")
 report(status == 200, "Alertmanager healthy", f"HTTP {status}")
@@ -1108,22 +1137,21 @@ network_security_inventory() {
 # ------------------------------------------------
 
 check "Estrutura fundamental do repositório" repository_structure
-check "Integridade Git e whitespace" repository_git_check
-check "Variáveis obrigatórias e proteção do .env" environment_check
-check "Arquivo .env ignorado pelo Git" env_git_safety
-check "Scanner básico de segredos versionados" secret_scan
+if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  check "Integridade Git e whitespace" repository_git_check
+else
+  mark_skip "ZIP sem metadados .git: branch, commit e whitespace Git não podem ser inspecionados."
+fi
+check "Variáveis obrigatórias" environment_check
+check "Proteção do arquivo .env" env_git_safety
+check "Scanner básico de segredos em arquivos locais" secret_scan
 
 check "Configuração Docker Compose" compose_config_check
 
 check "Sintaxe de todos os scripts Shell" shell_syntax_check
+check "Sintaxe JavaScript e contratos do frontend em container Node" javascript_syntax_check
 
-if command -v node >/dev/null 2>&1; then
-  check "Sintaxe JavaScript de todos os arquivos apps/**/*.js" javascript_syntax_check
-else
-  mark_skip "Node.js indisponível; validação JavaScript ignorada."
-fi
-
-check "Sintaxe Python de todos os arquivos versionados" python_syntax_check
+check "Sintaxe Python de todos os arquivos do projeto" python_syntax_check
 
 if python3 -c 'import yaml' >/dev/null 2>&1; then
   check "Parse de todos os arquivos YAML versionados" yaml_syntax_check
