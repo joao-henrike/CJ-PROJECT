@@ -1,4 +1,4 @@
-# Aurora Mobile — Expo + NFC NDEF demonstrativo
+# CJ Bank Mobile — Expo + NFC NDEF demonstrativo
 
 Aplicativo React Native/Expo no projeto CJ-PROJECT. O servidor Metro/Expo roda em um container Node separado para mostrar o QR code; a API bancária continua no stack Docker existente.
 
@@ -9,7 +9,9 @@ Aplicativo React Native/Expo no projeto CJ-PROJECT. O servidor Metro/Expo roda e
 - Emissão de cartão virtual demonstrativo, consulta, bloqueio e desbloqueio.
 - Transferências e Pix simulados, com revisão do destinatário, confirmação e chave de idempotência.
 - Leitura e gravação de etiquetas NFC NDEF para pagamentos de teste. O pagamento só é enviado depois de uma confirmação explícita e usa um cartão demonstrativo ativo e o ledger fictício existente.
-- Layout mobile com navegação por abas, estados vazios e erros explícitos.
+- Layout mobile alinhado ao banner oficial CJ BANK (azul-marinho, azul-ciano e branco), navegação inferior, acesso rápido, ocultação de saldo e estados de carregamento/erro.
+- Gerenciamento de chaves Pix (criar/listar/excluir), pagamento de contas demonstrativo e consulta detalhada de movimentações.
+- Extrato filtrável por transferências e pagamentos.
 
 ## Subir os containers e ver o QR code
 
@@ -64,7 +66,7 @@ O botão **Gravar etiqueta NFC** codifica uma mensagem NDEF de texto contendo JS
 
 ```json
 {
-  "type": "CJ_AURORA_PAY_V1",
+  "type": "CJ_BANK_PAY_V1",
   "destination": "BILLERS-0",
   "amountCents": 1250,
   "merchant": "Loja demonstrativa"
