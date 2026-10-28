@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable,
   ScrollView, StatusBar, StyleSheet, Text, TextInput, View
@@ -8,7 +8,7 @@ import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import * as SecureStore from "expo-secure-store";
 import NfcManager, { Ndef, NfcTech } from "react-native-nfc-manager";
 import CJ_BANK_LOGO from "./assets/cj-bank-banner.base64.json";
-const { centsOf, keyForRequest, parsePaymentTag, buildPaymentTag } = require("./banking-logic");
+const { centsOf, keyForRequest, parsePaymentTag, buildPaymentTag, createIdempotencyKeyStore } = require("./banking-logic");
 
 const API_BASE = String(process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:8080").replace(/\/+$/, "");
 
@@ -92,6 +92,8 @@ function TransactionRow({ item, onPress }) {
 }
 
 function BankApp() {
+  const idempotencyKeysRef = useRef(null);
+  if (idempotencyKeysRef.current === null) idempotencyKeysRef.current = createIdempotencyKeyStore();
   const [booting, setBooting] = useState(true);
   const [token, setToken] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -253,6 +255,7 @@ function BankApp() {
       return;
     }
     if (busy) return;
+    const requestFingerprint = JSON.stringify(["transfer", transferMode, dest, cents]);
     setBusy(true);
     try {
       const recipient = await request("/api/accounts/lookup/" + encodeURIComponent(dest));
@@ -267,16 +270,24 @@ function BankApp() {
               : { destIdentifier: dest, amountCents: cents };
             const result = await request(path, {
               method: "POST",
-              headers: { "Idempotency-Key": keyForRequest() },
+              headers: { "Idempotency-Key": idempotencyKeysRef.current.get(requestFingerprint) },
               body: JSON.stringify(payload)
             });
+            idempotencyKeysRef.current.clear(requestFingerprint);
             setAmount("");
             setDestination("");
-            await loadData();
-            Alert.alert("Operação concluída", "Transação nº " + result.transactionId + "\nValor: " + money(result.amountCents));
             setScreen("history");
-          } catch (error) { Alert.alert("Operação recusada", error.message); }
-          finally { setBusy(false); }
+            try {
+              await loadData();
+              Alert.alert("Operação concluída", "Transação nº " + result.transactionId + "\nValor: " + money(result.amountCents));
+            } catch (_) {
+              Alert.alert("Operação concluída", "Transação nº " + result.transactionId + " foi registrada. Não consegui atualizar o saldo/extrato agora; use Atualizar extrato.");
+            }
+          } catch (error) {
+            Alert.alert("Operação não confirmada", (error.message || "Não foi possível confirmar a operação.") + "\nSe a conexão caiu, tente novamente com os mesmos dados; a chave de idempotência será reutilizada.");
+          } finally {
+            setBusy(false);
+          }
         }}
       ]);
     } catch (error) {
@@ -284,7 +295,6 @@ function BankApp() {
       Alert.alert("Destinatário não localizado", error.message);
     }
   }
-
 
   async function createPixKey() {
     if (busy) return;
@@ -330,6 +340,7 @@ function BankApp() {
       return;
     }
     if (busy) return;
+    const requestFingerprint = JSON.stringify(["bill-payment", bill, cents]);
     Alert.alert("Revisar pagamento", "Serviço: " + bill + "\nValor: " + money(cents) +
       "\n\nPagamento de demonstração; o valor será lançado no ledger local.", [
       { text: "Voltar", style: "cancel" },
@@ -338,15 +349,20 @@ function BankApp() {
         try {
           const result = await request("/api/payments/create", {
             method: "POST",
-            headers: { "Idempotency-Key": keyForRequest() },
+            headers: { "Idempotency-Key": idempotencyKeysRef.current.get(requestFingerprint) },
             body: JSON.stringify({ billerName: bill, amountCents: cents })
           });
+          idempotencyKeysRef.current.clear(requestFingerprint);
           setBillAmount("");
-          await loadData();
-          Alert.alert("Pagamento registrado", "Comprovante nº " + result.transactionId + "\nValor: " + money(result.amountCents));
           setScreen("history");
+          try {
+            await loadData();
+            Alert.alert("Pagamento registrado", "Comprovante nº " + result.transactionId + "\nValor: " + money(result.amountCents));
+          } catch (_) {
+            Alert.alert("Pagamento registrado", "Comprovante nº " + result.transactionId + " foi registrado. Não consegui atualizar o saldo/extrato agora; use Atualizar extrato.");
+          }
         } catch (error) {
-          Alert.alert("Pagamento recusado", error.message || "Tente novamente.");
+          Alert.alert("Pagamento não confirmado", (error.message || "Não foi possível confirmar o pagamento.") + "\nSe a conexão caiu, tente novamente com os mesmos dados; a chave de idempotência será reutilizada.");
         } finally {
           setBusy(false);
         }

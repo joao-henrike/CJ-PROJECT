@@ -90,4 +90,4 @@ Execute na raiz do repositório:
 node --test apps/mobile/test/*.test.cjs
 ```
 
-Os testes usam o runner nativo do Node.js, sem dependências extras, e cobrem conversão de valores para centavos, validação das etiquetas NFC e compatibilidade de leitura com etiquetas da versão anterior. A mesma suíte roda na CI.
+Os testes usam o runner nativo do Node.js, sem dependências extras, e cobrem conversão decimal para centavos sem erro de ponto flutuante, validação e compatibilidade das etiquetas NFC, além da reutilização de chaves de idempotência em tentativas repetidas. A mesma suíte roda na CI.
