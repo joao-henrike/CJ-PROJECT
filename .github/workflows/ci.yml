@@ -56,6 +56,9 @@ jobs:
           python -m py_compile monitoring/zabbix/bootstrap.py
           sh -n db/healthcheck.sh
 
+      - name: Verify preserved frontend and backend contracts
+        run: node scripts/test-frontend-integration.cjs
+
       - name: Check Python static correctness
         run: |
           python -m pip install --disable-pip-version-check ruff==0.8.4
