@@ -238,18 +238,38 @@
     modal.hidden = false;
   }
 
-  function openReceipt() {
+  async function openReceipt() {
     const tx = state.current;
     const modal = $('#receiptModal');
     if (!tx || !modal) return;
-    text('#receiptTitle', tx.status === 'failed' ? 'Transação não concluída' : 'Comprovante da transação', modal);
-    text('.receipt-main-value', (tx.nature === 'CREDITO' ? '+ ' : '− ') + money(tx.amountCents), modal);
-    text('.receipt-description', tx.description, modal);
-    const rows = $$('.receipt-row strong', modal);
-    const values = [dateTime(tx.createdAt), tx.kind === 'payment' ? 'Pagamento' : 'Transferência', 'ID ' + tx.id, state.account.accountNumber];
-    rows.forEach((node, i) => { if (values[i] !== undefined) node.textContent = values[i]; });
-    modal.hidden = false;
-    $('#transactionModal').hidden = true;
+    const button = $('#receiptButton');
+    if (button) button.disabled = true;
+    try {
+      const receipt = await api('/accounts/transactions/' + encodeURIComponent(tx.id));
+      text('#receiptTitle', receipt.status === 'failed' ? 'Transação não concluída' : 'Comprovante da transação', modal);
+      text('.receipt-main-value', (receipt.direction === 'in' ? '+ ' : '− ') + money(receipt.amountCents), modal);
+      text('.receipt-description', receipt.kind === 'payment' ? (receipt.billerName || 'Pagamento de conta') : (receipt.direction === 'in' ? 'Movimentação recebida' : 'Transferência enviada'), modal);
+      const rows = $('.receipt-row', modal);
+      rows.forEach((row) => {
+        const label = $('span', row);
+        const value = $('strong', row);
+        if (!label || !value) return;
+        const caption = label.textContent.trim().toLowerCase();
+        if (caption === 'data') value.textContent = dateTime(receipt.createdAt);
+        else if (caption === 'tipo') value.textContent = receipt.kind === 'payment' ? 'Pagamento' : receipt.kind === 'pix' ? 'Pix' : 'Transferência';
+        else if (caption.includes('id da transação')) value.textContent = 'ID ' + receipt.id;
+        else if (caption === 'conta') {
+          const party = receipt.direction === 'in' ? receipt.from : receipt.to;
+          value.textContent = party && party.accountNumber ? party.accountNumber : state.account.accountNumber;
+        }
+      });
+      modal.hidden = false;
+      $('#transactionModal').hidden = true;
+    } catch (error) {
+      message(error.message || 'Não foi possível obter os detalhes do comprovante.');
+    } finally {
+      if (button) button.disabled = false;
+    }
   }
 
   async function init() {
