@@ -77,15 +77,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const mfaStatus = $('mfaStatus');
     if (mfaStatus) {
-      mfaStatus.textContent = 'Não implementado no backend atual';
+      mfaStatus.textContent = 'Consulte a configuração atual na seção Conta e segurança.';
       mfaStatus.classList.remove('active');
       mfaStatus.classList.add('inactive');
     }
 
     const devices = qs('.devices-list, .devicesList, #devicesList');
-    if (devices) devices.textContent = 'O backend atual não disponibiliza inventário de dispositivos.';
+    if (devices) devices.textContent = 'As sessões registradas e seus controles estão na seção Conta e segurança.';
     const history = qs('.access-list');
-    if (history) history.textContent = 'O backend atual não disponibiliza histórico de acessos.';
+    if (history) history.textContent = 'O histórico de autenticação está disponível na seção Conta e segurança.';
     const accountMeta = qs('.profile-content .section-label');
     if (accountMeta && profile.account && accountNumber) accountMeta.title = 'Conta ' + accountNumber;
   }
@@ -686,6 +686,7 @@ document.addEventListener('DOMContentLoaded', () => {
     state.profile = profile;
     renderProfile(profile);
   }).catch((error) => setLoadError(error.message));
+  createExtendedSecurityCard();
   loadPixKeys();
 });
 

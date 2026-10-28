@@ -7,6 +7,9 @@ de supor que `payment == 2`, para a suíte poder rodar de novo no mesmo banco.
 
 import re
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+
+from accounts_api.banking_extras import totp_code
 
 from tests.integration.conftest import BILLERS, T1, T2, T3, T4, auth, balance_of, transfer
 
@@ -218,3 +221,59 @@ def test_get_health_retorna_ok(client):
     res = client.get("/health")
     assert res.status_code == 200
     assert res.json() == {"status": "ok", "service": "accounts-api"}
+
+
+def test_mfa_protege_transferencia_e_pode_ser_desativado(client):
+    setup = client.post("/security/mfa/setup", headers=auth(T1))
+    assert setup.status_code == 200
+    secret = setup.json()["secret"]
+    enable_code = totp_code(secret)
+    enabled = client.post("/security/mfa/enable", headers=auth(T1), json={"secret": secret, "code": enable_code})
+    assert enabled.status_code == 200
+    try:
+        missing = transfer(client, T1, "00002-2", 100)
+        assert missing.status_code == 428
+        assert missing.json()["error"] == "MFA_REQUIRED"
+
+        invalid = client.post(
+            "/transfers",
+            headers={**auth(T1), "X-Transaction-TOTP": "000000"},
+            json={"destIdentifier": "00002-2", "amountCents": 100},
+        )
+        assert invalid.status_code == 403
+
+        valid_code = totp_code(secret)
+        valid = client.post(
+            "/transfers",
+            headers={**auth(T1), "X-Transaction-TOTP": valid_code},
+            json={"destIdentifier": "00002-2", "amountCents": 100},
+        )
+        assert valid.status_code == 201
+    finally:
+        disable_code = totp_code(secret)
+        disabled = client.request(
+            "DELETE", "/security/mfa", headers=auth(T1), json={"code": disable_code}
+        )
+        assert disabled.status_code == 200
+
+
+def test_agendamento_reserva_saldo_e_cancelamento_libera_reserva(client):
+    before = client.get("/security/settings", headers=auth(T1))
+    assert before.status_code == 200
+    before_available = before.json()["availableBalanceCents"]
+    scheduled_for = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+    result = client.post(
+        "/scheduled-transfers",
+        headers={**auth(T1), "Idempotency-Key": "ci-schedule-reserve-001"},
+        json={"destIdentifier": "00002-2", "amountCents": 1200, "scheduledFor": scheduled_for},
+    )
+    assert result.status_code == 201
+    schedule_id = result.json()["id"]
+    after = client.get("/security/settings", headers=auth(T1)).json()
+    assert after["availableBalanceCents"] == before_available - 1200
+    assert after["blockedBalanceCents"] >= 1200
+
+    cancelled = client.delete("/scheduled-transfers/" + str(schedule_id), headers=auth(T1))
+    assert cancelled.status_code == 200
+    final = client.get("/security/settings", headers=auth(T1)).json()
+    assert final["availableBalanceCents"] == before_available
