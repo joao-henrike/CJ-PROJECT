@@ -113,6 +113,16 @@ class PostgresAuthRepository:
     async def insert_pix_key(self, account_id: int, key_type: str, key_value: str) -> None:
         await self._conn.execute(_INSERT_PIX_KEY_SQL, (account_id, key_type, key_value))
 
+    async def update_local_password(self, username: str, expected_hash: str, new_hash: str) -> bool:
+        """Troca a senha somente se o hash verificado ainda for o atual."""
+        cursor = await self._conn.execute(
+            "UPDATE users SET password_hash = %s "
+            "WHERE username = %s AND auth_provider = 'local' AND password_hash = %s "
+            "RETURNING id",
+            (new_hash, username, expected_hash),
+        )
+        return await cursor.fetchone() is not None
+
     async def update_google_email(self, google_sub: str, email: str | None, email_verified: bool) -> None:
         await self._conn.execute(
             "UPDATE users SET email = %s, email_verified = %s WHERE google_sub = %s",
