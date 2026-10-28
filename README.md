@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/cj-bank-banner.jpg" alt="CJ BANK — Banco Aurora" width="100%" />
+  <img src="assets/cj-bank-banner.jpg" alt="CJ BANK" width="100%" />
 </p>
 
-# Banco Aurora — Plataforma de demonstração de banco e governança em cibersegurança
+# CJ Bank — Plataforma de demonstração bancária e governança em cibersegurança
 
 Projeto acadêmico de um banco fictício, executado em Docker Compose, com frontend, APIs Python/FastAPI, PostgreSQL, proxy reverso, firewall HTTP, monitoramento, logs centralizados e um autoscaler opcional.
 
