@@ -4,9 +4,9 @@ Atualizado em 26/10/2026. Registro do que foi versionado e das validações real
 
 ## Arquivos existentes
 
-- `sql/01_schema.sql`: 11 tabelas InnoDB: `clientes`, `usuarios`, `contas`, `saldos`, `transacoes`, `transferencias`, `chaves_pix`, `pix_transferencias`, `pagamentos`, `sessoes` e `logs_auditoria`.
-- `sql/02_procedures.sql`: procedure para transferência interna atômica. **Não há confirmação de instalação ou teste no container.**
-- `sql/03_verificacao.sql`: consultas de verificação.
+- `sql/01_estrutura_banco.sql`: 11 tabelas InnoDB: `clientes`, `usuarios`, `contas`, `saldos`, `transacoes`, `transferencias`, `chaves_pix`, `pix_transferencias`, `pagamentos`, `sessoes` e `logs_auditoria`.
+- `sql/02_procedimentos.sql`: procedure para transferência interna atômica. **Não há confirmação de instalação ou teste no container.**
+- `sql/03_verificacao_banco.sql`: consultas de verificação.
 - `sql/04_clientes_ficticios.sql`: 10 clientes fictícios de laboratório.
 - `sql/05_contas_saldos_ficticios.sql`: 10 contas correntes, agência 0001, com saldos iniciais de R$ 0,00.
 - `telas/`: scripts organizados por funcionalidade do frontend.

@@ -1,5 +1,5 @@
 -- Projeto Integrador: contas e saldos de teste para os 10 clientes ficticios.
--- Executar APOS sql/01_schema.sql e sql/04_clientes_ficticios.sql.
+-- Executar APOS sql/01_estrutura_banco.sql e sql/04_clientes_ficticios.sql.
 -- Nao altera o container antigo. Nao executa transferencias.
 USE banco_integrador;
 

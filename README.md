@@ -63,16 +63,16 @@ Defina senhas fortes e diferentes no `.env`. O banco fica acessível somente em 
 
 **Escolha apenas UMA forma de criar as tabelas:**
 
-**Opção A — mais simples:** execute o arquivo `sql/01_schema.sql` uma única vez. Ele cria todas as tabelas na ordem correta.
+**Opção A — mais simples:** execute o arquivo `sql/01_estrutura_banco.sql` uma única vez. Ele cria todas as tabelas na ordem correta.
 
 **Opção B — didática:** execute os arquivos `telas/01_cadastro` até `telas/06_pagamentos` e depois `telas/09_seguranca`, **nessa ordem**. As pastas 07 e 08 são consultas, não criam tabelas. Primeiro crie o banco com `CREATE DATABASE banco_integrador;`.
 
 Para executar a **Opção A**, copie os arquivos ao container:
 
 ```bash
-docker cp sql/01_schema.sql banco_integrador:/tmp/01_schema.sql
-docker cp sql/02_procedures.sql banco_integrador:/tmp/02_procedures.sql
-docker cp sql/03_verificacao.sql banco_integrador:/tmp/03_verificacao.sql
+docker cp sql/01_estrutura_banco.sql banco_integrador:/tmp/01_schema.sql
+docker cp sql/02_procedimentos.sql banco_integrador:/tmp/02_procedures.sql
+docker cp sql/03_verificacao_banco.sql banco_integrador:/tmp/03_verificacao.sql
 docker exec -it banco_integrador mariadb -u root -p
 ```
 
@@ -102,7 +102,7 @@ Para conferir o ambiente de testes existente e consultar os dados sem modificá-
 - **Banco de dados:** armazena dados e garante integridade por chaves estrangeiras e transações ACID.
 - **Backend:** valida permissões, autentica usuários, gera hashes de senha (Argon2id/bcrypt), implementa regras de negócio e chama o banco.
 - **Frontend:** mostra telas e envia solicitações à API; não deve conectar diretamente ao MariaDB.
-- **Transferência interna:** `sql/02_procedures.sql` implementa débito e crédito atômicos. Precisa de contas e saldos de teste previamente criados.
+- **Transferência interna:** `sql/02_procedimentos.sql` implementa débito e crédito atômicos. Precisa de contas e saldos de teste previamente criados.
 - **PIX e pagamentos:** as tabelas armazenam registros, mas não executam transferências externas automaticamente.
 - Nunca publique `.env`, senhas, dados reais de clientes ou backups. Este é um projeto **educacional**, não pronto para produção bancária.
 
@@ -118,4 +118,4 @@ O frontend possui telas de cadastro, login, dashboard, conta, perfil, transferê
 6. PIX simulado e pagamentos simulados.
 7. Segurança, Docker, testes automatizados e integração com frontend.
 
-**Status de execução:** os scripts de estrutura e dados fictícios foram executados e conferidos no ambiente de testes durante o desenvolvimento, mas o estado atual do container deve ser verificado localmente. Não há confirmação de que `sql/02_procedures.sql` esteja instalado ou testado, nem de usuários, PIX ou pagamentos cadastrados. Não considere uma funcionalidade pronta apenas por existir uma tabela ou um script no GitHub.
+**Status de execução:** os scripts de estrutura e dados fictícios foram executados e conferidos no ambiente de testes durante o desenvolvimento, mas o estado atual do container deve ser verificado localmente. Não há confirmação de que `sql/02_procedimentos.sql` esteja instalado ou testado, nem de usuários, PIX ou pagamentos cadastrados. Não considere uma funcionalidade pronta apenas por existir uma tabela ou um script no GitHub.
