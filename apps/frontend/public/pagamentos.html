@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta
+        name="description"
+        content="Pagamentos de títulos, contas e serviços pelo Internet Banking."
+    >
+
+    <title>Internet Banking - Pagamentos</title>
+
+    <link rel="stylesheet" href="assets/css/pagamentos.css">
+</head>
+
+<body>
+
+    <div class="banking-page">
+
+        <aside class="sidebar">
+
+            <div class="logo-container">
+                <a href="/dashboard" class="logo-link" aria-label="Página inicial">
+                    <img
+                        src="assets/images/logo.png"
+                        alt="Logo do Banco"
+                        class="bank-logo"
+                    >
+                </a>
+            </div>
+
+            <nav class="main-navigation">
+
+                <a href="dashboard.html" class="nav-item">
+                    <span class="nav-icon">⌂</span>
+                    <span>Dashboard</span>
+                </a>
+
+                <a href="conta.html" class="nav-item">
+                    <span class="nav-icon">▣</span>
+                    <span>Minha conta</span>
+                </a>
+
+                <a href="transferencias.html" class="nav-item">
+                    <span class="nav-icon">↔</span>
+                    <span>Transferências</span>
+                </a>
+
+                <a href="pix.html" class="nav-item">
+                    <span class="nav-icon">◆</span>
+                    <span>PIX</span>
+                </a>
+
+                <a href="pagamentos.html" class="nav-item active">
+                    <span class="nav-icon">▤</span>
+                    <span>Pagamentos</span>
+                </a>
+
+            </nav>
+
+            <div class="sidebar-bottom">
+
+                <a href="perfil.html" class="nav-item">
+                    <span class="nav-icon">⚙</span>
+                    <span>Perfil e segurança</span>
+                </a>
+
+                <a href="login.html" class="nav-item logout">
+                    <span class="nav-icon">↪</span>
+                    <span>Sair</span>
+                </a>
+
+            </div>
+
+        </aside>
+
+        <main class="main-content">
+
+            <header class="topbar">
+
+                <div class="page-title">
+
+                    <span class="greeting">
+                        Internet Banking
+                    </span>
+
+                    <h1>
+                        Pagamentos
+                    </h1>
+
+                </div>
+
+                <div class="topbar-actions">
+
+                    <button
+                        type="button"
+                        class="icon-button notification-button"
+                        aria-label="Notificações"
+                    >
+                        <span>♢</span>
+
+                        <span class="notification-badge">
+                            2
+                        </span>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="profile-button"
+                        aria-label="Abrir perfil"
+                    >
+
+                        <span class="profile-avatar">
+                            CF
+                        </span>
+
+                        <span class="profile-name">
+                            Cliente Fictício
+                        </span>
+
+                        <span class="profile-arrow">
+                            ▾
+                        </span>
+
+                    </button>
+
+                </div>
+
+            </header>
+
+            <section class="payments-content">
+
+                <section class="page-header">
+
+                    <div>
+
+                        <span class="section-label">
+                            Serviço de pagamentos
+                        </span>
+
+                        <h2>
+                            Pague suas contas
+                        </h2>
+
+                        <p>
+                            Digite ou leia o código de pagamento para
+                            consultar e pagar seu título.
+                        </p>
+
+                    </div>
+
+                </section>
+
+                <div
+                    class="alert payment-alert"
+                    id="paymentAlert"
+                    role="alert"
+                    aria-live="polite"
+                    hidden
+                ></div>
+
+                <div class="payments-layout">
+
+                    <section class="payment-panel">
+
+                        <div class="panel-header">
+
+                            <div>
+
+                                <span class="section-label">
+                                    Novo pagamento
+                                </span>
+
+                                <h2>
+                                    Código de pagamento
+                                </h2>
+
+                            </div>
+
+                            <div
+                                class="step-indicator"
+                                aria-label="Etapa 1 de 3"
+                            >
+                                <span class="step active">
+                                    1
+                                </span>
+
+                                <span class="step-line"></span>
+
+                                <span class="step">
+                                    2
+                                </span>
+
+                                <span class="step-line"></span>
+
+                                <span class="step">
+                                    3
+                                </span>
+                            </div>
+
+                        </div>
+
+                        <div
+                            class="payment-step active"
+                            id="paymentStepCode"
+                        >
+
+                            <div class="step-heading">
+
+                                <div class="step-icon">
+                                    #
+                                </div>
+
+                                <div>
+
+                                    <h3>
+                                        Informe o código
+                                    </h3>
+
+                                    <p>
+                                        Digite o código numérico do
+                                        boleto ou conta que deseja pagar.
+                                    </p>
+
+                                </div>
+
+                            </div>
+
+
+                            <form
+                                id="paymentCodeForm"
+                                class="payment-form"
+                                novalidate
+                            >
+
+                                <div class="form-group">
+
+                                    <label for="paymentCode">
+                                        Código de pagamento
+                                    </label>
+
+                                    <div class="input-with-action">
+
+                                        <input
+                                            type="text"
+                                            id="paymentCode"
+                                            name="paymentCode"
+                                            inputmode="numeric"
+                                            autocomplete="off"
+                                            placeholder="Digite o código de pagamento"
+                                            maxlength="48"
+                                            aria-describedby="paymentCodeHelp paymentCodeError"
+                                            aria-invalid="false"
+                                            required
+                                        >
+
+                                    </div>
+
+                                    <small
+                                        class="input-help"
+                                        id="paymentCodeHelp"
+                                    >
+                                        Você pode digitar o código ou utilizar
+                                        a leitura do código de barras.
+                                    </small>
+
+                                    <small
+                                        class="field-error"
+                                        id="paymentCodeError"
+                                        role="alert"
+                                    ></small>
+
+                                </div>
+
+
+                                <button
+                                    type="submit"
+                                    class="primary-button"
+                                    id="consultPaymentButton"
+                                >
+
+                                    <span id="consultButtonText">
+                                        Consultar pagamento
+                                    </span>
+
+                                    <span
+                                        class="button-spinner"
+                                        id="consultButtonSpinner"
+                                        aria-hidden="true"
+                                    ></span>
+
+                                </button>
+
+                            </form>
+
+                        </div>
+
+
+                        <div
+                            class="payment-step"
+                            id="paymentStepConfirmation"
+                            hidden
+                        >
+
+                            <div class="step-heading">
+
+                                <div class="step-icon confirmation">
+                                    ✓
+                                </div>
+
+                                <div>
+
+                                    <h3>
+                                        Confira os dados
+                                    </h3>
+
+                                    <p>
+                                        Verifique as informações antes
+                                        de confirmar o pagamento.
+                                    </p>
+
+                                </div>
+
+                            </div>
+
+
+                            <div class="payment-summary">
+
+                                <div class="summary-status">
+                                    <span class="status-dot"></span>
+
+                                    <span>
+                                        Título encontrado
+                                    </span>
+                                </div>
+
+
+                                <div class="beneficiary-block">
+
+                                    <span>
+                                        Beneficiário
+                                    </span>
+
+                                    <strong id="paymentBeneficiary">
+                                        Empresa Fictícia
+                                    </strong>
+
+                                </div>
+
+
+                                <div class="summary-description">
+
+                                    <span>
+                                        Descrição
+                                    </span>
+
+                                    <strong id="paymentDescription">
+                                        Conta de consumo
+                                    </strong>
+
+                                </div>
+
+
+                                <div class="summary-grid">
+
+                                    <div class="summary-item">
+
+                                        <span>
+                                            Valor
+                                        </span>
+
+                                        <strong
+                                            class="summary-value"
+                                            id="paymentValue"
+                                        >
+                                            R$
+                                        </strong>
+
+                                    </div>
+
+
+                                    <div class="summary-item">
+
+                                        <span>
+                                            Vencimento
+                                        </span>
+
+                                        <strong id="paymentDueDate">
+                                            --/--/----
+                                        </strong>
+
+                                    </div>
+
+                                </div>
+
+
+                                <div class="updated-value">
+
+                                    <span>
+                                        Valor atualizado
+                                    </span>
+
+                                    <strong id="paymentUpdatedValue">
+                                        R$
+                                    </strong>
+
+                                </div>
+
+                            </div>
+
+
+                            <div class="source-account">
+
+                                <div>
+
+                                    <span class="section-label">
+                                        Conta de origem
+                                    </span>
+
+                                    <strong>
+                                        Conta corrente
+                                    </strong>
+
+                                    <span>
+                                        Agência ---- · Conta -------
+                                    </span>
+
+                                </div>
+
+                                <span class="account-check">
+                                    ✓
+                                </span>
+
+                            </div>
+
+
+                            <div class="confirmation-actions">
+
+                                <button
+                                    type="button"
+                                    class="secondary-button"
+                                    id="backToPaymentCode"
+                                >
+                                    Voltar
+                                </button>
+
+                                <button
+                                    type="button"
+                                    class="primary-button"
+                                    id="confirmPaymentButton"
+                                >
+                                    <span>
+                                        Confirmar pagamento
+                                    </span>
+
+                                    <span
+                                        class="button-spinner"
+                                        id="confirmButtonSpinner"
+                                        aria-hidden="true"
+                                    ></span>
+                                </button>
+
+                            </div>
+
+                        </div>
+
+
+                        <div
+                            class="payment-step"
+                            id="paymentStepResult"
+                            hidden
+                        >
+
+                            <div class="payment-result">
+
+                                <div class="result-icon success">
+                                    ✓
+                                </div>
+
+                                <span class="result-label">
+                                    Pagamento concluído
+                                </span>
+
+                                <h3>
+                                    Pagamento realizado com sucesso
+                                </h3>
+
+                                <p>
+                                    O pagamento foi processado e a
+                                    transação foi concluída.
+                                </p>
+
+
+                                <div class="result-details">
+
+                                    <div>
+
+                                        <span>
+                                            Beneficiário
+                                        </span>
+
+                                        <strong id="resultBeneficiary">
+                                            Empresa Fictícia
+                                        </strong>
+
+                                    </div>
+
+                                    <div>
+
+                                        <span>
+                                            Valor pago
+                                        </span>
+
+                                        <strong id="resultValue">
+                                            R$
+                                        </strong>
+
+                                    </div>
+
+                                    <div>
+
+                                        <span>
+                                            Data e hora
+                                        </span>
+
+                                        <strong id="resultDateTime">
+                                            --/--/---- às --:--
+                                        </strong>
+
+                                    </div>
+
+                                    <div>
+
+                                        <span>
+                                            Código da transação
+                                        </span>
+
+                                        <strong id="resultTransactionId">
+                                            ----------
+                                        </strong>
+
+                                    </div>
+
+                                </div>
+
+
+                                <div class="result-actions">
+
+                                    <button
+                                        type="button"
+                                        class="secondary-button"
+                                        id="paymentReceiptButton"
+                                    >
+                                        Ver comprovante
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        class="primary-button"
+                                        id="newPaymentButton"
+                                    >
+                                        Novo pagamento
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    </section>
+
+                </div>
+
+            </section>
+
+            <footer class="dashboard-footer">
+
+                <span>
+                    © 2026 Banco Exemplo
+                </span>
+
+                <div>
+                    <a href="#">Termos de uso</a>
+                    <a href="#">Privacidade</a>
+                    <a href="#">Segurança</a>
+                </div>
+
+            </footer>
+
+        </main>
+
+    </div>
+
+    <div
+        class="modal-overlay"
+        id="mfaModal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="mfaTitle"
+        aria-describedby="mfaDescription"
+        hidden
+    >
+
+        <div class="modal mfa-modal">
+
+            <button
+                type="button"
+                class="modal-close"
+                id="closeMfa"
+                aria-label="Fechar autenticação"
+            >
+                ×
+            </button>
+
+            <div class="modal-icon">
+                🔐
+            </div>
+
+            <h2 id="mfaTitle">
+                Autenticação adicional
+            </h2>
+
+            <p id="mfaDescription">
+                Para confirmar este pagamento, informe o código
+                de autenticação gerado pelo seu aplicativo.
+            </p>
+
+            <form id="mfaForm">
+
+                <div class="form-group">
+
+                    <label for="mfaCode">
+                        Código de autenticação
+                    </label>
+
+                    <input
+                        type="text"
+                        id="mfaCode"
+                        name="mfaCode"
+                        inputmode="numeric"
+                        pattern="[0-9]{6}"
+                        maxlength="6"
+                        autocomplete="one-time-code"
+                        placeholder="000000"
+                        aria-describedby="mfaError"
+                        aria-invalid="false"
+                    >
+
+                    <small
+                        class="field-error"
+                        id="mfaError"
+                        role="alert"
+                    ></small>
+
+                </div>
+
+                <button
+                    type="submit"
+                    class="primary-button"
+                    id="mfaConfirmButton"
+                >
+                    Confirmar código
+                </button>
+
+            </form>
+
+            <p class="modal-help">
+                O código possui 6 dígitos e é válido por tempo limitado.
+            </p>
+
+        </div>
+
+    </div>
+
+    <script src="assets/js/pagamentos.js"></script>
+</body>
+
+</html>
