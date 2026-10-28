@@ -1,6 +1,6 @@
 # Monitoramento e observabilidade — Banco Aurora
 
-Este documento é a referência operacional central para **métricas, dashboards, alertas, logs, coleta de PostgreSQL, diagnóstico e autoscaling** do CJ-PROJECT. Ele descreve a configuração presente no repositório, sem tratar componentes planejados como se já estivessem implementados.
+Este documento é a referência operacional central para **métricas, dashboards, alertas, logs, coleta de PostgreSQL, diagnóstico e autoscaling** do CJ-PROJECT. A matriz de endpoints, variáveis, limites e operação de JoaoH está em [docs/current-state.md](../docs/current-state.md). Ele descreve a configuração presente no repositório, sem tratar componentes planejados como se já estivessem implementados.
 
 > **Escopo:** ambiente de laboratório acadêmico em Docker Compose. Os serviços de observabilidade são publicados apenas em loopback por padrão. Não exponha essas portas diretamente à LAN ou à Internet sem autenticação, TLS, firewall e revisão de configuração.
 
