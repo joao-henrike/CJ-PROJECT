@@ -3,26 +3,7 @@ name: ${COMPOSE_PROJECT_NAME:-cj-project}
 # Os servicos usam DNS do Compose; nao fixe container_name, para evitar colisoes.
 
 
-  # Expo / Metro em container separado. Ative com --profile mobile.
-  # NFC requer um development build nativo instalado no telefone; Expo Go não inclui esse módulo.
-  mobile:
-    profiles: ["mobile"]
-    build:
-      context: ../apps/mobile
-      dockerfile: Dockerfile
-    working_dir: /app
-    environment:
-      EXPO_PUBLIC_API_URL: "${EXPO_PUBLIC_API_URL:-http://127.0.0.1:8080}"
-    volumes:
-      - ../apps/mobile:/app
-      - mobile_node_modules:/app/node_modules
-    ports:
-      - "${MOBILE_DEV_BIND_ADDRESS:-127.0.0.1}:8081:8081"
-    depends_on:
-      firewall:
-        condition: service_healthy
-    command: ["npm", "run", "start:tunnel"]
-    restart: unless-stopped
+
 
 
 networks:
@@ -614,4 +595,25 @@ services:
       - loki
     networks:
       - observability_net
+    restart: unless-stopped
+
+  # Expo / Metro em container separado. Ative com --profile mobile.
+  # NFC requer um development build nativo instalado no telefone; Expo Go não inclui esse módulo.
+  mobile:
+    profiles: ["mobile"]
+    build:
+      context: ../apps/mobile
+      dockerfile: Dockerfile
+    working_dir: /app
+    environment:
+      EXPO_PUBLIC_API_URL: "${EXPO_PUBLIC_API_URL:-http://127.0.0.1:8080}"
+    volumes:
+      - ../apps/mobile:/app
+      - mobile_node_modules:/app/node_modules
+    ports:
+      - "${MOBILE_DEV_BIND_ADDRESS:-127.0.0.1}:8081:8081"
+    depends_on:
+      firewall:
+        condition: service_healthy
+    command: ["npm", "run", "start:tunnel"]
     restart: unless-stopped
