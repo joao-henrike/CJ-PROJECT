@@ -8,9 +8,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-for migration in db/init/000_app_role.sql db/init/004_idempotency_and_cpf.sql; do
+for migration in db/init/000_app_role.sql db/init/004_idempotency_and_cpf.sql db/init/005_mobile_cards.sql; do
   printf 'Applying %s\n' "$migration"
-  docker compose -f infra/docker-compose.yml exec -T db sh -c \
+  docker compose --env-file infra/.env -f infra/docker-compose.yml exec -T db sh -c \
     'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$migration"
 done
 

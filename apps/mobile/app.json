@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Aurora Mobile",
+    "slug": "aurora-mobile",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "platforms": ["android", "ios"],
+    "plugins": [
+      "expo-secure-store",
+      [
+        "react-native-nfc-manager",
+        {
+          "nfcPermission": "Permita ao Aurora Mobile ler e gravar etiquetas NFC de pagamento demonstrativo."
+        }
+      ]
+    ],
+    "android": {
+      "package": "br.com.cjproject.auroramobile",
+      "permissions": ["android.permission.NFC"]
+    },
+    "ios": {
+      "bundleIdentifier": "br.com.cjproject.auroramobile",
+      "infoPlist": {
+        "NFCReaderUsageDescription": "O Aurora Mobile usa NFC para ler e gravar etiquetas de pagamento demonstrativo."
+      }
+    }
+  }
+}

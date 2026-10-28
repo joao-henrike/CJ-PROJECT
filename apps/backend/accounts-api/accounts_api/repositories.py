@@ -18,6 +18,7 @@ from accounts_api.models import (
     ManagedPixKey,
     PixKey,
     PixKeyMaterial,
+    PaymentCard,
     Profile,
     ReceiptRow,
     StatementRow,
@@ -186,6 +187,42 @@ class PostgresAccountsRepository:
             "DELETE FROM pix_keys WHERE account_id = %s AND id = %s", (account_id, key_id)
         )
         return cursor.rowcount > 0
+
+    async def list_payment_cards(self, customer_id: int) -> list[PaymentCard]:
+        rows = await self._all(
+            "SELECT pc.id, pc.account_id, pc.card_type, pc.brand, pc.last_four, pc.status, pc.created_at, pc.expires_at "
+            "FROM payment_cards pc JOIN accounts a ON a.id = pc.account_id "
+            "WHERE a.customer_id = %s ORDER BY pc.created_at DESC, pc.id DESC",
+            (customer_id,),
+        )
+        return [PaymentCard(**row) for row in rows]
+
+    async def get_payment_card(self, customer_id: int, card_id: int) -> PaymentCard | None:
+        row = await self._one(
+            "SELECT pc.id, pc.account_id, pc.card_type, pc.brand, pc.last_four, pc.status, pc.created_at, pc.expires_at "
+            "FROM payment_cards pc JOIN accounts a ON a.id = pc.account_id "
+            "WHERE a.customer_id = %s AND pc.id = %s",
+            (customer_id, card_id),
+        )
+        return PaymentCard(**row) if row else None
+
+    async def insert_payment_card(self, account_id: int, card_type: str, last_four: str) -> PaymentCard | None:
+        row = await self._one(
+            "INSERT INTO payment_cards (account_id, card_type, last_four) "
+            "SELECT id, %s, %s FROM accounts WHERE id = %s AND status = 'active' "
+            "RETURNING id, account_id, card_type, brand, last_four, status, created_at, expires_at",
+            (card_type, last_four, account_id),
+        )
+        return PaymentCard(**row) if row else None
+
+    async def set_payment_card_status(self, customer_id: int, card_id: int, status: str) -> PaymentCard | None:
+        row = await self._one(
+            "UPDATE payment_cards pc SET status = %s FROM accounts a "
+            "WHERE pc.account_id = a.id AND a.customer_id = %s AND pc.id = %s "
+            "RETURNING pc.id, pc.account_id, pc.card_type, pc.brand, pc.last_four, pc.status, pc.created_at, pc.expires_at",
+            (status, customer_id, card_id),
+        )
+        return PaymentCard(**row) if row else None
 
     async def lookup_pix_key(self, identifier: str) -> LookupRow | None:
         row = await self._one(_PIX_KEY_LOOKUP_SQL, {"identifier": identifier})

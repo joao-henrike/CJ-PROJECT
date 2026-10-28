@@ -14,6 +14,7 @@ from aurora_common.security import TokenService, warn_if_secret_is_weak
 from aurora_common.web import build_app, metrics_router
 
 from accounts_api import SERVICE_NAME
+from accounts_api.cards import CardsService
 from accounts_api.metrics import PrometheusTransferMetrics
 from accounts_api.repositories import PostgresAccountsDatabase
 from accounts_api.pix import PixService
@@ -46,6 +47,7 @@ def create_app(settings: AccountsSettings) -> FastAPI:
         )
         app.state.service = account_service
         app.state.pix_service = PixService(database, account_service)
+        app.state.cards_service = CardsService(database, biller_account_number=settings.billers_account_number)
         log_event("startup", port=settings.port)
         try:
             yield
