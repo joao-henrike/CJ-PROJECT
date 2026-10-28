@@ -52,4 +52,4 @@ sudo docker compose --env-file infra/.env -f infra/docker-compose.yml up -d --bu
 sudo docker compose --env-file infra/.env -f infra/docker-compose.yml ps
 ```
 
-A URL da aplicação é `http://127.0.0.1:8080`. Use contas fictícias. Não use senhas, CPFs ou dinheiro reais.
+A página `http://127.0.0.1:8080/` é a landing page. O link de entrada abre `/app.html`, cujo JavaScript mantém a URL histórica e encaminha para `/login.html` ou `/dashboard.html` conforme a sessão; ele também consome o fragmento do Google OAuth sem alterar HTML/CSS. As telas originais podem ser abertas diretamente pelas URLs da tabela. Use contas fictícias. Não use senhas, CPFs ou dinheiro reais.
