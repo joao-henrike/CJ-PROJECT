@@ -106,6 +106,8 @@ foi concluída por completo antes da queda. Não houve corrupção de dado.
 
 ## Incidente 2 — Pico de autenticações maliciosas (força bruta / credential stuffing)
 
+> **Contexto de versão:** esta timeline é evidência histórica. Em JoaoH, o firewall Nginx limita autenticação a 5 req/s por IP com burst 10; auth-service não tem rate limit distribuído por conta/identidade. Reproduza a simulação na configuração atual antes de usar métricas antigas como evidência presente.
+
 | Campo | Valor |
 |---|---|
 | Classificação | Segurança / Autenticação |
@@ -162,9 +164,7 @@ quando reproduzido.
   os logs (`{service="auth-service", event="login_attempt", result="failure"}`
   no Loki) e decidir se bloqueia a conta ou o IP temporariamente.
 - Estrutural (já registrado como gap conhecido em `security/README.md`):
-  não há rate limiting em `/login`. Este incidente é o argumento prático
-  para priorizar isso — sem rate limiting, o sistema *detecta* o ataque mas
-  não o *impede*.
+  auth-service não tem rate limiting distribuído por identidade. A borda Nginx limita auth por IP (5 req/s, burst 10), reduzindo rajadas de um IP, mas não impedindo tentativas distribuídas. Reexecute a simulação para medir a configuração atual.
 
 ---
 
