@@ -290,7 +290,11 @@ function BankApp() {
     if (value.destination !== "BILLERS-0") throw new Error("Destino não autorizado para pagamento demonstrativo.");
     if (!Number.isSafeInteger(value.amountCents) || value.amountCents <= 0) throw new Error("Valor da etiqueta inválido.");
     if (typeof value.merchant !== "string" || !value.merchant.trim() || value.merchant.length > 120) throw new Error("Nome de lojista inválido.");
-    return { type: value.type, destination: value.destination, amountCents: value.amountCents, merchant: value.merchant.trim() };
+    const requestId = value.requestId == null ? null : value.requestId;
+    if (requestId !== null && (typeof requestId !== "string" || !/^[A-Za-z0-9._~-]{1,128}$/.test(requestId))) {
+      throw new Error("Referência NFC inválida.");
+    }
+    return { type: value.type, destination: value.destination, amountCents: value.amountCents, merchant: value.merchant.trim(), requestId };
   }
 
   async function scanNfc() {
@@ -349,7 +353,8 @@ function BankApp() {
         type: "CJ_AURORA_PAY_V1",
         destination: "BILLERS-0",
         amountCents: cents,
-        merchant: merchant.trim()
+        merchant: merchant.trim(),
+        requestId: keyForRequest()
       });
       const bytes = Ndef.encodeMessage([Ndef.textRecord(content)]);
       if (!bytes) throw new Error("Não foi possível codificar a mensagem NDEF.");
@@ -374,7 +379,7 @@ function BankApp() {
     try {
       const result = await request("/api/accounts/cards/payments", {
         method: "POST",
-        headers: { "Idempotency-Key": keyForRequest() },
+        headers: { "Idempotency-Key": payment.requestId || keyForRequest() },
         body: JSON.stringify({
           cardId: active.id,
           destIdentifier: payment.destination,
