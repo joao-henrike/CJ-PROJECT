@@ -7,15 +7,17 @@ de supor que `payment == 2`, para a suíte poder rodar de novo no mesmo banco.
 
 import os
 import re
+import secrets
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import time
 
 import psycopg
+from aurora_common.security import TokenService
 
 from accounts_api.banking_extras import totp_code
 
-from tests.integration.conftest import BILLERS, T1, T2, T3, T4, auth, balance_of, transfer
+from tests.integration.conftest import BILLERS, JWT_SECRET, T1, T2, T3, T4, auth, balance_of, transfer
 
 # -------------------------------------------------------- autenticação / autorização básica
 
@@ -290,3 +292,63 @@ def test_agendamento_reserva_saldo_e_cancelamento_libera_reserva(client):
     assert cancelled.status_code == 200
     final = client.get("/security/settings", headers=auth(T1)).json()
     assert final["availableBalanceCents"] == before_available
+
+
+def test_session_server_side_can_be_listed_and_revoked(client):
+    session_id = secrets.token_urlsafe(24)
+    with psycopg.connect(
+        host=os.environ["DB_HOST"], port=int(os.getenv("DB_PORT", "5432")),
+        dbname=os.environ["DB_NAME"], user=os.environ["DB_USER"], password=os.environ["DB_PASSWORD"],
+    ) as conn:
+        conn.execute(
+            "INSERT INTO auth_sessions (session_id, user_id, customer_id, username, device_label, user_agent, ip_address) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+            (session_id, 1, 1, "cliente1", "CI test device", "pytest", "127.0.0.1"),
+        )
+
+    token = TokenService(JWT_SECRET).issue_access_token(
+        user_id=1, customer_id=1, username="cliente1", session_id=session_id
+    )
+    headers = auth(token)
+    assert client.get("/balance/me", headers=headers).status_code == 200
+
+    sessions = client.get("/security/sessions", headers=headers)
+    assert sessions.status_code == 200
+    current = next(item for item in sessions.json()["items"] if item["sessionId"] == session_id)
+    assert current["current"] is True
+    assert current["deviceLabel"] == "CI test device"
+
+    revoked = client.delete(f"/security/sessions/{session_id}", headers=headers)
+    assert revoked.status_code == 200
+    after = client.get("/balance/me", headers=headers)
+    assert after.status_code == 401
+    assert after.json()["error"] == "sessao revogada ou inexistente"
+
+
+def test_contacts_and_security_preferences_can_be_cleared(client):
+    body = {
+        "contactEmail": "ci-security@example.test",
+        "phoneE164": "+5511999999999",
+        "emailNotifications": False,
+        "smsNotifications": True,
+        "loginAlerts": False,
+        "transferAlerts": True,
+    }
+    updated = client.put("/security/settings", headers=auth(T4), json=body)
+    assert updated.status_code == 200
+    assert updated.json()["contactEmail"] == "ci-security@example.test"
+    assert updated.json()["phoneE164"] == "+5511999999999"
+    assert updated.json()["phoneVerified"] is False
+    assert updated.json()["emailNotifications"] is False
+    assert updated.json()["smsNotifications"] is True
+
+    cleared = client.put("/security/settings", headers=auth(T4), json={
+        "contactEmail": "", "phoneE164": "",
+        "emailNotifications": True, "smsNotifications": False,
+    })
+    assert cleared.status_code == 200
+    assert cleared.json()["contactEmail"] is None
+    assert cleared.json()["phoneE164"] is None
+    assert cleared.json()["phoneVerified"] is False
+    assert cleared.json()["emailNotifications"] is True
+    assert cleared.json()["smsNotifications"] is False

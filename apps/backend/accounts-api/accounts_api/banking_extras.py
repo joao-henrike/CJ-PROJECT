@@ -213,27 +213,29 @@ async def send_phone_verification_code(request: Request, user: CurrentUser) -> J
     if not provider_url or not provider_token:
         raise AppError(503, "verificacao por SMS exige SMS_PROVIDER_URL e SMS_PROVIDER_TOKEN")
     async with request.app.state.pool.connection() as conn:
-        cur = await conn.execute(
-            "SELECT phone_e164 FROM customers WHERE id = %s", (user.customer_id,)
-        )
-        row = await cur.fetchone()
-        if not row or not row["phone_e164"] or not _PHONE_RE.fullmatch(row["phone_e164"]):
-            raise AppError(400, "cadastre primeiro um telefone E.164")
-        cur = await conn.execute(
-            "SELECT COUNT(*)::int AS n FROM phone_verification_challenges "
-            "WHERE customer_id = %s AND created_at > now() - interval '1 hour'", (user.customer_id,)
-        )
-        count = (await cur.fetchone())["n"]
-        if count >= 5:
-            raise AppError(429, "limite de codigos SMS atingido; tente mais tarde")
-        code = f"{secrets.randbelow(1_000_000):06d}"
-        code_hmac = _challenge_hmac(request, user.customer_id, code)
-        await conn.execute(
-            "INSERT INTO phone_verification_challenges (customer_id, phone_e164, code_hmac, expires_at) "
-            "VALUES (%s, %s, %s, now() + interval '5 minutes')",
-            (user.customer_id, row["phone_e164"], code_hmac)
-        )
-        phone = row["phone_e164"]
+        async with conn.transaction():
+            # Serialize challenge creation per customer to prevent parallel sends bypassing rate limits.
+            cur = await conn.execute(
+                "SELECT phone_e164 FROM customers WHERE id = %s FOR UPDATE", (user.customer_id,)
+            )
+            row = await cur.fetchone()
+            if not row or not row["phone_e164"] or not _PHONE_RE.fullmatch(row["phone_e164"]):
+                raise AppError(400, "cadastre primeiro um telefone E.164")
+            cur = await conn.execute(
+                "SELECT COUNT(*)::int AS n FROM phone_verification_challenges "
+                "WHERE customer_id = %s AND created_at > now() - interval '1 hour'", (user.customer_id,)
+            )
+            count = (await cur.fetchone())["n"]
+            if count >= 5:
+                raise AppError(429, "limite de codigos SMS atingido; tente mais tarde")
+            code = f"{secrets.randbelow(1_000_000):06d}"
+            code_hmac = _challenge_hmac(request, user.customer_id, code)
+            await conn.execute(
+                "INSERT INTO phone_verification_challenges (customer_id, phone_e164, code_hmac, expires_at) "
+                "VALUES (%s, %s, %s, now() + interval '5 minutes')",
+                (user.customer_id, row["phone_e164"], code_hmac)
+            )
+            phone = row["phone_e164"]
     try:
         async with httpx.AsyncClient(timeout=8.0) as client:
             response = await client.post(
