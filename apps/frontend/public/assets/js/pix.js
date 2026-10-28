@@ -3,7 +3,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const qs = (selector, root) => (root || document).querySelector(selector);
-  const $ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
+  const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
   const tokenKey = 'bankToken';
   const state = { account: null, recipient: null, key: '', amountCents: 0, transaction: null, busy: false };
   const elements = {
