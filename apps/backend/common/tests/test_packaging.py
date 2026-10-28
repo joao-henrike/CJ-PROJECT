@@ -31,6 +31,7 @@ IMPORT_TO_DIST = {
     "fastapi": "fastapi", "starlette": "fastapi", "uvicorn": "uvicorn", "pydantic": "pydantic",
     "pydantic_settings": "pydantic-settings", "psycopg": "psycopg", "psycopg_pool": "psycopg-pool",
     "jwt": "pyjwt", "bcrypt": "bcrypt", "httpx": "httpx", "prometheus_client": "prometheus-client",
+    "cryptography": "cryptography",
 }
 
 
