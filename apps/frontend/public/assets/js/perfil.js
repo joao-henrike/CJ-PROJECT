@@ -2,6 +2,8 @@
 
 document.addEventListener('DOMContentLoaded', () => {
   const $ = (id) => document.getElementById(id);
+  const qs = (selector, root) => (root || document).querySelector(selector);
+  const $ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
   const tokenKey = 'bankToken';
   const state = { profile: null };
 
@@ -47,9 +49,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function setLoadError(error) {
-    const container = $('.profile-content');
+    const container = qs('.profile-content');
     if (!container) return;
-    let node = $('.profile-load-error', container);
+    let node = qs('.profile-load-error', container);
     if (!node) {
       node = document.createElement('div');
       node.className = 'security-notice profile-load-error';
@@ -80,11 +82,11 @@ document.addEventListener('DOMContentLoaded', () => {
       mfaStatus.classList.add('inactive');
     }
 
-    const devices = $('.devices-list, .devicesList, #devicesList');
+    const devices = qs('.devices-list, .devicesList, #devicesList');
     if (devices) devices.textContent = 'O backend atual não disponibiliza inventário de dispositivos.';
-    const history = $('.access-list');
+    const history = qs('.access-list');
     if (history) history.textContent = 'O backend atual não disponibiliza histórico de acessos.';
-    const accountMeta = $('.profile-content .section-label');
+    const accountMeta = qs('.profile-content .section-label');
     if (accountMeta && profile.account && accountNumber) accountMeta.title = 'Conta ' + accountNumber;
   }
 
@@ -154,7 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('securityPreferencesButton')?.addEventListener('click', () => {
     window.alert('Preferências de segurança e MFA ainda não possuem API no backend. Nenhuma configuração foi alterada.');
   });
-  $('.profile-button')?.addEventListener('click', () => window.location.assign('/perfil.html'));
+  qs('.profile-button')?.addEventListener('click', () => window.location.assign('/perfil.html'));
   $$('.modal-overlay').forEach((modal) => modal.addEventListener('click', (event) => {
     if (event.target === modal && modal.id === 'passwordModal') closePasswordModal();
   }));
