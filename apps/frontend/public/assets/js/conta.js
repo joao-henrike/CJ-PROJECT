@@ -249,7 +249,7 @@
       text('#receiptTitle', receipt.status === 'failed' ? 'Transação não concluída' : 'Comprovante da transação', modal);
       text('.receipt-main-value', (receipt.direction === 'in' ? '+ ' : '− ') + money(receipt.amountCents), modal);
       text('.receipt-description', receipt.kind === 'payment' ? (receipt.billerName || 'Pagamento de conta') : (receipt.direction === 'in' ? 'Movimentação recebida' : 'Transferência enviada'), modal);
-      const rows = $('.receipt-row', modal);
+      const rows = $$('.receipt-row', modal);
       rows.forEach((row) => {
         const label = $('span', row);
         const value = $('strong', row);
