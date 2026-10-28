@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta
+        name="description"
+        content="Cadastre seu primeiro acesso ao Internet Banking do CJ Bank"
+    >
+
+    <title>CJ Bank - Cadastro</title>
+
+    <link rel="stylesheet" href="assets/css/cadastro.css">
+</head>
+
+<body>
+
+    <main class="first-access-page">
+
+        <section
+            class="first-access-container"
+            aria-labelledby="firstAccessTitle"
+        >
+
+            <div class="logo-container">
+                <a
+                    href="cadastro.html"
+                    class="logo-link"
+                    aria-label="CJ Bank - Página inicial"
+                >
+                    <img
+                        src="assets/images/logo.png"
+                        alt="CJ Bank"
+                        class="bank-logo"
+                    >
+                </a>
+            </div>
+
+            <header class="first-access-header">
+
+                <div
+                    class="step-indicator"
+                    aria-label="Etapa 1 de 2"
+                >
+                    <span class="step active">1</span>
+                    <span class="step-line"></span>
+                    <span class="step">2</span>
+                </div>
+
+                <h1 id="firstAccessTitle">
+                    Primeiro acesso
+                </h1>
+
+                <p>
+                    Cadastre seu acesso ao Internet Banking com segurança.
+                </p>
+
+            </header>
+
+            <form
+                id="firstAccessForm"
+                class="first-access-form"
+                novalidate
+            >
+
+                <div
+                    class="form-step active"
+                    id="stepIdentification"
+                >
+
+                    <div class="step-header">
+
+                        <span
+                            class="step-icon"
+                            aria-hidden="true"
+                        >
+                            1
+                        </span>
+
+                        <div>
+                            <h2>
+                                Identifique-se
+                            </h2>
+
+                            <p>
+                                Informe seu CPF para iniciar o cadastro.
+                            </p>
+                        </div>
+
+                    </div>
+
+                    <div class="form-group">
+
+                        <label for="cpf">
+                            CPF
+                        </label>
+
+                        <input
+                            type="text"
+                            id="cpf"
+                            name="cpf"
+                            placeholder="Digite seu CPF"
+                            autocomplete="off"
+                            inputmode="numeric"
+                            maxlength="14"
+                            aria-describedby="cpfError"
+                            aria-invalid="false"
+                            required
+                        >
+
+                        <small
+                            class="field-error"
+                            id="cpfError"
+                            role="alert"
+                        ></small>
+
+                    </div>
+
+                    <div
+                        class="alert error-alert"
+                        id="identificationError"
+                        role="alert"
+                        aria-live="polite"
+                        hidden
+                    ></div>
+
+                    <button
+                        type="button"
+                        class="primary-button"
+                        id="continueIdentification"
+                    >
+                        Continuar
+                    </button>
+
+                </div>
+
+                <div
+                    class="form-step"
+                    id="stepCredentials"
+                    hidden
+                >
+
+                    <div class="step-header">
+
+                        <span
+                            class="step-icon"
+                            aria-hidden="true"
+                        >
+                            2
+                        </span>
+
+                        <div>
+                            <h2>
+                                Crie sua senha
+                            </h2>
+
+                            <p>
+                                Defina uma senha para acessar sua conta.
+                            </p>
+                        </div>
+
+                    </div>
+
+                    <div class="form-group">
+
+                        <label for="senha">
+                            Senha
+                        </label>
+
+                        <div class="password-input">
+
+                            <input
+                                type="password"
+                                id="senha"
+                                name="senha"
+                                placeholder="Digite sua senha"
+                                autocomplete="new-password"
+                                aria-describedby="senhaError"
+                                aria-invalid="false"
+                                required
+                            >
+
+                            <button
+                                type="button"
+                                class="toggle-password"
+                                id="togglePassword"
+                                aria-label="Mostrar senha"
+                                aria-controls="senha"
+                            >
+                                <span
+                                    id="eyeIcon"
+                                    aria-hidden="true"
+                                >
+                                    ◉
+                                </span>
+                            </button>
+
+                        </div>
+
+                        <small
+                            class="field-error"
+                            id="senhaError"
+                            role="alert"
+                        ></small>
+
+                    </div>
+
+                    <div class="form-group">
+
+                        <label for="confirmacaoSenha">
+                            Confirmar senha
+                        </label>
+
+                        <div class="password-input">
+
+                            <input
+                                type="password"
+                                id="confirmacaoSenha"
+                                name="confirmacaoSenha"
+                                placeholder="Digite a senha novamente"
+                                autocomplete="new-password"
+                                aria-describedby="confirmacaoSenhaError"
+                                aria-invalid="false"
+                                required
+                            >
+
+                            <button
+                                type="button"
+                                class="toggle-password"
+                                id="toggleConfirmPassword"
+                                aria-label="Mostrar confirmação da senha"
+                                aria-controls="confirmacaoSenha"
+                            >
+                                <span aria-hidden="true">
+                                    ◉
+                                </span>
+                            </button>
+
+                        </div>
+
+                        <small
+                            class="field-error"
+                            id="confirmacaoSenhaError"
+                            role="alert"
+                        ></small>
+
+                    </div>
+
+                    <div class="password-requirements">
+
+                        <strong>
+                            Sua senha deve:
+                        </strong>
+
+                        <ul>
+                            <li>
+                                Ter no mínimo 8 caracteres
+                            </li>
+
+                            <li>
+                                Conter letras e números
+                            </li>
+
+                            <li>
+                                Não utilizar informações pessoais óbvias
+                            </li>
+                        </ul>
+
+                    </div>
+
+                    <div
+                        class="alert error-alert"
+                        id="credentialsError"
+                        role="alert"
+                        aria-live="polite"
+                        hidden
+                    ></div>
+
+                    <button
+                        type="button"
+                        class="primary-button"
+                        id="continueCredentials"
+                    >
+                        Continuar
+                    </button>
+
+                    <button
+                        type="button"
+                        class="back-button"
+                        id="backToValidation"
+                    >
+                        Voltar
+                    </button>
+
+                </div>
+
+            </form>
+
+            <section
+                class="success-state"
+                id="successState"
+                hidden
+                aria-labelledby="successTitle"
+            >
+
+                <div
+                    class="success-icon"
+                    aria-hidden="true"
+                >
+                    ✓
+                </div>
+
+                <h2 id="successTitle">
+                    Cadastro concluído
+                </h2>
+
+                <p>
+                    Seu primeiro acesso foi configurado com sucesso.
+                    Agora você já pode acessar o Internet Banking.
+                </p>
+
+                <a
+                    href="login.html"
+                    class="primary-button"
+                >
+                    Ir para o login
+                </a>
+
+            </section>
+
+            <aside class="security-info">
+
+                <span
+                    class="security-icon"
+                    aria-hidden="true"
+                >
+                    🔒
+                </span>
+
+                <div>
+
+                    <strong>
+                        Ambiente seguro
+                    </strong>
+
+                    <p>
+                        Seus dados são protegidos durante a comunicação.
+                    </p>
+
+                </div>
+
+            </aside>
+
+            <footer class="first-access-footer">
+
+                <p>
+                    © 2026 CJ Bank
+                </p>
+
+                <nav aria-label="Links institucionais">
+
+                    <a href="#">
+                        Termos de uso
+                    </a>
+
+                    <span aria-hidden="true">
+                        •
+                    </span>
+
+                    <a href="#">
+                        Privacidade
+                    </a>
+
+                </nav>
+
+            </footer>
+
+        </section>
+
+        <aside
+            class="first-access-banner"
+            aria-label="Informações do primeiro acesso"
+        >
+
+            <div class="banner-content">
+
+                <div
+                    class="banner-icon"
+                    aria-hidden="true"
+                >
+                    ✓
+                </div>
+
+                <h2>
+                    Seu primeiro acesso começa aqui.
+                </h2>
+
+                <p>
+                    Cadastre suas credenciais e tenha acesso
+                    ao Internet Banking de forma simples e segura.
+                </p>
+
+                <ul>
+
+                    <li>
+                        <span aria-hidden="true">✓</span>
+                        <span>
+                            Cadastre sua senha de acesso
+                        </span>
+                    </li>
+
+                    <li>
+                        <span aria-hidden="true">✓</span>
+                        <span>
+                            Valide sua identidade com segurança
+                        </span>
+                    </li>
+
+                    <li>
+                        <span aria-hidden="true">✓</span>
+                        <span>
+                            Proteja seus próximos acessos
+                        </span>
+                    </li>
+
+                </ul>
+
+            </div>
+
+        </aside>
+
+    </main>
+
+    <script src="assets/js/cadastro.js"></script>
+</body>
+
+</html>
