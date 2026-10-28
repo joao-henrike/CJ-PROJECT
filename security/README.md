@@ -1,38 +1,51 @@
-# Segurança — Banco Aurora (laboratório fictício)
+# Segurança — Banco Aurora (laboratório)
+
+Esta página separa controles implementados de hardening pendente. O projeto é acadêmico, não é sistema bancário de produção e não comprova conformidade regulatória.
 
 ## Controles implementados
 
-- Dados e contas de teste são sintéticos; nunca use dados ou credenciais reais.
-- Os segredos de execução ficam em `infra/.env` (ignorado pelo Git). O Compose recusa senhas vazias e a aplicação recusa `JWT_SECRET` curto ou com valor de exemplo. Gere um segredo novo com `openssl rand -hex 32`.
-- O banco inicializa um usuário de execução `bank_app`, separado do superusuário `POSTGRES_USER`. As APIs usam apenas o usuário de execução.
-- O firewall HTTP é o único serviço de aplicação publicado no host e fica vinculado a `127.0.0.1`; gateways não publicam portas. Veja `apps/firewall/README.md` para regras, limites e topologia das redes.
-- O gateway remove os prefixos das APIs. O firewall limita métodos, conexões, tamanho do corpo e taxa por IP; não registra query strings e bloqueia as rotas `/metrics` publicamente.
-- OAuth Google exige state assinado, expiração curta e correspondência com cookie `HttpOnly; SameSite=Lax` do navegador. O cookie é removido após o callback.
-- Transferências derivam a conta de origem do JWT, travam origem/destino em ordem determinística e atualizam saldo/ledger na mesma transação. Contas bloqueadas não podem enviar ou receber. `Idempotency-Key` evita débitos duplicados em repetição da mesma operação.
-- CPF é guardado apenas com dígitos, verificado contra duplicatas e usado como chave Pix quando informado no cadastro. A migração do banco interrompe se encontrar CPFs duplicados após normalização, em vez de escolher um registro silenciosamente.
-- Tentativas de transferência recusadas aparecem apenas no extrato de quem as iniciou; o destinatário não recebe o número de conta de origem nem comprovante da tentativa.
-- Logs de autenticação e pagamento evitam gravar username, e-mail, IP do cliente ou nome livre do beneficiário. Os comprovantes persistem e devolvem o nome de beneficiário informado no pagamento.
+- Seeds sintéticos; não usar CPF, contato, credenciais ou dinheiro reais.
+- Segredos em infra/.env, ignorado pelo Git. JWT_SECRET precisa ter pelo menos 32 caracteres aleatórios.
+- PostgreSQL separa POSTGRES_USER (admin/bootstrap) de bank_app (runtime). zbx_monitor recebe pg_monitor para monitoramento.
+- Portas do host em 127.0.0.1; frontend, APIs e gateways não publicam portas próprias.
+- Seis redes Docker segregam entrada, clientes, plano transacional, dados, observabilidade e control plane Zabbix.
+- Firewall permite GET, HEAD, POST, PUT, DELETE e OPTIONS; TRACE, PATCH, CONNECT e outros métodos são rejeitados. Corpo 100 KiB; auth 5 req/s/IP burst 10; outras APIs 30 req/s/IP burst 60; 40 conexões/IP.
+- Firewall/gateway bloqueiam métricas públicas, docs OpenAPI e arquivos sensíveis. Access logs evitam query string e normalizam lookup para reduzir exposição de identificadores Pix.
+- Senhas locais bcrypt; JWT HS256; OAuth Google valida state/cookie/ID token quando configurado.
+- SQL parametrizado, locks determinísticos, transações e Idempotency-Key.
+- Contas bloqueadas não enviam nem recebem; extrato/comprovante filtrados pelo titular.
+- Segredo TOTP cifrado e step usado persistido para impedir reutilização do mesmo intervalo.
+- Verificação telefônica com desafio expirável/HMAC e limites, quando provedor configurado.
 
-## Instalação e banco existente
+## Configuração segura
 
-1. Copie `infra/.env.example` para `infra/.env` e configure valores aleatórios para `POSTGRES_PASSWORD`, `DB_APP_PASSWORD`, `JWT_SECRET` e `GRAFANA_ADMIN_PASSWORD`. Não reutilize senhas entre superusuário e aplicação.
-2. Para banco novo, inicie o Compose normalmente: os scripts em `db/init` são executados automaticamente pelo Postgres no primeiro start.
-3. Para banco/volume já inicializado, faça backup e execute `bash scripts/migrate-db.sh` com o banco em execução. Se a migração detectar CPFs duplicados após normalização, resolva os conflitos e execute-a novamente. Scripts de inicialização do Postgres não são reaplicados automaticamente a volumes existentes.
-4. O autoscaler do Compose fica desativado por padrão porque o acesso a `/var/run/docker.sock` equivale a controle privilegiado do host. Ative-o conscientemente com o perfil `autoscaling`.
+1. Copie infra/.env.example para infra/.env e gere cada segredo com openssl rand -hex 32.
+2. Configure chmod 600 infra/.env e nunca publique o arquivo.
+3. Mantenha MFA_ENCRYPTION_KEY estável e independente de JWT_SECRET.
+4. Use quatro valores distintos para os segredos ZABBIX_*.
+5. Para SMS, use endpoint confiável/token dedicado; não registre códigos em logs.
+6. Use banco temporário para integração; não execute testes destrutivos em banco real.
 
-## Limitações restantes
+## MFA e telefone
 
-- O stack é um MVP/laboratório: o Postgres continua sendo uma instância única; não há failover automático real de banco/gateway.
-- O Ingress Kubernetes ainda exige configuração de domínio, certificado TLS e políticas de rede pelo operador. O tráfego entre contêineres não usa TLS por padrão.
-- O rate limit do firewall é por IP e protege a borda; não substitui controle distribuído de abuso nem limitação na aplicação. Se houver proxy/CDN, configure explicitamente os proxies confiáveis e não aceite X-Forwarded-For arbitrário.
-- Clientes sem CPF, como contas Google, podem criar chave Pix aleatória; chave por e-mail só fica disponível quando o Google confirmou `email_verified=true`. A API de gerenciamento Pix é backend-only; ainda não há tela no frontend. Consulte `docs/pix-api.md`.
-- O JWT HS256 é validado pelas APIs com um segredo compartilhado. Para ambientes de maior risco, prefira assinatura assimétrica ou um serviço de identidade separado e rotação formal de chaves.
-- Contas e pagamentos aqui são fictícios. Não use esse projeto para movimentar dinheiro real nem como evidência de conformidade regulatória.
+POST /api/accounts/security/mfa/setup gera segredo/URI otpauth; /enable confirma TOTP; operações suportadas aceitam X-Transaction-TOTP. Telefone só vira chave Pix após cadastro E.164 e confirmação SMS. Sem SMS_PROVIDER_URL/TOKEN, o envio retorna 503.
+
+## Riscos abertos
+
+- **MFA ativo pode ser substituído pelo endpoint de habilitação:** o handler aceita segredo novo e TOTP correspondente e atualiza a linha com upsert; não exige fator antigo/reautenticação forte quando já há MFA ativo. Corrigir antes de uso real.
+- Mudança de senha não revoga automaticamente sessões existentes.
+- Flags de alertas são persistidas, mas não há pipeline de envio real de alertas por e-mail/SMS. SMS implementado é verificação de telefone.
+- Backend não tem rate limit distribuído por usuário/conta. Firewall limita por IP, sem eliminar credential stuffing distribuído.
+- JWT HS256 usa segredo compartilhado; rotação formal/gestão de identidade de produção não estão implementadas.
+- HTTP sem TLS no Compose local; não expor na Internet sem TLS, domínio, proxy confiável, firewall de host, políticas de rede e gestão de segredos.
+- PostgreSQL é instância única sem failover; gateway standby é manual.
+- Autoscaler com Docker socket dá privilégio elevado; permanece opt-in.
+- Não há pentest, scanner abrangente de dependências, browser E2E completo ou certificação.
+- Kubernetes é base de migração, requer TLS, NetworkPolicies, segredos, storage e validação real.
+- Pix/pagamentos/transferências são simulações.
 
 ## Testes de segurança sugeridos
 
-Use exclusivamente o laboratório autorizado e os dados sintéticos do repositório: força bruta controlada para verificar o rate limit, chamadas a rotas de métricas pela borda, tentativas de transferência com conta bloqueada, replay da mesma `Idempotency-Key`, CPFs com/sem máscara e indisponibilidade deliberada de um serviço.
+Execute no laboratório e com dados sintéticos: rate limit e TRACE; PUT/DELETE alcançam autenticação (401 sem JWT); isolamento por titular; idempotência/concorrência em PostgreSQL temporário; revogação de sessão; hardening do ciclo MFA.
 
-Referências gerais: NIST CSF 2.0 · ISO/IEC 27001:2022 · ISO 31000:2018 · NIST SP 800-61 Rev. 3.
-
-- O módulo Pix permanece dentro do `accounts-api` para usar o único dono da tabela de chaves e o ledger de transferências; não há serviço/ledger duplicado. Ele não se integra ao SPI/DICT do Banco Central e não movimenta dinheiro real.
+Comandos: scripts/test-firewall.sh, scripts/test-network.sh, scripts/validate-extreme.sh.
