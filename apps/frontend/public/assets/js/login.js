@@ -146,6 +146,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  const savedAuthMessage = sessionStorage.getItem('bankAuthMessage');
+  if (savedAuthMessage) {
+    showLoginError(savedAuthMessage);
+    sessionStorage.removeItem('bankAuthMessage');
+  }
+
   if (sessionStorage.getItem(tokenKey)) {
     window.location.replace('/dashboard.html');
   }
