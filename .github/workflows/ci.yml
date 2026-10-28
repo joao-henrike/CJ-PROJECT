@@ -108,6 +108,24 @@ jobs:
             sleep 2
           done
           bash scripts/test-firewall.sh
+
+          # Verify all original Tiago screens and their static assets are served through the public firewall.
+          for page in login.html cadastro.html dashboard.html conta.html transferencias.html pagamentos.html pix.html perfil.html; do
+            if ! curl --fail --silent --show-error "http://127.0.0.1:8080/$page" | grep -qi '<!DOCTYPE html>'; then
+              echo "FAIL: frontend page was not served correctly: $page"
+              exit 1
+            fi
+            echo "OK: frontend page /$page"
+          done
+          for file in apps/frontend/public/assets/css/*.css apps/frontend/public/assets/js/*.js apps/frontend/public/assets/images/logo.png; do
+            asset="${file#apps/frontend/public/}"
+            if ! curl --fail --silent --show-error "http://127.0.0.1:8080/$asset" -o /dev/null; then
+              echo "FAIL: frontend asset was not served correctly: $asset"
+              exit 1
+            fi
+          done
+          echo "OK: original frontend CSS, JavaScript and logo are served"
+
           if ! bash scripts/test-network.sh; then
             docker compose -f infra/docker-compose.yml logs --no-color --tail=100 loki alloy prometheus zabbix-server zabbix-web zabbix-agent2 zabbix-bootstrap
             exit 1
