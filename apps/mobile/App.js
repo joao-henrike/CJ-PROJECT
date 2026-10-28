@@ -8,7 +8,7 @@ import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import * as SecureStore from "expo-secure-store";
 import NfcManager, { Ndef, NfcTech } from "react-native-nfc-manager";
 import CJ_BANK_LOGO from "./assets/cj-bank-banner.base64.json";
-const { centsOf, keyForRequest, parsePaymentTag, buildPaymentTag, createIdempotencyKeyStore, shouldKeepIdempotencyKey } = require("./banking-logic");
+const { centsOf, keyForRequest, parsePaymentTag, nfcPaymentFingerprint, buildPaymentTag, createIdempotencyKeyStore, shouldKeepIdempotencyKey } = require("./banking-logic");
 
 const API_BASE = String(process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:8080").replace(/\/+$/, "");
 
@@ -471,11 +471,17 @@ function BankApp() {
       setScreen("cards");
       return;
     }
+
+    const retryFingerprint = nfcPaymentFingerprint(payment);
+    const idempotencyKey = payment.requestIdFromTag
+      ? payment.requestId
+      : idempotencyKeysRef.current.get(retryFingerprint);
+
     setBusy(true);
     try {
       const result = await request("/api/accounts/cards/payments", {
         method: "POST",
-        headers: { "Idempotency-Key": payment.requestId || keyForRequest() },
+        headers: { "Idempotency-Key": idempotencyKey },
         body: JSON.stringify({
           cardId: active.id,
           destIdentifier: payment.destination,
@@ -483,12 +489,23 @@ function BankApp() {
           billerName: payment.merchant
         })
       });
+
+      if (!payment.requestIdFromTag) idempotencyKeysRef.current.clear(retryFingerprint);
       setNfcTag(null);
-      await loadData();
-      Alert.alert("Pagamento demonstrativo aprovado", payment.merchant + "\nValor: " + money(result.amountCents) + "\nTransação nº " + result.transactionId);
       setScreen("history");
+      const receipt = payment.merchant + "\\nValor: " + money(result.amountCents || payment.amountCents) + "\\nTransação nº " + result.transactionId;
+      try {
+        await loadData();
+        Alert.alert("Pagamento demonstrativo aprovado", receipt);
+      } catch (_) {
+        Alert.alert("Pagamento aprovado", receipt + "\\nA movimentação foi registrada, mas não consegui atualizar o saldo/extrato. Use Atualizar extrato.");
+      }
     } catch (error) {
-      Alert.alert("Pagamento não concluído", error.message);
+      if (!payment.requestIdFromTag && !shouldKeepIdempotencyKey(error)) {
+        idempotencyKeysRef.current.clear(retryFingerprint);
+      }
+      Alert.alert("Pagamento não concluído", (error.message || "Não foi possível concluir o pagamento.") +
+        "\\nSe a conexão caiu, tente novamente; a chave de idempotência será reutilizada.");
     } finally { setBusy(false); }
   }
 
@@ -516,7 +533,8 @@ function BankApp() {
             <Text style={styles.heroHeadline}>O seu dinheiro,{ "\n" }em movimento.</Text>
             <Text style={styles.heroCopy}>Um ambiente bancário demonstrativo para testar conta, cartões, transferências e NFC.</Text>
           </View>
-          <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.authPanel}>
+          <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.authPanel} keyboardVerticalOffset={0}>
+            <ScrollView contentContainerStyle={styles.authPanelContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <Text style={styles.screenTitle}>{authMode === "login" ? "Bem-vindo de volta" : "Abra sua conta"}</Text>
             <Text style={styles.bodyMuted}>{authMode === "login" ? "Entre para acessar seu painel." : "Use somente dados fictícios neste laboratório."}</Text>
             {authMode === "signup" ? <Field label="Nome completo" value={fullName} onChangeText={setFullName} placeholder="Nome demonstrativo" autoCapitalize="words" /> : null}
@@ -529,6 +547,7 @@ function BankApp() {
             </Pressable>
             {authMode === "login" ? <Text style={styles.demoHint}>Acesso de teste: cliente1 / teste123</Text> : null}
             <Text style={styles.disclaimer}>Demonstração acadêmica. Não use dinheiro, cartões ou credenciais reais.</Text>
+            </ScrollView>
           </KeyboardAvoidingView>
         </SafeAreaView>
       </SafeAreaProvider>
@@ -803,7 +822,8 @@ const styles = StyleSheet.create({
   heroOrb: { position: "absolute", right: -70, top: 40, width: 240, height: 240, borderRadius: 120, backgroundColor: "#0D3155", borderWidth: 1, borderColor: "#1A6A97" },
   heroHeadline: { color: COLORS.white, fontSize: 29, fontWeight: "800", lineHeight: 35, marginTop: 28, zIndex: 1 },
   heroCopy: { color: "#B4C3C3", fontSize: 12, lineHeight: 18, marginTop: 8, maxWidth: 300, zIndex: 1 },
-  authPanel: { flex: 1, backgroundColor: COLORS.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 24 },
+  authPanel: { flex: 1, backgroundColor: COLORS.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26 },
+  authPanelContent: { flexGrow: 1, padding: 24, paddingBottom: 32 },
   screenTitle: { color: COLORS.ink, fontSize: 26, fontWeight: "800", letterSpacing: -0.8, marginBottom: 5 },
   bodyMuted: { color: COLORS.muted, fontSize: 12, lineHeight: 18 },
   field: { marginTop: 15, width: "100%" },
