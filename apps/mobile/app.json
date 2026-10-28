@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Aurora Mobile",
-    "slug": "aurora-mobile",
+    "name": "CJ Bank",
+    "slug": "cj-bank-mobile",
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -12,18 +12,18 @@
       [
         "react-native-nfc-manager",
         {
-          "nfcPermission": "Permita ao Aurora Mobile ler e gravar etiquetas NFC de pagamento demonstrativo."
+          "nfcPermission": "Permita ao CJ Bank ler e gravar etiquetas NFC de pagamento demonstrativo."
         }
       ]
     ],
     "android": {
-      "package": "br.com.cjproject.auroramobile",
+      "package": "br.com.cjbank.mobile",
       "permissions": ["android.permission.NFC"]
     },
     "ios": {
-      "bundleIdentifier": "br.com.cjproject.auroramobile",
+      "bundleIdentifier": "br.com.cjbank.mobile",
       "infoPlist": {
-        "NFCReaderUsageDescription": "O Aurora Mobile usa NFC para ler e gravar etiquetas de pagamento demonstrativo."
+        "NFCReaderUsageDescription": "O CJ Bank usa NFC para ler e gravar etiquetas de pagamento demonstrativo."
       }
     }
   }
