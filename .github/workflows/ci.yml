@@ -57,6 +57,9 @@ jobs:
           python -m py_compile monitoring/zabbix/bootstrap.py
           sh -n db/healthcheck.sh
 
+      - name: Test mobile amount and NFC logic
+        run: node --test apps/mobile/test/*.test.cjs
+
       - name: Verify preserved frontend and backend contracts
         run: node scripts/test-frontend-integration.cjs
 

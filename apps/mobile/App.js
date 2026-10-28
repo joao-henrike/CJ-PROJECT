@@ -8,6 +8,7 @@ import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import * as SecureStore from "expo-secure-store";
 import NfcManager, { Ndef, NfcTech } from "react-native-nfc-manager";
 import CJ_BANK_LOGO from "./assets/cj-bank-banner.base64.json";
+const { centsOf, keyForRequest, parsePaymentTag, buildPaymentTag } = require("./banking-logic");
 
 const API_BASE = String(process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:8080").replace(/\/+$/, "");
 
@@ -20,15 +21,6 @@ const COLORS = {
 
 function money(cents) {
   return (Number(cents || 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-}
-function centsOf(value) {
-  let raw = String(value || "").trim().replace(/R\$|\s/g, "");
-  if (raw.includes(",")) raw = raw.replace(/\./g, "").replace(",", ".");
-  const n = Number(raw);
-  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
-}
-function keyForRequest() {
-  return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" + Math.random().toString(36).slice(2);
 }
 function errorMessage(data, fallback) {
   return (data && (data.error || data.detail || data.message)) || fallback || "Não foi possível concluir a operação.";
@@ -381,20 +373,6 @@ function BankApp() {
     }
   }
 
-  function parsePaymentTag(raw) {
-    let value;
-    try { value = JSON.parse(raw); } catch (_) { throw new Error("A etiqueta NFC não contém um pagamento CJ Bank válido."); }
-    if (!value || value.type !== "CJ_BANK_PAY_V1") throw new Error("Formato de etiqueta NFC não reconhecido.");
-    if (value.destination !== "BILLERS-0") throw new Error("Destino não autorizado para pagamento demonstrativo.");
-    if (!Number.isSafeInteger(value.amountCents) || value.amountCents <= 0) throw new Error("Valor da etiqueta inválido.");
-    if (typeof value.merchant !== "string" || !value.merchant.trim() || value.merchant.length > 120) throw new Error("Nome de lojista inválido.");
-    const requestId = value.requestId == null ? null : value.requestId;
-    if (requestId !== null && (typeof requestId !== "string" || !/^[A-Za-z0-9._~-]{1,128}$/.test(requestId))) {
-      throw new Error("Referência NFC inválida.");
-    }
-    return { type: value.type, destination: value.destination, amountCents: value.amountCents, merchant: value.merchant.trim(), requestId };
-  }
-
   async function scanNfc() {
     if (Platform.OS === "web") {
       Alert.alert("NFC indisponível", "O NFC requer build nativa e um telefone físico compatível.");
@@ -447,9 +425,7 @@ function BankApp() {
       await NfcManager.start();
       await NfcManager.requestTechnology(NfcTech.Ndef);
       requested = true;
-      const content = JSON.stringify({
-        type: "CJ_BANK_PAY_V1",
-        destination: "BILLERS-0",
+      const content = buildPaymentTag({
         amountCents: cents,
         merchant: merchant.trim(),
         requestId: keyForRequest()

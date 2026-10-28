@@ -80,3 +80,14 @@ O fluxo aceita apenas o destino de lojista configurado e sempre pede confirmaç�
 Este projeto é um laboratório acadêmico de operações fictícias. O cartão representa um registro demonstrativo no banco, não um instrumento de pagamento emitido por bandeira/adquirente. NFC implementa leitura/gravação NDEF e inicia uma transferência para o ledger local de demonstração; **não implementa pagamento EMV/contactless, tokenização de carteira, secure element, PIN de rede, certificação PCI/EMV nem movimentação de dinheiro real**. Não aproxime cartões bancários reais e não use CPF, senha ou dados financeiros reais.
 
 A API cria a tabela `payment_cards` automaticamente em volumes novos, através de `db/init/005_mobile_cards.sql`. Em banco PostgreSQL já inicializado, faça backup e rode `bash scripts/migrate-db.sh` antes de usar os endpoints de cartões.
+
+
+## Testes rápidos da lógica mobile
+
+Execute na raiz do repositório:
+
+```bash
+node --test apps/mobile/test/*.test.cjs
+```
+
+Os testes usam o runner nativo do Node.js, sem dependências extras, e cobrem conversão de valores para centavos, validação das etiquetas NFC e compatibilidade de leitura com etiquetas da versão anterior. A mesma suíte roda na CI.
