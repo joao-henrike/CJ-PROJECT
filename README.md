@@ -428,7 +428,7 @@ Os testes podem consumir a porta 8080 e recursos de CPU/RAM; pare a stack quando
 - Segredos operacionais ficam em infra/.env, ignorado pelo Git. O segredo JWT fraco/vazio é rejeitado.
 - O PostgreSQL separa o usuário administrativo do usuário de runtime bank_app.
 - As portas são vinculadas a 127.0.0.1; o gateway, frontend e APIs não publicam portas próprias no host.
-- O firewall limita os métodos a GET, HEAD, POST e OPTIONS, corpo HTTP a 100 KiB, autenticação a 5 requisições por segundo por IP (burst 10), outras APIs a 30 por segundo por IP (burst 60) e 40 conexões simultâneas por IP.
+- O firewall permite GET, HEAD, POST, PUT, DELETE e OPTIONS; TRACE, PATCH, CONNECT e outros métodos não permitidos retornam 405. O corpo HTTP é limitado a 100 KiB, autenticação a 5 requisições por segundo por IP (burst 10), outras APIs a 30 por segundo por IP (burst 60) e conexões simultâneas a 40 por IP.
 - O firewall bloqueia métricas, documentação automática, arquivos de configuração, pastas .git e URLs de dumps/backups. O gateway também bloqueia métricas como defesa em profundidade.
 - Cabeçalhos básicos são aplicados, X-Powered-By é removido e logs do proxy não gravam query strings.
 - OAuth usa state curto assinado, cookie HttpOnly/SameSite=Lax, comparação do state e validação do ID token.
