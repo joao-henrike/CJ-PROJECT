@@ -5,7 +5,7 @@
   const qs = (selector, root) => (root || document).querySelector(selector);
   const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
   const tokenKey = 'bankToken';
-  const state = { account: null, recipient: null, key: '', amountCents: 0, transaction: null, busy: false };
+  const state = { account: null, recipient: null, key: '', amountCents: 0, transaction: null, idempotencyKey: null, busy: false };
   const elements = {
     recipientStep: $('recipientStep'), confirmationStep: $('confirmationStep'), resultStep: $('resultStep'),
     pixKeyType: $('pixKeyType'), pixKey: $('pixKey'), pixKeyError: $('pixKeyError'), consultPixKey: $('consultPixKey'),
@@ -144,7 +144,7 @@
     try {
       const result = await api('/accounts/pix/transfers', {
         method: 'POST',
-        headers: { 'Idempotency-Key': generateKey() },
+        headers: { 'Idempotency-Key': state.idempotencyKey || (state.idempotencyKey = generateKey()) },
         body: JSON.stringify({ pixKey: state.key, amountCents: state.amountCents })
       });
       state.transaction = result;
@@ -197,10 +197,14 @@
   elements.pixKey?.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); consultPixKey(); } });
   elements.pixKey?.addEventListener('input', () => {
     state.recipient = null;
+    state.idempotencyKey = null;
     if (elements.recipientCard) elements.recipientCard.hidden = true;
     showError(elements.pixKeyError, '');
   });
-  elements.pixAmount?.addEventListener('input', () => showError(elements.pixAmountError, ''));
+  elements.pixAmount?.addEventListener('input', () => {
+    if (parseMoneyCents(elements.pixAmount.value) !== state.amountCents) state.idempotencyKey = null;
+    showError(elements.pixAmountError, '');
+  });
   elements.continuePix?.addEventListener('click', continueToConfirmation);
   elements.backToRecipient?.addEventListener('click', () => setStep(1));
   elements.confirmPix?.addEventListener('click', confirmPix);
