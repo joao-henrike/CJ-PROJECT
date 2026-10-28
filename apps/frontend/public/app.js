@@ -5,7 +5,7 @@
    Rotas: #/inicio #/transferir #/pagar #/extrato #/perfil #/comprovante/:id
    ========================================================================= */
 
-const ROUTES = ['inicio', 'transferir', 'pagar', 'extrato', 'perfil', 'comprovante'];
+const ROUTES = ['inicio', 'conta', 'transferir', 'pix', 'pagar', 'extrato', 'perfil', 'comprovante'];
 const PAGE_SIZE = 10;
 
 const state = {
@@ -115,6 +115,8 @@ function handleRoute() {
   window.scrollTo(0, 0);
 
   if (name === 'inicio') loadRecent();
+  if (name === 'conta') loadAccount();
+  if (name === 'pix') loadPixKeys();
   if (name === 'extrato') loadStatement();
   if (name === 'perfil') loadProfile();
   if (name === 'comprovante') loadReceipt(param);
@@ -281,6 +283,140 @@ async function loadReceipt(id) {
     }
   }
 }
+
+
+/* ------------------------- conta / Pix ------------------------- */
+
+async function loadAccount() {
+  const box = el('account-details');
+  box.replaceChildren();
+  try {
+    const me = await api('/api/accounts/me');
+    const rows = [
+      ['Titular', me.fullName],
+      ['Documento', me.documentId || '—'],
+      ['Número da conta', me.account?.accountNumber || '—'],
+      ['Saldo disponível', centsToBRL(me.account?.balanceCents || 0)],
+      ['Situação', me.account?.status === 'active' ? 'Ativa' : (me.account?.status || '—')],
+      ['Cliente desde', me.customerSince ? new Date(me.customerSince).toLocaleDateString('pt-BR') : '—'],
+    ];
+    for (const [label, value] of rows) {
+      const row = document.createElement('div');
+      const dt = document.createElement('dt');
+      const dd = document.createElement('dd');
+      dt.textContent = label;
+      dd.textContent = String(value);
+      row.append(dt, dd);
+      box.appendChild(row);
+    }
+    const statement = await api('/api/accounts/transactions?limit=5');
+    renderTxList(el('account-recent-tx'), statement.items || []);
+  } catch (err) {
+    if (!handleAuthError(err)) {
+      const row = document.createElement('div');
+      row.textContent = 'Não foi possível carregar os dados da conta.';
+      box.appendChild(row);
+    }
+  }
+}
+
+async function loadPixKeys() {
+  try {
+    const data = await api('/api/accounts/pix/keys');
+    renderManagedPixKeys(data.items || []);
+  } catch (err) {
+    if (!handleAuthError(err)) showMsg('pix-key-msg', err.message || 'Não foi possível carregar as chaves Pix.', 'err');
+  }
+}
+
+function renderManagedPixKeys(keys) {
+  const container = el('manage-pix-keys-list');
+  container.replaceChildren();
+  if (!keys.length) {
+    const p = document.createElement('p');
+    p.className = 'empty';
+    p.textContent = 'Nenhuma chave Pix cadastrada.';
+    container.appendChild(p);
+    return;
+  }
+  for (const key of keys) {
+    const li = document.createElement('li');
+    li.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;';
+    const info = document.createElement('div');
+    const value = document.createElement('p');
+    value.className = 'tx-title';
+    value.textContent = key.value;
+    const meta = document.createElement('p');
+    meta.className = 'tx-meta';
+    meta.textContent = `${({cpf:'CPF',email:'E-mail',random:'Aleatória'})[key.type] || key.type} · criada em ${fmtShort(key.createdAt)}`;
+    info.append(value, meta);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'ghost';
+    remove.textContent = 'Excluir';
+    remove.addEventListener('click', async () => {
+      remove.disabled = true;
+      try {
+        await api(`/api/accounts/pix/keys/${encodeURIComponent(key.id)}`, { method: 'DELETE' });
+        showMsg('pix-key-msg', 'Chave Pix excluída.', 'ok');
+        await loadPixKeys();
+      } catch (err) {
+        if (!handleAuthError(err)) showMsg('pix-key-msg', err.message || 'Não foi possível excluir a chave.', 'err');
+      } finally {
+        remove.disabled = false;
+      }
+    });
+    li.append(info, remove);
+    container.appendChild(li);
+  }
+}
+
+el('pix-transfer-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  clearMsg('pix-transfer-msg');
+  const pixKey = el('pix-dest-key').value.trim();
+  const amountCents = brlInputToCents(el('pix-transfer-amount').value);
+  if (!pixKey || !Number.isInteger(amountCents) || amountCents <= 0) {
+    showMsg('pix-transfer-msg', 'Informe uma chave Pix e um valor válido.', 'err');
+    return;
+  }
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const result = await api('/api/accounts/pix/transfers', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': newIdempotencyKey() },
+      body: JSON.stringify({ pixKey, amountCents }),
+    });
+    event.currentTarget.reset();
+    refreshBalance();
+    location.hash = `#/comprovante/${result.transactionId}`;
+  } catch (err) {
+    if (!handleAuthError(err)) showMsg('pix-transfer-msg', err.message || 'Não foi possível realizar o Pix.', 'err');
+  } finally {
+    button.disabled = false;
+  }
+});
+
+el('pix-key-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  clearMsg('pix-key-msg');
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    await api('/api/accounts/pix/keys', {
+      method: 'POST',
+      body: JSON.stringify({ keyType: el('pix-key-type').value }),
+    });
+    event.currentTarget.reset();
+    showMsg('pix-key-msg', 'Chave Pix cadastrada.', 'ok');
+    await loadPixKeys();
+  } catch (err) {
+    if (!handleAuthError(err)) showMsg('pix-key-msg', err.message || 'Não foi possível cadastrar a chave Pix.', 'err');
+  } finally {
+    button.disabled = false;
+  }
+});
 
 /* -------------------------------- perfil --------------------------------- */
 
@@ -586,7 +722,27 @@ function configureGoogleLogin() {
     .catch(() => { link.style.display = 'none'; });
 }
 
+
+/* Compatibilidade de rotas das oito telas legadas da branch Tiago.
+   Todas usam a aplicação única e os endpoints reais do backend. */
+const requestedScreen = new URLSearchParams(location.search).get('screen');
+const screenRoutes = {
+  dashboard: 'inicio',
+  conta: 'conta',
+  transferencias: 'transferir',
+  pagamentos: 'pagar',
+  pix: 'pix',
+  perfil: 'perfil',
+};
+if (requestedScreen && screenRoutes[requestedScreen] && !location.hash) {
+  location.hash = `#/${screenRoutes[requestedScreen]}`;
+}
+
 configureGoogleLogin();
 const cameFromGoogle = consumeOAuthRedirect();
 if (state.token) enterApp();
 else showLogin();
+if (requestedScreen === 'cadastro' && !state.token) {
+  el('login-wrap').classList.add('hidden');
+  el('signup-wrap').classList.remove('hidden');
+}
