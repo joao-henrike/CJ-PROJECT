@@ -352,3 +352,52 @@ def test_contacts_and_security_preferences_can_be_cleared(client):
     assert cleared.json()["phoneVerified"] is False
     assert cleared.json()["emailNotifications"] is True
     assert cleared.json()["smsNotifications"] is False
+
+
+def test_phone_pix_key_requires_verified_number_and_resolves_to_owner(client):
+    phone = "+5511999999999"
+    with psycopg.connect(
+        host=os.environ["DB_HOST"], port=int(os.getenv("DB_PORT", "5432")),
+        dbname=os.environ["DB_NAME"], user=os.environ["DB_USER"], password=os.environ["DB_PASSWORD"],
+    ) as conn:
+        conn.execute(
+            "DELETE FROM pix_keys WHERE key_type='phone' AND account_id IN "
+            "(SELECT id FROM accounts WHERE customer_id=%s)", (4,)
+        )
+        conn.execute(
+            "UPDATE customers SET phone_e164=%s, phone_verified=FALSE WHERE id=%s", (phone, 4)
+        )
+    try:
+        denied = client.post("/pix/keys", headers=auth(T4), json={"keyType": "phone"})
+        assert denied.status_code == 400
+
+        with psycopg.connect(
+            host=os.environ["DB_HOST"], port=int(os.getenv("DB_PORT", "5432")),
+            dbname=os.environ["DB_NAME"], user=os.environ["DB_USER"], password=os.environ["DB_PASSWORD"],
+        ) as conn:
+            conn.execute("UPDATE customers SET phone_verified=TRUE WHERE id=%s", (4,))
+
+        created = client.post("/pix/keys", headers=auth(T4), json={"keyType": "phone"})
+        assert created.status_code == 201
+        key = created.json()
+        assert key["type"] == "phone"
+        assert key["value"] == phone
+
+        lookup = client.get("/lookup/%2B5511999999999", headers=auth(T1))
+        assert lookup.status_code == 200
+        assert lookup.json()["accountNumber"] == "00004-4"
+
+        deleted = client.delete(f"/pix/keys/{key['id']}", headers=auth(T4))
+        assert deleted.status_code == 204
+    finally:
+        with psycopg.connect(
+            host=os.environ["DB_HOST"], port=int(os.getenv("DB_PORT", "5432")),
+            dbname=os.environ["DB_NAME"], user=os.environ["DB_USER"], password=os.environ["DB_PASSWORD"],
+        ) as conn:
+            conn.execute(
+                "DELETE FROM pix_keys WHERE key_type='phone' AND account_id IN "
+                "(SELECT id FROM accounts WHERE customer_id=%s)", (4,)
+            )
+            conn.execute(
+                "UPDATE customers SET phone_e164=NULL, phone_verified=FALSE WHERE id=%s", (4,)
+            )
