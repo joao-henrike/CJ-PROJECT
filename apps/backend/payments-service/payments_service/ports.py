@@ -18,6 +18,7 @@ class AccountsClient(Protocol):
     async def transfer(
         self, *, authorization: str, dest_identifier: str, amount_cents: int,
         idempotency_key: str | None = None, biller_name: str | None = None,
+        transaction_totp: str | None = None,
     ) -> UpstreamResponse:
         """POST /transfers repassando o `Authorization` do cliente sem alteração.
 

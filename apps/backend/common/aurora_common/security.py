@@ -105,11 +105,13 @@ class TokenService:
         if isinstance(customer_id, bool) or not isinstance(customer_id, int):
             raise InvalidTokenError("token sem customerId valido")
         username = claims.get("username")
-        try:
-            user_id = int(claims.get("sub"))
-        except (TypeError, ValueError):
-            raise InvalidTokenError("token sem user id valido") from None
         session_id = claims.get("sid")
+        user_id = None
+        if session_id is not None:
+            try:
+                user_id = int(claims.get("sub"))
+            except (TypeError, ValueError):
+                raise InvalidTokenError("token sem user id valido") from None
         if session_id is not None and not isinstance(session_id, str):
             raise InvalidTokenError("sessao invalida")
         return AuthenticatedUser(

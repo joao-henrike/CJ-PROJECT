@@ -26,7 +26,8 @@ class PaymentService:
         self._billers = billers_account_number
 
     async def create(
-        self, authorization: str | None, command: PaymentCommand | None, *, idempotency_key: str | None = None
+        self, authorization: str | None, command: PaymentCommand | None, *, idempotency_key: str | None = None,
+        transaction_totp: str | None = None,
     ) -> dict[str, Any]:
         """Devolve o corpo do 201: o do accounts-api acrescido de `billerName`."""
         if not authorization:
@@ -38,12 +39,14 @@ class PaymentService:
             raise AppError(400, INVALID_PAYLOAD_MESSAGE)
 
         try:
+            extra_headers = {"transaction_totp": transaction_totp} if transaction_totp else {}
             upstream = await self._accounts.transfer(
                 authorization=authorization,
                 dest_identifier=self._billers,
                 amount_cents=command.amount_cents,
                 idempotency_key=idempotency_key,
                 biller_name=command.biller_name,
+                **extra_headers,
             )
         except Exception as exc:
             self._metrics.payment("failed")
