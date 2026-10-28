@@ -20,6 +20,8 @@ def _account_json(account: AccountSummary) -> dict[str, Any]:
         "id": account.id,
         "accountNumber": account.account_number,
         "balanceCents": account.balance_cents,
+        "blockedBalanceCents": account.blocked_balance_cents,
+        "availableBalanceCents": account.balance_cents - account.blocked_balance_cents,
         "status": account.status,
     }
 

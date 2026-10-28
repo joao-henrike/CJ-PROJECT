@@ -12,6 +12,7 @@ class AccountSummary:
     account_number: str
     balance_cents: int
     status: str
+    blocked_balance_cents: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +33,8 @@ class ManagedPixKey:
 class PixKeyMaterial:
     document_id: str | None
     verified_email: str | None
+    phone_e164: str | None = None
+    phone_verified: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +90,7 @@ class LockedAccount:
     account_number: str
     balance_cents: int
     status: str = "active"
+    blocked_balance_cents: int = 0
 
 
 @dataclass(frozen=True, slots=True)

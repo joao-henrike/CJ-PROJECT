@@ -174,7 +174,7 @@ class AccountsService:
                     raise AppError(409, "conta destinataria indisponivel")
 
                 # O saldo só vale porque foi lido DEPOIS da trava da linha.
-                if locked_source.balance_cents < command.amount_cents:
+                if locked_source.balance_cents - locked_source.blocked_balance_cents < command.amount_cents:
                     await repo.insert_transaction(
                         source_account_id=locked_source.id,
                         dest_account_id=locked_dest.id,

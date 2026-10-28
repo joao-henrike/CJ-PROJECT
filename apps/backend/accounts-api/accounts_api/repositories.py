@@ -29,7 +29,7 @@ Params = Mapping[str, Any] | Sequence[Any]
 _KIND_FILTER = "AND t.kind = %(kind)s"
 
 _ACCOUNT_BY_CUSTOMER_SQL = """
-SELECT id, account_number, balance_cents, status
+SELECT id, account_number, balance_cents, status, blocked_balance_cents
   FROM accounts
  WHERE customer_id = %s
  ORDER BY id
@@ -45,7 +45,7 @@ SELECT id, account_number, balance_cents, status
 
 _PROFILE_SQL = """
 SELECT c.id AS customer_id, c.full_name, c.document_id, c.created_at AS customer_since,
-       a.id AS account_id, a.account_number, a.balance_cents, a.status
+       a.id AS account_id, a.account_number, a.balance_cents, a.status, a.blocked_balance_cents
   FROM customers c
   JOIN accounts a ON a.customer_id = c.id
  WHERE c.id = %s
@@ -140,6 +140,7 @@ class PostgresAccountsRepository:
                 account_number=row["account_number"],
                 balance_cents=row["balance_cents"],
                 status=row["status"],
+                blocked_balance_cents=row["blocked_balance_cents"],
             ),
         )
 
@@ -159,7 +160,7 @@ class PostgresAccountsRepository:
 
     async def get_pix_key_material(self, customer_id: int) -> PixKeyMaterial | None:
         row = await self._one(
-            "SELECT c.document_id, u.email AS verified_email "
+            "SELECT c.document_id, u.email AS verified_email, c.phone_e164, c.phone_verified "
             "FROM customers c LEFT JOIN users u ON u.customer_id = c.id "
             "AND u.email_verified IS TRUE AND u.email IS NOT NULL "
             "WHERE c.id = %s ORDER BY u.id LIMIT 1", (customer_id,),
