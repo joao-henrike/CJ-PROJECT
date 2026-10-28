@@ -41,6 +41,8 @@ class AuthenticatedUser:
 
     customer_id: int
     username: str | None = None
+    user_id: int | None = None
+    session_id: str | None = None
 
 
 def parse_bearer_token(authorization_header: str | None) -> str:
@@ -81,10 +83,14 @@ class TokenService:
         self._now = now
 
     # ------------------------------------------------------------- emissão
-    def issue_access_token(self, *, user_id: int, customer_id: int, username: str | None) -> str:
+    def issue_access_token(
+        self, *, user_id: int, customer_id: int, username: str | None, session_id: str | None = None
+    ) -> str:
         claims: dict[str, Any] = {"sub": str(user_id), "customerId": customer_id}
         if username is not None:
             claims["username"] = username
+        if session_id is not None:
+            claims["sid"] = session_id
         return self._encode(claims, self._access_ttl)
 
     def issue_state_token(self) -> str:
@@ -99,9 +105,18 @@ class TokenService:
         if isinstance(customer_id, bool) or not isinstance(customer_id, int):
             raise InvalidTokenError("token sem customerId valido")
         username = claims.get("username")
+        try:
+            user_id = int(claims.get("sub"))
+        except (TypeError, ValueError):
+            raise InvalidTokenError("token sem user id valido") from None
+        session_id = claims.get("sid")
+        if session_id is not None and not isinstance(session_id, str):
+            raise InvalidTokenError("sessao invalida")
         return AuthenticatedUser(
             customer_id=customer_id,
             username=username if isinstance(username, str) else None,
+            user_id=user_id,
+            session_id=session_id,
         )
 
     def verify_state_token(self, token: str | None) -> None:

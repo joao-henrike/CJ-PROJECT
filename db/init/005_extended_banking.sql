@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
     session_id VARCHAR(64) PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
-    username VARCHAR(60),
+    username VARCHAR(160),
     device_label VARCHAR(200) NOT NULL DEFAULT 'Navegador desconhecido',
     user_agent TEXT,
     ip_address VARCHAR(64),
@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS auth_access_events (
     id BIGSERIAL PRIMARY KEY,
     user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
     customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL,
-    username VARCHAR(60),
+    username VARCHAR(160),
     event_type VARCHAR(40) NOT NULL,
     success BOOLEAN NOT NULL,
     ip_address VARCHAR(64),
@@ -62,6 +62,8 @@ CREATE TABLE IF NOT EXISTS auth_access_events (
 );
 CREATE INDEX IF NOT EXISTS idx_auth_access_events_customer
     ON auth_access_events(customer_id, created_at DESC);
+ALTER TABLE auth_sessions ALTER COLUMN username TYPE VARCHAR(160);
+ALTER TABLE auth_access_events ALTER COLUMN username TYPE VARCHAR(160);
 CREATE INDEX IF NOT EXISTS idx_auth_access_events_username
     ON auth_access_events(username, created_at DESC);
 
