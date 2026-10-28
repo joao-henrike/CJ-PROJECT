@@ -11,6 +11,7 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 ## Índice
 
 - [Visão geral](#visão-geral)
+- [Referência técnica atual](docs/current-state.md)
 - [Estado atual da implementação](#estado-atual-da-implementação)
 - [Arquitetura e fluxo de requisições](#arquitetura-e-fluxo-de-requisições)
 - [Redes internas e comunicação entre containers](#redes-internas-e-comunicação-entre-containers)
@@ -32,7 +33,7 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 
 ## Visão geral
 
-O projeto divide responsabilidades em serviços pequenos e com contratos HTTP explícitos:
+O projeto divide responsabilidades em serviços pequenos e com contratos HTTP explícitos. A matriz consolidada de endpoints, variáveis, dados, portas, limites e operação está em [docs/current-state.md](docs/current-state.md):
 
 - **Frontend:** interface web servida pelo Node.js/Express. Não contém a lógica financeira.
 - **Auth service:** login local, cadastro, OAuth do Google e emissão de JWT.
@@ -47,7 +48,7 @@ O projeto divide responsabilidades em serviços pequenos e com contratos HTTP ex
 
 ### Estado atual da implementação
 
-A branch `main` reúne a aplicação de demonstração, os controles de rede, os testes automatizados e a stack de observabilidade. Os pontos importantes da versão atual são:
+A branch `JoaoH` é a referência documentada para o estado atual da aplicação, dos testes e da observabilidade. A `main` pode divergir; confira a branch e o status de CI do commit antes de afirmar que a validação está aprovada. Os pontos importantes da versão atual são:
 
 - **Aplicação:** frontend Node.js/Express, serviços Python para autenticação, contas e pagamentos, PostgreSQL 16, firewall Nginx e dois gateways (principal e standby manual).
 - **Redes:** seis redes Compose com sub-redes declaradas; `data_net` e `zabbix_net` são internas. O PostgreSQL transacional continua sendo uma instância única.
@@ -171,6 +172,17 @@ O firewall executa primeiro os controles HTTP de borda (métodos permitidos, lim
 | /api/accounts/transactions/{id} | GET | accounts-api:3000 | /transactions/{id} |
 | /api/accounts/lookup/{identifier} | GET | accounts-api:3000 | /lookup/{identifier} |
 | /api/accounts/transfers | POST | accounts-api:3000 | /transfers |
+| /api/accounts/security/settings | GET/PUT | accounts-api:3000 | /security/settings |
+| /api/accounts/security/phone/send-code | POST | accounts-api:3000 | /security/phone/send-code |
+| /api/accounts/security/phone/verify | POST | accounts-api:3000 | /security/phone/verify |
+| /api/accounts/security/mfa | GET/DELETE | accounts-api:3000 | /security/mfa |
+| /api/accounts/security/mfa/setup | POST | accounts-api:3000 | /security/mfa/setup |
+| /api/accounts/security/mfa/enable | POST | accounts-api:3000 | /security/mfa/enable |
+| /api/accounts/security/sessions | GET | accounts-api:3000 | /security/sessions |
+| /api/accounts/security/sessions/{session_id} | DELETE | accounts-api:3000 | /security/sessions/{session_id} |
+| /api/accounts/security/access-history | GET | accounts-api:3000 | /security/access-history |
+| /api/accounts/scheduled-transfers | POST/GET | accounts-api:3000 | /scheduled-transfers |
+| /api/accounts/scheduled-transfers/{transfer_id} | DELETE | accounts-api:3000 | /scheduled-transfers/{transfer_id} |
 | /api/payments/health | GET | payments-service:3000 | /health |
 | /api/payments/create | POST | payments-service:3000 | /create |
 | /api/pix/keys | GET/POST | accounts-api:3000 | /pix/keys |
@@ -193,12 +205,12 @@ O firewall executa primeiro os controles HTTP de borda (métodos permitidos, lim
 Todas as operações Pix exigem Authorization: Bearer <JWT>:
 
 - GET /api/pix/keys lista as chaves do usuário autenticado.
-- POST /api/pix/keys recebe {"keyType":"cpf"}, {"keyType":"email"} ou {"keyType":"random"}. O CPF vem do cadastro; o e-mail só é elegível quando confirmado pelo Google; a chave aleatória é gerada no servidor.
+- POST /api/pix/keys recebe {"keyType":"cpf"}, {"keyType":"email"}, {"keyType":"random"} ou {"keyType":"phone"}. O CPF vem do cadastro; o e-mail só é elegível quando confirmado pelo Google; a chave aleatória é gerada no servidor; telefone exige verificação SMS.
 - DELETE /api/pix/keys/{id} remove apenas a chave pertencente à própria conta.
 - POST /api/pix/transfers recebe {"pixKey":"chave cadastrada","amountCents":100} e o cabeçalho Idempotency-Key. O saldo e a transação são registrados pela mesma lógica atômica de transferências.
 - CPF é normalizado para dígitos. A chave email depende de email_verified=true. A API impede cadastro de chaves para contas inativas e não aceita que o cliente escolha livremente a chave aleatória.
 
-A API está implementada no backend, mas o frontend ainda não tem uma tela específica de gerenciamento Pix. Consulte também docs/pix-api.md.
+A API Pix suporta CPF, e-mail verificado, chave aleatória e telefone verificado; a UI cobre transferência, enquanto o gerenciamento de chaves permanece backend-only. A verificação telefônica depende de provedor SMS. Consulte docs/pix-api.md.
 
 ## Funcionalidades do banco fictício
 
@@ -206,7 +218,10 @@ A API está implementada no backend, mas o frontend ainda não tem uma tela espe
 - Login opcional com Google OAuth 2.0 (Authorization Code), state assinado e vinculado a cookie seguro para reduzir CSRF.
 - Saldo, perfil, extrato com paginação/filtro, consulta de destinatário e comprovante.
 - Transferência e pagamento com validação, transação SQL e idempotência para evitar débitos duplicados em repetição da mesma operação.
-- Chaves Pix de CPF, e-mail verificado ou tipo aleatório; transferências Pix pelo ledger interno.
+- Chaves Pix de CPF, e-mail verificado, aleatória e telefone verificado; transferências Pix pelo ledger interno simulado.
+- Perfil de segurança com contato, flags persistidas, MFA TOTP transacional, histórico de acessos, sessões revogáveis e saldo bloqueado/disponível.
+- Transferências agendadas com reserva de saldo, worker no accounts-api, cancelamento e estado de execução.
+- Verificação telefônica por SMS se SMS_PROVIDER_URL e SMS_PROVIDER_TOKEN estiverem configurados; alertas de login/transferência ainda não têm envio automático.
 - Contas bloqueadas não enviam nem recebem transferências. A tentativa recusada fica visível ao iniciador, sem revelar informações indevidas ao destinatário.
 - Dados sintéticos e gerador de carga para produzir séries de métricas.
 
@@ -302,6 +317,9 @@ O arquivo de referência é infra/.env.example. O Compose interrompe a inicializ
 | GOOGLE_CLIENT_SECRET | Opcional em conjunto | Segredo do OAuth client. |
 | GOOGLE_CALLBACK_URL | Opcional em conjunto | URL de callback autorizada no Google Cloud. |
 | PORTAL_BASE_URL | Opcional | URL para a qual o fluxo de OAuth volta, por padrão http://localhost:8080. |
+| MFA_ENCRYPTION_KEY | Opcional; recomendada para MFA | Chave estável, forte e independente de JWT_SECRET para cifrar segredo TOTP. |
+| SMS_PROVIDER_URL | Opcional | Endpoint de envio de códigos de verificação telefônica. |
+| SMS_PROVIDER_TOKEN | Opcional | Bearer token secreto do provedor SMS. |
 
 ### Ativar Google OAuth
 
@@ -491,7 +509,8 @@ Antes de aplicar em um cluster real, revise namespace, ingressClassName, políti
 │   └── loki/                       # Armazenamento/consulta local de logs
 ├── security/                       # Controles, operação e limitações de segurança
 ├── k8s/                            # Manifests de evolução para Kubernetes
-├── docs/                           # Arquitetura, Pix, incidentes e migrações
+├── docs/                           # Arquitetura, estado atual, Pix, incidentes e migrações
+│   └── current-state.md             # Referência consolidada do estado atual
 ├── README.md                       # Entrada principal do projeto
 └── .github/workflows/ci.yml        # Pipeline automatizado
 ~~~
