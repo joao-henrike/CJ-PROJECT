@@ -2,6 +2,8 @@
 
 ## Escopo
 
+A matriz consolidada e os limites atuais estão em [docs/current-state.md](../../docs/current-state.md).
+
 Esta integração acrescenta o Zabbix ao Docker Compose sem substituir o Prometheus, Grafana, Loki ou Alloy. A prioridade é o PostgreSQL transacional do laboratório. O datasource Zabbix é provisionado no Grafana, mas esta integração não cria um dashboard Zabbix próprio. O dashboard geral Banco Aurora — Visão Geral (v0.1), baseado em Prometheus e Loki, já é provisionado separadamente em `monitoring/grafana/provisioning/dashboards/json/overview.json`. Consulte também o [guia central de monitoramento](../README.md).
 
 ## Componentes e limites de rede
