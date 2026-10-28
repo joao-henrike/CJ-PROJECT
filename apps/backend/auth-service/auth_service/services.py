@@ -136,6 +136,42 @@ class AuthService:
             log_event("signup_error", level="error", error=error_message(exc))
             raise AppError(500, INTERNAL_ERROR_MESSAGE) from exc
 
+    async def change_password(
+        self, *, username: str | None, current_password: str | None, new_password: str | None
+    ) -> None:
+        """Altera senha local com verificação da senha atual e atualização condicional do hash."""
+        if not username:
+            raise AppError(400, "alteracao de senha indisponivel para esta conta")
+        if not current_password or not new_password:
+            raise AppError(400, "senha atual e nova senha sao obrigatorias")
+        if len(new_password) < MIN_PASSWORD_LENGTH:
+            raise AppError(400, "a senha deve ter no minimo 8 caracteres")
+
+        try:
+            async with self._db.repository() as repo:
+                user = await repo.find_local_user(username)
+
+            # Login social não tem hash de senha local; não revele o provedor.
+            if user is None or not await self._hasher.verify(current_password, user.password_hash):
+                raise AppError(400, "senha atual invalida")
+            if await self._hasher.verify(new_password, user.password_hash):
+                raise AppError(400, "a nova senha deve ser diferente da atual")
+
+            new_hash = await self._hasher.hash(new_password)
+            async with self._db.repository() as repo:
+                changed = await repo.update_local_password(username, user.password_hash, new_hash)
+            if not changed:
+                raise AppError(409, "a senha foi alterada em outra requisicao; tente novamente")
+
+            log_event("password_change", result="success")
+        except AppError:
+            raise
+        except InvalidPasswordError:
+            raise AppError(400, "senha invalida") from None
+        except Exception as exc:
+            log_event("password_change_error", level="error", error=error_message(exc))
+            raise AppError(500, INTERNAL_ERROR_MESSAGE) from exc
+
     def _validate_signup(self, data: SignupData, *, full_name: str, username: str, password: str) -> None:
         if len(password) < MIN_PASSWORD_LENGTH:
             raise self._signup_rejected(400, "a senha deve ter no minimo 8 caracteres")
