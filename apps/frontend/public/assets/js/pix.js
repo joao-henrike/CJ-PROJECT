@@ -2,7 +2,8 @@
 
 (() => {
   const $ = (id) => document.getElementById(id);
-  const $$ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
+  const qs = (selector, root) => (root || document).querySelector(selector);
+  const $ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
   const tokenKey = 'bankToken';
   const state = { account: null, recipient: null, key: '', amountCents: 0, transaction: null, busy: false };
   const elements = {
@@ -69,7 +70,7 @@
       node.classList.toggle('active', index + 1 === step);
       node.classList.toggle('completed', index + 1 < step);
     });
-    const indicator = $('.step-indicator');
+    const indicator = qs('.step-indicator');
     if (indicator) indicator.textContent = 'Etapa ' + step + ' de 3';
   }
   function generateKey() {
@@ -80,12 +81,12 @@
     try {
       const me = await api('/accounts/me');
       state.account = me.account;
-      const source = $('.account-source');
-      const strong = $('strong', source);
-      const balance = $('.available-balance', source);
+      const source = qs('.account-source');
+      const strong = qs('strong', source);
+      const balance = qs('.available-balance', source);
       if (strong) strong.textContent = 'Conta ' + me.account.accountNumber;
       if (balance) balance.textContent = 'Saldo disponível: ' + money(me.account.balanceCents);
-      const dashboardLink = $('a[href="/dashboard"]');
+      const dashboardLink = qs('a[href="/dashboard"]');
       if (dashboardLink) dashboardLink.href = '/dashboard.html';
     } catch (error) {
       showError(elements.pixAmountError, error.message || 'Não foi possível carregar a conta.');
@@ -170,8 +171,8 @@
     if (!elements.receiptModal) return;
     const values = {};
     $$('.receipt-row', elements.receiptModal).forEach((row) => {
-      const label = $('span', row);
-      const strong = $('strong', row);
+      const label = qs('span', row);
+      const strong = qs('strong', row);
       if (!label || !strong) return;
       const name = label.textContent.trim().toLowerCase();
       if (name.includes('status')) values.status = strong;
