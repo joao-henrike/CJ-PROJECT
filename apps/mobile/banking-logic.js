@@ -8,12 +8,16 @@ const REQUEST_ID_PATTERN = /^[A-Za-z0-9._~-]{1,128}$/;
 function centsOf(value) {
   let raw = String(value || "").trim().replace(/R\$|\s/g, "");
   if (raw.includes(",")) raw = raw.replace(/\./g, "").replace(",", ".");
-  const amount = Number(raw);
-  if (!Number.isFinite(amount) || amount <= 0) return null;
-  const cents = Math.round(amount * 100);
+  const match = raw.match(/^(\d+)(?:\.(\d*))?$/);
+  if (!match) return null;
+
+  const whole = Number(match[1]);
+  if (!Number.isSafeInteger(whole) || whole > Math.floor((Number.MAX_SAFE_INTEGER - 100) / 100)) return null;
+  const fraction = match[2] || "";
+  let cents = whole * 100 + Number((fraction + "00").slice(0, 2));
+  if (fraction.length > 2 && Number(fraction[2]) >= 5) cents += 1;
   return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
 }
-
 function keyForRequest() {
   return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + "-" + Math.random().toString(36).slice(2);
 }
@@ -33,7 +37,7 @@ function parsePaymentTag(raw) {
   if (typeof value.merchant !== "string" || !value.merchant.trim() || value.merchant.length > 120) {
     throw new Error("Nome de lojista inválido.");
   }
-  const requestId = value.requestId == null ? null : value.requestId;
+  const requestId = value.requestId == null ? keyForRequest() : value.requestId;
   if (requestId !== null && (typeof requestId !== "string" || !REQUEST_ID_PATTERN.test(requestId))) {
     throw new Error("Referência NFC inválida.");
   }
@@ -62,4 +66,21 @@ function buildPaymentTag({ amountCents, merchant, requestId }) {
   });
 }
 
-module.exports = { centsOf, keyForRequest, parsePaymentTag, buildPaymentTag };
+
+function createIdempotencyKeyStore() {
+  const keys = new Map();
+  return {
+    get(fingerprint) {
+      if (typeof fingerprint !== "string" || fingerprint.length === 0) {
+        throw new Error("A referência da operação é obrigatória.");
+      }
+      if (!keys.has(fingerprint)) keys.set(fingerprint, keyForRequest());
+      return keys.get(fingerprint);
+    },
+    clear(fingerprint) {
+      keys.delete(fingerprint);
+    },
+  };
+}
+
+module.exports = { centsOf, keyForRequest, parsePaymentTag, buildPaymentTag, createIdempotencyKeyStore };

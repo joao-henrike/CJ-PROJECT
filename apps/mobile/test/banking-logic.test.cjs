@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { centsOf, keyForRequest, parsePaymentTag, buildPaymentTag } = require("../banking-logic.js");
+const { centsOf, keyForRequest, parsePaymentTag, buildPaymentTag, createIdempotencyKeyStore } = require("../banking-logic.js");
 
 const validTag = {
   type: "CJ_BANK_PAY_V1",
@@ -16,6 +16,9 @@ test("converte valores brasileiros para centavos", () => {
   assert.equal(centsOf("12,50"), 1250);
   assert.equal(centsOf("R$ 1.234,56"), 123456);
   assert.equal(centsOf("12.50"), 1250);
+  assert.equal(centsOf("1,005"), 101);
+  assert.equal(centsOf("12,999"), 1300);
+  assert.equal(centsOf("1,004"), 100);
 });
 
 test("recusa valores inválidos ou que excedam inteiro seguro", () => {
@@ -38,6 +41,11 @@ test("mantém compatibilidade de leitura com etiquetas antigas da versão Aurora
   assert.deepEqual(parsePaymentTag(oldTag), validTag);
 });
 
+test("gera requestId para etiquetas antigas sem referência", () => {
+  const oldTag = JSON.stringify({ type: "CJ_AURORA_PAY_V1", destination: "BILLERS-0", amountCents: 100, merchant: "Loja" });
+  assert.match(parsePaymentTag(oldTag).requestId, /^[A-Za-z0-9._~-]{1,128}$/);
+});
+
 test("gera um requestId quando a etiqueta não o recebe explicitamente", () => {
   const payload = JSON.parse(buildPaymentTag({ amountCents: 250, merchant: "Loja" }));
   assert.match(payload.requestId, /^[A-Za-z0-9._~-]{1,128}$/);
@@ -58,4 +66,19 @@ test("recusa etiquetas inválidas por tipo, destino, valor, lojista e requestId"
 test("não permite construir etiqueta com valor ou referência inválidos", () => {
   assert.throws(() => buildPaymentTag({ amountCents: 0, merchant: "Loja", requestId: "id" }), /Valor da etiqueta/);
   assert.throws(() => buildPaymentTag({ amountCents: 100, merchant: "Loja", requestId: "bad id" }), /Referência NFC/);
+});
+
+test("reutiliza a chave para a mesma operação e permite limpar após sucesso", () => {
+  const store = createIdempotencyKeyStore();
+  const fingerprint = JSON.stringify(["transfer", "pix", "chave-demo", 1250]);
+  const first = store.get(fingerprint);
+  assert.equal(store.get(fingerprint), first);
+  assert.notEqual(store.get(JSON.stringify(["transfer", "pix", "outra-chave", 1250])), first);
+  store.clear(fingerprint);
+  assert.notEqual(store.get(fingerprint), first);
+});
+
+test("exige uma referência para armazenar uma chave de idempotência", () => {
+  const store = createIdempotencyKeyStore();
+  assert.throws(() => store.get(""), /referência da operação/);
 });
