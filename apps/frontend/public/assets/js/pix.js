@@ -149,12 +149,14 @@
     const rawKey = elements.pixKey?.value.trim() || '';
     const keyType = elements.pixKeyType?.value || '';
     const key = keyType === 'cpf' ? rawKey.replace(/\D/g, '') :
-      keyType === 'email' ? rawKey.toLowerCase() : rawKey;
+      keyType === 'email' ? rawKey.toLowerCase() :
+      (keyType === 'telefone' || keyType === 'phone') ? rawKey.replace(/[()\s-]/g, '') : rawKey;
     const cents = parseMoneyCents(elements.pixAmount?.value);
     if (!state.recipient || key !== state.key) return showError(elements.pixKeyError, 'Consulte novamente o destinatário antes de continuar.');
     if (!Number.isSafeInteger(cents) || cents <= 0) return showError(elements.pixAmountError, 'Informe um valor maior que R$ 0,00.');
     if (!state.account) return showError(elements.pixAmountError, 'Os dados da conta não estão disponíveis.');
     if (cents > Number(state.account.availableBalanceCents ?? state.account.balanceCents)) return showError(elements.pixAmountError, 'Saldo disponível insuficiente.');
+    if (state.amountCents !== cents) state.idempotencyKey = null;
     state.amountCents = cents;
     if (elements.confirmationRecipient) elements.confirmationRecipient.textContent = state.recipient.holderName || 'Destinatário';
     if (elements.confirmationInstitution) elements.confirmationInstitution.textContent = 'Banco Aurora · ambiente simulado';
