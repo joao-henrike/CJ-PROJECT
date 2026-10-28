@@ -1,16 +1,39 @@
 # API Pix — Banco Aurora
 
-Todas as rotas exigem `Authorization: Bearer <JWT>`. A API fica no `accounts-api` porque esse serviço é dono de `pix_keys` e do ledger; não existe um segundo serviço/ledger duplicado.
+Pix é uma simulação local no accounts-api, fonte única das chaves e do ledger. Não existe comunicação com SPI/DICT do Banco Central nem liquidação de dinheiro real.
 
-| Método e rota | Uso |
-|---|---|
-| `GET /api/pix/keys` | Lista apenas as chaves da conta autenticada. |
-| `POST /api/pix/keys` com `{"keyType":"cpf"}` | Registra o CPF cadastrado; se a chave já existir, devolve a atual. |
-| `POST /api/pix/keys` com `{"keyType":"email"}` | Registra apenas e-mail com `email_verified=true` pelo Google. Sem e-mail verificado responde 400. |
-| `POST /api/pix/keys` com `{"keyType":"random"}` | Gera uma chave aleatória no servidor. O cliente nunca escolhe a chave. |
-| `DELETE /api/pix/keys/{id}` | Exclui somente chave da própria conta; chave alheia retorna 404. |
-| `POST /api/pix/transfers` com `{"pixKey":"...","amountCents":100}` | Transfere para chave existente usando o mesmo ledger e `Idempotency-Key`. |
+## Autenticação e roteamento
 
-CPF é armazenado de forma canônica (11 dígitos) e aceito com ou sem máscara na entrada. A criação de chave é autenticada e bloqueada para conta inativa. Criar CPF/e-mail novamente devolve a chave existente; chaves aleatórias podem ser múltiplas.
+Todas as rotas exigem Authorization: Bearer <JWT>. O caminho canônico é /api/pix/*; o gateway reescreve /api/pix/... para /pix/... no accounts-api. A UI também usa /api/accounts/pix/*, que chega aos mesmos handlers pelo prefixo da API de contas.
 
-Este é um laboratório fictício: não há integração com SPI/DICT do Banco Central, nem movimentação de dinheiro real.
+## Contratos
+
+| Método/rota | Entrada | Comportamento |
+|---|---|---|
+| GET /api/pix/keys | JWT | Lista chaves do titular |
+| POST /api/pix/keys | {"keyType":"cpf"} | CPF cadastrado e normalizado |
+| POST /api/pix/keys | {"keyType":"email"} | E-mail Google somente se email_verified=true |
+| POST /api/pix/keys | {"keyType":"random"} | Gera a chave no servidor |
+| POST /api/pix/keys | {"keyType":"phone"} | Telefone E.164 verificado por SMS |
+| DELETE /api/pix/keys/{key_id} | JWT | Remove chave da própria conta |
+| POST /api/pix/transfers | {"pixKey":"valor","amountCents":100} | Transfere pela chave usando ledger existente |
+
+Chave nova só é criada para conta ativa. Chaves CPF/e-mail/telefone são reaproveitadas se corresponderem ao valor atual; chaves aleatórias podem ser múltiplas. E-mail exige email_verified=true confirmado pelo Google. Telefone exige E.164, provedor e confirmação.
+
+Transferência aceita Idempotency-Key. 100 centavos significa R$ 1,00 fictício. A chave precisa estar cadastrada e resolvida para uma conta. Saldo, bloqueio, locks e registro usam o ledger existente; não há ledger Pix separado.
+
+## Verificação telefônica
+
+POST /api/accounts/security/phone/send-code usa SMS_PROVIDER_URL e SMS_PROVIDER_TOKEN para enviar POST com Authorization: Bearer e JSON com to/message. O desafio expira em cinco minutos; há limites de envio/tentativas. Sem provedor, a rota retorna 503. Esse provedor serve à verificação; não implica alertas de transferência/login por SMS.
+
+## Erros
+
+- 400: payload inválido, tipo de chave incorreto ou falta de CPF/e-mail/telefone verificado.
+- 401: JWT ausente/inválido.
+- 403: conta bloqueada/operação proibida.
+- 404: chave/conta não encontrada ou recurso de outro titular.
+- 409: conflito de unicidade/idempotência.
+- 422: saldo disponível insuficiente.
+- 5xx: serviço/banco/provedor indisponível.
+
+Gerenciamento de chaves é backend-only; pix.html executa transferência.
