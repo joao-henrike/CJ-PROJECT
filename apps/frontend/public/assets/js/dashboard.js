@@ -124,63 +124,62 @@ function mapearElementos() {
 ========================================================= */
 
 async function consultarBackend() {
-
-    let resposta;
-
-    try {
-
-        resposta = await fetch(
-            `${CONFIG.apiBaseUrl}/dashboard`,
-            {
-                method: 'GET',
-
-                headers: {
-                    'Accept': 'application/json'
-                },
-
-                credentials: 'same-origin',
-
-                cache: 'no-store'
-            }
-        );
-
-    } catch (erro) {
-
-        throw new Error(
-            'Não foi possível conectar ao servidor.'
-        );
+    const token = sessionStorage.getItem('bankToken');
+    if (!token) {
+        window.location.replace('/login.html');
+        throw new Error('Sua sessão expirou. Entre novamente.');
     }
 
-
-    if (!resposta.ok) {
-
-        throw new Error(
-            `Falha na API do dashboard: HTTP ${resposta.status}`
-        );
+    async function getJson(url) {
+        const response = await fetch(url, {
+            method: 'GET',
+            headers: { Accept: 'application/json', Authorization: 'Bearer ' + token },
+            cache: 'no-store'
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+            sessionStorage.removeItem('bankToken');
+            sessionStorage.removeItem('bankCustomerName');
+            window.location.replace('/login.html');
+            throw new Error('Sua sessão expirou. Entre novamente.');
+        }
+        if (!response.ok) throw new Error(data.error || data.detail || data.message || ('Erro HTTP ' + response.status));
+        return data;
     }
 
+    const values = await Promise.all([
+        getJson('/api/accounts/me'),
+        getJson('/api/accounts/transactions?limit=10')
+    ]);
+    const profile = values[0];
+    const statement = values[1];
+    if (!profile || !profile.account) throw new Error('O backend não retornou os dados da conta.');
 
-    let dados;
-
-    try {
-
-        dados = await resposta.json();
-
-    } catch (erro) {
-
-        throw new Error(
-            'O servidor retornou uma resposta JSON inválida.'
-        );
-    }
-
-
-    return dados;
+    return {
+        usuario: { nome: profile.fullName || sessionStorage.getItem('bankCustomerName') || 'Cliente Aurora' },
+        conta: {
+            tipo: 'Conta corrente',
+            agencia: 'Não informada pelo backend',
+            numero: String(profile.account.accountNumber || ''),
+            saldo: Number(profile.account.balanceCents || 0) / 100
+        },
+        transacoes: (statement.items || []).map(function (item) {
+            const isIn = item.direction === 'in';
+            const kind = item.kind === 'payment' ? 'Pagamento' : 'Transferência';
+            const date = item.createdAt ? new Date(item.createdAt).toLocaleString('pt-BR') : '';
+            return {
+                tipo: isIn ? 'entrada' : 'saida',
+                titulo: kind,
+                descricao: item.counterparty || (item.status === 'failed' ? 'Operação não concluída' : 'Movimentação registrada'),
+                data: date,
+                valor: Number(item.amountCents || 0) / 100
+            };
+        }),
+        alertas: [],
+        notificacoes: []
+    };
 }
 
-
-/* =========================================================
-   NORMALIZAÇÃO E VALIDAÇÃO
-========================================================= */
 
 function normalizarDadosDashboard(dados) {
 
