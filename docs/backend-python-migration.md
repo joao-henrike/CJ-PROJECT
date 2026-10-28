@@ -4,6 +4,8 @@ Registro das decisões, das diferenças em relação ao backend Node e — com a
 ênfase — **do que foi e do que não foi validado**. Para uso no dia a dia do backend
 novo, veja [`apps/backend/README.md`](../apps/backend/README.md).
 
+> **Nota atual:** este é um registro histórico da migração inicial. A validação não executada e os achados A1–A6 descrevem aquele snapshot, não o estado atual de JoaoH. A referência atual está em [docs/current-state.md](current-state.md); confira a CI do commit atual. Não aplique patches sugeridos aqui sem verificar o código atual.
+
 ## 1. Escopo
 
 | Migrado para Python | Mantido como está (e por quê) |
@@ -17,7 +19,7 @@ cópias órfãs `apps/auth-service`, `apps/accounts-api`, `apps/payments-service
 a `apps/backend/*` (verificado com `diff -r`) e nenhum arquivo de build/deploy as referenciava. `apps/portal`
 (cópia idêntica de `apps/frontend`) foi mantida por ser frontend; vale removê-la em separado.
 
-O schema base e os dados de seed continuam compatíveis. A branch `main` agora inclui duas migrações incrementais para papel de aplicação, CPF canônico e idempotência; em volumes existentes, aplique-as com `bash scripts/migrate-db.sh` após backup.
+O schema base e os dados de seed continuam compatíveis. Naquele snapshot, a branch `main` incluía duas migrações incrementais para papel de aplicação, CPF canônico e idempotência; em volumes existentes, aplique-as com `bash scripts/migrate-db.sh` após backup.
 
 ## 2. Decisões de arquitetura e de stack
 
@@ -111,7 +113,7 @@ cada tipo de transação, para a suíte poder rodar de novo no mesmo banco (no o
 `docs/kubernetes-migration.md`); os Deployments do K8s ganharam `DB_USER`/`DB_NAME` (o ConfigMap só tinha
 `POSTGRES_USER`/`POSTGRES_DB`, e os serviços leem `DB_*` — problema que já existia).
 
-## 5. Correções de segurança e confiabilidade adicionadas na branch `main`
+## 5. Correções de segurança e confiabilidade registradas no snapshot da migração
 
 Os gaps abaixo foram corrigidos nesta revisão:
 
@@ -130,7 +132,7 @@ Os gaps abaixo foram corrigidos nesta revisão:
 
 Os testes serão executados pela CI após o push; a existência do workflow não significa que seu resultado já seja verde.
 
-## 6. Estado da validação — leia antes de fazer o deploy
+## 6. Estado da validação do snapshot histórico — não usar como status atual
 
 O ambiente em que a migração foi feita **não tinha rede, Docker, Postgres, FastAPI, psycopg, bcrypt,
 Pydantic, Uvicorn, prometheus_client, httpx nem pytest**. O que isso significa, sem eufemismo:
@@ -185,7 +187,9 @@ Pydantic, Uvicorn, prometheus_client, httpx nem pytest**. O que isso significa, 
 4. `docker stats` sob carga (o `load-generator` já existe) para validar a memória por réplica.
 5. Gerar um lock com hashes na CI (`uv pip compile --generate-hashes`).
 
-## 7. Achados fora do escopo (não alterados)
+## 7. Achados históricos fora do escopo — reavaliar no código atual
+
+Os achados A1–A6 foram registrados durante aquela revisão. Algumas configurações, nomes e testes mudaram depois; confira código/manifests atuais, test-firewall, test-network e CI antes de usar essas observações como diagnóstico presente.
 
 - **A1 — Gateway (Nginx): suspeita forte, não verificada.** `location /api/auth/ { proxy_pass $auth_upstream/; }`
   usa *variável* no `proxy_pass`. Segundo a documentação do Nginx, com variável o URI informado no diretivo
