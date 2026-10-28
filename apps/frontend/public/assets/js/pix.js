@@ -98,13 +98,23 @@
     const key = elements.pixKey?.value.trim() || '';
     if (!key) return showError(elements.pixKeyError, 'Informe a chave Pix ou o identificador do destinatário.');
     const keyType = elements.pixKeyType?.value || '';
+    let normalizedKey = key;
     if (keyType === 'telefone') {
-      return showError(elements.pixKeyError, 'A API atual não suporta chaves Pix por telefone. Use CPF, e-mail, aleatória ou conta.');
+      return showError(elements.pixKeyError, 'A API atual não suporta chaves Pix por telefone. Use CPF, e-mail ou chave aleatória.');
+    }
+    if (keyType === 'cpf') {
+      normalizedKey = key.replace(/\D/g, '');
+      if (normalizedKey.length !== 11) return showError(elements.pixKeyError, 'Informe um CPF com 11 dígitos.');
+    } else if (keyType === 'email') {
+      normalizedKey = key.toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedKey)) return showError(elements.pixKeyError, 'Informe um endereço de e-mail válido.');
+    } else if (keyType === 'aleatoria' && key.length < 20) {
+      return showError(elements.pixKeyError, 'Informe a chave aleatória completa.');
     }
     if (elements.consultPixKey) elements.consultPixKey.disabled = true;
     try {
-      const recipient = await api('/accounts/lookup/' + encodeURIComponent(key));
-      state.key = key;
+      const recipient = await api('/accounts/lookup/' + encodeURIComponent(normalizedKey));
+      state.key = normalizedKey;
       state.recipient = recipient;
       if (elements.recipientName) elements.recipientName.textContent = recipient.holderName || 'Destinatário';
       if (elements.recipientInstitution) elements.recipientInstitution.textContent = 'Banco Aurora · ambiente simulado';
