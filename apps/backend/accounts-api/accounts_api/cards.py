@@ -23,23 +23,25 @@ class CardsService:
         if card_type != "virtual":
             raise AppError(400, "somente cartao virtual demonstrativo pode ser emitido")
         async with self._db.repository() as repo:
-            account = await repo.find_account_by_customer(customer_id)
-            if account is None:
-                raise AppError(404, "conta nao encontrada")
-            if account.status != "active":
-                raise AppError(403, "conta bloqueada")
-            for _ in range(5):
-                last_four = f"{secrets.randbelow(10000):04d}"
-                card = await repo.insert_payment_card(account.id, "virtual", last_four)
-                if card is not None:
-                    return card
+            async with repo.transaction():
+                account = await repo.find_account_by_customer(customer_id)
+                if account is None:
+                    raise AppError(404, "conta nao encontrada")
+                if account.status != "active":
+                    raise AppError(403, "conta bloqueada")
+                for _ in range(5):
+                    last_four = f"{secrets.randbelow(10000):04d}"
+                    card = await repo.insert_payment_card(account.id, "virtual", last_four)
+                    if card is not None:
+                        return card
         raise AppError(409, "nao foi possivel emitir o cartao demonstrativo")
 
     async def set_status(self, customer_id: int, card_id: int, status: str) -> PaymentCard:
         if status not in {"active", "frozen"}:
             raise AppError(400, "status deve ser active ou frozen")
         async with self._db.repository() as repo:
-            card = await repo.set_payment_card_status(customer_id, card_id, status)
+            async with repo.transaction():
+                card = await repo.set_payment_card_status(customer_id, card_id, status)
         if card is None:
             raise AppError(404, "cartao nao encontrado")
         return card
