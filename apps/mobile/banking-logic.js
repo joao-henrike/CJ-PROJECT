@@ -37,7 +37,8 @@ function parsePaymentTag(raw) {
   if (typeof value.merchant !== "string" || !value.merchant.trim() || value.merchant.length > 120) {
     throw new Error("Nome de lojista inválido.");
   }
-  const requestId = value.requestId == null ? keyForRequest() : value.requestId;
+  const requestIdFromTag = value.requestId != null;
+  const requestId = requestIdFromTag ? value.requestId : keyForRequest();
   if (requestId !== null && (typeof requestId !== "string" || !REQUEST_ID_PATTERN.test(requestId))) {
     throw new Error("Referência NFC inválida.");
   }
@@ -47,7 +48,17 @@ function parsePaymentTag(raw) {
     amountCents: value.amountCents,
     merchant: value.merchant.trim(),
     requestId,
+    requestIdFromTag,
   };
+}
+
+function nfcPaymentFingerprint(payment) {
+  return JSON.stringify([
+    "nfc-payment",
+    payment.destination,
+    payment.amountCents,
+    String(payment.merchant || "").trim(),
+  ]);
 }
 
 function buildPaymentTag({ amountCents, merchant, requestId }) {
@@ -89,4 +100,4 @@ function createIdempotencyKeyStore() {
   };
 }
 
-module.exports = { centsOf, keyForRequest, parsePaymentTag, buildPaymentTag, createIdempotencyKeyStore, shouldKeepIdempotencyKey };
+module.exports = { centsOf, keyForRequest, parsePaymentTag, nfcPaymentFingerprint, buildPaymentTag, createIdempotencyKeyStore, shouldKeepIdempotencyKey };
