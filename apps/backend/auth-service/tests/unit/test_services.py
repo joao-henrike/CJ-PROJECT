@@ -266,9 +266,9 @@ class SignupTests(AuthTestCase):
         self.assertEqual(self.store.accounts, [])
 
     async def test_nao_segura_conexao_do_pool_durante_o_bcrypt(self) -> None:
-        """Checagem de duplicidade e provisionamento usam conexões distintas (hash entre elas)."""
+        """Checagem e provisionamento usam conexões distintas; a sessão abre uma terceira após o hash."""
         await self.register()
-        self.assertEqual(self.store.opened_repositories, 2)
+        self.assertEqual(self.store.opened_repositories, 3)
 
 
 class GoogleDisabledTests(AuthTestCase):
