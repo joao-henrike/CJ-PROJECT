@@ -50,7 +50,7 @@ jobs:
           for file in apps/frontend/public/assets/js/*.js; do
             node --check "$file"
           done
-          for file in scripts/test-network.sh scripts/test-firewall.sh scripts/migrate-db.sh; do
+          for file in scripts/test-network.sh scripts/test-firewall.sh scripts/migrate-db.sh scripts/validate-extreme.sh; do
             bash -n "$file"
           done
           python -m py_compile monitoring/zabbix/bootstrap.py
