@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { centsOf, keyForRequest, parsePaymentTag, buildPaymentTag, createIdempotencyKeyStore } = require("../banking-logic.js");
+const { centsOf, keyForRequest, parsePaymentTag, buildPaymentTag, createIdempotencyKeyStore, shouldKeepIdempotencyKey } = require("../banking-logic.js");
 
 const validTag = {
   type: "CJ_BANK_PAY_V1",
@@ -81,4 +81,14 @@ test("reutiliza a chave para a mesma operação e permite limpar após sucesso",
 test("exige uma referência para armazenar uma chave de idempotência", () => {
   const store = createIdempotencyKeyStore();
   assert.throws(() => store.get(""), /referência da operação/);
+});
+
+test("só conserva a chave em erros de resultado incerto", () => {
+  assert.equal(shouldKeepIdempotencyKey(new Error("conexão interrompida")), true);
+  assert.equal(shouldKeepIdempotencyKey({ status: 500 }), true);
+  assert.equal(shouldKeepIdempotencyKey({ status: 502 }), true);
+  assert.equal(shouldKeepIdempotencyKey({ status: 408 }), true);
+  assert.equal(shouldKeepIdempotencyKey({ status: 429 }), true);
+  assert.equal(shouldKeepIdempotencyKey({ status: 400 }), false);
+  assert.equal(shouldKeepIdempotencyKey({ status: 422 }), false);
 });
