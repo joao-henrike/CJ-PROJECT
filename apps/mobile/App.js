@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
-  ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable,
+  ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable,
   ScrollView, StatusBar, StyleSheet, Text, TextInput, View
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -9,11 +9,13 @@ import * as SecureStore from "expo-secure-store";
 import NfcManager, { Ndef, NfcTech } from "react-native-nfc-manager";
 
 const API_BASE = String(process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:8080").replace(/\/+$/, "");
-const TOKEN_KEY = "aurora.mobile.jwt";
+import CJ_BANK_LOGO from "./assets/cj-bank-banner.base64.json";
+
+const TOKEN_KEY = "cjbank.mobile.jwt";
 const COLORS = {
-  ink: "#10272C", inkSoft: "#234047", lime: "#C8F169", bg: "#F3F6F4",
-  white: "#FFFFFF", muted: "#77878A", line: "#E0E8E4", red: "#B53B43",
-  green: "#2C7A58", pale: "#E8F2D7", paleBlue: "#E5EEEF"
+  ink: "#071A32", inkSoft: "#183A5A", lime: "#43C9F5", bg: "#F3F7FC",
+  white: "#FFFFFF", muted: "#71839A", line: "#DCE7F2", red: "#D94D61",
+  green: "#087FB8", pale: "#E2F5FD", paleBlue: "#EAF1F8"
 };
 
 function money(cents) {
@@ -64,36 +66,36 @@ function CardFace({ card, holder }) {
   return (
     <View style={[styles.cardFace, frozen && styles.cardFrozen]}>
       <View style={styles.cardTop}>
-        <View><Text style={styles.cardBrand}>AURORA</Text><Text style={styles.cardKind}>CARTÃO VIRTUAL</Text></View>
+        <View><Text style={styles.cardBrand}>CJ BANK</Text><Text style={styles.cardKind}>CARTÃO VIRTUAL</Text></View>
         <Text style={styles.contactless}>)))</Text>
       </View>
       <View style={styles.cardChip}><View style={styles.chipLine} /></View>
       <Text style={styles.cardNumber}>••••  ••••  ••••  {card.last4}</Text>
       <View style={styles.cardBottom}>
-        <View style={{ flex: 1 }}><Text style={styles.cardCaption}>TITULAR</Text><Text style={styles.cardHolder}>{holder || "CLIENTE AURORA"}</Text></View>
+        <View style={{ flex: 1 }}><Text style={styles.cardCaption}>TITULAR</Text><Text style={styles.cardHolder}>{holder || "CLIENTE CJ BANK"}</Text></View>
         <View><Text style={styles.cardCaption}>STATUS</Text><Text style={styles.cardHolder}>{frozen ? "BLOQUEADO" : "ATIVO"}</Text></View>
         <View style={styles.cardCircleA} /><View style={styles.cardCircleB} />
       </View>
     </View>
   );
 }
-function TransactionRow({ item }) {
+function TransactionRow({ item, onPress }) {
   const outgoing = item.direction === "out";
   const bad = item.status === "failed";
   const label = item.kind === "payment" ? (item.billerName || "Pagamento") : (item.kind === "pix" ? "Pix" : "Transferência");
   return (
-    <View style={styles.transactionRow}>
+    <Pressable accessibilityRole="button" onPress={() => onPress && onPress(item)} style={styles.transactionRow}>
       <View style={[styles.transactionIcon, outgoing && styles.transactionOut, bad && styles.transactionBad]}>
         <Text style={styles.transactionIconText}>{bad ? "!" : outgoing ? "↗" : "↙"}</Text>
       </View>
       <View style={styles.transactionInfo}>
         <Text style={styles.transactionName}>{label}</Text>
-        <Text style={styles.transactionMeta}>{item.counterparty || "Conta Aurora"} · {new Date(item.createdAt).toLocaleDateString("pt-BR")}</Text>
+        <Text style={styles.transactionMeta}>{item.counterparty || "Conta CJ Bank"} · {new Date(item.createdAt).toLocaleDateString("pt-BR")}</Text>
       </View>
       <Text style={[styles.transactionAmount, outgoing && styles.outAmount, bad && styles.badAmount]}>
         {outgoing ? "−" : "+"}{money(item.amountCents)}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -103,6 +105,12 @@ function BankApp() {
   const [profile, setProfile] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [cards, setCards] = useState([]);
+  const [pixKeys, setPixKeys] = useState([]);
+  const [pixKeyType, setPixKeyType] = useState("random");
+  const [billName, setBillName] = useState("");
+  const [billAmount, setBillAmount] = useState("");
+  const [showBalance, setShowBalance] = useState(true);
+  const [statementFilter, setStatementFilter] = useState("all");
   const [screen, setScreen] = useState("home");
   const [busy, setBusy] = useState(false);
   const [authMode, setAuthMode] = useState("login");
@@ -139,12 +147,14 @@ function BankApp() {
     const t = activeToken || token;
     const results = await Promise.all([
       request("/api/accounts/me", {}, t),
-      request("/api/accounts/transactions?limit=20", {}, t),
-      request("/api/accounts/cards", {}, t)
+      request("/api/accounts/transactions?limit=50", {}, t),
+      request("/api/accounts/cards", {}, t),
+      request("/api/pix/keys", {}, t)
     ]);
     setProfile(results[0]);
     setTransactions(Array.isArray(results[1].items) ? results[1].items : []);
     setCards(Array.isArray(results[2].items) ? results[2].items : []);
+    setPixKeys(Array.isArray(results[3].items) ? results[3].items : []);
   }
 
   useEffect(() => {
@@ -259,7 +269,7 @@ function BankApp() {
         { text: "Cancelar", style: "cancel", onPress: () => setBusy(false) },
         { text: "Confirmar", onPress: async () => {
           try {
-            const path = transferMode === "pix" ? "/api/accounts/pix/transfers" : "/api/accounts/transfers";
+            const path = transferMode === "pix" ? "/api/pix/transfers" : "/api/accounts/transfers";
             const payload = transferMode === "pix"
               ? { pixKey: dest, amountCents: cents }
               : { destIdentifier: dest, amountCents: cents };
@@ -283,10 +293,98 @@ function BankApp() {
     }
   }
 
+
+  async function createPixKey() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const created = await request("/api/pix/keys", {
+        method: "POST",
+        body: JSON.stringify({ keyType: pixKeyType })
+      });
+      await loadData();
+      Alert.alert("Chave Pix pronta", (created && created.value ? created.value : "Sua chave foi processada.") +
+        "\n\nUse-a para receber transferências nesta conta de demonstração.");
+    } catch (error) {
+      Alert.alert("Não foi possível criar a chave", error.message || "Tente novamente.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function confirmDeletePixKey(key) {
+    Alert.alert("Excluir chave Pix", "Deseja remover esta chave da sua conta demonstrativa?", [
+      { text: "Cancelar", style: "cancel" },
+      { text: "Excluir", style: "destructive", onPress: async () => {
+        setBusy(true);
+        try {
+          await request("/api/pix/keys/" + key.id, { method: "DELETE" });
+          await loadData();
+          Alert.alert("Chave removida", "A chave Pix foi excluída.");
+        } catch (error) {
+          Alert.alert("Não foi possível excluir", error.message || "Tente novamente.");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    ]);
+  }
+
+  function submitBillPayment() {
+    const cents = centsOf(billAmount);
+    const bill = billName.trim();
+    if (!bill || bill.length > 120 || !cents) {
+      Alert.alert("Confira os dados", "Informe o nome da conta/serviço e um valor maior que R$ 0,00.");
+      return;
+    }
+    if (busy) return;
+    Alert.alert("Revisar pagamento", "Serviço: " + bill + "\nValor: " + money(cents) +
+      "\n\nPagamento de demonstração; o valor será lançado no ledger local.", [
+      { text: "Voltar", style: "cancel" },
+      { text: "Confirmar pagamento", onPress: async () => {
+        setBusy(true);
+        try {
+          const result = await request("/api/payments/create", {
+            method: "POST",
+            headers: { "Idempotency-Key": keyForRequest() },
+            body: JSON.stringify({ billerName: bill, amountCents: cents })
+          });
+          setBillAmount("");
+          await loadData();
+          Alert.alert("Pagamento registrado", "Comprovante nº " + result.transactionId + "\nValor: " + money(result.amountCents));
+          setScreen("history");
+        } catch (error) {
+          Alert.alert("Pagamento recusado", error.message || "Tente novamente.");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    ]);
+  }
+
+  async function openTransaction(item) {
+    if (!item || !item.id) return;
+    try {
+      const detail = await request("/api/accounts/transactions/" + item.id);
+      const lines = [
+        "Valor: " + money(detail.amountCents),
+        "Status: " + (detail.status || "—"),
+        "Origem: " + (detail.from && detail.from.holderName || "—"),
+        "Destino: " + (detail.to && detail.to.holderName || "—"),
+        "Conta destino: " + (detail.to && detail.to.accountNumber || "—"),
+        "Data: " + (detail.createdAt ? new Date(detail.createdAt).toLocaleString("pt-BR") : "—")
+      ];
+      if (detail.failureReason) lines.push("Motivo: " + detail.failureReason);
+      Alert.alert("Detalhes da movimentação", lines.join("\n"));
+    } catch (error) {
+      Alert.alert("Detalhe indisponível", error.message || "Não foi possível abrir o comprovante.");
+    }
+  }
+
   function parsePaymentTag(raw) {
     let value;
-    try { value = JSON.parse(raw); } catch (_) { throw new Error("A etiqueta NFC não contém um pagamento Aurora válido."); }
-    if (!value || value.type !== "CJ_AURORA_PAY_V1") throw new Error("Formato de etiqueta NFC não reconhecido.");
+    try { value = JSON.parse(raw); } catch (_) { throw new Error("A etiqueta NFC não contém um pagamento CJ Bank válido."); }
+    if (!value || value.type !== "CJ_BANK_PAY_V1") throw new Error("Formato de etiqueta NFC não reconhecido.");
     if (value.destination !== "BILLERS-0") throw new Error("Destino não autorizado para pagamento demonstrativo.");
     if (!Number.isSafeInteger(value.amountCents) || value.amountCents <= 0) throw new Error("Valor da etiqueta inválido.");
     if (typeof value.merchant !== "string" || !value.merchant.trim() || value.merchant.length > 120) throw new Error("Nome de lojista inválido.");
@@ -350,7 +448,7 @@ function BankApp() {
       await NfcManager.requestTechnology(NfcTech.Ndef);
       requested = true;
       const content = JSON.stringify({
-        type: "CJ_AURORA_PAY_V1",
+        type: "CJ_CJ BANK_PAY_V1",
         destination: "BILLERS-0",
         amountCents: cents,
         merchant: merchant.trim(),
@@ -402,7 +500,7 @@ function BankApp() {
   }
 
   const balance = profile && profile.account ? profile.account.balanceCents : 0;
-  const name = profile && profile.fullName ? profile.fullName : "Cliente Aurora";
+  const name = profile && profile.fullName ? profile.fullName : "Cliente CJ Bank";
 
   if (booting) {
     return <SafeAreaProvider><SafeAreaView style={styles.centerScreen}><ActivityIndicator size="large" color={COLORS.ink} /><Text style={styles.helper}>Carregando sua sessão…</Text></SafeAreaView></SafeAreaProvider>;
@@ -414,9 +512,8 @@ function BankApp() {
         <SafeAreaView style={styles.authScreen}>
           <ExpoStatusBar style="light" />
           <View style={styles.authHero}>
-            <View style={styles.brandMark}><Text style={styles.brandMarkText}>A</Text></View>
-            <Text style={styles.brandTitle}>AURORA</Text>
-            <Text style={styles.brandSub}>SEU BANCO. DO SEU JEITO.</Text>
+            <Image source={{ uri: "data:image/jpeg;base64," + CJ_BANK_LOGO.data }} style={styles.authLogo} resizeMode="contain" accessibilityLabel="CJ Bank" />
+            <Text style={styles.brandSub}>SUA VIDA FINANCEIRA, EM UM SÓ LUGAR.</Text>
             <View style={styles.heroOrb} />
             <Text style={styles.heroHeadline}>O seu dinheiro,{ "\n" }em movimento.</Text>
             <Text style={styles.heroCopy}>Um ambiente bancário demonstrativo para testar conta, cartões, transferências e NFC.</Text>
@@ -449,20 +546,22 @@ function BankApp() {
         </View>
         <View style={styles.balanceCard}>
           <View style={styles.balanceTop}><Text style={styles.balanceLabel}>SALDO DISPONÍVEL</Text><View style={styles.liveTag}><View style={styles.liveDot}/><Text style={styles.liveText}>DEMO</Text></View></View>
-          <Text style={styles.balanceValue}>{money(balance)}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={showBalance ? "Ocultar saldo" : "Mostrar saldo"} onPress={() => setShowBalance(!showBalance)}><Text style={styles.balanceValue}>{showBalance ? money(balance) : "R$ ••••••"}</Text><Text style={styles.balanceVisibility}>{showBalance ? "Toque para ocultar o saldo" : "Toque para mostrar o saldo"}</Text></Pressable>
           <Text style={styles.accountNumber}>Agência 0001  ·  Conta {profile?.account?.accountNumber || "—"}</Text>
-          <View style={styles.balanceBottom}><Text style={styles.balanceFoot}>Banco Aurora</Text><Text style={styles.balanceFoot}>BRL · Reais</Text></View>
+          <View style={styles.balanceBottom}><Text style={styles.balanceFoot}>Banco CJ Bank</Text><Text style={styles.balanceFoot}>BRL · Reais</Text></View>
         </View>
-        <SectionTitle title="Acesso rápido" />
+        <SectionTitle title="O que você quer fazer?" />
         <View style={styles.quickGrid}>
-          <QuickAction glyph="↗" title="Transferir" onPress={() => setScreen("transfer")} />
+          <QuickAction glyph="↗" title="Transferir" onPress={() => { setTransferMode("transfer"); setScreen("transfer"); }} />
           <QuickAction glyph="◇" title="Pix" onPress={() => { setTransferMode("pix"); setScreen("transfer"); }} />
-          <QuickAction glyph="▣" title="Meus cartões" onPress={() => setScreen("cards")} />
-          <QuickAction glyph=")))" title="Pagar por NFC" onPress={() => setScreen("nfc")} />
+          <QuickAction glyph="▤" title="Pagar contas" onPress={() => setScreen("payments")} />
+          <QuickAction glyph="▣" title="Cartões" onPress={() => setScreen("cards")} />
+          <QuickAction glyph="⌘" title="Chaves Pix" onPress={() => setScreen("pixKeys")} />
+          <QuickAction glyph=")))" title="CJ Tap NFC" onPress={() => setScreen("nfc")} />
         </View>
         <SectionTitle title="Últimas movimentações" action="Ver extrato" onAction={() => setScreen("history")} />
         <View style={styles.listCard}>
-          {transactions.slice(0,4).length ? transactions.slice(0,4).map(item => <TransactionRow key={String(item.id)} item={item} />) : <Empty text="Ainda não há movimentações nesta conta." />}
+          {transactions.slice(0,4).length ? transactions.slice(0,4).map(item => <TransactionRow key={String(item.id)} item={item} onPress={openTransaction} />) : <Empty text="Ainda não há movimentações nesta conta." />}
         </View>
         <View style={styles.demoNote}><Text style={styles.demoNoteTitle}>Ambiente de demonstração</Text><Text style={styles.demoNoteText}>As operações usam o ledger fictício do projeto. Nenhuma conexão é feita com bancos reais.</Text></View>
       </>
@@ -513,14 +612,14 @@ function BankApp() {
   function renderNfc() {
     return (
       <>
-        <Text style={styles.eyebrow}>PAGAMENTO POR APROXIMAÇÃO</Text><Text style={styles.screenTitle}>Aurora Tap</Text>
+        <Text style={styles.eyebrow}>PAGAMENTO POR APROXIMAÇÃO</Text><Text style={styles.screenTitle}>CJ Bank Tap</Text>
         <Text style={styles.bodyMuted}>Leia uma etiqueta NFC NDEF de lojista, confira os detalhes e confirme o pagamento com um cartão virtual ativo.</Text>
         <View style={styles.nfcHero}><Text style={styles.nfcGlyph}>)))</Text><Text style={styles.nfcHeroTitle}>Encoste para ler</Text><Text style={styles.nfcHeroCopy}>Use uma etiqueta NDEF criada para este laboratório.</Text></View>
         <Button title={nfcBusy ? "Aproxime a etiqueta…" : "Ler etiqueta NFC"} onPress={scanNfc} disabled={nfcBusy || busy} />
         {nfcTag ? <View style={styles.tagPreview}><Text style={styles.eyebrow}>ETIQUETA LIDA</Text><Text style={styles.sectionTitle}>{nfcTag.merchant}</Text><Text style={styles.balanceValueSmall}>{money(nfcTag.amountCents)}</Text><Text style={styles.bodyMuted}>O app nunca cobra automaticamente após a leitura. Confirme os dados exibidos no alerta do sistema.</Text></View> : null}
         <View style={styles.formCard}>
           <SectionTitle title="Gravar etiqueta de teste" />
-          <Text style={styles.bodyMuted}>Grave uma etiqueta NDEF para simular um terminal de loja do Banco Aurora.</Text>
+          <Text style={styles.bodyMuted}>Grave uma etiqueta NDEF para simular um terminal de loja do Banco CJ Bank.</Text>
           <Field label="Nome do lojista" value={merchant} onChangeText={setMerchant} placeholder="Loja demonstrativa" autoCapitalize="words" />
           <Field label="Valor fixo (R$)" value={nfcAmount} onChangeText={setNfcAmount} placeholder="12,50" keyboardType="decimal-pad" />
           <Button title={nfcBusy ? "Aproxime a etiqueta…" : "Gravar etiqueta NFC"} onPress={writeNfc} disabled={nfcBusy || busy} secondary />
@@ -530,15 +629,104 @@ function BankApp() {
     );
   }
 
-  function renderHistory() {
+
+  function renderPixKeys() {
     return (
       <>
-        <Text style={styles.eyebrow}>CONTA DIGITAL</Text><Text style={styles.screenTitle}>Extrato</Text>
-        <Text style={styles.bodyMuted}>Movimentações vinculadas à sua conta demonstrativa.</Text>
-        <View style={styles.listCard}>
-          {transactions.length ? transactions.map(item => <TransactionRow key={String(item.id)} item={item} />) : <Empty text="Nenhuma transação registrada." />}
+        <Text style={styles.eyebrow}>PIX · GERENCIAMENTO</Text>
+        <Text style={styles.screenTitle}>Minhas chaves Pix</Text>
+        <Text style={styles.bodyMuted}>Crie e remova as chaves vinculadas à sua conta CJ Bank.</Text>
+        <View style={styles.formCard}>
+          <Text style={styles.fieldLabel}>Tipo de chave</Text>
+          <View style={styles.pixKeyOptions}>
+            {[
+              { value: "cpf", label: "CPF" },
+              { value: "email", label: "E-mail" },
+              { value: "random", label: "Aleatória" }
+            ].map(option => (
+              <Pressable key={option.value} onPress={() => setPixKeyType(option.value)}
+                style={[styles.pixKeyOption, pixKeyType === option.value && styles.pixKeyOptionActive]}>
+                <Text style={[styles.pixKeyOptionText, pixKeyType === option.value && styles.pixKeyOptionTextActive]}>{option.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.helper}>O e-mail só é elegível quando confirmado pelo fluxo Google do backend. Para a demonstração, a chave aleatória é a opção mais simples.</Text>
+          <Button title={busy ? "Aguarde…" : "＋ Criar chave Pix"} onPress={createPixKey} disabled={busy} />
         </View>
-        <Button title="Atualizar extrato" secondary onPress={refresh} disabled={busy} />
+        <SectionTitle title="Chaves cadastradas" action="Atualizar" onAction={refresh} />
+        <View style={styles.listCard}>
+          {pixKeys.length ? pixKeys.map(key => (
+            <View key={String(key.id)} style={styles.pixKeyRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.pixKeyType}>{String(key.type || "chave").toUpperCase()}</Text>
+                <Text style={styles.pixKeyValue}>{key.value}</Text>
+                <Text style={styles.pixKeyCreated}>{key.createdAt ? "Criada em " + new Date(key.createdAt).toLocaleDateString("pt-BR") : "Chave demonstrativa"}</Text>
+              </View>
+              <Pressable accessibilityRole="button" disabled={busy} onPress={() => confirmDeletePixKey(key)} style={styles.pixKeyDeleteButton}>
+                <Text style={styles.pixKeyDelete}>Excluir</Text>
+              </Pressable>
+            </View>
+          )) : <Empty text="Você ainda não cadastrou chaves Pix." />}
+        </View>
+        <View style={styles.demoNote}>
+          <Text style={styles.demoNoteTitle}>Segurança</Text>
+          <Text style={styles.demoNoteText}>A API controla a titularidade da chave e associa a ação ao token da sessão. O Pix desta aplicação é simulado no ledger local; não se conecta ao SPI/DICT do Banco Central.</Text>
+        </View>
+      </>
+    );
+  }
+
+  function renderPayments() {
+    return (
+      <>
+        <Text style={styles.eyebrow}>PAGAMENTOS</Text>
+        <Text style={styles.screenTitle}>Pagar contas</Text>
+        <Text style={styles.bodyMuted}>Registre um pagamento demonstrativo com confirmação explícita e chave de idempotência.</Text>
+        <View style={styles.paymentHero}>
+          <Text style={styles.paymentHeroGlyph}>▤</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.paymentHeroTitle}>Contas e serviços</Text>
+            <Text style={styles.paymentHeroCopy}>Informe uma descrição e o valor. Esta versão não consulta código de barras nem sistemas de concessionárias.</Text>
+          </View>
+        </View>
+        <View style={styles.formCard}>
+          <Field label="Conta / serviço" value={billName} onChangeText={setBillName} placeholder="Ex.: Energia — demonstração" autoCapitalize="sentences" helper="Até 120 caracteres." />
+          <Field label="Valor (R$)" value={billAmount} onChangeText={setBillAmount} placeholder="0,00" keyboardType="decimal-pad" helper={"Saldo disponível: " + money(balance)} />
+          <Button title={busy ? "Processando…" : "Revisar pagamento"} onPress={submitBillPayment} disabled={busy} />
+        </View>
+        <View style={styles.warningNote}>
+          <Text style={styles.demoNoteTitle}>Antes de confirmar</Text>
+          <Text style={styles.demoNoteText}>O pagamento faz um débito no ledger fictício da conta e um crédito na conta interna de pagamentos. Nenhuma conta de energia, água, telefone ou boleto real será liquidada.</Text>
+        </View>
+      </>
+    );
+  }
+
+  function renderHistory() {
+    const visibleTransactions = statementFilter === "all"
+      ? transactions
+      : transactions.filter(item => item.kind === statementFilter);
+    return (
+      <>
+        <Text style={styles.eyebrow}>CONTA DIGITAL</Text>
+        <Text style={styles.screenTitle}>Extrato</Text>
+        <Text style={styles.bodyMuted}>Toque em uma movimentação para consultar os detalhes.</Text>
+        <View style={styles.segment}>
+          {[
+            { value: "all", label: "Tudo" },
+            { value: "transfer", label: "Transferências" },
+            { value: "payment", label: "Pagamentos" }
+          ].map(option => (
+            <Pressable key={option.value} style={[styles.segmentItem, statementFilter === option.value && styles.segmentActive]} onPress={() => setStatementFilter(option.value)}>
+              <Text style={[styles.segmentText, statementFilter === option.value && styles.segmentTextActive]}>{option.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.listCard}>
+          {visibleTransactions.length ? visibleTransactions.map(item => <TransactionRow key={String(item.id)} item={item} onPress={openTransaction} />) : <Empty text="Não há movimentações neste filtro." />}
+        </View>
+        <Button title={busy ? "Atualizando…" : "Atualizar extrato"} secondary onPress={refresh} disabled={busy} />
+        <Text style={styles.helper}>Exibindo até 50 movimentações recentes da conta.</Text>
       </>
     );
   }
@@ -566,12 +754,14 @@ function BankApp() {
       <SafeAreaView style={styles.appScreen}>
         <ExpoStatusBar style="dark" />
         <View style={styles.topBar}>
-          <Pressable style={styles.topBrand} onPress={() => setScreen("home")}><View style={styles.brandMini}><Text style={styles.brandMiniText}>A</Text></View><Text style={styles.topBrandName}>AURORA</Text></Pressable>
+          <Pressable style={styles.topBrand} onPress={() => setScreen("home")}><View style={styles.brandMini}><Text style={styles.brandMiniText}>CJ</Text></View><Text style={styles.topBrandName}>CJ BANK</Text></Pressable>
           <View style={styles.topRight}><View style={styles.secureBadge}><View style={styles.liveDot}/><Text style={styles.secureBadgeText}>DEMO SEGURO</Text></View><Pressable onPress={() => setScreen("profile")}><Text style={styles.topProfile}>Perfil</Text></Pressable></View>
         </View>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {screen === "home" ? renderHome() : null}
           {screen === "cards" ? renderCards() : null}
+          {screen === "pixKeys" ? renderPixKeys() : null}
+          {screen === "payments" ? renderPayments() : null}
           {screen === "transfer" ? renderTransfer() : null}
           {screen === "nfc" ? renderNfc() : null}
           {screen === "history" ? renderHistory() : null}
@@ -579,10 +769,10 @@ function BankApp() {
         </ScrollView>
         <View style={styles.bottomBar}>
           <Tab title="Início" glyph="⌂" active={screen === "home"} onPress={() => navigate("home")} />
+          <Tab title="Pix" glyph="◇" active={screen === "transfer" && transferMode === "pix"} onPress={() => { setTransferMode("pix"); navigate("transfer"); }} />
           <Tab title="Cartões" glyph="▣" active={screen === "cards"} onPress={() => navigate("cards")} />
-          <Tab title="Enviar" glyph="↗" active={screen === "transfer"} onPress={() => navigate("transfer")} />
-          <Tab title="NFC" glyph=")))" active={screen === "nfc"} onPress={() => navigate("nfc")} />
           <Tab title="Extrato" glyph="≡" active={screen === "history"} onPress={() => navigate("history")} />
+          <Tab title="Perfil" glyph="◎" active={screen === "profile"} onPress={() => navigate("profile")} />
         </View>
       </SafeAreaView>
     </SafeAreaProvider>
@@ -612,7 +802,7 @@ const styles = StyleSheet.create({
   brandMarkText: { color: COLORS.ink, fontSize: 22, fontWeight: "900" },
   brandTitle: { color: COLORS.white, fontWeight: "900", letterSpacing: 3, fontSize: 15, marginTop: 12 },
   brandSub: { color: "#B3C4C2", letterSpacing: 1.6, fontSize: 9, marginTop: 3 },
-  heroOrb: { position: "absolute", right: -70, top: 40, width: 240, height: 240, borderRadius: 120, backgroundColor: "#203F42", borderWidth: 1, borderColor: "#42605B" },
+  heroOrb: { position: "absolute", right: -70, top: 40, width: 240, height: 240, borderRadius: 120, backgroundColor: "#0D3155", borderWidth: 1, borderColor: "#1A6A97" },
   heroHeadline: { color: COLORS.white, fontSize: 29, fontWeight: "800", lineHeight: 35, marginTop: 28, zIndex: 1 },
   heroCopy: { color: "#B4C3C3", fontSize: 12, lineHeight: 18, marginTop: 8, maxWidth: 300, zIndex: 1 },
   authPanel: { flex: 1, backgroundColor: COLORS.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 24 },
@@ -651,25 +841,25 @@ const styles = StyleSheet.create({
   avatarText: { fontSize: 12, fontWeight: "900", color: COLORS.ink },
   balanceCard: { backgroundColor: COLORS.ink, borderRadius: 21, padding: 20, overflow: "hidden" },
   balanceTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  balanceLabel: { fontSize: 9, letterSpacing: 1.5, color: "#B7C6C6", fontWeight: "800" },
-  liveTag: { backgroundColor: "#264548", borderRadius: 20, paddingVertical: 5, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", gap: 5 },
+  balanceLabel: { fontSize: 9, letterSpacing: 1.5, color: "#C3DDF1", fontWeight: "800" },
+  liveTag: { backgroundColor: "#102D4F", borderRadius: 20, paddingVertical: 5, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", gap: 5 },
   liveText: { fontSize: 8, color: COLORS.lime, fontWeight: "900" },
   balanceValue: { fontSize: 31, fontWeight: "900", color: COLORS.white, marginTop: 17, letterSpacing: -1 },
   balanceValueSmall: { fontSize: 25, color: COLORS.ink, fontWeight: "900", marginTop: 10, marginBottom: 8 },
   accountNumber: { color: "#B6C4C4", fontSize: 11, marginTop: 7 },
-  balanceBottom: { marginTop: 21, paddingTop: 12, borderTopColor: "#335052", borderTopWidth: 1, flexDirection: "row", justifyContent: "space-between" },
-  balanceFoot: { color: "#D8E2DC", fontSize: 10, fontWeight: "700" },
+  balanceBottom: { marginTop: 21, paddingTop: 12, borderTopColor: "#24496B", borderTopWidth: 1, flexDirection: "row", justifyContent: "space-between" },
+  balanceFoot: { color: "#D4E9F7", fontSize: 10, fontWeight: "700" },
   sectionTitleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 25, marginBottom: 12 },
   sectionTitle: { fontSize: 15, fontWeight: "800", color: COLORS.ink },
   quickGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 },
-  quickAction: { width: "23.5%", backgroundColor: COLORS.white, borderRadius: 15, paddingVertical: 13, alignItems: "center", borderWidth: 1, borderColor: COLORS.line },
+  quickAction: { width: "31.5%", backgroundColor: COLORS.white, borderRadius: 15, paddingVertical: 13, alignItems: "center", borderWidth: 1, borderColor: COLORS.line },
   quickIcon: { width: 37, height: 37, borderRadius: 12, backgroundColor: COLORS.pale, justifyContent: "center", alignItems: "center" },
   quickGlyph: { color: COLORS.ink, fontSize: 18, fontWeight: "900" },
   quickTitle: { color: COLORS.inkSoft, fontSize: 9, fontWeight: "800", textAlign: "center", marginTop: 8 },
   listCard: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line, borderRadius: 16, paddingHorizontal: 12, marginTop: 1 },
   transactionRow: { flexDirection: "row", alignItems: "center", paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: "#EEF2F0", gap: 9 },
   transactionIcon: { width: 35, height: 35, borderRadius: 12, backgroundColor: COLORS.pale, justifyContent: "center", alignItems: "center" },
-  transactionOut: { backgroundColor: "#FBEBD9" },
+  transactionOut: { backgroundColor: "#E5F2FC" },
   transactionBad: { backgroundColor: "#F7E2E3" },
   transactionIconText: { fontSize: 16, fontWeight: "900", color: COLORS.ink },
   transactionInfo: { flex: 1 },
@@ -683,19 +873,19 @@ const styles = StyleSheet.create({
   demoNoteText: { color: COLORS.inkSoft, fontSize: 10, lineHeight: 16 },
   cardStack: { marginTop: 16, gap: 16, marginBottom: 18 },
   cardItem: { backgroundColor: COLORS.white, borderRadius: 18, padding: 10, borderWidth: 1, borderColor: COLORS.line },
-  cardFace: { backgroundColor: "#143338", height: 205, borderRadius: 15, padding: 17, overflow: "hidden" },
-  cardFrozen: { backgroundColor: "#4C5759" },
+  cardFace: { backgroundColor: "#08274A", height: 205, borderRadius: 15, padding: 17, overflow: "hidden" },
+  cardFrozen: { backgroundColor: "#3D5369" },
   cardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
   cardBrand: { color: COLORS.white, fontSize: 15, fontWeight: "900", letterSpacing: 2 },
   cardKind: { color: "#B7C7C5", fontSize: 8, letterSpacing: 1.7, marginTop: 4 },
   contactless: { color: COLORS.lime, fontSize: 20, fontWeight: "900" },
-  cardChip: { width: 36, height: 27, borderRadius: 6, backgroundColor: "#D0D7AE", marginTop: 18, overflow: "hidden", justifyContent: "center" },
-  chipLine: { height: 1, backgroundColor: "#8B9973", marginVertical: 6 },
+  cardChip: { width: 36, height: 27, borderRadius: 6, backgroundColor: "#8CE4FF", marginTop: 18, overflow: "hidden", justifyContent: "center" },
+  chipLine: { height: 1, backgroundColor: "#27799E", marginVertical: 6 },
   cardNumber: { color: COLORS.white, fontWeight: "700", letterSpacing: 2, fontSize: 15, marginTop: 16 },
   cardBottom: { flexDirection: "row", alignItems: "flex-end", gap: 20, marginTop: 13 },
-  cardCaption: { color: "#9FB2AF", fontSize: 7, letterSpacing: 1.2, fontWeight: "800" },
+  cardCaption: { color: "#A9C8DD", fontSize: 7, letterSpacing: 1.2, fontWeight: "800" },
   cardHolder: { color: COLORS.white, fontSize: 9, fontWeight: "800", marginTop: 4, maxWidth: 160 },
-  cardCircleA: { position: "absolute", right: -37, top: -100, width: 145, height: 145, borderRadius: 80, borderWidth: 1, borderColor: "#426164" },
+  cardCircleA: { position: "absolute", right: -37, top: -100, width: 145, height: 145, borderRadius: 80, borderWidth: 1, borderColor: "#28618A" },
   cardCircleB: { position: "absolute", right: -57, top: -80, width: 145, height: 145, borderRadius: 80, borderWidth: 1, borderColor: "#426164" },
   cardActions: { flexDirection: "row", alignItems: "center", paddingHorizontal: 5, paddingTop: 13, paddingBottom: 5, gap: 8 },
   cardMeta: { color: COLORS.ink, fontSize: 11, fontWeight: "800" },
@@ -730,4 +920,23 @@ const styles = StyleSheet.create({
   profileLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: COLORS.line, paddingVertical: 13, marginTop: 10, width: "100%" },
   profileLabel: { color: COLORS.muted, fontSize: 11 },
   profileValue: { color: COLORS.ink, fontSize: 11, fontWeight: "800" }
+
+  authLogo: { width: 270, height: 135, alignSelf: "flex-start", marginLeft: -10, marginBottom: 8 },
+  balanceVisibility: { color: "#A9CBE3", fontSize: 10, fontWeight: "700", marginTop: 5 },
+  pixKeyOptions: { flexDirection: "row", gap: 8, marginTop: 10 },
+  pixKeyOption: { flex: 1, borderWidth: 1, borderColor: COLORS.line, borderRadius: 12, backgroundColor: COLORS.white, paddingVertical: 12, alignItems: "center" },
+  pixKeyOptionActive: { borderColor: COLORS.lime, backgroundColor: COLORS.pale },
+  pixKeyOptionText: { color: COLORS.muted, fontSize: 11, fontWeight: "800" },
+  pixKeyOptionTextActive: { color: COLORS.ink },
+  pixKeyRow: { flexDirection: "row", alignItems: "center", paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: COLORS.line, gap: 10 },
+  pixKeyType: { color: COLORS.inkSoft, fontSize: 9, fontWeight: "900", letterSpacing: 1.2, marginBottom: 5 },
+  pixKeyValue: { color: COLORS.ink, fontSize: 12, fontWeight: "800" },
+  pixKeyCreated: { color: COLORS.muted, fontSize: 9, marginTop: 5 },
+  pixKeyDeleteButton: { paddingVertical: 9, paddingHorizontal: 11, borderRadius: 10, backgroundColor: "#FFF0F2" },
+  pixKeyDelete: { color: COLORS.red, fontSize: 10, fontWeight: "900" },
+  paymentHero: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: COLORS.ink, borderRadius: 18, padding: 18, marginTop: 20 },
+  paymentHeroGlyph: { color: COLORS.lime, fontSize: 28, fontWeight: "900" },
+  paymentHeroTitle: { color: COLORS.white, fontSize: 14, fontWeight: "900" },
+  paymentHeroCopy: { color: "#C3DDF1", fontSize: 10, lineHeight: 15, marginTop: 5 }
+
 });
