@@ -8,7 +8,7 @@ import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import * as SecureStore from "expo-secure-store";
 import NfcManager, { Ndef, NfcTech } from "react-native-nfc-manager";
 import CJ_BANK_LOGO from "./assets/cj-bank-banner.base64.json";
-const { centsOf, keyForRequest, parsePaymentTag, buildPaymentTag, createIdempotencyKeyStore } = require("./banking-logic");
+const { centsOf, keyForRequest, parsePaymentTag, buildPaymentTag, createIdempotencyKeyStore, shouldKeepIdempotencyKey } = require("./banking-logic");
 
 const API_BASE = String(process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:8080").replace(/\/+$/, "");
 
@@ -133,7 +133,11 @@ function BankApp() {
       throw new Error("Não foi possível conectar à API em " + API_BASE + ". Confira o IP e a rede.");
     }
     const data = response.status === 204 ? null : await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(errorMessage(data, "Erro HTTP " + response.status));
+    if (!response.ok) {
+      const error = new Error(errorMessage(data, "Erro HTTP " + response.status));
+      error.status = response.status;
+      throw error;
+    }
     return data;
   }
 
@@ -284,6 +288,7 @@ function BankApp() {
               Alert.alert("Operação concluída", "Transação nº " + result.transactionId + " foi registrada. Não consegui atualizar o saldo/extrato agora; use Atualizar extrato.");
             }
           } catch (error) {
+            if (!shouldKeepIdempotencyKey(error)) idempotencyKeysRef.current.clear(requestFingerprint);
             Alert.alert("Operação não confirmada", (error.message || "Não foi possível confirmar a operação.") + "\nSe a conexão caiu, tente novamente com os mesmos dados; a chave de idempotência será reutilizada.");
           } finally {
             setBusy(false);
@@ -362,6 +367,7 @@ function BankApp() {
             Alert.alert("Pagamento registrado", "Comprovante nº " + result.transactionId + " foi registrado. Não consegui atualizar o saldo/extrato agora; use Atualizar extrato.");
           }
         } catch (error) {
+          if (!shouldKeepIdempotencyKey(error)) idempotencyKeysRef.current.clear(requestFingerprint);
           Alert.alert("Pagamento não confirmado", (error.message || "Não foi possível confirmar o pagamento.") + "\nSe a conexão caiu, tente novamente com os mesmos dados; a chave de idempotência será reutilizada.");
         } finally {
           setBusy(false);

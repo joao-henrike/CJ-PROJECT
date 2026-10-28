@@ -67,6 +67,12 @@ function buildPaymentTag({ amountCents, merchant, requestId }) {
 }
 
 
+
+function shouldKeepIdempotencyKey(error) {
+  if (!error || !Number.isInteger(error.status)) return true;
+  return error.status >= 500 || error.status === 408 || error.status === 429;
+}
+
 function createIdempotencyKeyStore() {
   const keys = new Map();
   return {
@@ -83,4 +89,4 @@ function createIdempotencyKeyStore() {
   };
 }
 
-module.exports = { centsOf, keyForRequest, parsePaymentTag, buildPaymentTag, createIdempotencyKeyStore };
+module.exports = { centsOf, keyForRequest, parsePaymentTag, buildPaymentTag, createIdempotencyKeyStore, shouldKeepIdempotencyKey };
