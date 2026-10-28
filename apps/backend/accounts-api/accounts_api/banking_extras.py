@@ -40,14 +40,24 @@ def totp_code(secret: str, timestamp: float | None = None) -> str:
     return f"{value % 1_000_000:06d}"
 
 
-def valid_totp(secret: str, code: str, timestamp: float | None = None) -> bool:
+def matching_totp_step(secret: str, code: str, timestamp: float | None = None) -> int | None:
+    """Return the matching RFC 6238 counter in a +/- 1-step window, or None."""
     if not _CODE_RE.fullmatch(code or ""):
-        return False
+        return None
     now = time.time() if timestamp is None else timestamp
+    current_step = int(now // 30)
     try:
-        return any(hmac.compare_digest(totp_code(secret, now + step * 30), code) for step in (-1, 0, 1))
+        for step in (0, -1, 1):
+            candidate = current_step + step
+            if hmac.compare_digest(totp_code(secret, candidate * 30), code):
+                return candidate
     except (ValueError, base64.binascii.Error):
-        return False
+        return None
+    return None
+
+
+def valid_totp(secret: str, code: str, timestamp: float | None = None) -> bool:
+    return matching_totp_step(secret, code, timestamp) is not None
 
 
 def _cipher(request: Request):
@@ -65,21 +75,29 @@ def _challenge_hmac(request: Request, customer_id: int, code: str) -> str:
 async def require_transaction_mfa(request: Request, user: CurrentUser) -> None:
     code = request.headers.get("x-transaction-totp", "")
     async with request.app.state.pool.connection() as conn:
-        cur = await conn.execute(
-            "SELECT transaction_mfa_enabled, totp_secret_encrypted "
-            "FROM account_security_settings WHERE customer_id = %s", (user.customer_id,)
-        )
-        settings = await cur.fetchone()
-    if not settings or not settings["transaction_mfa_enabled"]:
-        return
-    if not code:
-        raise AppError(428, "MFA_REQUIRED")
-    try:
-        secret = _cipher(request).decrypt(settings["totp_secret_encrypted"].encode()).decode()
-    except Exception as exc:
-        raise AppError(503, "MFA indisponivel; reconfigure a autenticacao") from exc
-    if not valid_totp(secret, code):
-        raise AppError(403, "codigo MFA invalido")
+        async with conn.transaction():
+            cur = await conn.execute(
+                "SELECT transaction_mfa_enabled, totp_secret_encrypted, last_totp_step "
+                "FROM account_security_settings WHERE customer_id = %s FOR UPDATE", (user.customer_id,)
+            )
+            settings = await cur.fetchone()
+            if not settings or not settings["transaction_mfa_enabled"]:
+                return
+            if not code:
+                raise AppError(428, "MFA_REQUIRED")
+            try:
+                secret = _cipher(request).decrypt(settings["totp_secret_encrypted"].encode()).decode()
+            except Exception as exc:
+                raise AppError(503, "MFA indisponivel; reconfigure a autenticacao") from exc
+            matched_step = matching_totp_step(secret, code)
+            if matched_step is None:
+                raise AppError(403, "codigo MFA invalido")
+            if matched_step <= settings["last_totp_step"]:
+                raise AppError(403, "codigo MFA ja utilizado")
+            await conn.execute(
+                "UPDATE account_security_settings SET last_totp_step = %s, updated_at = now() WHERE customer_id = %s",
+                (matched_step, user.customer_id),
+            )
 
 
 @router.get("/security/settings")
@@ -117,12 +135,13 @@ async def get_security_settings(request: Request, user: CurrentUser) -> JSONResp
 @router.put("/security/settings")
 async def update_security_settings(request: Request, user: CurrentUser) -> JSONResponse:
     body = await request.json()
+    email_present, phone_present = "contactEmail" in body, "phoneE164" in body
     email, phone = body.get("contactEmail"), body.get("phoneE164")
-    if email is not None:
+    if email_present:
         if not isinstance(email, str) or len(email) > 160 or (email and not _EMAIL_RE.fullmatch(email.strip())):
             raise AppError(400, "e-mail de contato invalido")
         email = email.strip().lower() or None
-    if phone is not None:
+    if phone_present:
         if not isinstance(phone, str) or (phone and not _PHONE_RE.fullmatch(phone)):
             raise AppError(400, "telefone deve estar no formato internacional E.164, por exemplo +5511999999999")
         phone = phone or None
@@ -139,9 +158,9 @@ async def update_security_settings(request: Request, user: CurrentUser) -> JSONR
             flags[key] = value
     async with request.app.state.pool.connection() as conn:
         async with conn.transaction():
-            if email is not None:
+            if email_present:
                 await conn.execute("UPDATE customers SET contact_email = %s WHERE id = %s", (email, user.customer_id))
-            if phone is not None:
+            if phone_present:
                 cur = await conn.execute("SELECT phone_e164 FROM customers WHERE id = %s FOR UPDATE", (user.customer_id,))
                 current = await cur.fetchone()
                 if current is None:
@@ -240,25 +259,42 @@ async def verify_phone(request: Request, user: CurrentUser) -> JSONResponse:
     if not isinstance(code, str) or not _CODE_RE.fullmatch(code):
         raise AppError(400, "codigo de verificacao invalido")
     expected = _challenge_hmac(request, user.customer_id, code)
+    failure: tuple[int, str] | None = None
+    verified = False
     async with request.app.state.pool.connection() as conn:
         async with conn.transaction():
             cur = await conn.execute(
                 """
-                SELECT id, phone_e164, code_hmac FROM phone_verification_challenges
+                SELECT id, phone_e164, code_hmac, failed_attempts FROM phone_verification_challenges
                  WHERE customer_id=%s AND expires_at>now() AND consumed_at IS NULL
                  ORDER BY created_at DESC, id DESC LIMIT 1 FOR UPDATE
                 """, (user.customer_id,)
             )
             challenge = await cur.fetchone()
-            if not challenge or not hmac.compare_digest(challenge["code_hmac"], expected):
-                raise AppError(400, "codigo invalido ou expirado")
-            cur = await conn.execute("SELECT phone_e164 FROM customers WHERE id=%s FOR UPDATE", (user.customer_id,))
-            customer = await cur.fetchone()
-            if not customer or customer["phone_e164"] != challenge["phone_e164"]:
-                raise AppError(409, "telefone alterado; solicite novo codigo")
-            await conn.execute("UPDATE phone_verification_challenges SET consumed_at=now() WHERE id=%s", (challenge["id"],))
-            await conn.execute("UPDATE customers SET phone_verified=TRUE WHERE id=%s", (user.customer_id,))
-    return JSONResponse({"phoneVerified": True})
+            if not challenge:
+                failure = (400, "codigo invalido ou expirado")
+            elif not hmac.compare_digest(challenge["code_hmac"], expected):
+                attempts = int(challenge["failed_attempts"]) + 1
+                await conn.execute(
+                    "UPDATE phone_verification_challenges SET failed_attempts=%s, "
+                    "consumed_at=CASE WHEN %s >= 5 THEN now() ELSE consumed_at END WHERE id=%s",
+                    (attempts, attempts, challenge["id"]),
+                )
+                failure = (429 if attempts >= 5 else 400,
+                           "limite de tentativas atingido; solicite novo código" if attempts >= 5 else "codigo invalido ou expirado")
+            else:
+                cur = await conn.execute("SELECT phone_e164 FROM customers WHERE id=%s FOR UPDATE", (user.customer_id,))
+                customer = await cur.fetchone()
+                if not customer or customer["phone_e164"] != challenge["phone_e164"]:
+                    await conn.execute("UPDATE phone_verification_challenges SET consumed_at=now() WHERE id=%s", (challenge["id"],))
+                    failure = (409, "telefone alterado; solicite novo codigo")
+                else:
+                    await conn.execute("UPDATE phone_verification_challenges SET consumed_at=now() WHERE id=%s", (challenge["id"],))
+                    await conn.execute("UPDATE customers SET phone_verified=TRUE WHERE id=%s", (user.customer_id,))
+                    verified = True
+    if failure:
+        raise AppError(*failure)
+    return JSONResponse({"phoneVerified": verified})
 
 
 @router.get("/security/mfa")
@@ -286,16 +322,19 @@ async def setup_mfa(request: Request, user: CurrentUser) -> JSONResponse:
 async def enable_mfa(request: Request, user: CurrentUser) -> JSONResponse:
     body = await request.json()
     secret, code = body.get("secret"), body.get("code")
-    if not isinstance(secret, str) or len(secret) < 20 or not isinstance(code, str) or not valid_totp(secret, code):
+    matched_step = matching_totp_step(secret, code) if isinstance(secret, str) and isinstance(code, str) else None
+    if not isinstance(secret, str) or len(secret) < 20 or matched_step is None:
         raise AppError(400, "segredo ou codigo TOTP invalido")
     encrypted = _cipher(request).encrypt(secret.encode()).decode()
     async with request.app.state.pool.connection() as conn:
         await conn.execute(
             """
-            INSERT INTO account_security_settings (customer_id, transaction_mfa_enabled, totp_secret_encrypted)
-            VALUES (%s, TRUE, %s) ON CONFLICT (customer_id) DO UPDATE SET
-                transaction_mfa_enabled=TRUE, totp_secret_encrypted=EXCLUDED.totp_secret_encrypted, updated_at=now()
-            """, (user.customer_id, encrypted)
+            INSERT INTO account_security_settings
+                (customer_id, transaction_mfa_enabled, totp_secret_encrypted, last_totp_step)
+            VALUES (%s, TRUE, %s, %s) ON CONFLICT (customer_id) DO UPDATE SET
+                transaction_mfa_enabled=TRUE, totp_secret_encrypted=EXCLUDED.totp_secret_encrypted,
+                last_totp_step=EXCLUDED.last_totp_step, updated_at=now()
+            """, (user.customer_id, encrypted, matched_step)
         )
     return JSONResponse({"enabled": True})
 
@@ -319,7 +358,7 @@ async def disable_mfa(request: Request, user: CurrentUser) -> JSONResponse:
         raise AppError(403, "codigo MFA invalido")
     async with request.app.state.pool.connection() as conn:
         await conn.execute(
-            "UPDATE account_security_settings SET transaction_mfa_enabled=FALSE, totp_secret_encrypted=NULL, updated_at=now() "
+            "UPDATE account_security_settings SET transaction_mfa_enabled=FALSE, totp_secret_encrypted=NULL, last_totp_step=-1, updated_at=now() "
             "WHERE customer_id=%s", (user.customer_id,)
         )
     return JSONResponse({"enabled": False})

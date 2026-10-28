@@ -28,11 +28,14 @@ CREATE TABLE IF NOT EXISTS account_security_settings (
     customer_id INTEGER PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE,
     transaction_mfa_enabled BOOLEAN NOT NULL DEFAULT FALSE,
     totp_secret_encrypted TEXT,
+    last_totp_step BIGINT NOT NULL DEFAULT -1,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT account_security_mfa_secret_consistent CHECK (
         (transaction_mfa_enabled = FALSE) OR totp_secret_encrypted IS NOT NULL
     )
 );
+ALTER TABLE account_security_settings ADD COLUMN IF NOT EXISTS last_totp_step BIGINT NOT NULL DEFAULT -1;
+
 CREATE TABLE IF NOT EXISTS auth_sessions (
     session_id VARCHAR(64) PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -72,10 +75,12 @@ CREATE TABLE IF NOT EXISTS phone_verification_challenges (
     customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
     phone_e164 VARCHAR(16) NOT NULL,
     code_hmac VARCHAR(64) NOT NULL,
+    failed_attempts INTEGER NOT NULL DEFAULT 0 CHECK (failed_attempts >= 0),
     expires_at TIMESTAMPTZ NOT NULL,
     consumed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE phone_verification_challenges ADD COLUMN IF NOT EXISTS failed_attempts INTEGER NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS idx_phone_challenges_customer
     ON phone_verification_challenges(customer_id, created_at DESC);
 
