@@ -16,7 +16,7 @@ O firewall participa de edge_net e client_net. Os gateways participam de edge_ne
 | Regra | Comportamento | Motivo |
 |---|---|---|
 | Portas de entrada | Host só publica 127.0.0.1:8080 (gateway principal) e 127.0.0.1:8090 (standby manual) | Não expor o ambiente de laboratório automaticamente à LAN/Internet |
-| Métodos HTTP | Só GET, HEAD, POST e OPTIONS; demais métodos retornam 405 | Contratos existentes não precisam de PUT, PATCH, DELETE, TRACE ou CONNECT |
+| Métodos HTTP | GET, HEAD, POST, PUT, DELETE e OPTIONS; demais métodos retornam 405 | PUT/DELETE são encaminhados às rotas de alteração/revogação protegidas por autenticação; TRACE, PATCH e CONNECT permanecem bloqueados |
 | Tamanho do corpo | Máximo 100 KiB; requisição grande é rejeitada antes da API | Igual ao limite das APIs |
 | Autenticação | 5 requisições por segundo por IP, burst 10 | Reduz força bruta e picos contra login/cadastro/OAuth |
 | Outras APIs | 30 requisições por segundo por IP, burst 60 | Evita que um cliente monopolize a borda sem limitar excessivamente chamadas normais |
