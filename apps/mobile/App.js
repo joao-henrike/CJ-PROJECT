@@ -7,9 +7,9 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import * as SecureStore from "expo-secure-store";
 import NfcManager, { Ndef, NfcTech } from "react-native-nfc-manager";
+import CJ_BANK_LOGO from "./assets/cj-bank-banner.base64.json";
 
 const API_BASE = String(process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:8080").replace(/\/+$/, "");
-import CJ_BANK_LOGO from "./assets/cj-bank-banner.base64.json";
 
 const TOKEN_KEY = "cjbank.mobile.jwt";
 const COLORS = {
@@ -448,7 +448,7 @@ function BankApp() {
       await NfcManager.requestTechnology(NfcTech.Ndef);
       requested = true;
       const content = JSON.stringify({
-        type: "CJ_CJ BANK_PAY_V1",
+        type: "CJ_BANK_PAY_V1",
         destination: "BILLERS-0",
         amountCents: cents,
         merchant: merchant.trim(),
@@ -919,8 +919,7 @@ const styles = StyleSheet.create({
   profileName: { color: COLORS.ink, fontSize: 16, fontWeight: "900", marginTop: 12 },
   profileLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: COLORS.line, paddingVertical: 13, marginTop: 10, width: "100%" },
   profileLabel: { color: COLORS.muted, fontSize: 11 },
-  profileValue: { color: COLORS.ink, fontSize: 11, fontWeight: "800" }
-
+  profileValue: { color: COLORS.ink, fontSize: 11, fontWeight: "800" },
   authLogo: { width: 270, height: 135, alignSelf: "flex-start", marginLeft: -10, marginBottom: 8 },
   balanceVisibility: { color: "#A9CBE3", fontSize: 10, fontWeight: "700", marginTop: 5 },
   pixKeyOptions: { flexDirection: "row", gap: 8, marginTop: 10 },
