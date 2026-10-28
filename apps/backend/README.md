@@ -176,6 +176,9 @@ As configurações são validadas na inicialização por Pydantic. Variável vaz
 | **GOOGLE_CLIENT_SECRET** | Auth | Opcional e secreto; necessário para Google OAuth |
 | **GOOGLE_CALLBACK_URL** | Auth | Opcional; URL de callback registrada no Google |
 | **PORTAL_BASE_URL** | Auth | **http://localhost:8080**; base para redirects ao portal |
+| **MFA_ENCRYPTION_KEY** | Accounts | Opcional; chave estável separada para cifrar TOTP |
+| **SMS_PROVIDER_URL** | Accounts | Opcional; endpoint de códigos telefônicos |
+| **SMS_PROVIDER_TOKEN** | Accounts | Opcional/secreto; Bearer token SMS |
 | **BILLERS_ACCOUNT_NUMBER** | Accounts, payments | **BILLERS-0** |
 | **ACCOUNTS_API_URL** | Payments | **http://accounts-api:3000** |
 | **ACCOUNTS_API_TIMEOUT_SECONDS** | Payments | **10** segundos; deve ser maior que zero e no máximo 60 |
@@ -306,6 +309,20 @@ O e-mail só é guardado como verificado quando o Google retorna explicitamente 
 | **GET /api/accounts/lookup/{identifier}** | JWT | Consulta conta ou chave Pix e devolve titular mascarado |
 | **GET /api/accounts/transactions/{id}** | JWT | Comprovante de uma transação à qual o titular tem acesso |
 | **POST /api/accounts/transfers** | JWT | Transferência por número de conta ou identificador Pix |
+| **GET /api/accounts/security/settings** | JWT | Preferências, contato, saldos total/bloqueado/disponível |
+| **PUT /api/accounts/security/settings** | JWT | Atualiza contato e flags persistidas |
+| **POST /api/accounts/security/phone/send-code** | JWT + SMS configurado | Envia código telefônico |
+| **POST /api/accounts/security/phone/verify** | JWT | Verifica telefone |
+| **GET /api/accounts/security/mfa** | JWT | Consulta MFA transacional |
+| **POST /api/accounts/security/mfa/setup** | JWT | Gera segredo/URI otpauth |
+| **POST /api/accounts/security/mfa/enable** | JWT | Confirma TOTP e habilita MFA |
+| **DELETE /api/accounts/security/mfa** | JWT + TOTP | Desabilita MFA |
+| **GET /api/accounts/security/sessions** | JWT | Lista sessões |
+| **DELETE /api/accounts/security/sessions/{session_id}** | JWT | Revoga sessão |
+| **GET /api/accounts/security/access-history** | JWT | Histórico de acesso |
+| **POST /api/accounts/scheduled-transfers** | JWT | Cria agendamento e reserva saldo |
+| **GET /api/accounts/scheduled-transfers** | JWT | Lista agendamentos |
+| **DELETE /api/accounts/scheduled-transfers/{transfer_id}** | JWT | Cancela pendência |
 | **GET /api/pix/keys** | JWT | Lista chaves gerenciadas da própria conta |
 | **POST /api/pix/keys** | JWT | Cria ou recupera chave CPF, e-mail ou aleatória |
 | **DELETE /api/pix/keys/{key_id}** | JWT | Remove chave pertencente à própria conta |
@@ -421,6 +438,7 @@ A API fica no accounts-api porque esse serviço é dono da tabela **pix_keys** e
 - **cpf:** reaproveita o CPF cadastrado/normalizado. Falta de CPF válido retorna 400. Se a chave já existir na conta, a atual é devolvida.
 - **email:** exige e-mail verificado pelo Google (**email_verified=true**). Se não houver e-mail verificado, retorna 400. Uma chave do tipo e-mail existente pode ser atualizada quando o e-mail verificado muda.
 - **random:** a chave é gerada no servidor; o cliente não escolhe seu valor. Pode haver mais de uma chave aleatória.
+- **phone:** exige telefone E.164 cadastrado e verificado por SMS; usa SMS_PROVIDER_URL e SMS_PROVIDER_TOKEN.
 
 A criação exige conta ativa. Uma chave existente do tipo CPF/e-mail é devolvida com 200; uma nova chave é criada com 201.
 
@@ -486,6 +504,7 @@ O schema fica em [db/init](../../db/init):
 | **002_pix_keys.sql** | Tabela e dados de exemplo de chaves Pix |
 | **003_signup_oauth.sql** | Suporte a cadastro, provedores local/Google, e-mail e sequência para novos números de conta |
 | **004_idempotency_and_cpf.sql** | Normalização canônica de CPFs, índice único parcial, idempotência e nome do beneficiário |
+| **005_extended_banking.sql** | Contato/telefone, saldo bloqueado, preferências, MFA, sessões, histórico, SMS e agendamentos |
 
 Tabelas centrais:
 
@@ -648,9 +667,9 @@ A configuração compartilhada está em **apps/backend/pyproject.toml**; cada se
 
 O mypy está configurado, mas não é parte do gate descrito pelo README atual. Ao mudar lógica de negócio, drivers, schema ou contratos HTTP, rode a suíte completa, Ruff e os checks de infraestrutura relevantes.
 
-### 11.4 Resultado de teste já registrado no ambiente deste projeto
+### 11.4 Como interpretar os resultados
 
-Em uma execução de validação registrada durante o desenvolvimento, os resultados foram: common **75 passed, 2 skipped**; auth-service **115 passed**; accounts-api **132 passed**; payments-service **31 passed** — total de **353 passed e 2 skipped**. Esse número é um registro daquela execução, não garantia de que qualquer checkout futuro continuará com a mesma contagem. Reexecute a suíte para confirmar o estado atual.
+Contagens antigas são históricas e podem variar conforme branch/suíte. Para o estado atual, execute a suíte em PostgreSQL temporário e confira a CI do commit atual de JoaoH. Execução em andamento não equivale a aprovação. Consulte docs/current-state.md.
 
 ## 12. Logs e diagnóstico
 
