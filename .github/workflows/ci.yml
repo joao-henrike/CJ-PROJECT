@@ -47,6 +47,9 @@ jobs:
           for file in apps/frontend/server.js apps/frontend/public/app.js apps/portal/server.js apps/portal/public/app.js apps/autoscaler/index.js apps/load-generator/index.js; do
             node --check "$file"
           done
+          for file in apps/frontend/public/assets/js/*.js; do
+            node --check "$file"
+          done
           for file in scripts/test-network.sh scripts/test-firewall.sh scripts/migrate-db.sh; do
             bash -n "$file"
           done
