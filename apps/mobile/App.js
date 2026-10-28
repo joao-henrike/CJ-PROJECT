@@ -493,7 +493,7 @@ function BankApp() {
       if (!payment.requestIdFromTag) idempotencyKeysRef.current.clear(retryFingerprint);
       setNfcTag(null);
       setScreen("history");
-      const receipt = payment.merchant + "\nValor: " + money(result.amountCents || payment.amountCents) + "\\nTransação nº " + result.transactionId;
+      const receipt = payment.merchant + "\nValor: " + money(result.amountCents || payment.amountCents) + "\nTransação nº " + result.transactionId;
       try {
         await loadData();
         Alert.alert("Pagamento demonstrativo aprovado", receipt);
