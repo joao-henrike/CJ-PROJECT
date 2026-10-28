@@ -61,7 +61,7 @@ const contracts = {
   'transferencias.js': ["api('/accounts/lookup/'", "api('/accounts/transfers'"],
   'pagamentos.js': ["api('/payments/create',", 'Pagamento fictício'],
   'pix.js': ["api('/accounts/lookup/'", "api('/accounts/pix/transfers'"],
-  'perfil.js': ["api('/accounts/me')", "api('/accounts/pix/keys')", "api('/auth/password')"],
+  'perfil.js': ["api('/accounts/me')", "api('/accounts/pix/keys')", "api('/auth/password',"],
 };
 
 for (const [script, expectedTokens] of Object.entries(contracts)) {
