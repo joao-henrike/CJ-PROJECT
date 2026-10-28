@@ -2,6 +2,8 @@
 
 document.addEventListener('DOMContentLoaded', () => {
   const $ = (id) => document.getElementById(id);
+  const qs = (selector, root) => (root || document).querySelector(selector);
+  const $ = (selector, root) => Array.from((root || document).querySelectorAll(selector));
   const form = $('paymentCodeForm');
   const code = $('paymentCode');
   const codeError = $('paymentCodeError');
@@ -125,9 +127,9 @@ document.addEventListener('DOMContentLoaded', () => {
   async function loadSourceAccount() {
     try {
       const me = await api('/accounts/me');
-      const source = $('.source-account', stepConfirmation);
+      const source = qs('.source-account', stepConfirmation);
       if (source) {
-        const strong = $('strong', source);
+        const strong = qs('strong', source);
         const spans = $$('span', source);
         if (strong) strong.textContent = 'Conta corrente';
         if (spans[1]) spans[1].textContent = 'Conta ' + me.account.accountNumber;
