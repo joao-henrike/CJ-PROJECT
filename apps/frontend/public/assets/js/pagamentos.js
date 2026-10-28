@@ -216,3 +216,13 @@ document.addEventListener('DOMContentLoaded', () => {
   setStep(1);
   loadSourceAccount();
 });
+
+
+/* Ação única de logout para as páginas originais, sem modificar o HTML. */
+document.querySelectorAll('a.logout, .nav-item.logout').forEach((link) => {
+  link.addEventListener('click', () => {
+    sessionStorage.removeItem('bankToken');
+    sessionStorage.removeItem('bankCustomerName');
+    sessionStorage.removeItem('bankAuthMessage');
+  });
+});
