@@ -1,599 +1,165 @@
 'use strict';
 
 document.addEventListener('DOMContentLoaded', () => {
-
-    // =========================================================
-    // ELEMENTOS
-    // =========================================================
-
-    const form = document.getElementById('firstAccessForm');
-
-    const stepIdentification =
-        document.getElementById('stepIdentification');
-
-    const stepCredentials =
-        document.getElementById('stepCredentials');
-
-    const successState =
-        document.getElementById('successState');
-
-    const continueIdentification =
-        document.getElementById('continueIdentification');
-
-    const continueCredentials =
-        document.getElementById('continueCredentials');
-
-    const backToCredentials =
-        document.getElementById('backToCredentials');
-
-    const cpf = document.getElementById('cpf');
-
-    const senha = document.getElementById('senha');
-
-    const confirmacaoSenha =
-        document.getElementById('confirmacaoSenha');
-
-    const togglePassword =
-        document.getElementById('togglePassword');
-
-    const toggleConfirmPassword =
-        document.getElementById('toggleConfirmPassword');
-
-
-    // =========================================================
-    // CONFIGURAÇÃO
-    // =========================================================
-
-    const REDIRECIONAR_APOS_CADASTRO = true;
-
-    const API = {
-        identificacao: '/api/primeiro-acesso/identificacao',
-        cadastro: '/api/primeiro-acesso'
-    };
-
-    const PAGINA_DASHBOARD = 'dashboard.html';
-
-    let currentStep = 1;
-
-
-    // =========================================================
-    // UTILITÁRIOS
-    // =========================================================
-
-    function apenasNumeros(valor) {
-        return valor.replace(/\D/g, '');
-    }
-
-
-    function limparErro(campo, erroId) {
-
-        if (campo) {
-            campo.classList.remove('input-error');
-            campo.setAttribute('aria-invalid', 'false');
-        }
-
-        const erro = document.getElementById(erroId);
-
-        if (erro) {
-            erro.textContent = '';
-        }
-    }
-
-
-    function mostrarErro(campo, erroId, mensagem) {
-
-        if (campo) {
-            campo.classList.add('input-error');
-            campo.setAttribute('aria-invalid', 'true');
-        }
-
-        const erro = document.getElementById(erroId);
-
-        if (erro) {
-            erro.textContent = mensagem;
-        }
-
-        return false;
-    }
-
-
-    function mostrarErroGeral(id, mensagem) {
-
-        const elemento = document.getElementById(id);
-
-        if (!elemento) {
-            return;
-        }
-
-        elemento.textContent = mensagem;
-        elemento.hidden = false;
-    }
-
-
-    function limparErroGeral(id) {
-
-        const elemento = document.getElementById(id);
-
-        if (!elemento) {
-            return;
-        }
-
-        elemento.textContent = '';
-        elemento.hidden = true;
-    }
-
-
-    async function lerResposta(response) {
-
-        let resposta;
-
-        try {
-            resposta = await response.json();
-        } catch {
-            throw new Error('INVALID_RESPONSE');
-        }
-
-        if (!response.ok) {
-            throw new Error(
-                resposta.mensagem || 'REQUEST_FAILED'
-            );
-        }
-
-        return resposta;
-    }
-
-
-    // =========================================================
-    // ETAPAS
-    // =========================================================
-
-    function mostrarEtapa(numero) {
-
-        const etapas = [
-            stepIdentification,
-            stepCredentials
-        ];
-
-        etapas.forEach((etapa, index) => {
-
-            if (!etapa) {
-                return;
-            }
-
-            const ativa = index + 1 === numero;
-
-            etapa.hidden = !ativa;
-            etapa.classList.toggle('active', ativa);
-        });
-
-
-        const steps = document.querySelectorAll(
-            '.step-indicator .step'
-        );
-
-        steps.forEach((step, index) => {
-
-            const numeroEtapa = index + 1;
-
-            step.classList.remove(
-                'active',
-                'completed'
-            );
-
-            if (numeroEtapa === numero) {
-                step.classList.add('active');
-            }
-
-            if (numeroEtapa < numero) {
-                step.classList.add('completed');
-            }
-        });
-
-
-        const indicador = document.querySelector(
-            '.step-indicator'
-        );
-
-        if (indicador) {
-            indicador.setAttribute(
-                'aria-label',
-                `Etapa ${numero} de 2`
-            );
-        }
-
-
-        currentStep = numero;
-
-        window.scrollTo({
-            top: 0,
-            behavior: 'smooth'
-        });
-    }
-
-
-    // =========================================================
-    // CPF: FORMATAÇÃO
-    // =========================================================
-
-    function formatarCPF(valor) {
-
-        const numero = apenasNumeros(valor)
-            .substring(0, 11);
-
-        if (numero.length > 9) {
-
-            return numero.replace(
-                /^(\d{3})(\d{3})(\d{3})(\d{1,2})$/,
-                '$1.$2.$3-$4'
-            );
-
-        }
-
-        if (numero.length > 6) {
-
-            return numero.replace(
-                /^(\d{3})(\d{3})(\d{1,3})$/,
-                '$1.$2.$3'
-            );
-
-        }
-
-        if (numero.length > 3) {
-
-            return numero.replace(
-                /^(\d{3})(\d{1,3})$/,
-                '$1.$2'
-            );
-        }
-
-        return numero;
-    }
-
-
-    cpf.addEventListener('input', () => {
-
-        cpf.value = formatarCPF(cpf.value);
-
-        limparErro(cpf, 'cpfError');
-
-        limparErroGeral('identificationError');
+  const $ = (id) => document.getElementById(id);
+  const form = $('firstAccessForm');
+  const stepIdentification = $('stepIdentification');
+  const stepCredentials = $('stepCredentials');
+  const successState = $('successState');
+  const continueIdentification = $('continueIdentification');
+  const continueCredentials = $('continueCredentials');
+  const backToValidation = $('backToValidation');
+  const cpf = $('cpf');
+  const senha = $('senha');
+  const confirmacaoSenha = $('confirmacaoSenha');
+  const togglePassword = $('togglePassword');
+  const toggleConfirmPassword = $('toggleConfirmPassword');
+  const identificationError = $('identificationError');
+  const credentialsError = $('credentialsError');
+  const tokenKey = 'bankToken';
+
+  // A API atual exige nome completo. O campo é inserido em runtime para
+  // preservar os HTML/CSS originais e não inventar a identidade do titular.
+  let fullName = $('fullName');
+  if (!fullName && stepIdentification && continueIdentification) {
+    const group = document.createElement('div');
+    group.className = 'form-group';
+    const label = document.createElement('label');
+    label.htmlFor = 'fullName';
+    label.textContent = 'Nome completo';
+    fullName = document.createElement('input');
+    fullName.id = 'fullName';
+    fullName.name = 'fullName';
+    fullName.type = 'text';
+    fullName.autocomplete = 'name';
+    fullName.maxLength = 120;
+    fullName.required = true;
+    group.append(label, fullName);
+    continueIdentification.before(group);
+  }
+
+  const digits = (value) => String(value || '').replace(/\D/g, '');
+  function showError(element, message) {
+    if (element) element.textContent = message || '';
+  }
+  function setFieldError(input, id, message) {
+    input?.classList.toggle('input-error', Boolean(message));
+    input?.setAttribute('aria-invalid', message ? 'true' : 'false');
+    showError($(id), message);
+  }
+  function cpfFormat(value) {
+    const d = digits(value).slice(0, 11);
+    if (d.length > 9) return d.replace(/^(\d{3})(\d{3})(\d{3})(\d{1,2})$/, '$1.$2.$3-$4');
+    if (d.length > 6) return d.replace(/^(\d{3})(\d{3})(\d+)$/, '$1.$2.$3');
+    if (d.length > 3) return d.replace(/^(\d{3})(\d+)$/, '$1.$2');
+    return d;
+  }
+  function showStep(step) {
+    if (stepIdentification) stepIdentification.hidden = step !== 1;
+    if (stepCredentials) stepCredentials.hidden = step !== 2;
+    if (successState) successState.hidden = true;
+    document.querySelectorAll('.form-step').forEach((el) => {
+      el.classList.toggle('active', (step === 1 && el === stepIdentification) || (step === 2 && el === stepCredentials));
     });
+  }
+  function toggle(input, button) {
+    button?.addEventListener('click', () => {
+      if (!input) return;
+      input.type = input.type === 'password' ? 'text' : 'password';
+      button.setAttribute('aria-label', input.type === 'password' ? 'Mostrar senha' : 'Ocultar senha');
+      input.focus();
+    });
+  }
+  toggle(senha, togglePassword);
+  toggle(confirmacaoSenha, toggleConfirmPassword);
 
+  cpf?.addEventListener('input', () => {
+    cpf.value = cpfFormat(cpf.value);
+    setFieldError(cpf, 'cpfError', '');
+    showError(identificationError, '');
+  });
 
-    // =========================================================
-    // SENHAS: MOSTRAR / OCULTAR
-    // =========================================================
-
-    function configurarSenha(botao, campo) {
-
-        if (!botao || !campo) {
-            return;
-        }
-
-        botao.addEventListener('click', () => {
-
-            const ocultando = campo.type === 'text';
-
-            campo.type = ocultando
-                ? 'password'
-                : 'text';
-
-            botao.setAttribute(
-                'aria-label',
-                ocultando
-                    ? 'Mostrar senha'
-                    : 'Ocultar senha'
-            );
-
-            const icone = botao.querySelector('span');
-
-            if (icone) {
-                icone.textContent = ocultando
-                    ? '◉'
-                    : '◌';
-            }
-        });
+  continueIdentification?.addEventListener('click', () => {
+    showError(identificationError, '');
+    setFieldError(cpf, 'cpfError', '');
+    const cpfDigits = digits(cpf?.value);
+    if (cpfDigits.length !== 11) {
+      setFieldError(cpf, 'cpfError', 'Informe um CPF com 11 dígitos.');
+      cpf?.focus();
+      return;
     }
-
-
-    configurarSenha(togglePassword, senha);
-
-    configurarSenha(
-        toggleConfirmPassword,
-        confirmacaoSenha
-    );
-
-
-    // =========================================================
-    // VALIDAÇÃO DA SENHA
-    // =========================================================
-
-    function validarSenha(valor) {
-
-        return (
-            valor.length >= 8 &&
-            /[A-Za-z]/.test(valor) &&
-            /\d/.test(valor)
-        );
+    if (!fullName?.value.trim()) {
+      showError(identificationError, 'Informe seu nome completo.');
+      fullName?.focus();
+      return;
     }
-
-
-    // =========================================================
-    // ETAPA 1: IDENTIFICAÇÃO VIA BACKEND REAL
-    // =========================================================
-
-    continueIdentification.addEventListener(
-        'click',
-        async () => {
-
-            limparErro(cpf, 'cpfError');
-
-            limparErroGeral('identificationError');
-
-
-            if (!cpf.value.trim()) {
-
-                mostrarErro(
-                    cpf,
-                    'cpfError',
-                    'Informe seu CPF.'
-                );
-
-                cpf.focus();
-
-                return;
-            }
-
-
-            continueIdentification.disabled = true;
-
-            continueIdentification.textContent =
-                'Verificando...';
-
-
-            try {
-
-                const response = await fetch(
-                    API.identificacao,
-                    {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json'
-                        },
-                        credentials: 'same-origin',
-                        cache: 'no-store',
-                        body: JSON.stringify({
-                            cpf: apenasNumeros(cpf.value)
-                        })
-                    }
-                );
-
-                const resposta = await lerResposta(response);
-
-                if (resposta.status !== 'OK') {
-                    throw new Error('IDENTIFICATION_FAILED');
-                }
-
-
-                mostrarEtapa(2);
-
-                senha.focus();
-
-            } catch (error) {
-
-                mostrarErroGeral(
-                    'identificationError',
-                    'Não foi possível prosseguir. Tente novamente.'
-                );
-
-            } finally {
-
-                continueIdentification.disabled = false;
-
-                continueIdentification.textContent =
-                    'Continuar';
-            }
-        }
-    );
-
-
-    // =========================================================
-    // ETAPA 2: CRIAÇÃO DE SENHA E CADASTRO REAL
-    // =========================================================
-
-    continueCredentials.addEventListener(
-        'click',
-        async () => {
-
-            limparErro(senha, 'senhaError');
-
-            limparErro(
-                confirmacaoSenha,
-                'confirmacaoSenhaError'
-            );
-
-            limparErroGeral('credentialsError');
-
-
-            let valido = true;
-
-
-            if (!senha.value) {
-
-                mostrarErro(
-                    senha,
-                    'senhaError',
-                    'Informe uma senha.'
-                );
-
-                valido = false;
-
-            } else if (!validarSenha(senha.value)) {
-
-                mostrarErro(
-                    senha,
-                    'senhaError',
-                    'A senha deve ter no mínimo 8 caracteres e conter letras e números.'
-                );
-
-                valido = false;
-            }
-
-
-            if (!confirmacaoSenha.value) {
-
-                mostrarErro(
-                    confirmacaoSenha,
-                    'confirmacaoSenhaError',
-                    'Confirme sua senha.'
-                );
-
-                valido = false;
-
-            } else if (
-                senha.value !== confirmacaoSenha.value
-            ) {
-
-                mostrarErro(
-                    confirmacaoSenha,
-                    'confirmacaoSenhaError',
-                    'As senhas não coincidem.'
-                );
-
-                valido = false;
-            }
-
-
-            if (!valido) {
-
-                const primeiroErro = document.querySelector(
-                    '.form-step.active .input-error'
-                );
-
-                primeiroErro?.focus();
-
-                return;
-            }
-
-
-            continueCredentials.disabled = true;
-
-            continueCredentials.textContent =
-                'Concluindo cadastro...';
-
-
-            try {
-
-                const dadosCadastro = {
-                    cpf: apenasNumeros(cpf.value),
-                    senha: senha.value
-                };
-
-
-                const response = await fetch(
-                    API.cadastro,
-                    {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json'
-                        },
-                        credentials: 'same-origin',
-                        cache: 'no-store',
-                        body: JSON.stringify(dadosCadastro)
-                    }
-                );
-
-                const resposta = await lerResposta(response);
-
-
-                if (resposta.status !== 'AUTHENTICATED') {
-                    throw new Error('REGISTRATION_FAILED');
-                }
-
-
-                // Cadastro concluído.
-
-                if (REDIRECIONAR_APOS_CADASTRO) {
-
-                    window.location.href = PAGINA_DASHBOARD;
-
-                    return;
-                }
-
-
-                form.hidden = true;
-
-                successState.hidden = false;
-
-                successState.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'start'
-                });
-
-
-            } catch (error) {
-
-                mostrarErroGeral(
-                    'credentialsError',
-                    'Não foi possível concluir o cadastro. Tente novamente.'
-                );
-
-            } finally {
-
-                continueCredentials.disabled = false;
-
-                continueCredentials.textContent =
-                    'Continuar';
-            }
-        }
-    );
-
-
-    // =========================================================
-    // LIMPEZA DE ERROS
-    // =========================================================
-
-    senha.addEventListener('input', () => {
-
-        limparErro(senha, 'senhaError');
-
-        limparErroGeral('credentialsError');
-    });
-
-
-    confirmacaoSenha.addEventListener('input', () => {
-
-        limparErro(
-            confirmacaoSenha,
-            'confirmacaoSenhaError'
-        );
-
-        limparErroGeral('credentialsError');
-    });
-
-
-    // =========================================================
-    // SUBMISSÃO DO FORMULÁRIO
-    // =========================================================
-
-    form.addEventListener('submit', (event) => {
-
-        event.preventDefault();
-
-        if (currentStep === 1) {
-            continueIdentification.click();
-        } else {
-            continueCredentials.click();
-        }
-    });
-
-
-    // =========================================================
-    // INICIALIZAÇÃO
-    // =========================================================
-
-    mostrarEtapa(1);
-
+    showStep(2);
+    senha?.focus();
+  });
+
+  backToValidation?.addEventListener('click', (event) => {
+    event.preventDefault();
+    showError(credentialsError, '');
+    showStep(1);
+    cpf?.focus();
+  });
+
+  continueCredentials?.addEventListener('click', async () => {
+    showError(credentialsError, '');
+    setFieldError(senha, 'senhaError', '');
+    setFieldError(confirmacaoSenha, 'confirmacaoSenhaError', '');
+
+    const password = senha?.value || '';
+    const confirmation = confirmacaoSenha?.value || '';
+    let valid = true;
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      setFieldError(senha, 'senhaError', 'A senha deve ter pelo menos 8 caracteres e conter letras e números.');
+      valid = false;
+    }
+    if (password !== confirmation) {
+      setFieldError(confirmacaoSenha, 'confirmacaoSenhaError', 'As senhas não coincidem.');
+      valid = false;
+    }
+    if (!valid) return;
+
+    continueCredentials.disabled = true;
+    const oldText = continueCredentials.textContent;
+    continueCredentials.textContent = 'Criando conta...';
+    try {
+      const cpfDigits = digits(cpf.value);
+      const response = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({
+          fullName: fullName.value.trim(),
+          username: cpfDigits,
+          documentId: cpfDigits,
+          password
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || data.detail || data.message || 'Não foi possível concluir o cadastro.');
+      if (!data.token || !data.customer) throw new Error('O servidor não retornou uma sessão válida.');
+      sessionStorage.setItem(tokenKey, data.token);
+      sessionStorage.setItem('bankCustomerName', data.customer.fullName || '');
+      if (successState) {
+        if (form) form.hidden = true;
+        successState.hidden = false;
+        successState.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        window.setTimeout(() => window.location.assign('/dashboard.html'), 900);
+      } else {
+        window.location.assign('/dashboard.html');
+      }
+    } catch (error) {
+      showError(credentialsError, error.message || 'Não foi possível concluir o cadastro.');
+    } finally {
+      continueCredentials.disabled = false;
+      continueCredentials.textContent = oldText || 'Continuar';
+    }
+  });
+
+  form?.addEventListener('submit', (event) => event.preventDefault());
+  if (sessionStorage.getItem(tokenKey)) window.location.replace('/dashboard.html');
+  else showStep(1);
 });
