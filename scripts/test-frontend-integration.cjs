@@ -59,7 +59,7 @@ const contracts = {
   'dashboard.js': ['/api/accounts/me', '/api/accounts/transactions?limit=10'],
   'conta.js': ["api('/accounts/me')", "api('/accounts/transactions?limit=100')", "$$('.receipt-row', modal)"],
   'transferencias.js': ["api('/accounts/lookup/'", "api('/accounts/transfers'"],
-  'pagamentos.js': ["api('/payments/create')", 'Pagamento fictício'],
+  'pagamentos.js': ["api('/payments/create',", 'Pagamento fictício'],
   'pix.js': ["api('/accounts/lookup/'", "api('/accounts/pix/transfers'"],
   'perfil.js': ["api('/accounts/me')", "api('/accounts/pix/keys')", "api('/auth/password')"],
 };
