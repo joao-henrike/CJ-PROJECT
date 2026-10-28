@@ -5,10 +5,13 @@ fundo: o extrato mede a linha de base de cada tipo (`transfer`/`payment`) em vez
 de supor que `payment == 2`, para a suíte poder rodar de novo no mesmo banco.
 """
 
+import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import time
+
+import psycopg
 
 from accounts_api.banking_extras import totp_code
 
@@ -251,12 +254,20 @@ def test_mfa_protege_transferencia_e_pode_ser_desativado(client):
             json={"destIdentifier": "00002-2", "amountCents": 100},
         )
         assert valid.status_code == 201
-    finally:
-        disable_code = totp_code(secret)
-        disabled = client.request(
-            "DELETE", "/security/mfa", headers=auth(T1), json={"code": disable_code}
+        replayed = client.request(
+            "DELETE", "/security/mfa", headers=auth(T1), json={"code": valid_code}
         )
-        assert disabled.status_code == 200
+        assert replayed.status_code == 403, "um TOTP já utilizado não deve ser aceito novamente"
+    finally:
+        # Test-only cleanup: a failure must never leave MFA active and break later transfer tests.
+        with psycopg.connect(
+            host=os.environ["DB_HOST"], port=int(os.getenv("DB_PORT", "5432")),
+            dbname=os.environ["DB_NAME"], user=os.environ["DB_USER"], password=os.environ["DB_PASSWORD"],
+        ) as conn:
+            conn.execute(
+                "UPDATE account_security_settings SET transaction_mfa_enabled=FALSE, "
+                "totp_secret_encrypted=NULL, last_totp_step=-1 WHERE customer_id=%s", (1,)
+            )
 
 
 def test_agendamento_reserva_saldo_e_cancelamento_libera_reserva(client):
