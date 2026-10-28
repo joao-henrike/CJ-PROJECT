@@ -119,7 +119,7 @@
         origin.appendChild(option);
       }
       const balance = $('.field-help strong');
-      if (balance) balance.textContent = money(me.account.balanceCents);
+      if (balance) balance.textContent = money(me.account.availableBalanceCents ?? me.account.balanceCents);
       if (scheduledDate) scheduledDate.value = todayISO();
     } catch (error) {
       showPageMessage(error.message || 'Não foi possível carregar a conta.');

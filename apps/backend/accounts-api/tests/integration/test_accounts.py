@@ -8,6 +8,7 @@ de supor que `payment == 2`, para a suíte poder rodar de novo no mesmo banco.
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+import time
 
 from accounts_api.banking_extras import totp_code
 
@@ -242,7 +243,8 @@ def test_mfa_protege_transferencia_e_pode_ser_desativado(client):
         )
         assert invalid.status_code == 403
 
-        valid_code = totp_code(secret)
+        # Use the next valid step: the code used to enroll MFA is consumed and cannot be replayed.
+        valid_code = totp_code(secret, time.time() + 30)
         valid = client.post(
             "/transfers",
             headers={**auth(T1), "X-Transaction-TOTP": valid_code},

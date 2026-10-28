@@ -65,7 +65,7 @@
     const available = $('.balance-card.available .balance-value');
     const blocked = $('.balance-card.blocked .balance-value');
     const total = $('.balance-card.total .balance-value');
-    if (available) available.textContent = money(state.account.balanceCents);
+    if (available) available.textContent = money(state.account.availableBalanceCents ?? state.account.balanceCents);
     if (blocked) blocked.textContent = 'Não informado';
     if (total) total.textContent = 'Não disponível';
     text('.account-data-item:nth-child(1) strong', 'Cliente #' + state.profile.customerId);

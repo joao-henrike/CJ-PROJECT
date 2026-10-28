@@ -161,7 +161,7 @@ async function consultarBackend() {
             tipo: 'Conta corrente',
             agencia: 'Não informada pelo backend',
             numero: String(profile.account.accountNumber || ''),
-            saldo: Number(profile.account.balanceCents || 0) / 100
+            saldo: Number(profile.account.availableBalanceCents ?? profile.account.balanceCents ?? 0) / 100
         },
         transacoes: (statement.items || []).map(function (item) {
             const isIn = item.direction === 'in';
