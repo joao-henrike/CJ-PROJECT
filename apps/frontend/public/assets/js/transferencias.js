@@ -212,13 +212,19 @@
     confirmButton.disabled = true;
     try {
       const scheduled = scheduledDate?.value > todayISO();
-      const url = scheduled ? '/accounts/scheduled-transfers' : '/accounts/transfers';
+      const headers = { 'Idempotency-Key': state.idempotencyKey };
       const payload = { destIdentifier: destination.value.trim(), amountCents: state.amountCents };
-      if (scheduled) payload.scheduledFor = new Date(scheduledDate.value + 'T09:00:00').toISOString();
-      const result = await api(url, {
-        method: 'POST', headers: { 'Idempotency-Key': state.idempotencyKey },
-        body: JSON.stringify(payload)
-      });
+      let result;
+      if (scheduled) {
+        payload.scheduledFor = new Date(scheduledDate.value + 'T09:00:00').toISOString();
+        result = await api('/accounts/scheduled-transfers', {
+          method: 'POST', headers, body: JSON.stringify(payload)
+        });
+      } else {
+        result = await api('/accounts/transfers', {
+          method: 'POST', headers, body: JSON.stringify(payload)
+        });
+      }
       state.receipt = result;
       modalClose(confirmModal);
       fillResult(result);
