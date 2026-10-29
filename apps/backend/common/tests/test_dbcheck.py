@@ -6,12 +6,18 @@ from contextlib import asynccontextmanager
 from aurora_common.dbcheck import DatabaseUnavailableError, ping, wait_for_db
 
 
+class FakeCursor:
+    async def fetchone(self) -> tuple[int]:
+        return (1,)
+
+
 class FakeConnection:
     def __init__(self) -> None:
         self.queries: list[str] = []
 
-    async def execute(self, query: str) -> None:
+    async def execute(self, query: str) -> FakeCursor:
         self.queries.append(query)
+        return FakeCursor()
 
 
 class FlakyPool:
