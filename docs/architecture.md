@@ -278,13 +278,11 @@ verdade (sem mocks de banco), exceto o `payments-service`, cujo upstream
 Rodar (contra um banco de **teste dedicado**, nunca o usado para demonstração):
 
 ```bash
-# Opção 1 — MariaDB efêmero + todos os testes (recomendado)
+# MariaDB efêmero + suíte completa (recomendado)
 docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests
-
-# Opção 2 — execução local, somente com um MariaDB de teste isolado já disponível
-cd apps/backend && pip install -r requirements-test.txt
-DB_HOST=localhost DB_PORT=3307 DB_USER=bank_app DB_PASSWORD=<senha_de_teste> DB_NAME=banco_aurora_test sh run-tests.sh
 ```
+
+A execução local é uma alternativa somente se já houver um MariaDB descartável e isolado disponível: instale `apps/backend/requirements-test.txt` e configure `DB_HOST`, `DB_PORT`, `DB_USER=bank_app`, `DB_PASSWORD` e `DB_NAME` para esse banco. Não use o MariaDB da demonstração nem qualquer banco com dados que precisem ser preservados.
 
 Os 54 testes de integração do backend antigo (22 `auth-service` + 7 OAuth + 25
 `accounts-api`) foram portados 1:1; a matriz de equivalência e o estado de
