@@ -1,12 +1,10 @@
-"""Acesso ao PostgreSQL: SQL puro e sempre parametrizado."""
+"""Persistência de autenticação via SQL parametrizado em MariaDB."""
 
 from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any
 
-from psycopg import AsyncConnection, errors
-from psycopg.rows import DictRow
-from psycopg_pool import AsyncConnectionPool
+from asyncmy.errors import IntegrityError
 
 from auth_service.errors import DuplicateDocumentError, DuplicateUsernameError
 from auth_service.models import GoogleUser, LocalUser
@@ -37,15 +35,15 @@ _INSERT_ACCOUNT_SQL = "INSERT INTO accounts (customer_id, account_number, balanc
 _INSERT_PIX_KEY_SQL = "INSERT INTO pix_keys (account_id, key_type, key_value) VALUES (%s, %s, %s)"
 
 
-def _violates(error: errors.UniqueViolation, column: str) -> bool:
-    """A constraint violada é a da coluna `column`? (nomes padrão: users_username_key etc.)"""
-    return column in (error.diag.constraint_name or "")
+def _violates(error: IntegrityError, column: str) -> bool:
+    """Identifica a chave única pelo nome do índice reportado pelo MariaDB."""
+    return column.lower() in str(error).lower()
 
 
 class PostgresAuthRepository:
-    """Implementa `AuthRepository` sobre uma conexão psycopg exclusiva."""
+    """Implementa `AuthRepository` sobre uma conexão MariaDB exclusiva."""
 
-    def __init__(self, conn: AsyncConnection[DictRow]) -> None:
+    def __init__(self, conn: Any) -> None:
         self._conn = conn
 
     def transaction(self) -> AbstractAsyncContextManager[Any]:
@@ -66,7 +64,7 @@ class PostgresAuthRepository:
     async def document_exists(self, document_id: str) -> bool:
         # Funciona mesmo antes da migração normalizar os CPFs já existentes.
         return await self._one(
-            "SELECT id FROM customers WHERE regexp_replace(document_id, '[^0-9]', '', 'g') = %s",
+            "SELECT id FROM customers WHERE REGEXP_REPLACE(document_id, '[^0-9]', '') = %s",
             (document_id,),
         ) is not None
 
@@ -74,7 +72,7 @@ class PostgresAuthRepository:
     async def insert_customer(self, full_name: str, document_id: str | None) -> int:
         try:
             row = await self._required(_INSERT_CUSTOMER_SQL, (full_name, document_id))
-        except errors.UniqueViolation as exc:
+        except IntegrityError as exc:
             if _violates(exc, "document_id"):
                 raise DuplicateDocumentError(document_id) from exc
             raise
@@ -96,14 +94,14 @@ class PostgresAuthRepository:
                 _INSERT_USER_SQL,
                 (customer_id, username, password_hash, auth_provider, google_sub, email, email_verified),
             )
-        except errors.UniqueViolation as exc:
+        except IntegrityError as exc:
             if _violates(exc, "username"):
                 raise DuplicateUsernameError(username) from exc
             raise
         return int(row["id"])
 
     async def next_account_sequence(self) -> int:
-        row = await self._required("SELECT nextval('account_number_seq') AS n", ())
+        row = await self._required("SELECT NEXT VALUE FOR account_number_seq AS n", ())
         return int(row["n"])
 
     async def insert_account(self, customer_id: int, account_number: str) -> int:
@@ -117,11 +115,10 @@ class PostgresAuthRepository:
         """Troca a senha somente se o hash verificado ainda for o atual."""
         cursor = await self._conn.execute(
             "UPDATE users SET password_hash = %s "
-            "WHERE username = %s AND auth_provider = 'local' AND password_hash = %s "
-            "RETURNING id",
+            "WHERE username = %s AND auth_provider = 'local' AND password_hash = %s",
             (new_hash, username, expected_hash),
         )
-        return await cursor.fetchone() is not None
+        return cursor.rowcount > 0
 
     async def update_google_email(self, google_sub: str, email: str | None, email_verified: bool) -> None:
         await self._conn.execute(
@@ -137,11 +134,11 @@ class PostgresAuthRepository:
         )
 
     # ------------------------------------------------------------------ auxiliares
-    async def _one(self, query: str, params: Any) -> DictRow | None:
+    async def _one(self, query: str, params: Any) -> dict[str, Any] | None:
         cursor = await self._conn.execute(query, params)
         return await cursor.fetchone()
 
-    async def _required(self, query: str, params: Any) -> DictRow:
+    async def _required(self, query: str, params: Any) -> dict[str, Any]:
         row = await self._one(query, params)
         if row is None:
             raise RuntimeError("a consulta deveria retornar uma linha e nao retornou")
@@ -151,7 +148,7 @@ class PostgresAuthRepository:
 class PostgresAuthDatabase:
     """Entrega um repositório com conexão do pool durante o bloco `async with`."""
 
-    def __init__(self, pool: AsyncConnectionPool) -> None:
+    def __init__(self, pool: Any) -> None:
         self._pool = pool
 
     @asynccontextmanager

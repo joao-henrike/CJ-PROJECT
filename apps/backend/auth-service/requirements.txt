@@ -5,8 +5,7 @@ fastapi==0.115.6            # framework HTTP (Starlette e Pydantic vem junto)
 uvicorn==0.34.0             # servidor ASGI
 pydantic==2.10.4            # validacao de dados
 pydantic-settings==2.7.1    # configuracao por variaveis de ambiente
-psycopg[binary]==3.2.3      # driver PostgreSQL (async) com libpq embutida
-psycopg-pool==3.2.3         # pool de conexoes
+asyncmy==0.2.10             # driver async MySQL/MariaDB
 PyJWT[crypto]==2.10.1       # JWT (HS256 do sistema) e ID token do Google (RS256, exige `cryptography`)
 bcrypt==4.2.1               # hash de senhas
 httpx==0.28.1               # troca do code OAuth com o Google

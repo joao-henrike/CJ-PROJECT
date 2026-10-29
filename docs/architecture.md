@@ -8,10 +8,10 @@ seis redes com funções diferentes:
 
 - **`edge_net`**: firewall HTTP e gateways; o firewall é a única entrada publicada da aplicação.
 - **`client_net`** (interna): o gerador de carga alcança o firewall, sem rota direta para o gateway.
-- **`bank_net`**: gateways, frontend, APIs e coleta de métricas do plano transacional; não inclui PostgreSQL.
-- **`data_net`** (interna): PostgreSQL, auth-service e accounts-api. O gateway e o payments-service não têm acesso direto à rede do banco.
+- **`bank_net`**: gateways, frontend, APIs e coleta de métricas do plano transacional; não inclui MariaDB.
+- **`data_net`** (interna): MariaDB, auth-service, accounts-api e Agent 2 de monitoramento. O gateway e o payments-service não têm acesso direto à rede do banco.
 - **`observability_net`**: Prometheus, Alertmanager, exporters, Loki, Alloy e Grafana.
-- **`zabbix_net`** (interna): PostgreSQL próprio do Zabbix, Zabbix Server, Web/API, Agent 2 e bootstrap. O Agent 2 também participa de `data_net` para consultar o PostgreSQL de negócio; o Zabbix Server não participa dessa rede.
+- **`zabbix_net`** (interna): PostgreSQL próprio do Zabbix, Zabbix Server, Web/API, Agent 2 e bootstrap. O Agent 2 também participa de `data_net` para consultar o MariaDB de negócio; o Zabbix Server não participa dessa rede.
 
 Os containers têm IPs atribuídos dinamicamente e se descobrem pelo DNS interno
 do Docker (`127.0.0.11`). As sub-redes e os gateways das bridges são registrados
@@ -41,7 +41,7 @@ flowchart TB
     end
 
     subgraph Dados ["Rede de dados - data_net interna"]
-        DB[("PostgreSQL")]
+        DB[("MariaDB")]
     end
     Auth -->|"SQL"| DB
     Accounts -->|"SQL"| DB
@@ -282,7 +282,7 @@ Rodar (contra um banco de **teste dedicado**, nunca o usado para demonstração)
 docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests
 
 # opção 2 — local (Python 3.12 + um banco de teste com as 3 migrações aplicadas)
-for f in db/init/*.sql; do psql -d banco_aurora_test -f "$f"; done
+docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests
 cd apps/backend && pip install -r requirements-test.txt
 DB_HOST=localhost DB_USER=bank_admin DB_PASSWORD=<sua_senha> DB_NAME=banco_aurora_test sh run-tests.sh
 ```

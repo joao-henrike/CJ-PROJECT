@@ -1,12 +1,10 @@
-"""Acesso ao PostgreSQL: SQL puro e sempre parametrizado (nenhum dado do cliente entra no texto da query)."""
+"""Acesso ao MariaDB: SQL puro e sempre parametrizado (nenhum dado do cliente entra no texto da query)."""
 
 from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any
 
-from psycopg import AsyncConnection
-from psycopg.rows import DictRow
-from psycopg_pool import AsyncConnectionPool
+from asyncmy.errors import IntegrityError
 
 from accounts_api.domain import canonical_pix_identifier
 from accounts_api.models import (
@@ -68,7 +66,7 @@ SELECT t.id, t.amount_cents, t.kind, t.status, t.failure_reason, t.created_at,
 """
 
 _COUNT_SQL = """
-SELECT COUNT(*)::int AS total
+SELECT COUNT(*) AS total
   FROM transactions t
  WHERE (t.source_account_id = %(account_id)s OR (t.dest_account_id = %(account_id)s AND t.status <> 'failed')) {kind_filter}
 """
@@ -114,9 +112,9 @@ SELECT a.account_number, a.status, c.full_name
 
 
 class PostgresAccountsRepository:
-    """Implementa `AccountsRepository` sobre uma conexão psycopg exclusiva."""
+    """Implementa `AccountsRepository` sobre uma conexão MariaDB exclusiva."""
 
-    def __init__(self, conn: AsyncConnection[DictRow]) -> None:
+    def __init__(self, conn: Any) -> None:
         self._conn = conn
 
     def transaction(self) -> AbstractAsyncContextManager[Any]:
@@ -175,10 +173,19 @@ class PostgresAccountsRepository:
         return ManagedPixKey(row["id"], row["key_type"], row["key_value"], row["created_at"]) if row else None
 
     async def insert_managed_pix_key(self, account_id: int, key_type: str, key_value: str) -> ManagedPixKey | None:
+        try:
+            await self._conn.execute(
+                "INSERT INTO pix_keys (account_id, key_type, key_value) VALUES (%s, %s, %s)",
+                (account_id, key_type, key_value),
+            )
+        except IntegrityError as exc:
+            # MariaDB reports duplicate key as error 1062; other integrity failures remain visible.
+            if exc.args and exc.args[0] == 1062:
+                return None
+            raise
         row = await self._one(
-            "INSERT INTO pix_keys (account_id, key_type, key_value) VALUES (%s, %s, %s) "
-            "ON CONFLICT (key_value) DO NOTHING RETURNING id, key_type, key_value, created_at",
-            (account_id, key_type, key_value),
+            "SELECT id, key_type, key_value, created_at FROM pix_keys "
+            "WHERE account_id = %s AND key_value = %s", (account_id, key_value),
         )
         return ManagedPixKey(row["id"], row["key_type"], row["key_value"], row["created_at"]) if row else None
 
@@ -207,20 +214,28 @@ class PostgresAccountsRepository:
         return PaymentCard(**row) if row else None
 
     async def insert_payment_card(self, account_id: int, card_type: str, last_four: str) -> PaymentCard | None:
+        account = await self._one(
+            "SELECT id FROM accounts WHERE id = %s AND status = 'active'", (account_id,),
+        )
+        if account is None:
+            return None
         row = await self._one(
-            "INSERT INTO payment_cards (account_id, card_type, last_four) "
-            "SELECT id, %s, %s FROM accounts WHERE id = %s AND status = 'active' "
+            "INSERT INTO payment_cards (account_id, card_type, last_four) VALUES (%s, %s, %s) "
             "RETURNING id, account_id, card_type, brand, last_four, status, created_at, expires_at",
-            (card_type, last_four, account_id),
+            (account_id, card_type, last_four),
         )
         return PaymentCard(**row) if row else None
 
     async def set_payment_card_status(self, customer_id: int, card_id: int, status: str) -> PaymentCard | None:
-        row = await self._one(
-            "UPDATE payment_cards pc SET status = %s FROM accounts a "
-            "WHERE pc.account_id = a.id AND a.customer_id = %s AND pc.id = %s "
-            "RETURNING pc.id, pc.account_id, pc.card_type, pc.brand, pc.last_four, pc.status, pc.created_at, pc.expires_at",
+        await self._conn.execute(
+            "UPDATE payment_cards pc JOIN accounts a ON a.id = pc.account_id "
+            "SET pc.status = %s WHERE a.customer_id = %s AND pc.id = %s",
             (status, customer_id, card_id),
+        )
+        row = await self._one(
+            "SELECT pc.id, pc.account_id, pc.card_type, pc.brand, pc.last_four, pc.status, pc.created_at, pc.expires_at "
+            "FROM payment_cards pc JOIN accounts a ON a.id = pc.account_id "
+            "WHERE a.customer_id = %s AND pc.id = %s", (customer_id, card_id),
         )
         return PaymentCard(**row) if row else None
 
@@ -327,15 +342,15 @@ class PostgresAccountsRepository:
         return CreatedTransaction(id=row["id"], created_at=row["created_at"])
 
     # ------------------------------------------------------------------ auxiliares
-    async def _all(self, query: str, params: Params) -> list[DictRow]:
+    async def _all(self, query: str, params: Params) -> list[dict[str, Any]]:
         cursor = await self._conn.execute(query, params)
         return await cursor.fetchall()
 
-    async def _one(self, query: str, params: Params) -> DictRow | None:
+    async def _one(self, query: str, params: Params) -> dict[str, Any] | None:
         cursor = await self._conn.execute(query, params)
         return await cursor.fetchone()
 
-    async def _required(self, query: str, params: Params) -> DictRow:
+    async def _required(self, query: str, params: Params) -> dict[str, Any]:
         row = await self._one(query, params)
         if row is None:
             raise RuntimeError("a consulta deveria retornar uma linha e nao retornou")
@@ -345,7 +360,7 @@ class PostgresAccountsRepository:
 class PostgresAccountsDatabase:
     """Entrega um repositório com conexão do pool durante o bloco `async with`."""
 
-    def __init__(self, pool: AsyncConnectionPool) -> None:
+    def __init__(self, pool: Any) -> None:
         self._pool = pool
 
     @asynccontextmanager
