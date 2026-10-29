@@ -89,7 +89,20 @@ jobs:
               "; fixAvailable=" + JSON.stringify(item.fixAvailable) +
               "; via=" + via.join(" | "));
           }
-          if (report.error) console.log("npm audit error:", JSON.stringify(report.error));
+          if (report.error) {
+            console.error("npm audit did not complete:", JSON.stringify(report.error));
+            process.exit(1);
+          }
+          const vulnerabilities = report.metadata?.vulnerabilities;
+          if (!vulnerabilities) {
+            console.error("npm audit did not return vulnerability metadata.");
+            process.exit(1);
+          }
+          console.log("Mobile dependency audit:", JSON.stringify(vulnerabilities));
+          if ((vulnerabilities.total || 0) > 0) {
+            console.error("CI blocked: npm audit reports known vulnerabilities.");
+            process.exit(1);
+          }
           NODE
 
       - name: Bundle Expo Android app
