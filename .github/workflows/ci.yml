@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, TESTE, 'feature/mariadb-migration']
+    branches: [main, TESTE, TESTE2, 'feature/mariadb-migration']
   pull_request:
     branches: [main]
   workflow_dispatch:
