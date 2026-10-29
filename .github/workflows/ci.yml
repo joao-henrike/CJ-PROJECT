@@ -280,7 +280,7 @@ jobs:
       - name: Enforce MariaDB transactional database boundary
         run: |
           set -euo pipefail
-          if grep -Eni '^[[:space:]]*(asyncpg|psycopg([0-9]+)?)([[:space:]<=>!~]|$)' apps/backend/accounts-api/requirements.txt apps/backend/auth-service/requirements.txt apps/backend/payments-service/requirements.txt; then
+          if grep -Eni '^[[:space:]]*(asyncpg|psycopg[^[:space:]]*)' apps/backend/accounts-api/requirements.txt apps/backend/auth-service/requirements.txt apps/backend/payments-service/requirements.txt; then
             echo "PostgreSQL driver found in application runtime requirements."
             exit 1
           fi
