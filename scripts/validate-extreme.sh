@@ -70,7 +70,7 @@ check() {
 
     # Mostra somente as linhas novas desta verificação.
     sed -n "$((start + 1)),\$p" "$REPORT" |
-      tail -n 18 >&3
+      tail -n 60 >&3
   fi
 }
 
