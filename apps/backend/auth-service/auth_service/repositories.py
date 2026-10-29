@@ -40,7 +40,7 @@ def _violates(error: IntegrityError, column: str) -> bool:
     return column.lower() in str(error).lower()
 
 
-class PostgresAuthRepository:
+class MariaDBAuthRepository:
     """Implementa `AuthRepository` sobre uma conexão MariaDB exclusiva."""
 
     def __init__(self, conn: Any) -> None:
@@ -170,13 +170,18 @@ class PostgresAuthRepository:
         return row
 
 
-class PostgresAuthDatabase:
+class MariaDBAuthDatabase:
     """Entrega um repositório com conexão do pool durante o bloco `async with`."""
 
     def __init__(self, pool: Any) -> None:
         self._pool = pool
 
     @asynccontextmanager
-    async def repository(self) -> AsyncIterator[PostgresAuthRepository]:
+    async def repository(self) -> AsyncIterator[MariaDBAuthRepository]:
         async with self._pool.connection() as conn:
-            yield PostgresAuthRepository(conn)
+            yield MariaDBAuthRepository(conn)
+
+
+# Compatibility aliases for older tests/imports; both names use the MariaDB adapter.
+PostgresAuthRepository = MariaDBAuthRepository
+PostgresAuthDatabase = MariaDBAuthDatabase
