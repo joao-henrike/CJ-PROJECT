@@ -49,6 +49,7 @@ class Ledger:
         ]
         self.documents = {1: "000.000.001-01", 2: "000.000.002-02", 3: "000.000.003-03", 4: "000.000.004-04"}
         self.verified_emails: dict[int, str] = {}
+        self.phones: dict[int, tuple[str | None, bool]] = {}
         self.transactions: list[dict[str, Any]] = []
         self.locks: dict[int, asyncio.Lock] = {}
         self.lock_events: list[tuple[str, int]] = []
@@ -130,7 +131,13 @@ class FakeRepository:
     async def get_pix_key_material(self, customer_id: int) -> PixKeyMaterial | None:
         if customer_id not in self.ledger.customers:
             return None
-        return PixKeyMaterial(self.ledger.documents.get(customer_id), self.ledger.verified_emails.get(customer_id))
+        phone_e164, phone_verified = self.ledger.phones.get(customer_id, (None, False))
+        return PixKeyMaterial(
+            self.ledger.documents.get(customer_id),
+            self.ledger.verified_emails.get(customer_id),
+            phone_e164,
+            phone_verified,
+        )
 
     async def find_pix_key_by_type(self, account_id: int, key_type: str) -> ManagedPixKey | None:
         return next((key for key in await self.list_managed_pix_keys(account_id) if key.type == key_type), None)
