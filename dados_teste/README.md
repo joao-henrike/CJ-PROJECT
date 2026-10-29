@@ -1,22 +1,23 @@
-# Dados fictícios de teste — Projeto Integrador
+# Importação JSON — dados fictícios
 
-Esta pasta reúne os scripts já existentes no projeto para **10 clientes fictícios e suas contas**, e a consulta do estado de login. Os originais continuam na pasta `sql/`; esta é uma cópia organizada para facilitar a integração.
+Este diretório substitui a cópia anterior dos scripts SQL. Contém **10 clientes fictícios**, **10 contas com saldo inicial zero** e um arquivo `usuarios.json` vazio, porque **nenhum usuário/senha foi criado**. O backend FastAPI deverá criar o login e o hash de senha; não importe senhas em texto puro.
 
-## Conteúdo
-- `01_clientes_ficticios.sql`: cadastro dos 10 clientes simulados.
-- `02_contas_saldos_ficticios.sql`: contas correntes e saldos iniciais em zero.
-- `03_verificar_login.sql`: consulta clientes e seus usuários por LEFT JOIN, sem criar senhas.
-- `04_estrutura_login.sql`: referência das tabelas `usuarios` e `sessoes` (não executar sobre banco existente sem revisão).
+**MariaDB não importa automaticamente um JSON arbitrário para várias tabelas relacionais.** O arquivo `importar_json.py` lê os JSONs e insere clientes, contas e saldos respeitando as chaves estrangeiras.
 
-## Estado confirmado nos testes
-- 10 clientes, 10 contas, 10 saldos; **0 usuários cadastrados**.
-- A criação de login, hash de senha e sessão será feita no backend FastAPI. **Nenhuma senha foi criada ou publicada**.
-- Ana (conta ID 1) e Bruno (ID 2) participaram de testes controlados: saldo final observado R$ 700,00 e R$ 300,00, respectivamente. Esses saldos **não são** os saldos iniciais gerados pelo script.
-- Os dados e transações efetivamente armazenados no volume Docker **não são exportados** por esta pasta.
+## Importação (somente ambiente de testes)
 
-## Como usar
-Execute os scripts de criação de dados **somente em um banco de testes novo**, depois de criar as 11 tabelas com `sql/01_estrutura_banco.sql`. Os scripts usam dados ilustrativos, mas alguns endereços de e-mail podem corresponder a caixas reais: não envie mensagens a eles.
+1. Certifique-se de que as 11 tabelas já existem no banco `banco_integrador` e que a porta 3307 corresponde ao container `banco_integrador_teste`.
+2. Instale a dependência em ambiente virtual: `pip install mariadb` (no Kali/Debian pode exigir `libmariadb-dev`).
+3. No diretório desta pasta, defina a senha local sem publicá-la: `read -rs DB_PASSWORD; export DB_PASSWORD; echo`.
+4. Execute: `python3 importar_json.py --confirmar-teste`.
+5. Depois: `unset DB_PASSWORD`.
 
-Não execute novamente a instalação no banco principal nem rode scripts sem backup/revisão. Para apenas consultar o login, execute `03_verificar_login.sql`. A estrutura de autenticação em `04_estrutura_login.sql` é somente referência e não deve ser reaplicada a um banco existente.
+O importador se conecta exclusivamente a `127.0.0.1:3307`, com `DB_USER=root` por padrão; aceita `DB_USER` alternativo. Não cria esquema, não exclui dados e não sobrescreve saldos existentes. Se encontrar conflito de CPF/nome ou conta de outro cliente, interrompe e desfaz a operação. **Não** importa transações, PIX ou registros reais do volume Docker.
 
-A procedure PIX está em `sql/02_procedimentos.sql`, não nesta pasta.
+Arquivos:
+- `clientes.json`: dados fictícios cadastrais.
+- `contas.json`: vínculo com clientes pelo CPF fictício e saldo inicial.
+- `usuarios.json`: lista vazia; login será criado pelo backend.
+- `importar_json.py`: importação transacional.
+
+**Atenção:** os e-mails ilustrativos `@gmail.com` podem coincidir com endereços reais. Não envie mensagens a eles. Execute somente em ambiente de laboratório e faça backup antes de qualquer importação. Os scripts originais em `sql/` foram preservados.

@@ -1,0 +1,82 @@
+[
+  {
+    "nome_completo": "Ana Beatriz Oliveira",
+    "cpf": "90000000001",
+    "data_nascimento": "1998-04-12",
+    "email": "ana.oliveira@gmail.com",
+    "telefone": "11980001001",
+    "status": "ATIVO"
+  },
+  {
+    "nome_completo": "Bruno Henrique Martins",
+    "cpf": "90000000002",
+    "data_nascimento": "1995-09-23",
+    "email": "bruno.martins@gmail.com",
+    "telefone": "11980001002",
+    "status": "ATIVO"
+  },
+  {
+    "nome_completo": "Camila Rodrigues Souza",
+    "cpf": "90000000003",
+    "data_nascimento": "2001-01-17",
+    "email": "camila.souza@gmail.com",
+    "telefone": "11980001003",
+    "status": "ATIVO"
+  },
+  {
+    "nome_completo": "Daniel Ferreira Lima",
+    "cpf": "90000000004",
+    "data_nascimento": "1992-06-08",
+    "email": "daniel.lima@gmail.com",
+    "telefone": "11980001004",
+    "status": "ATIVO"
+  },
+  {
+    "nome_completo": "Eduarda Costa Ribeiro",
+    "cpf": "90000000005",
+    "data_nascimento": "1999-11-30",
+    "email": "eduarda.ribeiro@gmail.com",
+    "telefone": "11980001005",
+    "status": "ATIVO"
+  },
+  {
+    "nome_completo": "Felipe Almeida Rocha",
+    "cpf": "90000000006",
+    "data_nascimento": "1996-03-21",
+    "email": "felipe.rocha@gmail.com",
+    "telefone": "11980001006",
+    "status": "ATIVO"
+  },
+  {
+    "nome_completo": "Gabriela Mendes Carvalho",
+    "cpf": "90000000007",
+    "data_nascimento": "2000-08-14",
+    "email": "gabriela.carvalho@gmail.com",
+    "telefone": "11980001007",
+    "status": "ATIVO"
+  },
+  {
+    "nome_completo": "Henrique Barbosa Nunes",
+    "cpf": "90000000008",
+    "data_nascimento": "1994-12-05",
+    "email": "henrique.nunes@gmail.com",
+    "telefone": "11980001008",
+    "status": "ATIVO"
+  },
+  {
+    "nome_completo": "Isabela Pereira Gomes",
+    "cpf": "90000000009",
+    "data_nascimento": "1997-07-19",
+    "email": "isabela.gomes@gmail.com",
+    "telefone": "11980001009",
+    "status": "ATIVO"
+  },
+  {
+    "nome_completo": "Lucas Araujo Teixeira",
+    "cpf": "90000000010",
+    "data_nascimento": "2002-02-26",
+    "email": "lucas.teixeira@gmail.com",
+    "telefone": "11980001010",
+    "status": "ATIVO"
+  }
+]

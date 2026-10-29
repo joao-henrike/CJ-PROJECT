@@ -1,0 +1,82 @@
+[
+  {
+    "cpf_cliente": "90000000001",
+    "agencia": "0001",
+    "numero_conta": "10001",
+    "tipo_conta": "CORRENTE",
+    "status": "ATIVA",
+    "saldo_inicial": "0.00"
+  },
+  {
+    "cpf_cliente": "90000000002",
+    "agencia": "0001",
+    "numero_conta": "10002",
+    "tipo_conta": "CORRENTE",
+    "status": "ATIVA",
+    "saldo_inicial": "0.00"
+  },
+  {
+    "cpf_cliente": "90000000003",
+    "agencia": "0001",
+    "numero_conta": "10003",
+    "tipo_conta": "CORRENTE",
+    "status": "ATIVA",
+    "saldo_inicial": "0.00"
+  },
+  {
+    "cpf_cliente": "90000000004",
+    "agencia": "0001",
+    "numero_conta": "10004",
+    "tipo_conta": "CORRENTE",
+    "status": "ATIVA",
+    "saldo_inicial": "0.00"
+  },
+  {
+    "cpf_cliente": "90000000005",
+    "agencia": "0001",
+    "numero_conta": "10005",
+    "tipo_conta": "CORRENTE",
+    "status": "ATIVA",
+    "saldo_inicial": "0.00"
+  },
+  {
+    "cpf_cliente": "90000000006",
+    "agencia": "0001",
+    "numero_conta": "10006",
+    "tipo_conta": "CORRENTE",
+    "status": "ATIVA",
+    "saldo_inicial": "0.00"
+  },
+  {
+    "cpf_cliente": "90000000007",
+    "agencia": "0001",
+    "numero_conta": "10007",
+    "tipo_conta": "CORRENTE",
+    "status": "ATIVA",
+    "saldo_inicial": "0.00"
+  },
+  {
+    "cpf_cliente": "90000000008",
+    "agencia": "0001",
+    "numero_conta": "10008",
+    "tipo_conta": "CORRENTE",
+    "status": "ATIVA",
+    "saldo_inicial": "0.00"
+  },
+  {
+    "cpf_cliente": "90000000009",
+    "agencia": "0001",
+    "numero_conta": "10009",
+    "tipo_conta": "CORRENTE",
+    "status": "ATIVA",
+    "saldo_inicial": "0.00"
+  },
+  {
+    "cpf_cliente": "90000000010",
+    "agencia": "0001",
+    "numero_conta": "10010",
+    "tipo_conta": "CORRENTE",
+    "status": "ATIVA",
+    "saldo_inicial": "0.00"
+  }
+]
