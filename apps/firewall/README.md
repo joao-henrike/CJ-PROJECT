@@ -9,14 +9,14 @@ Fluxo:
     host -> firewall -> gateway -> frontend / auth-service / accounts-api / payments-service
     load-generator -> rede client_net (interna) -> firewall
 
-O firewall participa de edge_net e client_net. Os gateways participam de edge_net e bank_net. Frontend, APIs e banco não têm porta HTTP publicada; o Postgres continua apenas na rede de backend e sua porta de administração fica vinculada a 127.0.0.1. O load-generator usa apenas client_net, uma rede Docker interna, portanto não alcança o gateway por um caminho alternativo.
+O firewall participa de edge_net e client_net. Os gateways participam de edge_net e bank_net. Frontend, APIs e banco não têm porta HTTP publicada; o PostgreSQL de apoio do Zabbix fica restrito à rede de monitoramento e sua porta administrativa não é publicada. O load-generator usa apenas client_net, uma rede Docker interna, portanto não alcança o gateway por um caminho alternativo.
 
 ## Regras aplicadas
 
 | Regra | Comportamento | Motivo |
 |---|---|---|
 | Portas de entrada | Host só publica 127.0.0.1:8080 (gateway principal) e 127.0.0.1:8090 (standby manual) | Não expor o ambiente de laboratório automaticamente à LAN/Internet |
-| Métodos HTTP | Só GET, HEAD, POST e OPTIONS; demais métodos retornam 405 | Contratos existentes não precisam de PUT, PATCH, DELETE, TRACE ou CONNECT |
+| Métodos HTTP | GET, HEAD, POST, PUT, DELETE e OPTIONS; demais métodos retornam 405 | PUT atende atualizações autenticadas de preferências; DELETE atende revogação de sessão e remoção de chave Pix |
 | Tamanho do corpo | Máximo 100 KiB; requisição grande é rejeitada antes da API | Igual ao limite das APIs |
 | Autenticação | 5 requisições por segundo por IP, burst 10 | Reduz força bruta e picos contra login/cadastro/OAuth |
 | Outras APIs | 30 requisições por segundo por IP, burst 60 | Evita que um cliente monopolize a borda sem limitar excessivamente chamadas normais |
