@@ -607,6 +607,7 @@ services:
     working_dir: /app
     environment:
       EXPO_PUBLIC_API_URL: "${EXPO_PUBLIC_API_URL:-http://127.0.0.1:8080}"
+      EXPO_TOKEN: "${EXPO_TOKEN:-}"
     volumes:
       - ../apps/mobile:/app
       - mobile_node_modules:/app/node_modules
@@ -615,5 +616,5 @@ services:
     depends_on:
       firewall:
         condition: service_healthy
-    command: ["npm", "run", "start:tunnel"]
+    command: ["sh", "/app/start-expo.sh"]
     restart: unless-stopped
