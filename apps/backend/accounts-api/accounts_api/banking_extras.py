@@ -138,7 +138,7 @@ async def get_security_settings(request: Request, user: CurrentUser) -> JSONResp
         "smsNotifications": row["sms_notifications"], "loginAlerts": row["login_alerts"],
         "transferAlerts": row["transfer_alerts"], "transactionMfaEnabled": row["transaction_mfa_enabled"],
         "balanceCents": row["balance_cents"], "blockedBalanceCents": row["blocked_balance_cents"],
-        "availableBalanceCents": row["balance_cents"] - row["blocked_balance_cents"],
+        "availableBalanceCents": (row["balance_cents"] or 0) - (row["blocked_balance_cents"] or 0),
     })
 
 
@@ -394,7 +394,7 @@ async def list_sessions(request: Request, user: CurrentUser) -> JSONResponse:
     return JSONResponse({"items": [{
         "sessionId": row["session_id"], "username": row["username"], "deviceLabel": row["device_label"],
         "userAgent": row["user_agent"], "ipAddress": row["ip_address"],
-        "createdAt": _iso_utc(row["created_at"]), "lastSeenAt": row["last_seen_at"].isoformat(),
+        "createdAt": _iso_utc(row["created_at"]), "lastSeenAt": _iso_utc(row["last_seen_at"]),
         "revoked": row["revoked_at"] is not None, "current": row["session_id"] == getattr(user, "session_id", None)
     } for row in rows]})
 
