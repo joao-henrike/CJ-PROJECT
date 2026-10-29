@@ -1,0 +1,151 @@
+name: One-time mobile SDK 58 migration
+on:
+  push:
+    branches: [TESTE]
+    paths:
+      - .github/workflows/mobile-sdk58-upgrade.yml
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: TESTE
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13"
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - name: Upgrade to Expo SDK 58 and regenerate the lockfile
+        working-directory: apps/mobile
+        env:
+          CI: "1"
+          EXPO_NO_TELEMETRY: "1"
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-audit --no-fund \
+            "expo@~58.0.21" \
+            "expo-dev-client@~58.0.15" \
+            "expo-secure-store@~58.0.2" \
+            "expo-status-bar@~58.0.4" \
+            "@expo/metro-runtime@~58.0.15" \
+            "react@19.3.0" \
+            "react-dom@19.3.0" \
+            "react-native@0.88.1"
+          npx expo install --fix
+          npm uninstall --no-audit --no-fund @expo/ngrok
+          npm install --package-lock-only --no-audit --no-fund
+
+      - name: Report mobile dependency audit and block high severity findings
+        working-directory: apps/mobile
+        run: |
+          npm audit --json > "$RUNNER_TEMP/mobile-npm-audit.json" || true
+          node - "$RUNNER_TEMP/mobile-npm-audit.json" <<'NODE'
+          const fs = require("node:fs");
+          const report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const v = report.metadata?.vulnerabilities || {};
+          console.log("Post-upgrade npm audit:", JSON.stringify(v));
+          for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+            const via = (item.via || []).map(entry => typeof entry === "string" ? entry : entry.title);
+            console.log("AUDIT " + item.severity + ": " + name +
+              "; direct=" + item.isDirect +
+              "; fixAvailable=" + JSON.stringify(item.fixAvailable) +
+              "; via=" + via.join(" | "));
+          }
+          if ((v.high || 0) + (v.critical || 0) > 0) {
+            console.error("SDK migration is not allowed to commit with high/critical npm advisories.");
+            process.exit(1);
+          }
+          NODE
+
+      - name: Validate Expo package compatibility
+        working-directory: apps/mobile
+        env:
+          EXPO_NO_TELEMETRY: "1"
+        run: npx expo install --check
+
+      - name: Test mobile logic
+        run: node --test apps/mobile/test/*.test.cjs
+
+      - name: Verify frontend/backend contracts
+        run: node scripts/test-frontend-integration.cjs
+
+      - name: Build reproducible mobile image
+        run: docker build --tag cj-project-mobile-sdk58-ci --file apps/mobile/Dockerfile apps/mobile
+
+      - name: Export Android bundle
+        run: docker run --rm cj-project-mobile-sdk58-ci npx expo export --platform android
+
+      - name: Export Web bundle
+        run: docker run --rm cj-project-mobile-sdk58-ci npx expo export --platform web
+
+      - name: Update docs and Compose for authenticated Expo tunnels
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          compose_path = Path("infra/docker-compose.yml")
+          compose = compose_path.read_text()
+          old_env = '      EXPO_PUBLIC_API_URL: "${EXPO_PUBLIC_API_URL:-http://127.0.0.1:8080}"\n'
+          new_env = old_env + '      EXPO_TOKEN: "${EXPO_TOKEN:-}"\n'
+          if compose.count(old_env) != 1:
+              raise SystemExit("Could not uniquely locate mobile environment in docker-compose.yml")
+          compose = compose.replace(old_env, new_env)
+          old_command = '    command: ["npm", "run", "start:tunnel"]'
+          new_command = '    command: ["sh", "-lc", "if [ -n \"$${EXPO_TOKEN:-}\" ]; then npm run start:tunnel; else npm run start:lan; fi"]'
+          if compose.count(old_command) != 1:
+              raise SystemExit("Could not uniquely locate mobile command in docker-compose.yml")
+          compose_path.write_text(compose.replace(old_command, new_command))
+
+          env_path = Path("infra/.env.example")
+          env_text = env_path.read_text()
+          anchor = "MOBILE_DEV_BIND_ADDRESS=127.0.0.1\n"
+          token_line = "# Opcional: token da conta Expo para o túnel remoto no SDK 58; não compartilhe nem versione o valor real.\nEXPO_TOKEN=\n"
+          if env_text.count(anchor) != 1:
+              raise SystemExit("Could not uniquely locate mobile variables in .env.example")
+          env_path.write_text(env_text.replace(anchor, anchor + token_line))
+
+          mobile_readme = Path("apps/mobile/README.md")
+          text = mobile_readme.read_text()
+          old = "O container Expo está no perfil opcional `mobile` e não é iniciado pelo `docker compose up` normal. O container expõe Metro na porta 8081; o túnel do Expo facilita o download do bundle, mas **não cria túnel para a API bancária**."
+          new = "O container Expo está no perfil opcional `mobile` e não é iniciado pelo `docker compose up` normal. Sem `EXPO_TOKEN`, o container usa a rede LAN; telefone e computador precisam estar na mesma rede. Para usar o túnel autenticado do Expo SDK 58, configure `EXPO_TOKEN` em `infra/.env`. O túnel transporta o bundle, mas **não cria túnel para a API bancária**."
+          if text.count(old) != 1:
+              raise SystemExit("Could not uniquely locate mobile tunnel paragraph in apps/mobile/README.md")
+          mobile_readme.write_text(text.replace(old, new))
+
+          root_readme = Path("README.md")
+          text = root_readme.read_text()
+          old = "O terminal do container mostra o QR code do Expo."
+          new = "O terminal do container mostra o QR code do Expo. Por padrão o serviço usa a rede LAN; para usar o túnel autenticado do Expo SDK 58, configure `EXPO_TOKEN` em `infra/.env` (nunca versione o token)."
+          if text.count(old) < 1:
+              raise SystemExit("Could not locate Expo QR instructions in README.md")
+          root_readme.write_text(text.replace(old, new, 1))
+          PY
+
+      - name: Validate Compose and patch hygiene
+        run: |
+          docker compose --env-file infra/.env.example -f infra/docker-compose.yml config --quiet
+          git diff --check
+
+      - name: Commit validated SDK upgrade to TESTE
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm .github/workflows/mobile-sdk58-upgrade.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/mobile/package.json apps/mobile/package-lock.json
+          git add infra/docker-compose.yml infra/.env.example README.md apps/mobile/README.md
+          git add -u .github/workflows/mobile-sdk58-upgrade.yml
+          git commit -m "chore(mobile): upgrade to Expo SDK 58"
+          gh auth setup-git
+          git push origin HEAD:TESTE
+          gh workflow run ci.yml --ref TESTE
