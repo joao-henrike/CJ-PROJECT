@@ -887,14 +887,6 @@ function BankApp() {
           <View style={styles.topRight}><View style={styles.secureBadge}><View style={styles.liveDot}/><Text style={styles.secureBadgeText}>DEMO SEGURO</Text></View><Pressable onPress={() => setScreen("profile")}><Text style={styles.topProfile}>Perfil</Text></Pressable></View>
         </View>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {screen === "home" ? renderHome() : null}
-          {screen === "cards" ? renderCards() : null}
-          {screen === "pixKeys" ? renderPixKeys() : null}
-          {screen === "payments" ? renderPayments() : null}
-          {screen === "transfer" ? renderTransfer() : null}
-          {screen === "nfc" ? renderNfc() : null}
-          {screen === "history" ? renderHistory() : null}
-          {screen === "profile" ? renderProfile() : null}
           {mfaRequired && pendingMfaAction ? (
             <View style={styles.formCard}>
               <SectionTitle title="Confirmação adicional de segurança" />
@@ -907,6 +899,14 @@ function BankApp() {
                 disabled={busy} secondary />
             </View>
           ) : null}
+          {screen === "home" ? renderHome() : null}
+          {screen === "cards" ? renderCards() : null}
+          {screen === "pixKeys" ? renderPixKeys() : null}
+          {screen === "payments" ? renderPayments() : null}
+          {screen === "transfer" ? renderTransfer() : null}
+          {screen === "nfc" ? renderNfc() : null}
+          {screen === "history" ? renderHistory() : null}
+          {screen === "profile" ? renderProfile() : null}
         </ScrollView>
         <View style={styles.bottomBar}>
           <Tab title="Início" glyph="⌂" active={screen === "home"} onPress={() => navigate("home")} />
