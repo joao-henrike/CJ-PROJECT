@@ -128,7 +128,7 @@ async def create_pix_key(request: Request, user: CurrentUser, pix: Pix) -> JSONR
     body = await read_json_object(request)
     key_type = body.get("keyType")
     if not isinstance(key_type, str):
-        raise AppError(400, "keyType deve ser cpf, email ou random")
+        raise AppError(400, "keyType deve ser cpf, email, random ou phone")
     key, created = await pix.create_key(user.customer_id, key_type)
     return JSONResponse(pix_key_json(key), status_code=201 if created else 200)
 
