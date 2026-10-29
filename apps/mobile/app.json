@@ -6,7 +6,11 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
-    "platforms": ["android", "ios"],
+    "platforms": [
+      "android",
+      "ios",
+      "web"
+    ],
     "plugins": [
       "expo-secure-store",
       [
@@ -18,7 +22,9 @@
     ],
     "android": {
       "package": "br.com.cjbank.mobile",
-      "permissions": ["android.permission.NFC"]
+      "permissions": [
+        "android.permission.NFC"
+      ]
     },
     "ios": {
       "bundleIdentifier": "br.com.cjbank.mobile",

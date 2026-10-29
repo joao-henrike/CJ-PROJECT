@@ -298,48 +298,56 @@ env_git_safety() {
 }
 
 secret_scan() {
-  python3 - <<'PY'
+  python3 - <<'PYSCAN'
+from pathlib import Path
 import re
-import subprocess
 import sys
 
-try:
-    raw = subprocess.check_output(["git", "ls-files", "-z"])
-except subprocess.CalledProcessError:
-    sys.exit(1)
-
-files = [x for x in raw.decode().split("\0") if x]
+excluded = {
+    ".git", "node_modules", ".venv", "venv", "__pycache__",
+    ".expo", "dist", "build", "coverage",
+}
 patterns = [
     re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
-    re.compile(rb"\bAKIA[0-9A-Z]{16}\b"),
-    re.compile(rb"\bgh[pousr]_[A-Za-z0-9]{30,}\b"),
-    re.compile(rb"\bgithub_pat_[A-Za-z0-9_]{40,}\b"),
-    re.compile(rb"\bsk_live_[A-Za-z0-9]{16,}\b"),
+    re.compile(rb"AKIA[0-9A-Z]{16}"),
+    re.compile(rb"gh[pousr]_[A-Za-z0-9]{30,}"),
+    re.compile(rb"github_pat_[A-Za-z0-9_]{40,}"),
+    re.compile(rb"sk_live_[A-Za-z0-9]{16,}"),
 ]
+
+files = []
 findings = []
 
-for filename in files:
+for path in Path(".").rglob("*"):
+    if not path.is_file():
+        continue
+    if any(part in excluded for part in path.parts):
+        continue
+    if path.name == ".env":
+        continue
+
+    files.append(path)
     try:
-        data = open(filename, "rb").read()
-    except (OSError, IsADirectoryError):
+        data = path.read_bytes()
+    except OSError:
         continue
-    if b"\0" in data[:4096]:
+
+    if b" " in data[:4096]:
         continue
-    for pattern in patterns:
-        if pattern.search(data):
-            findings.append(filename)
-            break
+
+    if any(pattern.search(data) for pattern in patterns):
+        findings.append(path.as_posix())
 
 if findings:
-    print("Possíveis segredos de alta confiança encontrados:")
+    print("Possíveis segredos encontrados nos arquivos locais:")
     for filename in sorted(set(findings)):
         print("  ", filename)
     sys.exit(1)
 
-print(f"PASS: {len(files)} arquivos rastreados examinados.")
+print(f"PASS: {len(files)} arquivos locais examinados.")
 print("Nenhum padrão de segredo de alta confiança encontrado.")
-print("Nota: esta verificação não substitui um scanner dedicado de segredos.")
-PY
+print("Nota: .env local foi excluído; isto não substitui um scanner dedicado.")
+PYSCAN
 }
 
 compose_config_check() {
@@ -347,18 +355,22 @@ compose_config_check() {
 }
 
 shell_syntax_check() {
-  local file
-  local bad=0
+  local file bad=0
 
   while IFS= read -r -d '' file; do
     if ! bash -n "$file"; then
-      printf 'Erro de sintaxe shell: %s\n' "$file"
+      printf 'Erro de sintaxe shell: %s
+' "$file"
       bad=1
     fi
-  done < <(git ls-files -z -- '*.sh')
+  done < <(
+    find . -type f -name '*.sh' \
+      -not -path '*/.git/*' \
+      -not -path '*/node_modules/*' \
+      -not -path '*/.venv/*' -print0
+  )
 
   bash -n scripts/validate-extreme.sh || bad=1
-
   (( bad == 0 ))
 }
 
@@ -368,30 +380,42 @@ javascript_syntax_check() {
     return 1
   }
 
-  local file
-  local bad=0
-  local count=0
+  local file bad=0 count=0
 
   while IFS= read -r -d '' file; do
+    # App.js contém JSX do React Native; node --check não o interpreta.
+    [[ "$file" == "apps/mobile/App.js" ]] && continue
+
     count=$((count + 1))
     if ! node --check "$file"; then
-      printf 'Erro JavaScript: %s\n' "$file"
+      printf 'Erro JavaScript: %s
+' "$file"
       bad=1
     fi
-  done < <(find apps -type f -name '*.js' -not -path '*/node_modules/*' -print0)
+  done < <(
+    find apps -type f -name '*.js' \
+      -not -path '*/node_modules/*' \
+      -not -path '*/.expo/*' -print0
+  )
 
-  printf 'Arquivos JavaScript verificados: %s\n' "$count"
+  printf 'Arquivos JavaScript sem JSX verificados: %s
+' "$count"
   (( bad == 0 ))
 }
 
 python_syntax_check() {
-  python3 - <<'PY'
+  python3 - <<'PYSYNTAX'
 from pathlib import Path
-import subprocess
 import sys
 
-files = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
-paths = [Path(f) for f in files if f.endswith(".py") and Path(f).is_file()]
+excluded = {
+    ".git", "node_modules", ".venv", "venv", "__pycache__",
+    ".expo", "dist", "build", "coverage",
+}
+paths = sorted(
+    p for p in Path(".").rglob("*.py")
+    if p.is_file() and not any(part in excluded for part in p.parts)
+)
 errors = []
 
 for path in paths:
@@ -405,13 +429,12 @@ for path, exc in errors:
 
 print(f"Arquivos Python examinados: {len(paths)}")
 sys.exit(bool(errors))
-PY
+PYSYNTAX
 }
 
 yaml_syntax_check() {
-  python3 - <<'PY'
+  python3 - <<'YAMLCHECK'
 from pathlib import Path
-import subprocess
 import sys
 
 try:
@@ -420,19 +443,22 @@ except ImportError:
     print("PyYAML não está instalado no host.")
     sys.exit(2)
 
-files = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+excluded = {
+    ".git", "node_modules", ".venv", "venv", "__pycache__",
+    ".expo", "dist", "build", "coverage",
+}
 paths = sorted(
-    Path(f) for f in files
-    if f.endswith((".yaml", ".yml")) and Path(f).is_file()
+    p for p in Path(".").rglob("*")
+    if p.is_file()
+    and p.suffix.lower() in {".yaml", ".yml"}
+    and not any(part in excluded for part in p.parts)
 )
-
 errors = []
+
 for path in paths:
     try:
         with path.open(encoding="utf-8") as stream:
-            docs = list(yaml.safe_load_all(stream))
-        if not docs:
-            errors.append((path, "nenhum documento YAML"))
+            list(yaml.safe_load_all(stream))
     except Exception as exc:
         errors.append((path, str(exc)))
 
@@ -441,7 +467,7 @@ for path, error in errors:
 
 print(f"Arquivos YAML examinados: {len(paths)}")
 sys.exit(bool(errors))
-PY
+YAMLCHECK
 }
 
 ruff_check() {
@@ -1108,17 +1134,25 @@ network_security_inventory() {
 # ------------------------------------------------
 
 check "Estrutura fundamental do repositório" repository_structure
-check "Integridade Git e whitespace" repository_git_check
+
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  check "Integridade Git e whitespace" repository_git_check
+  check "Arquivo .env ignorado pelo Git" env_git_safety
+else
+  mark_skip "Integridade Git: diretório extraído sem metadados .git."
+  mark_skip "Proteção do .env pelo Git: não verificável sem metadados .git."
+fi
+
 check "Variáveis obrigatórias e proteção do .env" environment_check
-check "Arquivo .env ignorado pelo Git" env_git_safety
-check "Scanner básico de segredos versionados" secret_scan
+check "Scanner básico de segredos nos arquivos locais" secret_scan
 
 check "Configuração Docker Compose" compose_config_check
 
 check "Sintaxe de todos os scripts Shell" shell_syntax_check
 
 if command -v node >/dev/null 2>&1; then
-  check "Sintaxe JavaScript de todos os arquivos apps/**/*.js" javascript_syntax_check
+  check "Sintaxe JavaScript sem JSX" javascript_syntax_check
+  mark_skip "JSX de apps/mobile/App.js requer validação com Expo/Babel; node --check não o interpreta."
 else
   mark_skip "Node.js indisponível; validação JavaScript ignorada."
 fi

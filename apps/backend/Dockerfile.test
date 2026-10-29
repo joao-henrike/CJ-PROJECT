@@ -16,7 +16,7 @@ COPY requirements-test.txt ./
 COPY auth-service/requirements.txt auth-service/requirements.txt
 COPY accounts-api/requirements.txt accounts-api/requirements.txt
 COPY payments-service/requirements.txt payments-service/requirements.txt
-RUN pip install -r requirements-test.txt
+RUN pip install --timeout=120 --retries=10 -r requirements-test.txt
 
 COPY . .
 
