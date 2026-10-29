@@ -32,5 +32,6 @@ async def create_payment(request: Request, service: Service) -> JSONResponse:
     body = await service.create(
         request.headers.get("authorization"), command,
         idempotency_key=request.headers.get("idempotency-key"),
+        transaction_totp=request.headers.get("x-transaction-totp"),
     )
     return JSONResponse(body, status_code=201)
