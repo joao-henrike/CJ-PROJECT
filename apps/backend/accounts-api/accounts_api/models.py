@@ -101,6 +101,7 @@ class LockedAccount:
     account_number: str
     balance_cents: int
     status: str = "active"
+    blocked_balance_cents: int = 0
 
 
 @dataclass(frozen=True, slots=True)
