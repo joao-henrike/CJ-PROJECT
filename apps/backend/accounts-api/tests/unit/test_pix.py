@@ -46,6 +46,21 @@ class PixServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(key.type, "random")
         self.assertGreaterEqual(len(key.value), 24)
 
+    async def test_chave_telefone_exige_verificacao(self) -> None:
+        self.ledger.phones[1] = ("+5511999999999", False)
+        with self.assertRaises(AppError) as ctx:
+            await self.pix.create_key(1, "phone")
+        self.assertEqual(ctx.exception.status_code, 400)
+
+    async def test_cria_chave_telefone_depois_da_verificacao(self) -> None:
+        self.ledger.phones[1] = ("+5511999999999", True)
+        key, created = await self.pix.create_key(1, "phone")
+        self.assertTrue(created)
+        self.assertEqual((key.type, key.value), ("phone", "+5511999999999"))
+        same, created_again = await self.pix.create_key(1, "phone")
+        self.assertFalse(created_again)
+        self.assertEqual(same.value, key.value)
+
     async def test_nao_apaga_chave_pertencente_a_outra_conta(self) -> None:
         with self.assertRaises(AppError) as ctx:
             await self.pix.delete_key(1, 1)
