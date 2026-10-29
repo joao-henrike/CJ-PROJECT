@@ -37,9 +37,9 @@ Projeto-Integrador-Banco-de-dados/
 │   ├── 08_dashboard/tabelas.sql
 │   └── 09_seguranca/tabelas.sql
 └── sql/
-    ├── 01_schema.sql         ← Instala todas as 11 tabelas de uma vez
-    ├── 02_procedures.sql     ← Transferência interna segura
-    ├── 03_verificacao.sql    ← Confere o banco
+    ├── 01_estrutura_banco.sql ← Instala todas as 11 tabelas de uma vez
+    ├── 02_procedimentos.sql  ← Transferências interna e PIX simuladas
+    ├── 03_verificacao_banco.sql ← Confere o banco
     ├── 04_clientes_ficticios.sql ← 10 clientes de teste
     └── 05_contas_saldos_ficticios.sql ← 10 contas e saldos de teste
 ```
@@ -70,18 +70,18 @@ Defina senhas fortes e diferentes no `.env`. O banco fica acessível somente em 
 Para executar a **Opção A**, copie os arquivos ao container:
 
 ```bash
-docker cp sql/01_estrutura_banco.sql banco_integrador:/tmp/01_schema.sql
-docker cp sql/02_procedimentos.sql banco_integrador:/tmp/02_procedures.sql
-docker cp sql/03_verificacao_banco.sql banco_integrador:/tmp/03_verificacao.sql
+docker cp sql/01_estrutura_banco.sql banco_integrador:/tmp/01_estrutura_banco.sql
+docker cp sql/02_procedimentos.sql banco_integrador:/tmp/02_procedimentos.sql
+docker cp sql/03_verificacao_banco.sql banco_integrador:/tmp/03_verificacao_banco.sql
 docker exec -it banco_integrador mariadb -u root -p
 ```
 
 Dentro do MariaDB:
 
 ```sql
-SOURCE /tmp/01_schema.sql;
-SOURCE /tmp/02_procedures.sql;
-SOURCE /tmp/03_verificacao.sql;
+SOURCE /tmp/01_estrutura_banco.sql;
+SOURCE /tmp/02_procedimentos.sql;
+SOURCE /tmp/03_verificacao_banco.sql;
 ```
 
 ## 4. Como conferir
@@ -103,12 +103,12 @@ Para conferir o ambiente de testes existente e consultar os dados sem modificá-
 - **Backend:** valida permissões, autentica usuários, gera hashes de senha (Argon2id/bcrypt), implementa regras de negócio e chama o banco.
 - **Frontend:** mostra telas e envia solicitações à API; não deve conectar diretamente ao MariaDB.
 - **Transferência interna:** `sql/02_procedimentos.sql` implementa débito e crédito atômicos. Precisa de contas e saldos de teste previamente criados.
-- **PIX e pagamentos:** as tabelas armazenam registros, mas não executam transferências externas automaticamente.
+- **PIX:** a procedure `sp_transferir_pix` simula movimentações entre contas internas, sem integração com o SPI/Banco Central. **Pagamentos:** a tabela existe, mas a rotina de débito ainda não foi implementada.
 - Nunca publique `.env`, senhas, dados reais de clientes ou backups. Este é um projeto **educacional**, não pronto para produção bancária.
 
 ## 6. Próximos passos do projeto
 
-O frontend possui telas de cadastro, login, dashboard, conta, perfil, transferências, PIX e pagamentos. A equipe decidiu planejar um **novo backend Python/FastAPI integrado ao MariaDB**. O código desse backend **ainda não foi implementado neste repositório**. Plano de trabalho:
+O frontend possui telas de cadastro, login, dashboard, conta, perfil, transferências, PIX e pagamentos. A equipe decidiu planejar um **novo backend Python/FastAPI integrado ao MariaDB**. Há um esqueleto inicial de backend em `backend/`; autenticação e fluxos financeiros ainda não foram integrados. Plano de trabalho:
 
 1. Estrutura FastAPI, configuração segura e conexão com MariaDB.
 2. Cadastro de clientes e criação transacional de conta/saldo.
@@ -118,4 +118,4 @@ O frontend possui telas de cadastro, login, dashboard, conta, perfil, transferê
 6. PIX simulado e pagamentos simulados.
 7. Segurança, Docker, testes automatizados e integração com frontend.
 
-**Status de execução:** os scripts de estrutura e dados fictícios foram executados e conferidos no ambiente de testes durante o desenvolvimento, mas o estado atual do container deve ser verificado localmente. Não há confirmação de que `sql/02_procedimentos.sql` esteja instalado ou testado, nem de usuários, PIX ou pagamentos cadastrados. Não considere uma funcionalidade pronta apenas por existir uma tabela ou um script no GitHub.
+**Status de execução:** os scripts de estrutura e dados fictícios foram executados e conferidos no ambiente de testes durante o desenvolvimento, mas o estado atual do container deve ser verificado localmente. No container de teste, `sp_transferir` e `sp_transferir_pix` foram instaladas e tiveram cenários básicos validados. O banco local não é sincronizado automaticamente com o GitHub; consulte a documentação de testes para evidências e limitações.
