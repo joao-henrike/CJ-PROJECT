@@ -119,7 +119,8 @@ As versões abaixo são as tags configuradas atualmente em **infra/docker-compos
 | Zabbix Web | zabbix/zabbix-web-nginx-pgsql:alpine-7.4.16 |
 | Zabbix Agent 2 | zabbix/zabbix-agent2:alpine-7.4.16 |
 | Plugin Zabbix para Grafana | alexanderzobnin-zabbix-app@6.10.1 |
-| MariaDB da aplicação | mariadb:11.4 |\n| PostgreSQL dedicado ao Zabbix | postgres:16-alpine |
+| MariaDB da aplicação | mariadb:11.4 |
+| PostgreSQL dedicado ao Zabbix | postgres:16-alpine |
 
 ## Métricas Prometheus
 
@@ -449,7 +450,7 @@ Verifique credenciais, API web, zabbix-bootstrap com saída zero, plugin provisi
 
 ### Zabbix abre, mas faltam valores do MariaDB
 
-Confira o host **Banco Aurora - MariaDB**, o template, estado do Agent 2, conectividade do Agent 2 com `db:3306` e as credenciais/macro `{$MYSQL.*}` do template MySQL/MariaDB. Aguarde pelo menos alguns intervalos de coleta após o bootstrap. Itens sem suporte podem indicar problema no plugin, credencial, grants ou uma métrica que não existe nessa instalação do PostgreSQL.
+Confira o host **Banco Aurora - MariaDB**, o template, estado do Agent 2, conectividade do Agent 2 com `db:3306` e as credenciais/macro `{$MYSQL.*}` do template MySQL/MariaDB. Aguarde pelo menos alguns intervalos de coleta após o bootstrap. Itens sem suporte podem indicar problema no plugin, credencial, grants ou uma métrica que não existe nessa instalação do MariaDB.
 
 ## Segurança, retenção e limites conhecidos
 
