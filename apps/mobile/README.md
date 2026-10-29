@@ -37,7 +37,7 @@ Aplicativo React Native/Expo no projeto CJ-PROJECT. O servidor Metro/Expo roda e
 
 4. O log do serviço `mobile` mostra o QR code do Expo. O telefone precisa alcançar o servidor Expo e a URL da API. Para a API, ambos devem estar na mesma LAN (ou use um endpoint HTTPS acessível ao dispositivo). Se mudar `EXPO_PUBLIC_API_URL`, recrie o serviço mobile porque essa variável é lida pelo Metro.
 
-O container Expo está no perfil opcional `mobile` e não é iniciado pelo `docker compose up` normal. O container expõe Metro na porta 8081; o túnel do Expo facilita o download do bundle, mas **não cria túnel para a API bancária**.
+O container Expo está no perfil opcional `mobile` e não é iniciado pelo `docker compose up` normal. Sem `EXPO_TOKEN`, o container usa a rede LAN; telefone e computador precisam estar na mesma rede. Para acesso pelo telefone, configure `MOBILE_DEV_BIND_ADDRESS=0.0.0.0` e `API_BIND_ADDRESS=0.0.0.0` em `infra/.env` e restrinja o firewall do host à LAN. Para usar o túnel autenticado do Expo SDK 58, configure `EXPO_TOKEN` em `infra/.env`. O túnel transporta o bundle, mas **não cria túnel para a API bancária**.
 
 ## Testar no navegador do computador (Expo Web)
 
