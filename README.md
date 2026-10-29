@@ -150,7 +150,7 @@ Todas as portas publicadas são vinculadas a 127.0.0.1. Isso permite acesso loca
 | Frontend / APIs / gateways internos | Sem porta HTTP própria no host | :3000 / :80 | Acesso por nomes DNS e redes Docker. |
 | Alloy | Sem porta publicada | :12345 | Interface interna de prontidão/diagnóstico; coleta logs Docker e envia-os ao Loki. |
 
-Volumes persistentes do Compose: `db_data`, `prometheus_data`, `grafana_data`, `loki_data`, `alloy_data` e `zabbix_db_data`. Reiniciar os containers não limpa os dados. O comando **docker compose down -v** remove os volumes e apaga os dados persistidos.
+Volumes persistentes do Compose: `mariadb_data`, `prometheus_data`, `grafana_data`, `loki_data`, `alloy_data` e `zabbix_db_data`. Reiniciar os containers não limpa os dados. O comando **docker compose down -v** remove os volumes e apaga os dados persistidos.
 
 ## Rotas do firewall e do API Gateway
 
@@ -454,7 +454,7 @@ A definição e os dados iniciais ficam em `db/mariadb`. Entre as entidades est�
 
 - **Volume novo:** os scripts em `db/mariadb` são aplicados automaticamente na primeira inicialização do volume MariaDB.
 - **Volume MariaDB existente:** os scripts de bootstrap não são reaplicados automaticamente quando `mariadb_data` já contém uma base inicializada.
-- **Estrutura MariaDB existente:** faça backup antes e use `bash scripts/migrate-db.sh` para reaplicar o esquema idempotente. Essa rotina não converte nem importa dados de PostgreSQL; qualquer preservação dos dados anteriores requer uma migração de dados separada.
+- **Volume MariaDB existente:** os scripts de bootstrap não são executados automaticamente outra vez. Faça backup antes de usar `bash scripts/migrate-db.sh`: o script reaplica `001_schema.sql` e os scripts de permissões `002_app_role.sh` e `003_zabbix_monitor.sh`. `CREATE TABLE IF NOT EXISTS` e `INSERT IGNORE` criam objetos/linhas de seed ausentes, mas não alteram tabelas já existentes nem convertem ou importam dados PostgreSQL. Para preservar dados de outro mecanismo, prepare e valide uma migração de dados separada.
 - **Credenciais e volume:** mudanças nas variáveis de ambiente não alteram automaticamente senhas já armazenadas no volume. O bootstrap de MariaDB roda apenas na primeira inicialização do volume.
 - **Healthcheck:** o serviço `db` testa uma conexão real do usuário `bank_app`. Se falhar, não apague o volume como primeiro passo; confirme se o volume foi inicializado com os segredos atuais.
 
@@ -609,7 +609,7 @@ Antes de aplicar em um cluster real, revise namespace, ingressClassName, políti
 │   └── load-generator/             # Tráfego sintético
 ├── db/mariadb/                    # Schema, seed e scripts de inicialização MariaDB
 ├── scripts/
-│   ├── migrate-db.sh               # Migrações incrementais em banco existente
+│   ├── migrate-db.sh               # Reaplica bootstrap idempotente; não importa dados PostgreSQL
 │   ├── test-firewall.sh            # Testes de segurança da borda HTTP
 │   ├── test-network.sh             # DNS, redes, isolamento e rotas
 │   └── validate-extreme.sh         # Auditoria local da stack e relatório
