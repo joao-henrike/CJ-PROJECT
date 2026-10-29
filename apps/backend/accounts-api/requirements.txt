@@ -8,3 +8,5 @@ pydantic-settings==2.7.1    # configuracao por variaveis de ambiente
 asyncmy==0.2.10             # driver async MySQL/MariaDB
 PyJWT==2.10.1               # validacao dos JWT (HS256, so stdlib: nao precisa de cryptography)
 prometheus-client==0.21.1   # metricas
+cryptography==44.0.0       # criptografia autenticada dos segredos TOTP em repouso
+httpx==0.28.1              # entrega de OTP por SMS ao provedor configurado
