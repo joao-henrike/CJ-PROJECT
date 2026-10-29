@@ -14,10 +14,13 @@ class HttpAccountsClient:
     async def transfer(
         self, *, authorization: str, dest_identifier: str, amount_cents: int,
         idempotency_key: str | None = None, biller_name: str | None = None,
+        transaction_totp: str | None = None,
     ) -> UpstreamResponse:
         headers = {"Authorization": authorization}
         if idempotency_key:
             headers["Idempotency-Key"] = idempotency_key
+        if transaction_totp:
+            headers["X-Transaction-TOTP"] = transaction_totp
         response = await self._http.post(
             "/transfers",
             json={
