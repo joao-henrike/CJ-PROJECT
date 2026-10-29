@@ -20,7 +20,7 @@ from auth_service.google_oauth import GoogleIdTokenVerifier, jwks_key_resolver
 from auth_service.metrics import PrometheusAuthMetrics
 from auth_service.passwords import BcryptPasswordHasher
 from auth_service.ports import GoogleIdentityProvider
-from auth_service.repositories import PostgresAuthDatabase
+from auth_service.repositories import MariaDBAuthDatabase
 from auth_service.routes import router
 from auth_service.services import AuthService
 from auth_service.settings import AuthSettings
@@ -73,7 +73,7 @@ def create_app(settings: AuthSettings) -> FastAPI:
         http = httpx.AsyncClient(timeout=httpx.Timeout(GOOGLE_HTTP_TIMEOUT_SECONDS))
         app.state.pool = pool
         app.state.service = AuthService(
-            db=PostgresAuthDatabase(pool),
+            db=MariaDBAuthDatabase(pool),
             hasher=hasher,
             tokens=tokens,
             metrics=metrics,
