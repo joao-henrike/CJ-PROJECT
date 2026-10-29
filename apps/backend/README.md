@@ -481,11 +481,9 @@ O schema fica em [db/mariadb](../../db/mariadb):
 
 | Arquivo | Finalidade |
 |---|---|
-| **000_app_role.sql** | Cria/atualiza o usuário de execução **bank_app** e concede privilégios necessários às tabelas/sequências |
-| **001_init.sql** | Tabelas centrais, índices e dados fictícios iniciais |
-| **002_pix_keys.sql** | Tabela e dados de exemplo de chaves Pix |
-| **003_signup_oauth.sql** | Suporte a cadastro, provedores local/Google, e-mail e sequência para novos números de conta |
-| **004_idempotency_and_cpf.sql** | Normalização canônica de CPFs, índice único parcial, idempotência e nome do beneficiário |
+| **001_schema.sql** | Esquema completo, índices, sequência de números de conta e seed de demonstração |
+| **002_app_role.sh** | Cria/atualiza o usuário de runtime `bank_app` com privilégios mínimos de leitura e escrita |
+| **003_zabbix_monitor.sh** | Cria/atualiza `zbx_monitor` com privilégios de monitoramento do MariaDB |
 
 Tabelas centrais:
 
@@ -501,7 +499,7 @@ Os dados de seed incluem usuários sintéticos **cliente1** a **cliente5**, cont
 
 Os arquivos de **/docker-entrypoint-initdb.d** são aplicados automaticamente pelo contêiner oficial MariaDB na primeira inicialização de um volume vazio. Eles não são reaplicados automaticamente quando **mariadb_data** já contém um banco inicializado.
 
-Para um volume existente, faça backup e execute as migrações previstas pelo projeto; o script [scripts/migrate-db.sh](../../scripts/migrate-db.sh) aplica **000_app_role.sql** e **004_idempotency_and_cpf.sql**. A migração 004 interrompe intencionalmente quando encontra CPFs duplicados após normalização. **Faça backup antes de migrar um banco com dados importantes.**
+Para um volume MariaDB existente, faça backup antes de executar [scripts/migrate-db.sh](../../scripts/migrate-db.sh). O script reaplica `001_schema.sql` e os scripts de contas `002_app_role.sh` e `003_zabbix_monitor.sh`. Como o schema usa `CREATE TABLE IF NOT EXISTS` e seeds com `INSERT IGNORE`, ele cria objetos e linhas ausentes, mas não altera a definição de tabelas já existentes. Esse script também não converte nem importa dados de PostgreSQL; para preservar dados de outro mecanismo, é necessária uma migração de dados separada, revisada e validada.
 
 ## 8. Segurança implementada e limites
 
@@ -663,7 +661,7 @@ Comandos úteis:
     docker compose --env-file infra/.env -f infra/docker-compose.yml logs --tail=200 auth-service
     docker compose --env-file infra/.env -f infra/docker-compose.yml logs --tail=200 accounts-api
     docker compose --env-file infra/.env -f infra/docker-compose.yml logs --tail=200 payments-service
-    docker compose --env-file infra/.env -f infra/docker-compose.yml exec db pg_isready -U bank_app -d banco_aurora
+    docker compose --env-file infra/.env -f infra/docker-compose.yml exec db sh /usr/local/bin/db-healthcheck.sh
 
 Mensagens comuns:
 
