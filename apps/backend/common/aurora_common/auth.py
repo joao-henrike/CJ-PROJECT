@@ -23,9 +23,28 @@ async def require_user(request: Request) -> AuthenticatedUser:
         raise AppError(401, "token ausente")
     tokens: TokenService = request.app.state.tokens
     try:
-        return tokens.verify_access_token(token)
+        user = tokens.verify_access_token(token)
     except InvalidTokenError as exc:
         raise AppError(401, "token invalido ou expirado") from exc
+    if user.session_id:
+        try:
+            async with request.app.state.pool.connection() as conn:
+                cur = await conn.execute(
+                    "SELECT session_id FROM auth_sessions WHERE session_id=%s AND user_id=%s "
+                    "AND customer_id=%s AND revoked_at IS NULL",
+                    (user.session_id, user.user_id, user.customer_id),
+                )
+                if await cur.fetchone() is None:
+                    raise AppError(401, "sessao revogada ou inexistente")
+                await conn.execute(
+                    "UPDATE auth_sessions SET last_seen_at=now() WHERE session_id=%s "
+                    "AND last_seen_at < CURRENT_TIMESTAMP(6) - INTERVAL 1 MINUTE", (user.session_id,)
+                )
+        except AppError:
+            raise
+        except Exception as exc:
+            raise AppError(503, "nao foi possivel validar a sessao") from exc
+    return user
 
 
 CurrentUser = Annotated[AuthenticatedUser, Depends(require_user)]
