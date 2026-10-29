@@ -36,7 +36,7 @@ SELECT id, account_number, balance_cents, status
 """
 
 _LOCK_ACCOUNT_SQL = """
-SELECT id, account_number, balance_cents, status
+SELECT id, account_number, balance_cents, blocked_balance_cents, status
   FROM accounts
  WHERE id = %s
    FOR UPDATE
