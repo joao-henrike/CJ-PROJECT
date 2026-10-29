@@ -453,7 +453,6 @@ O terminal do container mostra o QR code do Expo. Por padrão o serviço usa a r
 A definição e os dados iniciais ficam em `db/mariadb`. Entre as entidades estão clientes, usuários, contas, transações, chaves Pix e cartões virtuais de demonstração. O banco transacional usa MariaDB 11.4; o aplicativo conecta como `bank_app`, não como `root`.
 
 - **Volume novo:** os scripts em `db/mariadb` são aplicados automaticamente na primeira inicialização do volume MariaDB.
-- **Volume MariaDB existente:** os scripts de bootstrap não são reaplicados automaticamente quando `mariadb_data` já contém uma base inicializada.
 - **Volume MariaDB existente:** os scripts de bootstrap não são executados automaticamente outra vez. Faça backup antes de usar `bash scripts/migrate-db.sh`: o script reaplica `001_schema.sql` e os scripts de permissões `002_app_role.sh` e `003_zabbix_monitor.sh`. `CREATE TABLE IF NOT EXISTS` e `INSERT IGNORE` criam objetos/linhas de seed ausentes, mas não alteram tabelas já existentes nem convertem ou importam dados PostgreSQL. Para preservar dados de outro mecanismo, prepare e valide uma migração de dados separada.
 - **Credenciais e volume:** mudanças nas variáveis de ambiente não alteram automaticamente senhas já armazenadas no volume. O bootstrap de MariaDB roda apenas na primeira inicialização do volume.
 - **Healthcheck:** o serviço `db` testa uma conexão real do usuário `bank_app`. Se falhar, não apague o volume como primeiro passo; confirme se o volume foi inicializado com os segredos atuais.
