@@ -222,7 +222,7 @@ class FakeRepository:
         self.ledger.lock_events.append((self.name, account_id))
         await asyncio.sleep(0)  # cede a vez: força o entrelaçamento entre transferências
         account = self.ledger.accounts.get(account_id)
-        return LockedAccount(account_id, account["number"], account["balance"], account["status"]) if account else None
+        return LockedAccount(account_id, account["number"], account["balance"], account["status"], account.get("blocked_balance", 0)) if account else None
 
     async def find_idempotent_transaction(
         self, source_account_id: int, idempotency_key: str
