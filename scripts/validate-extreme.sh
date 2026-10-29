@@ -970,7 +970,8 @@ status, body = request("http://127.0.0.1:9100/metrics")
 report(status == 200 and b"node_uname_info" in body,
        "node-exporter entrega métricas", f"HTTP {status}")
 
-status, body = request("http://127.0.0.1:8081/metrics")
+# O Compose publica o cAdvisor em 127.0.0.1:18080 (container:8080).
+status, body = request("http://127.0.0.1:18080/metrics")
 cadvisor_ok = status == 200 and (
     b"container_cpu_usage_seconds_total" in body or
     b"container_memory_working_set_bytes" in body
