@@ -4,17 +4,28 @@ on:
   push:
     branches: [main, TESTE, TESTE2, 'feature/mariadb-migration']
   pull_request:
-    branches: [main]
+    branches: [main, TESTE2]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
   test:
+    timeout-minutes: 60
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Validate Compose configuration
         env:
@@ -126,6 +137,8 @@ jobs:
           import yaml
 
           paths = [
+              *Path(".github/workflows").glob("*.yaml"),
+              *Path(".github/workflows").glob("*.yml"),
               *Path("k8s").glob("*.yaml"),
               *Path("monitoring").rglob("*.yaml"),
               *Path("monitoring").rglob("*.yml"),
@@ -230,3 +243,53 @@ jobs:
       - name: Clean up test containers
         if: always()
         run: docker compose -f infra/docker-compose.test.yml down -v
+
+  backend-images:
+    name: Build backend runtime images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build auth-service image
+        run: docker build --pull --file apps/backend/auth-service/Dockerfile --tag cj-project-auth-ci apps/backend
+      - name: Build accounts-api image
+        run: docker build --pull --file apps/backend/accounts-api/Dockerfile --tag cj-project-accounts-ci apps/backend
+      - name: Build payments-service image
+        run: docker build --pull --file apps/backend/payments-service/Dockerfile --tag cj-project-payments-ci apps/backend
+
+  dependency-security:
+    name: Audit backend dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: apps/backend/requirements-test.txt
+      - name: Install pinned audit tool
+        run: python -m pip install --disable-pip-version-check "pip-audit==2.10.1"
+      - name: Audit all backend runtime and test requirements
+        working-directory: apps/backend
+        run: pip-audit --progress-spinner off -r requirements-test.txt
+      - name: Enforce MariaDB transactional database boundary
+        run: |
+          set -euo pipefail
+          if grep -Eni '^[[:space:]]*(asyncpg|psycopg([0-9]+)?)([[:space:]<=>!~]|$)' apps/backend/accounts-api/requirements.txt apps/backend/auth-service/requirements.txt apps/backend/payments-service/requirements.txt; then
+            echo "PostgreSQL driver found in application runtime requirements."
+            exit 1
+          fi
+          test -f db/mariadb/001_schema.sql
+          test ! -e db/init/000_app_role.sql
+          test ! -e db/init/001_init.sql
+          test ! -e db/init/002_pix_keys.sql
+          test ! -e db/init/003_signup_oauth.sql
+          test ! -e db/init/004_idempotency_and_cpf.sql
+          test ! -e db/init/005_mobile_cards.sql
+          test "$(grep -Ec '^[[:space:]]*image:[[:space:]]*postgres:' infra/docker-compose.yml)" -eq 1
+          echo "PASS: MariaDB owns the application ledger; PostgreSQL remains isolated to Zabbix."
