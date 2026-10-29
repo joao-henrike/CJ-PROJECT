@@ -22,11 +22,15 @@ class FakeAccounts:
     async def transfer(
         self, *, authorization: str, dest_identifier: str, amount_cents: int,
         idempotency_key: str | None = None, biller_name: str | None = None,
+        transaction_totp: str | None = None,
     ) -> UpstreamResponse:
-        self.calls.append({
+        call = {
             "authorization": authorization, "dest_identifier": dest_identifier, "amount_cents": amount_cents,
             "idempotency_key": idempotency_key, "biller_name": biller_name,
-        })
+        }
+        if transaction_totp:
+            call["transaction_totp"] = transaction_totp
+        self.calls.append(call)
         if self.error:
             raise self.error
         return self.response
@@ -71,6 +75,14 @@ class PaymentServiceTests(unittest.IsolatedAsyncioTestCase):
         await self.service.create(AUTH, COMMAND, idempotency_key="payment-123")
         self.assertEqual(self.accounts.calls[0]["idempotency_key"], "payment-123")
         self.assertEqual(self.accounts.calls[0]["biller_name"], COMMAND.biller_name)
+
+    async def test_codigo_mfa_transacional_e_repassado_ao_accounts_api(self) -> None:
+        code = "unit-test-totp"
+        await self.service.create(
+            AUTH, COMMAND, idempotency_key="payment-123", transaction_totp=code
+        )
+        self.assertEqual(self.accounts.calls[0]["transaction_totp"], code)
+        self.assertEqual(self.accounts.calls[0]["idempotency_key"], "payment-123")
 
     async def test_authorization_e_repassado_sem_alteracao(self) -> None:
         for header in ("Bearer abc", "bearer   abc", "Foo xyz", "abc"):
