@@ -44,6 +44,8 @@ class PaymentCard:
 class PixKeyMaterial:
     document_id: str | None
     verified_email: str | None
+    phone_e164: str | None = None
+    phone_verified: bool = False
 
 
 @dataclass(frozen=True, slots=True)
