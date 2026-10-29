@@ -211,6 +211,18 @@ class TransferTests(ServiceTestCase):
         self.assertEqual(logs.records[0].fields, {"customerId": 4, "sourceAccountId": 4,
                                                   "amountCents": 75_001, "result": "failed", "reason": "saldo_insuficiente"})
 
+    async def test_saldo_reservado_para_agendamento_nao_pode_ser_gasto(self) -> None:
+        self.ledger.accounts[4]["blocked_balance"] = 20_000
+        before = self.ledger.total_money()
+        with self.assertLogs("aurora", level="WARNING"):
+            error = await self.failure_of(self.transfer(4, "00001-1", 55_001))
+        self.assertEqual((error.status_code, error.message), (422, "saldo insuficiente"))
+        self.assertEqual(self.ledger.accounts[4]["balance"], 75_000)
+        self.assertEqual(self.ledger.accounts[4]["blocked_balance"], 20_000)
+        self.assertEqual(self.ledger.total_money(), before)
+        (tx,) = self.ledger.transactions
+        self.assertEqual((tx["status"], tx["failure_reason"]), ("failed", "saldo_insuficiente"))
+
     async def test_pode_transferir_exatamente_o_saldo(self) -> None:
         await self.transfer(4, "00001-1", 75_000)
         self.assertEqual(self.ledger.accounts[4]["balance"], 0)
