@@ -111,7 +111,7 @@ SELECT a.account_number, a.status, c.full_name
 """
 
 
-class PostgresAccountsRepository:
+class MariaDBAccountsRepository:
     """Implementa `AccountsRepository` sobre uma conexão MariaDB exclusiva."""
 
     def __init__(self, conn: Any) -> None:
@@ -357,13 +357,18 @@ class PostgresAccountsRepository:
         return row
 
 
-class PostgresAccountsDatabase:
+class MariaDBAccountsDatabase:
     """Entrega um repositório com conexão do pool durante o bloco `async with`."""
 
     def __init__(self, pool: Any) -> None:
         self._pool = pool
 
     @asynccontextmanager
-    async def repository(self) -> AsyncIterator[PostgresAccountsRepository]:
+    async def repository(self) -> AsyncIterator[MariaDBAccountsRepository]:
         async with self._pool.connection() as conn:
-            yield PostgresAccountsRepository(conn)
+            yield MariaDBAccountsRepository(conn)
+
+
+# Compatibility aliases for older tests/imports; both names use the MariaDB adapter.
+PostgresAccountsRepository = MariaDBAccountsRepository
+PostgresAccountsDatabase = MariaDBAccountsDatabase
