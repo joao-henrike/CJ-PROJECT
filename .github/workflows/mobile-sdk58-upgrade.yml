@@ -118,15 +118,24 @@ jobs:
               raise SystemExit("Could not uniquely locate mobile environment in docker-compose.yml")
           compose = compose.replace(old_env, new_env)
           old_command = '    command: ["npm", "run", "start:tunnel"]'
-          new_command = '    command: ["sh", "-lc", "if [ -n \"$${EXPO_TOKEN:-}\" ]; then npm run start:tunnel; else npm run start:lan; fi"]'
+          new_command = '    command: ["sh", "/app/start-expo.sh"]'
           if compose.count(old_command) != 1:
               raise SystemExit("Could not uniquely locate mobile command in docker-compose.yml")
           compose_path.write_text(compose.replace(old_command, new_command))
 
+          start_script = Path("apps/mobile/start-expo.sh")
+          start_script.write_text("""#!/bin/sh
+          set -eu
+          if [ -n "${EXPO_TOKEN:-}" ]; then
+            exec npm run start:tunnel
+          fi
+          exec npm run start:lan
+          """)
+
           env_path = Path("infra/.env.example")
           env_text = env_path.read_text()
           anchor = "MOBILE_DEV_BIND_ADDRESS=127.0.0.1\n"
-          token_line = "# Opcional: token da conta Expo para o túnel remoto no SDK 58; não compartilhe nem versione o valor real.\nEXPO_TOKEN=\n"
+          token_line = "# Opcional: token da conta Expo para o túnel remoto no SDK 58; não compartilhe nem versione o valor real.\nEXPO_TOKEN=\n# Para abrir o Metro ao telefone pela LAN, altere MOBILE_DEV_BIND_ADDRESS e API_BIND_ADDRESS para 0.0.0.0 e restrinja o firewall do host.\n"
           if env_text.count(anchor) != 1:
               raise SystemExit("Could not uniquely locate mobile variables in .env.example")
           env_path.write_text(env_text.replace(anchor, anchor + token_line))
@@ -134,7 +143,7 @@ jobs:
           mobile_readme = Path("apps/mobile/README.md")
           text = mobile_readme.read_text()
           old = "O container Expo está no perfil opcional `mobile` e não é iniciado pelo `docker compose up` normal. O container expõe Metro na porta 8081; o túnel do Expo facilita o download do bundle, mas **não cria túnel para a API bancária**."
-          new = "O container Expo está no perfil opcional `mobile` e não é iniciado pelo `docker compose up` normal. Sem `EXPO_TOKEN`, o container usa a rede LAN; telefone e computador precisam estar na mesma rede. Para usar o túnel autenticado do Expo SDK 58, configure `EXPO_TOKEN` em `infra/.env`. O túnel transporta o bundle, mas **não cria túnel para a API bancária**."
+          new = "O container Expo está no perfil opcional `mobile` e não é iniciado pelo `docker compose up` normal. Sem `EXPO_TOKEN`, o container usa a rede LAN; telefone e computador precisam estar na mesma rede. Para acesso pelo telefone, configure `MOBILE_DEV_BIND_ADDRESS=0.0.0.0` e `API_BIND_ADDRESS=0.0.0.0` em `infra/.env` e restrinja o firewall do host à LAN. Para usar o túnel autenticado do Expo SDK 58, configure `EXPO_TOKEN` em `infra/.env`. O túnel transporta o bundle, mas **não cria túnel para a API bancária**."
           if text.count(old) != 1:
               raise SystemExit("Could not uniquely locate mobile tunnel paragraph in apps/mobile/README.md")
           mobile_readme.write_text(text.replace(old, new))
