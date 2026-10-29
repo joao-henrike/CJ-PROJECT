@@ -32,6 +32,11 @@
     try { response = await fetch('/api' + path, Object.assign({}, opts, { headers: headers, cache: 'no-store' })); }
     catch { throw new Error('Não foi possível conectar ao servidor.'); }
     const data = response.status === 204 ? {} : await response.json().catch(() => ({}));
+    if (response.status === 428 && data.error === 'MFA_REQUIRED' && !(opts.headers && (opts.headers['X-Transaction-TOTP'] || opts.headers['x-transaction-totp']))) {
+      const code = window.prompt('Confirme a operação com o código de 6 dígitos do seu aplicativo autenticador.');
+      if (!code || !/^\d{6}$/.test(code.trim())) throw new Error('Código MFA obrigatório.');
+      return api(path, Object.assign({}, opts, { headers: Object.assign({}, opts.headers || {}, { 'X-Transaction-TOTP': code.trim() }) }));
+    }
     if (response.status === 401) {
       sessionStorage.removeItem(tokenKey);
       sessionStorage.removeItem('bankCustomerName');
@@ -114,7 +119,7 @@
         origin.appendChild(option);
       }
       const balance = $('.field-help strong');
-      if (balance) balance.textContent = money(me.account.balanceCents);
+      if (balance) balance.textContent = money(me.account.availableBalanceCents ?? me.account.balanceCents);
       if (scheduledDate) scheduledDate.value = todayISO();
     } catch (error) {
       showPageMessage(error.message || 'Não foi possível carregar a conta.');
@@ -141,8 +146,8 @@
     if (!scheduledDate.value) {
       fieldError(scheduledDate, 'Informe a data da transferência.');
       ok = false;
-    } else if (scheduledDate.value !== todayISO()) {
-      fieldError(scheduledDate, 'O backend atual processa transferências imediatas; agendamento não está disponível.');
+    } else if (scheduledDate.value < todayISO()) {
+      fieldError(scheduledDate, 'A data do agendamento não pode estar no passado.');
       ok = false;
     }
     if (!state.profile) {
@@ -162,19 +167,23 @@
     const title = $('#confirmationTitle', confirmModal);
     const desc = $('#confirmationDescription', confirmModal);
     if (title) title.textContent = 'Confirme sua transferência';
-    if (desc) desc.textContent = 'Confira o destinatário e o valor. A operação será executada imediatamente após a confirmação.';
+    if (desc) desc.textContent = scheduledDate?.value > todayISO()
+      ? 'Confira destinatário, valor e data. O valor ficará reservado até a execução do agendamento.'
+      : 'Confira o destinatário e o valor. A operação será executada imediatamente após a confirmação.';
   }
 
   function fillResult(result) {
     const values = $$('.result-card div strong', resultModal);
-    if (values[0]) values[0].textContent = String(result.transactionId || '—');
-    if (values[1]) values[1].textContent = new Date(result.createdAt || Date.now()).toLocaleString('pt-BR');
+    if (values[0]) values[0].textContent = String(result.transactionId || result.id || '—');
+    if (values[1]) values[1].textContent = new Date(result.createdAt || result.scheduledFor || Date.now()).toLocaleString('pt-BR');
     if (values[2]) values[2].textContent = money(result.amountCents || state.amountCents);
     if (values[3]) values[3].textContent = result.status === 'success' ? 'CONCLUÍDA' : 'PROCESSADA';
     const title = document.getElementById('resultTitle');
     const description = document.getElementById('resultDescription');
-    if (title) title.textContent = 'Transferência concluída';
-    if (description) description.textContent = 'O backend confirmou a operação. Identificador: ' + String(result.transactionId || '—');
+    if (title) title.textContent = result.status === 'scheduled' ? 'Transferência agendada' : 'Transferência concluída';
+    if (description) description.textContent = result.status === 'scheduled'
+      ? 'Agendamento ' + String(result.id || '—') + ' criado para ' + new Date(result.scheduledFor).toLocaleString('pt-BR') + '. O valor ficou reservado.'
+      : 'O backend confirmou a operação. Identificador: ' + String(result.transactionId || '—');
   }
 
   form?.addEventListener('submit', async (event) => {
@@ -202,11 +211,20 @@
     state.busy = true;
     confirmButton.disabled = true;
     try {
-      const result = await api('/accounts/transfers', {
-        method: 'POST',
-        headers: { 'Idempotency-Key': state.idempotencyKey },
-        body: JSON.stringify({ destIdentifier: destination.value.trim(), amountCents: state.amountCents })
-      });
+      const scheduled = scheduledDate?.value > todayISO();
+      const headers = { 'Idempotency-Key': state.idempotencyKey };
+      const payload = { destIdentifier: destination.value.trim(), amountCents: state.amountCents };
+      let result;
+      if (scheduled) {
+        payload.scheduledFor = new Date(scheduledDate.value + 'T09:00:00').toISOString();
+        result = await api('/accounts/scheduled-transfers', {
+          method: 'POST', headers, body: JSON.stringify(payload)
+        });
+      } else {
+        result = await api('/accounts/transfers', {
+          method: 'POST', headers, body: JSON.stringify(payload)
+        });
+      }
       state.receipt = result;
       modalClose(confirmModal);
       fillResult(result);
