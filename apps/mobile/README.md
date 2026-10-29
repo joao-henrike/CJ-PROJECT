@@ -8,10 +8,17 @@ Aplicativo React Native/Expo no projeto CJ-PROJECT. O servidor Metro/Expo roda e
 - Saldo, conta, histórico/extrato e atualização manual.
 - Emissão de cartão virtual demonstrativo, consulta, bloqueio e desbloqueio.
 - Transferências e Pix simulados, com revisão do destinatário, confirmação e chave de idempotência.
+- Quando o titular ativa MFA no perfil web, o app pede o código TOTP de seis dígitos antes de confirmar transferências, Pix, pagamentos de contas e pagamentos NFC; a repetição conserva a mesma chave de idempotência.
 - Leitura e gravação de etiquetas NFC NDEF para pagamentos de teste. O pagamento só é enviado depois de uma confirmação explícita e usa um cartão demonstrativo ativo e o ledger fictício existente.
 - Layout mobile alinhado ao banner oficial CJ BANK (azul-marinho, azul-ciano e branco), navegação inferior, acesso rápido, ocultação de saldo e estados de carregamento/erro.
 - Gerenciamento de chaves Pix (criar/listar/excluir), pagamento de contas demonstrativo e consulta detalhada de movimentações.
 - Extrato filtrável por transferências e pagamentos.
+
+## MFA transacional
+
+O aplicativo móvel não configura nem desativa MFA. Faça essa configuração no perfil da versão web. Com MFA habilitado, uma operação de transferência, Pix, pagamento de conta ou NFC pode solicitar um código TOTP atual (seis dígitos); informe o código na área de confirmação adicional do aplicativo. Um código inválido não envia uma nova operação, e os retries reutilizam a mesma chave de idempotência.
+
+O segredo TOTP é criptografado no backend. Defina uma `MFA_ENCRYPTION_KEY` estável em `infra/.env` para evitar depender do segredo JWT para cifrar os segredos de autenticador. A chave Pix por telefone também precisa ser verificada pelo perfil web; o envio real de SMS exige `SMS_PROVIDER_URL` e `SMS_PROVIDER_TOKEN`. Sem provedor, não existe envio automático de SMS.
 
 ## Subir os containers e ver o QR code
 
