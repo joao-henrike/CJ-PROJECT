@@ -4,8 +4,7 @@ metadata:
   name: banco-aurora-config
   namespace: banco-aurora
 data:
-  POSTGRES_USER: "bank_admin"
-  POSTGRES_DB: "banco_aurora"
+  MARIADB_DATABASE: "banco_aurora"
   BILLERS_ACCOUNT_NUMBER: "BILLERS-0"
   JWT_EXPIRES_IN: "1h"
   GOOGLE_CALLBACK_URL: "https://SEU_DOMINIO/api/auth/google/callback"
