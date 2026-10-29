@@ -77,11 +77,11 @@ spec:
           ports: [{ containerPort: 3000 }]
           envFrom: [{ configMapRef: { name: banco-aurora-config } }]
           env:
-            - { name: DB_HOST, value: "db" }
-            - { name: DB_PORT, value: "5432" }
+            - { name: DB_HOST, value: "mariadb" }
+            - { name: DB_PORT, value: "3306" }
             - { name: DB_USER, value: "bank_app" }
             - name: DB_NAME
-              valueFrom: { configMapKeyRef: { name: banco-aurora-config, key: POSTGRES_DB } }
+              valueFrom: { configMapKeyRef: { name: banco-aurora-config, key: MARIADB_DATABASE } }
             - name: DB_PASSWORD
               valueFrom: { secretKeyRef: { name: banco-aurora-secrets, key: DB_APP_PASSWORD } }
             - name: JWT_SECRET
