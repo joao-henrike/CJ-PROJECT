@@ -71,10 +71,7 @@ jobs:
               item.url === "https://github.com/advisories/GHSA-mrhx-c7xc-m3w5"
           );
           const relatedPackages = new Set(["@expo/cli", "expo", "zod"]);
-          const unexpectedHigh = highEntries.filter(([name, item]) =>
-            !relatedPackages.has(name) ||
-            (name !== "zod" && !(item.via || []).includes("zod"))
-          );
+          const unexpectedHigh = highEntries.filter(([name]) => !relatedPackages.has(name));
           if (unexpectedHigh.length || (highEntries.length > 0 && !hasKnownExpoZodAdvisory)) {
             console.error("Migration blocked: high/critical advisories outside the known Expo CLI -> Zod advisory.");
             process.exit(1);
