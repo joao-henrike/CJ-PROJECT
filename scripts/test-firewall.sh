@@ -8,6 +8,20 @@ status() {
 }
 
 [ "$(status "$BASE_URL/firewall-health")" = "200" ] || { echo "FAIL: firewall health"; exit 1; }
+
+put_status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 10 \
+  -X PUT -H 'Content-Type: application/json' --data '{}' \
+  "$BASE_URL/api/accounts/security/settings")"
+[ "$put_status" = "401" ] || {
+  echo "FAIL: PUT security settings returned $put_status; expected 401 from authentication, not a firewall 405"
+  exit 1
+}
+delete_status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 10 \
+  -X DELETE "$BASE_URL/api/accounts/security/sessions/test-session")"
+[ "$delete_status" = "401" ] || {
+  echo "FAIL: DELETE session revocation returned $delete_status; expected 401 from authentication"
+  exit 1
+}
 [ "$(status "$BASE_URL/")" = "200" ] || { echo "FAIL: frontend route"; exit 1; }
 [ "$(status "$BASE_URL/metrics")" = "404" ] || { echo "FAIL: /metrics must be private"; exit 1; }
 [ "$(status "$BASE_URL/api/auth/metrics")" = "404" ] || { echo "FAIL: auth metrics must be private"; exit 1; }
