@@ -41,7 +41,7 @@ O firewall e o gateway têm responsabilidades próprias; consulte [apps/firewall
 
 - **auth-service → MariaDB:** consulta credenciais e cria titular, usuário, conta e chave CPF inicial quando aplicável.
 - **accounts-api → MariaDB:** é o dono das operações de saldo, transações e chaves Pix. Transferências e pagamentos compartilham o mesmo ledger.
-- **payments-service → accounts-api:** envia a requisição de transferência para a conta de sistema **BILLERS-0**, preservando o cabeçalho **Authorization** e encaminhando, quando presente, o **Idempotency-Key**.
+- **payments-service → accounts-api:** envia a requisição de transferência para a conta de sistema **BILLERS-0**, preservando o cabeçalho **Authorization** e encaminhando, quando presentes, **Idempotency-Key** e o cabeçalho **X-Transaction-TOTP** para a Accounts API.
 - **Google OAuth:** quando configurado, auth-service troca o authorization code com o Google e valida o ID token. O restante do login/cadastro continua funcionando sem OAuth Google.
 
 ### Camadas internas por serviço
@@ -306,8 +306,22 @@ O e-mail só é guardado como verificado quando o Google retorna explicitamente 
 | **GET /api/accounts/lookup/{identifier}** | JWT | Consulta conta ou chave Pix e devolve titular mascarado |
 | **GET /api/accounts/transactions/{id}** | JWT | Comprovante de uma transação à qual o titular tem acesso |
 | **POST /api/accounts/transfers** | JWT | Transferência por número de conta ou identificador Pix |
+| **GET /api/accounts/security/settings** | JWT | Contatos, preferências, estado do MFA e saldo disponível |
+| **PUT /api/accounts/security/settings** | JWT | Atualiza contatos e preferências de notificação |
+| **POST /api/accounts/security/phone/send-code** | JWT | Envia código SMS pelo provedor HTTP configurado |
+| **POST /api/accounts/security/phone/verify** | JWT | Verifica o telefone com código de uso único |
+| **GET /api/accounts/security/mfa** | JWT | Consulta estado de MFA transacional |
+| **POST /api/accounts/security/mfa/setup** | JWT | Gera segredo e URI TOTP para configuração |
+| **POST /api/accounts/security/mfa/enable** | JWT | Ativa MFA após confirmar um código TOTP válido |
+| **DELETE /api/accounts/security/mfa** | JWT + TOTP | Desativa MFA após confirmar um código TOTP novo |
+| **GET /api/accounts/security/sessions** | JWT | Lista sessões registradas do titular |
+| **DELETE /api/accounts/security/sessions/{session_id}** | JWT | Revoga uma sessão do próprio titular |
+| **GET /api/accounts/security/access-history** | JWT | Lista eventos recentes de login e autenticação |
+| **POST /api/accounts/scheduled-transfers** | JWT + TOTP se MFA ativo | Agenda transferência e reserva saldo disponível |
+| **GET /api/accounts/scheduled-transfers** | JWT | Lista agendamentos do titular |
+| **DELETE /api/accounts/scheduled-transfers/{id}** | JWT | Cancela um agendamento e libera o saldo reservado |
 | **GET /api/pix/keys** | JWT | Lista chaves gerenciadas da própria conta |
-| **POST /api/pix/keys** | JWT | Cria ou recupera chave CPF, e-mail ou aleatória |
+| **POST /api/pix/keys** | JWT | Cria ou recupera chave CPF, e-mail, aleatória ou telefone verificado |
 | **DELETE /api/pix/keys/{key_id}** | JWT | Remove chave pertencente à própria conta |
 | **POST /api/pix/transfers** | JWT | Transferência para uma chave Pix cadastrada |
 
@@ -514,6 +528,10 @@ Para um volume MariaDB existente, faça backup antes de executar [scripts/migrat
 - Imagens de serviço executam com usuário sem root (**app**, UID 10001).
 - APIs de conta derivam identidade do JWT; extrato/comprovante não revelam operações de outros titulares.
 - Transferências usam transação, locks em ordem determinística e idempotência opcional para impedir débitos duplicados por repetição da mesma chave.
+- Sessões de login são registradas no MariaDB; tokens recentes incluem um identificador de sessão (`sid`) validado em rotas autenticadas, permitindo revogar uma sessão e registrar eventos de acesso.
+- O MFA transacional usa TOTP e segredos criptografados no backend. Quando ativo, transf., Pix, pagamento NFC e transferências agendadas exigem um código válido e não reutilizado.
+- Transferências agendadas reservam saldo sob lock no banco; transferências comuns e pagamentos só podem gastar saldo não reservado. Cancelamento ou falha libera a reserva; o worker confirma as operações vencidas no mesmo ledger.
+- A chave Pix por telefone só fica disponível após verificação do telefone. O envio depende de um provedor HTTP externo configurado em `SMS_PROVIDER_URL` e `SMS_PROVIDER_TOKEN`; sem ele, o backend recusa o envio e não simula SMS.
 - OAuth compara **state** com cookie **HttpOnly; SameSite=Lax** e valida o ID token Google.
 - Logs JSON não registram access logs Uvicorn por padrão; o gateway também normaliza a rota de consulta para não armazenar CPF/e-mail presentes em **/lookup/{identifier}**.
 
@@ -526,7 +544,7 @@ O rate limit por IP, limites adicionais de borda, métodos permitidos e bloqueio
 - O banco é uma instância MariaDB no Compose; não há failover automático real do banco.
 - O tráfego entre contêineres não usa TLS por padrão.
 - O JWT compartilha segredo HS256 entre emissor e consumidor; rotação formal e gestão avançada de chaves não são implementadas como solução de produção.
-- O gerenciamento Pix é uma simulação local: não consulta DICT nem liquida pagamentos reais.
+- O gerenciamento Pix e a verificação por telefone são simulados/locais: não consultam DICT nem liquidam pagamentos reais; o envio de OTP depende de um provedor SMS externo configurado.
 - O health do payments-service é apenas health HTTP do processo.
 - O OAuth Google depende de credenciais e URLs válidas configuradas pelo operador.
 - As rotas e o esquema não representam, por si só, conformidade regulatória ou certificação de segurança.
