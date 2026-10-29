@@ -33,12 +33,15 @@ method_status="$(curl --silent --output /dev/null --write-out '%{http_code}' -X 
 cors_headers="$(curl --silent --show-error --dump-header - --output /dev/null -X OPTIONS \
   -H 'Origin: http://127.0.0.1:8081' \
   -H 'Access-Control-Request-Method: POST' \
-  -H 'Access-Control-Request-Headers: authorization,content-type,idempotency-key' \
+  -H 'Access-Control-Request-Headers: authorization,content-type,idempotency-key,x-transaction-totp' \
   "$BASE_URL/api/auth/login")"
 printf '%s\n' "$cors_headers" | grep -qi '^HTTP/.* 204' ||
   { echo "FAIL: CORS preflight should return 204"; exit 1; }
 printf '%s\n' "$cors_headers" | grep -qi '^Access-Control-Allow-Origin: http://127.0.0.1:8081' ||
   { echo "FAIL: local Expo origin not allowed"; exit 1; }
+
+printf '%s\n' "$cors_headers" | grep -qi '^Access-Control-Allow-Headers:.*X-Transaction-TOTP' ||
+  { echo "FAIL: CORS does not allow transaction TOTP header"; exit 1; }
 
 blocked_headers="$(curl --silent --show-error --dump-header - --output /dev/null -X OPTIONS \
   -H 'Origin: https://untrusted.example' \
