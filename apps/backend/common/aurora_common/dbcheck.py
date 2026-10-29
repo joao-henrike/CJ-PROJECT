@@ -16,19 +16,28 @@ class DatabaseUnavailableError(Exception):
 async def ping(pool: Any, *, timeout: float = HEALTH_CHECK_TIMEOUT_SECONDS) -> None:
     """`SELECT 1` — levanta exceção se o banco não responder dentro do prazo."""
     async with pool.connection(timeout=timeout) as conn:
-        await conn.execute("SELECT 1")
+        cursor = await conn.execute("SELECT 1")
+        # Consume and close the result before releasing the connection to the pool.
+        # Async drivers may keep an active cursor on the connection until it is read.
+        row = await cursor.fetchone()
+        if row is None:
+            raise RuntimeError("SELECT 1 did not return a row")
 
 
 async def wait_for_db(pool: Any, *, retries: int = 20, delay_seconds: float = 2.0) -> None:
-    """Espera o Postgres ficar disponível (equivale ao `waitForDb` do Node: 20 x 2s)."""
+    """Espera o banco ficar disponível (equivale ao `waitForDb` do Node: 20 x 2s)."""
+    last_error = "desconhecido"
     for attempt in range(1, retries + 1):
         try:
             await ping(pool)
         except Exception as exc:
-            log_event("db_connect_retry", level="warn", attempt=attempt, error=error_message(exc))
+            last_error = error_message(exc)
+            log_event("db_connect_retry", level="warn", attempt=attempt, error=last_error)
             if attempt < retries:
                 await asyncio.sleep(delay_seconds)
         else:
             log_event("db_connected", attempt=attempt)
             return
-    raise DatabaseUnavailableError("Nao foi possivel conectar ao banco apos varias tentativas")
+    raise DatabaseUnavailableError(
+        f"Nao foi possivel conectar ao banco apos varias tentativas (ultimo erro: {last_error})"
+    )

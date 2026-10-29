@@ -1,10 +1,9 @@
 #!/bin/sh
-# Healthcheck de autenticação: valida usuário/senha do banco usados pelas APIs.
-# É executado dentro do container db, onde DB_APP_PASSWORD e POSTGRES_DB existem.
+# Healthcheck de autenticação: valida o usuário de runtime que as APIs usam.
 set -eu
 
 : "${DB_APP_PASSWORD:?DB_APP_PASSWORD não definido}"
-: "${POSTGRES_DB:?POSTGRES_DB não definido}"
+: "${MARIADB_DATABASE:?MARIADB_DATABASE não definido}"
 
-result="$(PGPASSWORD="$DB_APP_PASSWORD" psql -h 127.0.0.1 -U bank_app -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -Atqc 'SELECT 1')"
+result="$(MYSQL_PWD="$DB_APP_PASSWORD" mariadb --protocol=TCP -h 127.0.0.1 -u bank_app -D "$MARIADB_DATABASE" -N -e 'SELECT 1')"
 [ "$result" = "1" ]

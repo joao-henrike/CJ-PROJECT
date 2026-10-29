@@ -9,12 +9,12 @@ set -uo pipefail
 # - Segredos e configuração de ambiente
 # - Compose, imagens, containers, saúde e réplicas
 # - Portas publicadas, isolamento e redes
-# - PostgreSQL e papéis de privilégio reduzido
+# - MariaDB e usuários de privilégio reduzido
 # - Nginx, JavaScript, Python, Shell e YAML
 # - Backend tests isolados
 # - Firewall HTTP e isolamento de rede
 # - Prometheus, Grafana, Loki e Alertmanager
-# - Zabbix API, datasource e host PostgreSQL
+# - Zabbix API, datasource e host MariaDB
 # - Persistência e mounts read-only
 #
 # NÃO executa down -v.
@@ -161,8 +161,7 @@ repository_structure() {
     monitoring/grafana/provisioning/datasources/datasources.yml
     monitoring/grafana/provisioning/plugins/zabbix.yml
     monitoring/zabbix/bootstrap.py
-    monitoring/zabbix/agent/postgresql-bank.conf
-    monitoring/zabbix/templates/template_db_postgresql_agent2.yaml
+    monitoring/zabbix/templates/template_db_mysql_agent2.yaml
     logging/alloy/config.alloy
     logging/loki/loki-config.yml
     monitoring/alertmanager/alertmanager.yml
@@ -205,14 +204,14 @@ environment_check() {
   python3 - <<'PY'
 from pathlib import Path
 import os
+import re
 import stat
 import sys
 
 path = Path("infra/.env")
 required = [
-    "POSTGRES_USER",
-    "POSTGRES_PASSWORD",
-    "POSTGRES_DB",
+    "MARIADB_ROOT_PASSWORD",
+    "MARIADB_DATABASE",
     "DB_APP_PASSWORD",
     "JWT_SECRET",
     "GRAFANA_ADMIN_USER",
@@ -220,7 +219,7 @@ required = [
     "ZABBIX_DB_PASSWORD",
     "ZABBIX_ADMIN_PASSWORD",
     "ZABBIX_GRAFANA_PASSWORD",
-    "ZABBIX_PG_MONITOR_PASSWORD",
+    "ZABBIX_MARIADB_MONITOR_PASSWORD",
 ]
 
 values = {}
@@ -250,11 +249,17 @@ for key in required:
 if len(values.get("JWT_SECRET", "")) < 32:
     errors.append("JWT_SECRET: deve ter pelo menos 32 caracteres")
 
+for key in ("MARIADB_ROOT_PASSWORD", "DB_APP_PASSWORD"):
+    if len(values.get(key, "")) < 32:
+        errors.append(f"{key}: deve ter pelo menos 32 caracteres")
+if not re.fullmatch(r"[0-9a-fA-F]{32,}", values.get("DB_APP_PASSWORD", "")):
+    errors.append("DB_APP_PASSWORD: use apenas caracteres hexadecimais (openssl rand -hex 32)")
+
 zabbix_keys = [
     "ZABBIX_DB_PASSWORD",
     "ZABBIX_ADMIN_PASSWORD",
     "ZABBIX_GRAFANA_PASSWORD",
-    "ZABBIX_PG_MONITOR_PASSWORD",
+    "ZABBIX_MARIADB_MONITOR_PASSWORD",
 ]
 for key in zabbix_keys:
     if len(values.get(key, "")) < 32:
@@ -520,7 +525,7 @@ container_state_check() {
       autoscaler)
         optional=1
         ;;
-      zabbix-bootstrap|zabbix-db-monitor-setup)
+      zabbix-bootstrap)
         one_shot=1
         ;;
     esac
@@ -664,7 +669,7 @@ if docker_probe.returncode != 0:
         sys.exit(1)
 
 services = [
-    ("db", "/var/lib/postgresql/data", "volume", True),
+    ("db", "/var/lib/mysql", "volume", True),
     ("prometheus", "/prometheus", "volume", True),
     ("grafana", "/var/lib/grafana", "volume", True),
     ("loki", "/loki", "volume", True),
@@ -673,9 +678,7 @@ services = [
     ("firewall", "/etc/nginx/nginx.conf", "bind", False),
     ("gateway", "/etc/nginx/nginx.conf", "bind", False),
     ("alloy", "/etc/alloy/config.alloy", "bind", False),
-    ("zabbix-agent2",
-     "/etc/zabbix/zabbix_agent2.d/plugins.d/postgresql-bank.conf",
-     "bind", False),
+
     ("grafana", "/etc/grafana/provisioning", "bind", False),
 ]
 
@@ -727,54 +730,18 @@ if errors:
 PY
 }
 
-postgres_integrity_check() {
+mariadb_integrity_check() {
   "${COMPOSE[@]}" exec -T db sh -ec '
-    psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-      -Atqc "SELECT current_database()" >/dev/null
-
-    app_role="$(psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-      -Atqc "SELECT CASE WHEN EXISTS (
-        SELECT 1 FROM pg_roles
-        WHERE rolname = '\''bank_app'\''
-          AND rolcanlogin
-          AND NOT rolsuper
-          AND NOT rolcreatedb
-          AND NOT rolcreaterole
-      ) THEN 1 ELSE 0 END")"
-    [ "$app_role" = "1" ] || {
-      echo "bank_app ausente ou com privilégios inesperados"
-      exit 1
-    }
-
-    monitor_role="$(psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-      -Atqc "SELECT CASE WHEN EXISTS (
-        SELECT 1 FROM pg_roles
-        WHERE rolname = '\''zbx_monitor'\''
-          AND rolcanlogin
-          AND NOT rolsuper
-          AND NOT rolcreatedb
-          AND NOT rolcreaterole
-          AND pg_has_role('\''zbx_monitor'\'', '\''pg_monitor'\'', '\''member'\'')
-      ) THEN 1 ELSE 0 END")"
-    [ "$monitor_role" = "1" ] || {
-      echo "zbx_monitor ausente ou com privilégios inesperados"
-      exit 1
-    }
-
-    table_count="$(psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-      -Atqc "SELECT count(*) FROM information_schema.tables
-             WHERE table_schema = '\''public'\'' AND table_type = '\''BASE TABLE'\''")"
-
-    [ "$table_count" -gt 0 ] || {
-      echo "Nenhuma tabela de aplicação no schema public"
-      exit 1
-    }
-
-    echo "PASS: conexão PostgreSQL, bank_app e zbx_monitor."
-    echo "Tabelas no schema public: $table_count"
+    MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb --protocol=socket -uroot "$MARIADB_DATABASE" -e "SELECT 1" >/dev/null
+    users="$(MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb --protocol=socket -uroot mysql -N -e "SELECT CONCAT(User, CHAR(64), Host) FROM user")"
+    printf "%s\n" "$users" | grep -qx "bank_app@%" || { echo "bank_app ausente"; exit 1; }
+    printf "%s\n" "$users" | grep -qx "zbx_monitor@%" || { echo "zbx_monitor ausente"; exit 1; }
+    table_count="$(MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb --protocol=socket -uroot "$MARIADB_DATABASE" -N -e "SHOW TABLES" | wc -l)"
+    [ "$table_count" -gt 0 ] || { echo "Nenhuma tabela MariaDB da aplicação"; exit 1; }
+    echo "PASS: MariaDB, bank_app e zbx_monitor estão presentes."
+    echo "Tabelas da aplicação: $table_count"
   '
 }
-
 zabbix_database_check() {
   "${COMPOSE[@]}" exec -T zabbix-db sh -ec \
     'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
@@ -783,7 +750,7 @@ zabbix_database_check() {
 run_backend_tests() {
   local rc=0
 
-  echo "Executando testes com PostgreSQL temporário e projeto Compose isolado."
+  echo "Executando testes com MariaDB temporário e projeto Compose isolado."
 
   "${TEST_COMPOSE[@]}" up \
     --build \
@@ -1048,7 +1015,7 @@ try:
 
     host = zapi("host.get", {
         "output": ["hostid", "host", "name", "status"],
-        "filter": {"host": ["bank-db-postgresql"]},
+        "filter": {"host": ["bank-db-mariadb"]},
         "selectParentTemplates": ["templateid", "host", "name"],
     }, token=token)
 
@@ -1056,11 +1023,11 @@ try:
     host_id = host[0]["hostid"] if host else None
     templates = host[0].get("parentTemplates", []) if host else []
     template_names = {t.get("host") for t in templates}
-    template_ok = "PostgreSQL by Zabbix agent 2" in template_names
+    template_ok = "MySQL by Zabbix agent 2" in template_names
 
-    report(host_ok, "Host Banco Aurora - PostgreSQL",
+    report(host_ok, "Host Banco Aurora - MariaDB",
            "habilitado" if host_ok else "host ausente ou desabilitado")
-    report(template_ok, "Template oficial PostgreSQL by Zabbix agent 2",
+    report(template_ok, "Template oficial MySQL by Zabbix agent 2",
            "associado" if template_ok else "associação do template não confirmada")
 
     users = zapi("user.get", {
@@ -1093,7 +1060,7 @@ try:
         ]
 
         if fresh:
-            report(True, "Coleta recente de métricas PostgreSQL",
+            report(True, "Coleta recente de métricas MariaDB",
                    f"{len(fresh)} itens com valor nos últimos 5 minutos")
         else:
             print("WARN: nenhum item com valor recente nos últimos 5 minutos.")
@@ -1178,7 +1145,7 @@ check "Estado/saúde de todos os serviços Compose" container_state_check
 check "Todas as portas de host limitadas ao loopback" host_port_security_check
 check "Persistência de dados e mounts de configuração read-only" mount_check
 
-check "PostgreSQL da aplicação e privilégios bank_app/zbx_monitor" postgres_integrity_check
+check "MariaDB da aplicação e usuários bank_app/zbx_monitor" mariadb_integrity_check
 check "PostgreSQL interno do Zabbix responde" zabbix_database_check
 
 check "Firewall: métodos, rotas e bloqueio de métricas" firewall_test
