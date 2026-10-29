@@ -41,13 +41,14 @@ async def health(request: Request, service: Service) -> JSONResponse:
 @router.post("/login")
 async def login(request: Request, service: Service) -> JSONResponse:
     data = parse_login_payload(await read_json_object(request))
-    result = await service.login(data, client_ip(request))
+    result = await service.login(data, client_ip(request), request.headers.get("user-agent"))
     return JSONResponse({"token": result.token, "customer": {"id": result.customer_id, "fullName": result.full_name}})
 
 
 @router.post("/signup")
 async def signup(request: Request, service: Service) -> JSONResponse:
-    result = await service.signup(parse_signup_payload(await read_json_object(request)))
+    result = await service.signup(parse_signup_payload(await read_json_object(request)),
+        ip=client_ip(request), user_agent=request.headers.get("user-agent"))
     body = {
         "token": result.token,
         "customer": {"id": result.customer_id, "fullName": result.full_name},
@@ -87,7 +88,8 @@ async def google_callback(request: Request, service: Service) -> RedirectRespons
     if not state or not saved_state or not hmac.compare_digest(state.encode('utf-8'), saved_state.encode('utf-8')):
         state = None
 
-    target = await service.google_callback(code=query.get("code"), state=state, error=query.get("error"))
+    target = await service.google_callback(code=query.get("code"), state=state, error=query.get("error"),
+        ip_address=client_ip(request), user_agent=request.headers.get("user-agent"))
     response = RedirectResponse(target, status_code=302)
     secure = request.headers.get("x-forwarded-proto", request.url.scheme).lower() == "https"
     response.delete_cookie(
