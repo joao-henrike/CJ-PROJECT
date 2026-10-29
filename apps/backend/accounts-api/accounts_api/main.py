@@ -1,7 +1,13 @@
 """Montagem do aplicativo FastAPI do accounts-api."""
 
+import asyncio
+import base64
+import hashlib
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+
+from cryptography.fernet import Fernet
 
 from fastapi import FastAPI
 
@@ -21,6 +27,7 @@ from accounts_api.pix import PixService
 from accounts_api.routes import router
 from accounts_api.services import AccountsService
 from accounts_api.settings import AccountsSettings
+from accounts_api.banking_extras import scheduled_transfer_worker
 
 
 def create_app(settings: AccountsSettings) -> FastAPI:
@@ -39,6 +46,9 @@ def create_app(settings: AccountsSettings) -> FastAPI:
             await pool.close()
             raise
         app.state.pool = pool
+        app.state.jwt_secret = secret
+        encryption_source = os.getenv("MFA_ENCRYPTION_KEY") or secret
+        app.state.mfa_cipher = Fernet(base64.urlsafe_b64encode(hashlib.sha256(encryption_source.encode()).digest()))
         database = PostgresAccountsDatabase(pool)
         account_service = AccountsService(
             database,
@@ -48,10 +58,16 @@ def create_app(settings: AccountsSettings) -> FastAPI:
         app.state.service = account_service
         app.state.pix_service = PixService(database, account_service)
         app.state.cards_service = CardsService(database, biller_account_number=settings.billers_account_number)
+        worker = asyncio.create_task(scheduled_transfer_worker(app), name="scheduled-transfer-worker")
         log_event("startup", port=settings.port)
         try:
             yield
         finally:
+            worker.cancel()
+            try:
+                await worker
+            except asyncio.CancelledError:
+                pass
             await pool.close()
 
     app = build_app(service=SERVICE_NAME, lifespan=lifespan, http_metrics=HttpMetrics(SERVICE_NAME, registry))
