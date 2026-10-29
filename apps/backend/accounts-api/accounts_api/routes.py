@@ -13,6 +13,7 @@ from aurora_common.web import read_json_object
 
 from accounts_api import SERVICE_NAME
 from accounts_api.cards import CardsService
+from accounts_api.banking_extras import require_transaction_mfa, router as banking_extras_router
 from accounts_api.params import parse_kind, parse_limit, parse_offset, parse_transaction_id
 from accounts_api.payloads import parse_transfer_payload
 from accounts_api.pix import PixService
@@ -105,6 +106,7 @@ async def transaction_detail(request: Request, user: CurrentUser, service: Servi
 
 @router.post("/transfers")
 async def create_transfer(request: Request, user: CurrentUser, service: Service) -> JSONResponse:
+    await require_transaction_mfa(request, user)
     command = parse_transfer_payload(
         await read_json_object(request), idempotency_key=request.headers.get("idempotency-key")
     )
@@ -142,6 +144,7 @@ async def delete_pix_key(request: Request, user: CurrentUser, pix: Pix) -> Respo
 
 @router.post("/pix/transfers")
 async def pix_transfer(request: Request, user: CurrentUser, pix: Pix) -> JSONResponse:
+    await require_transaction_mfa(request, user)
     body = await read_json_object(request)
     command = parse_transfer_payload(
         {"destIdentifier": body.get("pixKey"), "amountCents": body.get("amountCents")},
@@ -185,6 +188,7 @@ async def update_card_status(request: Request, user: CurrentUser, cards: Cards) 
 
 @router.post("/cards/payments")
 async def create_nfc_card_payment(request: Request, user: CurrentUser, service: Service, cards: Cards) -> JSONResponse:
+    await require_transaction_mfa(request, user)
     """Confirma pagamento NDEF demonstrativo usando um cartão ativo e o ledger fictício."""
     body = await read_json_object(request)
     card_id = body.get("cardId")
@@ -214,3 +218,6 @@ async def create_nfc_card_payment(request: Request, user: CurrentUser, service: 
     result = transfer_json(receipt)
     result.update({"cardId": card.id, "kind": "nfc_demo_payment", "merchant": merchant.strip()})
     return JSONResponse(result, status_code=201)
+
+# Recursos de segurança da conta e agendamentos, executados sobre o mesmo banco MariaDB.
+router.include_router(banking_extras_router)
