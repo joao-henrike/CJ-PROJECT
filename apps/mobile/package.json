@@ -8,7 +8,8 @@
     "start:tunnel": "expo start --dev-client --tunnel --port 8081",
     "start:lan": "expo start --dev-client --host lan --port 8081",
     "prebuild:android": "expo prebuild --platform android",
-    "android": "expo run:android --device"
+    "android": "expo run:android --device",
+    "start:web": "expo start --web --host lan --port 8081 --no-open"
   },
   "dependencies": {
     "@expo/metro-runtime": "~57.0.17",

@@ -63,10 +63,39 @@ jobs:
       - name: Verify preserved frontend and backend contracts
         run: node scripts/test-frontend-integration.cjs
 
-      - name: Bundle Expo mobile app
+      - name: Build reproducible Expo mobile image
+        run: docker build --tag cj-project-mobile-ci --file apps/mobile/Dockerfile apps/mobile
+
+      - name: Report mobile dependency audit
+        working-directory: apps/mobile
         run: |
-          docker build --tag cj-project-mobile-ci --file apps/mobile/Dockerfile apps/mobile
-          docker run --rm cj-project-mobile-ci npx expo export --platform android
+          npm audit --json > "$RUNNER_TEMP/mobile-npm-audit.json" || true
+          node - "$RUNNER_TEMP/mobile-npm-audit.json" <<'NODE'
+          const fs = require("node:fs");
+          let report;
+          try {
+            report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          } catch (error) {
+            console.log("npm audit could not return JSON:", error.message);
+            process.exit(0);
+          }
+          console.log("Mobile dependency audit:", JSON.stringify(report.metadata?.vulnerabilities || {}));
+          for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+            const via = (item.via || []).map(entry => typeof entry === "string" ? entry : entry.title);
+            console.log("AUDIT " + item.severity + ": " + name +
+              "; direct=" + item.isDirect +
+              "; range=" + item.range +
+              "; fixAvailable=" + JSON.stringify(item.fixAvailable) +
+              "; via=" + via.join(" | "));
+          }
+          if (report.error) console.log("npm audit error:", JSON.stringify(report.error));
+          NODE
+
+      - name: Bundle Expo Android app
+        run: docker run --rm cj-project-mobile-ci npx expo export --platform android
+
+      - name: Bundle Expo Web app
+        run: docker run --rm cj-project-mobile-ci npx expo export --platform web
 
       - name: Check Python static correctness
         run: |
