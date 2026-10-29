@@ -109,7 +109,7 @@ Decisões de segurança embutidas nessas rotas:
 - `/transactions/:id` de outra pessoa retorna **404, não 403**: o sistema não
   confirma sequer que a transação existe.
 - `/lookup/:identifier` aceita número de conta **ou chave Pix** (CPF, e-mail
-  ou aleatória — tabela `pix_keys`, migração `002_pix_keys.sql`) e devolve o
+  ou aleatória — tabela `pix_keys`, definida em `db/mariadb/001_schema.sql`) e devolve o
   nome do titular **mascarado** (`Cliente T**** D***`).
   Confirmar o destinatário é necessário para evitar transferência para conta
   errada, mas devolver o nome completo transformaria a rota em ferramenta de
