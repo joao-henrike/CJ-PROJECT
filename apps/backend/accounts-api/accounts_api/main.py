@@ -22,7 +22,7 @@ from aurora_common.web import build_app, metrics_router
 from accounts_api import SERVICE_NAME
 from accounts_api.cards import CardsService
 from accounts_api.metrics import PrometheusTransferMetrics
-from accounts_api.repositories import PostgresAccountsDatabase
+from accounts_api.repositories import MariaDBAccountsDatabase
 from accounts_api.pix import PixService
 from accounts_api.routes import router
 from accounts_api.services import AccountsService
@@ -49,7 +49,7 @@ def create_app(settings: AccountsSettings) -> FastAPI:
         app.state.jwt_secret = secret
         encryption_source = os.getenv("MFA_ENCRYPTION_KEY") or secret
         app.state.mfa_cipher = Fernet(base64.urlsafe_b64encode(hashlib.sha256(encryption_source.encode()).digest()))
-        database = PostgresAccountsDatabase(pool)
+        database = MariaDBAccountsDatabase(pool)
         account_service = AccountsService(
             database,
             PrometheusTransferMetrics(registry),
