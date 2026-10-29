@@ -29,7 +29,7 @@ INTERNAL_ROOTS = {
 # import (módulo de topo) -> distribuição do PyPI. Import novo sem mapeamento faz o teste falhar de propósito.
 IMPORT_TO_DIST = {
     "fastapi": "fastapi", "starlette": "fastapi", "uvicorn": "uvicorn", "pydantic": "pydantic",
-    "pydantic_settings": "pydantic-settings", "asyncmy": "asyncmy",
+    "pydantic_settings": "pydantic-settings", "asyncmy": "asyncmy", "cryptography": "cryptography",
     "jwt": "pyjwt", "bcrypt": "bcrypt", "httpx": "httpx", "prometheus_client": "prometheus-client",
 }
 
