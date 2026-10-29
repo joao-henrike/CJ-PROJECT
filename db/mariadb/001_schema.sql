@@ -1,8 +1,8 @@
 -- CJ Bank MariaDB 11.4 schema.
--- Logical model follows the current CJ Bank/PostgreSQL contract; the Portuguese
--- Alisson schema is the reference for MariaDB deployment, not a replacement API.
--- Loaded only into a new MariaDB volume. Existing PostgreSQL data needs a separate,
--- reviewed export/import; this file does not migrate data between engines.
+-- Current MariaDB schema for the CJ Bank transactional application.
+-- Keeps the application's banking/API contract while using MariaDB 11.4 as its
+-- only transactional data store. Zabbix history is held separately by its own
+-- PostgreSQL service; that service never stores the application's bank ledger.
 
 SET NAMES utf8mb4;
 
