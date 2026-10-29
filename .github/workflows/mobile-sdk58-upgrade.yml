@@ -157,8 +157,9 @@ jobs:
           root_readme.write_text(text.replace(old, new, 1))
           PY
 
-      - name: Validate Compose and patch hygiene
+      - name: Validate Compose, Expo startup script, and patch hygiene
         run: |
+          sh -n apps/mobile/start-expo.sh
           docker compose --env-file infra/.env.example -f infra/docker-compose.yml config --quiet
           git diff --check
 
@@ -171,6 +172,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add apps/mobile/package.json apps/mobile/package-lock.json
           git add infra/docker-compose.yml infra/.env.example README.md apps/mobile/README.md
+          git add apps/mobile/start-expo.sh
           git add -u .github/workflows/mobile-sdk58-upgrade.yml
           git commit -m "chore(mobile): upgrade to Expo SDK 58"
           gh auth setup-git
