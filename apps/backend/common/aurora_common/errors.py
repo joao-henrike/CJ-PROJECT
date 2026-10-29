@@ -1,4 +1,4 @@
-"""Erros esperados da aplicação e a tradução de falhas inesperadas em HTTP 500."""
+"""Erros esperados e tradução segura de falhas inesperadas do banco/API."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -10,12 +10,15 @@ INTERNAL_ERROR_MESSAGE = "erro interno"
 
 
 def error_message(exc: BaseException) -> str:
-    """Mensagem do erro para LOGS, sem dados do usuário.
+    """Retorna mensagem útil sem registrar valores de dados vindos do MariaDB.
 
-    Em erros do PostgreSQL usa só a mensagem principal. O texto completo do psycopg
-    inclui `DETAIL: Key (document_id)=(111.444.777-35) already exists`, o que vazaria
-    CPF/e-mail nos logs; o `err.message` do `pg` (Node) nunca trouxe esse detalhe.
+    Erros do driver MariaDB incluem, em alguns casos, o valor duplicado no texto.
+    Para evitar vazar CPF/e-mail/saldo em logs, registramos apenas o código SQL.
+    Drivers fora do MariaDB mantêm a mensagem principal quando oferecem `diag`.
     """
+    if type(exc).__module__.startswith("asyncmy"):
+        code = exc.args[0] if exc.args and isinstance(exc.args[0], int) else "desconhecido"
+        return f"erro MariaDB (código {code})"
     primary = getattr(getattr(exc, "diag", None), "message_primary", None)
     return primary if isinstance(primary, str) and primary else str(exc)
 
@@ -34,11 +37,7 @@ class AppError(Exception):
 
 @contextmanager
 def internal_errors(event: str, **context: Any) -> Iterator[None]:
-    """Converte falhas inesperadas em 500 "erro interno", registrando `event`.
-
-    Reproduz o `try/catch` por rota do Node: o detalhe do erro vai só para o log
-    (nunca para o cliente) e erros esperados (`AppError`) passam intactos.
-    """
+    """Converte falhas inesperadas em HTTP 500, sem expor detalhes ao cliente."""
     try:
         yield
     except AppError:

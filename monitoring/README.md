@@ -1,6 +1,6 @@
 # Monitoramento e observabilidade — Banco Aurora
 
-Este documento é a referência operacional central para **métricas, dashboards, alertas, logs, coleta de PostgreSQL, diagnóstico e autoscaling** do CJ-PROJECT. A matriz de endpoints, variáveis, limites e operação de JoaoH está em [docs/current-state.md](../docs/current-state.md). Ele descreve a configuração presente no repositório, sem tratar componentes planejados como se já estivessem implementados.
+Este documento é a referência operacional central para **métricas, dashboards, alertas, logs, coleta de MariaDB, diagnóstico e autoscaling** do CJ-PROJECT. Ele descreve a configuração presente no repositório, sem tratar componentes planejados como se já estivessem implementados.
 
 > **Escopo:** ambiente de laboratório acadêmico em Docker Compose. Os serviços de observabilidade são publicados apenas em loopback por padrão. Não exponha essas portas diretamente à LAN ou à Internet sem autenticação, TLS, firewall e revisão de configuração.
 
@@ -14,7 +14,7 @@ Este documento é a referência operacional central para **métricas, dashboards
 - [Dashboard do Grafana](#dashboard-do-grafana)
 - [Alertas e Alertmanager](#alertas-e-alertmanager)
 - [Logs com Alloy e Loki](#logs-com-alloy-e-loki)
-- [Monitoramento PostgreSQL com Zabbix](#monitoramento-postgresql-com-zabbix)
+- [Monitoramento MariaDB com Zabbix](#monitoramento-mariadb-com-zabbix)
 - [Autoscaler opcional](#autoscaler-opcional)
 - [Inicialização e operação](#inicialização-e-operação)
 - [Verificação e testes](#verificação-e-testes)
@@ -35,10 +35,10 @@ O stack usa componentes distintos para responsabilidades distintas:
 | Agrupamento/roteamento de alertas | Alertmanager | Recebe alertas do Prometheus; não há receptor externo configurado neste MVP. |
 | Logs | Grafana Alloy | Descobre containers Docker e encaminha seus logs ao Loki. |
 | Armazenamento e consulta de logs | Loki | Guarda e consulta logs no volume local. |
-| Métricas específicas do PostgreSQL | Zabbix Server + Agent 2 | Usa o template oficial de PostgreSQL contra o banco transacional. |
+| Métricas específicas do MariaDB | Zabbix Server + Agent 2 | Usa o template oficial MySQL/MariaDB contra o banco transacional. |
 | Ajuste de réplicas | Autoscaler opcional | Consulta taxa de requisições no Prometheus e escala serviços via Docker Compose quando habilitado. |
 
-Prometheus e Zabbix **não são substitutos**. Prometheus concentra métricas HTTP, de processo, host e containers; Zabbix complementa com itens especializados do motor PostgreSQL. Alloy/Loki ficam responsáveis por logs. Grafana reúne consultas às três fontes, mas a presença de uma fonte de dados não significa que existam painéis para ela.
+Prometheus e Zabbix **não são substitutos**. Prometheus concentra métricas HTTP, de processo, host e containers; Zabbix complementa com itens especializados do MariaDB. Alloy/Loki ficam responsáveis por logs. Grafana reúne consultas às três fontes, mas a presença de uma fonte de dados não significa que existam painéis para ela.
 
 ## Arquitetura e responsabilidades
 
@@ -55,7 +55,7 @@ Grafana ── consulta ──> Prometheus
 Grafana ── consulta ──> Loki
 Grafana ── plugin/datasource ──> API Zabbix
 
-PostgreSQL do Banco Aurora <── consultas de leitura ── Zabbix Agent 2
+MariaDB do Banco Aurora <── consultas de leitura ── Zabbix Agent 2
                                               │
                                        Zabbix Server
                                               │
@@ -72,10 +72,10 @@ As redes e suas sub-redes são definidas em **infra/docker-compose.yml**:
 | client_net | 172.30.20.0/24 | Interna; tráfego sintético pelo firewall. |
 | bank_net | 172.30.30.0/24 | Plano transacional e comunicação com Prometheus. |
 | observability_net | 172.30.40.0/24 | Prometheus, Grafana, exporters, Alertmanager, Loki, Alloy e a interface web/API do Zabbix. |
-| data_net | 172.30.50.0/24 | Interna; PostgreSQL transacional e serviços que precisam acessá-lo. O Agent 2 também participa para executar consultas de monitoramento. |
+| data_net | 172.30.50.0/24 | Interna; MariaDB transacional e serviços que precisam acessá-lo. O Agent 2 também participa para executar consultas de monitoramento. |
 | zabbix_net | 172.30.60.0/24 | Interna; banco próprio do Zabbix, Server, Web/API, Agent 2 e bootstrap. |
 
-O Zabbix Server não está conectado à rede de dados da aplicação. O Agent 2 participa de **zabbix_net** e **data_net**; a conta PostgreSQL usada para monitoramento tem o papel integrado **pg_monitor**. A interface/API web do Zabbix também participa de **observability_net** para o datasource do Grafana conseguir consultá-la.
+O Zabbix Server não está conectado à rede de dados da aplicação. O Agent 2 participa de **zabbix_net** e **data_net**; a conta `zbx_monitor` usa privilégios de monitoramento MariaDB e não tem permissão de escrita. A interface/API web do Zabbix também participa de **observability_net** para o datasource do Grafana conseguir consultá-la.
 
 Os endereços são privados do host Docker. A comunicação entre containers deve usar DNS do Compose e nomes de serviços, e não IPs efêmeros.
 
@@ -96,7 +96,7 @@ Com a stack em execução na mesma máquina, os endereços padrão são:
 | node-exporter | http://127.0.0.1:9100/metrics | Métricas expostas pelo exporter. |
 | Loki | http://127.0.0.1:3100 | API HTTP do Loki; consulta humana preferencialmente pelo Grafana. |
 | Zabbix | http://127.0.0.1:8082 | Interface e API JSON-RPC. |
-| PostgreSQL da aplicação | 127.0.0.1:5433 | Porta local opcional para ferramentas de administração. Não é uma interface pública do banco. |
+| MariaDB da aplicação | 127.0.0.1:3307 | Porta local opcional para ferramentas de administração. Não é uma interface pública do banco. |
 
 As portas publicadas pelo Compose devem permanecer vinculadas a **127.0.0.1**. O Zabbix Server e o Agent 2 não publicam portas para o host. Alloy não publica sua porta HTTP no host.
 
@@ -119,7 +119,8 @@ As versões abaixo são as tags configuradas atualmente em **infra/docker-compos
 | Zabbix Web | zabbix/zabbix-web-nginx-pgsql:alpine-7.4.16 |
 | Zabbix Agent 2 | zabbix/zabbix-agent2:alpine-7.4.16 |
 | Plugin Zabbix para Grafana | alexanderzobnin-zabbix-app@6.10.1 |
-| Banco da aplicação e banco do Zabbix | postgres:16-alpine |
+| MariaDB da aplicação | mariadb:11.4 |
+| PostgreSQL dedicado ao Zabbix | postgres:16-alpine |
 
 ## Métricas Prometheus
 
@@ -193,7 +194,7 @@ A ausência de dados pode significar: alvo DOWN, intervalo ainda sem amostras, m
 ### O que ainda não é coletado pelo Prometheus
 
 - O Nginx de firewall/gateway não tem exporter Prometheus configurado nesta versão.
-- As métricas específicas de SQL do PostgreSQL são responsabilidade do Zabbix, não um job Prometheus de PostgreSQL.
+- As métricas específicas de SQL do MariaDB são responsabilidade do Zabbix; não há job Prometheus direto para consultas SQL do banco.
 - O dashboard atual utiliza métricas de aplicação e de containers; o datasource Zabbix está provisionado separadamente.
 - O autoscaler depende de séries de requisições por serviço; se a série não existir ou não tiver amostras, ele registra o problema e pula a decisão em vez de assumir carga zero.
 
@@ -278,7 +279,7 @@ A configuração atual não transforma todos os logs em métricas e não substit
 
 Os containers do projeto registram eventos JSON em stdout/stderr quando a implementação do serviço assim define. Nem toda linha necessariamente é JSON ou contém o mesmo conjunto de campos.
 
-## Monitoramento PostgreSQL com Zabbix
+## Monitoramento MariaDB com Zabbix
 
 O detalhe específico do componente está em **monitoring/zabbix/README.md**. Resumo operacional:
 
@@ -288,12 +289,12 @@ O detalhe específico do componente está em **monitoring/zabbix/README.md**. Re
 | zabbix-server | Servidor Zabbix 7.4.16 na rede interna zabbix_net. |
 | zabbix-web | Interface e API na porta local 8082; também conectado à rede de observabilidade para integração com Grafana. |
 | zabbix-agent2 | Agent 2 7.4.16, conectado a zabbix_net e data_net, sem porta publicada no host. |
-| zabbix-db-monitor-setup | Job idempotente para criar/atualizar o papel PostgreSQL zbx_monitor, concedendo o papel nativo pg_monitor. |
+| `db/mariadb/003_zabbix_monitor.sh` | Cria o usuário MariaDB `zbx_monitor` na inicialização de um volume novo. |
 | zabbix-bootstrap | Importa o template, cria/atualiza host e usuário de leitura do Grafana via API. |
 
-Host técnico: **bank-db-postgresql**. Nome visível: **Banco Aurora - PostgreSQL**. Template oficial: **PostgreSQL by Zabbix agent 2**, importado de [Zabbix release/7.4](https://github.com/zabbix/zabbix/blob/release/7.4/templates/db/postgresql_agent2/template_db_postgresql_agent2.yaml).
+Host técnico: **bank-db-mariadb**. Nome visível: **Banco Aurora - MariaDB**. Template oficial: **MySQL by Zabbix agent 2**, com suporte MariaDB, importado de [Zabbix release/7.4](https://github.com/zabbix/zabbix/blob/release/7.4/templates/db/mysql_agent2/template_db_mysql_agent2.yaml).
 
-O template fornece, conforme itens disponíveis, monitoramento de conexões/sessões, saturação de conexões, commits/rollbacks, deadlocks, locks, cache hit, leituras/escritas, buffers/checkpoints, arquivos temporários, queries, WAL e estado de arquivamento. Métricas de replicação/failover não devem ser presumidas: o PostgreSQL do laboratório não tem replicação Multi-AZ configurada.
+O template fornece, conforme os itens suportados, monitoramento de conexões, estado do servidor, consultas, tabelas temporárias, métricas InnoDB e descoberta de bancos. A presença de template não implica que todos os itens recebam valores; confira os itens suportados no Agent 2.
 
 ### Segredos necessários
 
@@ -302,7 +303,7 @@ O arquivo local **infra/.env** deve conter quatro segredos Zabbix distintos:
 - **ZABBIX_DB_PASSWORD** — senha do PostgreSQL dedicado ao Zabbix.
 - **ZABBIX_ADMIN_PASSWORD** — senha administrativa da interface/API Zabbix.
 - **ZABBIX_GRAFANA_PASSWORD** — senha de **grafana_reader**, usada pelo datasource do Grafana.
-- **ZABBIX_PG_MONITOR_PASSWORD** — senha do papel PostgreSQL **zbx_monitor**.
+- **ZABBIX_MARIADB_MONITOR_PASSWORD** — senha do usuário de monitoramento MariaDB **zbx_monitor**.
 
 Gere valores aleatórios independentes, por exemplo com **openssl rand -hex 32**. Nunca commite ou compartilhe **infra/.env**. Alterar uma variável de senha não altera necessariamente a senha persistida em um banco já inicializado; coordene rotação de segredo com a credencial armazenada e com o provisionamento.
 
@@ -317,7 +318,7 @@ sudo docker compose --env-file infra/.env -f infra/docker-compose.yml ps -a
 sudo docker compose --env-file infra/.env -f infra/docker-compose.yml logs --tail=100 zabbix-server zabbix-web zabbix-agent2 zabbix-bootstrap grafana
 ~~~
 
-O bootstrap e o setup do papel PostgreSQL são jobs de execução única. **Exited (0)** é o resultado esperado desses dois serviços; isso não representa falha. Se terminarem com código diferente de zero, leia seus logs.
+O bootstrap do host/template é um job de execução única; o usuário MariaDB é criado pelo script de inicialização do banco. **Exited (0)** é o resultado esperado desses dois serviços; isso não representa falha. Se terminarem com código diferente de zero, leia seus logs.
 
 ### Validar o datasource Zabbix no Grafana
 
@@ -335,7 +336,7 @@ curl -sS --max-time 20 \
 
 O resultado esperado da API é HTTP 200 com status **OK**. Não imprima nem compartilhe o conteúdo de **infra/.env**.
 
-Para confirmar coleta real, abra Zabbix → Data collection → Hosts (o nome do menu varia pela versão), localize **Banco Aurora - PostgreSQL** e confira se os itens habilitados recebem valores recentes. Datasource saudável significa que Grafana autentica na API do Zabbix; não prova, sozinho, que todos os itens de PostgreSQL já estão coletando.
+Para confirmar coleta real, abra Zabbix → Data collection → Hosts (o nome do menu varia pela versão), localize **Banco Aurora - MariaDB** e confira se os itens habilitados recebem valores recentes. Datasource saudável significa que Grafana autentica na API do Zabbix; não prova, sozinho, que todos os itens MariaDB já estão coletando.
 
 ## Autoscaler opcional
 
@@ -381,7 +382,7 @@ sudo docker compose --env-file infra/.env -f infra/docker-compose.yml logs --tai
 ### Ver logs do Zabbix
 
 ~~~bash
-sudo docker compose --env-file infra/.env -f infra/docker-compose.yml logs --tail=150 zabbix-db zabbix-server zabbix-web zabbix-agent2 zabbix-db-monitor-setup zabbix-bootstrap
+sudo docker compose --env-file infra/.env -f infra/docker-compose.yml logs --tail=150 zabbix-db zabbix-server zabbix-web zabbix-agent2 zabbix-bootstrap
 ~~~
 
 ### Parar sem apagar os dados
@@ -407,10 +408,10 @@ bash scripts/test-network.sh
 
 - **scripts/test-firewall.sh** verifica o health do firewall, o frontend, bloqueio de /metrics, bloqueio de métricas de autenticação, acesso a /.env e rejeição de TRACE.
 - **scripts/test-network.sh** verifica redes, sub-redes/gateways, redes internas, associação de serviços e rotas HTTP por meio de containers de teste efêmeros. Pode baixar a imagem de teste curlimages/curl:8.10.1 se ela não estiver local.
-- O workflow de GitHub Actions valida Compose, sintaxe do Nginx/Alloy, backend com PostgreSQL temporário, sintaxe estática, configuração YAML e smoke tests da stack, incluindo o health do datasource Zabbix no Grafana.
+- O workflow de GitHub Actions valida Compose, sintaxe do Nginx/Alloy, backend com MariaDB temporário, sintaxe estática, configuração YAML e smoke tests da stack, incluindo o health do datasource Zabbix no Grafana.
 - Para uma checagem extensa local, use também **scripts/validate-extreme.sh** se essa versão do script estiver presente no seu clone. Ela é um diagnóstico local, não substitui a CI nem garante a ausência de todos os riscos de segurança.
 
-A CI roda em ambiente descartável e **não** prova que a coleta está funcionando no computador de desenvolvimento depois de cada alteração. Confirme localmente os targets, o health do datasource e os itens recentes do host PostgreSQL.
+A CI roda em ambiente descartável e **não** prova que a coleta está funcionando no computador de desenvolvimento depois de cada alteração. Confirme localmente os targets, o health do datasource e os itens recentes do host MariaDB.
 
 ## Diagnóstico de falhas
 
@@ -447,19 +448,19 @@ sudo docker compose --env-file infra/.env -f infra/docker-compose.yml logs --tai
 
 Verifique credenciais, API web, zabbix-bootstrap com saída zero, plugin provisionado e o usuário grafana_reader. Se o volume Zabbix já existia e a senha administrativa foi alterada fora da configuração atual, alinhe ZABBIX_ADMIN_PASSWORD à credencial real; não apague o volume para tentar contornar autenticação.
 
-### Zabbix abre, mas faltam valores do PostgreSQL
+### Zabbix abre, mas faltam valores do MariaDB
 
-Confira o host **Banco Aurora - PostgreSQL**, o template, estado do Agent 2, configuração de sessão em **monitoring/zabbix/agent/postgresql-bank.conf**, conectividade do Agent 2 com db:5432 e o papel zbx_monitor com pg_monitor. Aguarde pelo menos alguns intervalos de coleta após o bootstrap. Itens sem suporte podem indicar problema no plugin, credencial, grants ou uma métrica que não existe nessa instalação do PostgreSQL.
+Confira o host **Banco Aurora - MariaDB**, o template, estado do Agent 2, conectividade do Agent 2 com `db:3306` e as credenciais/macro `{$MYSQL.*}` do template MySQL/MariaDB. Aguarde pelo menos alguns intervalos de coleta após o bootstrap. Itens sem suporte podem indicar problema no plugin, credencial, grants ou uma métrica que não existe nessa instalação do MariaDB.
 
 ## Segurança, retenção e limites conhecidos
 
-- **Loopback:** Prometheus, Grafana, Alertmanager, cAdvisor, node-exporter, Loki, Zabbix Web e a porta de desenvolvimento do PostgreSQL são publicados em 127.0.0.1.
+- **Loopback:** Prometheus, Grafana, Alertmanager, cAdvisor, node-exporter, Loki, Zabbix Web e a porta de desenvolvimento do MariaDB são publicados em 127.0.0.1.
 - **Segredos:** infra/.env não deve ser versionado. Use senhas fortes, independentes e não inclua credenciais em logs, screenshots, issues ou documentação.
 - **Docker socket:** Alloy monta o socket Docker para descobrir logs. Mesmo quando o bind mount está marcado como read-only, isso não equivale a uma API Docker com permissões read-only. Trate o acesso ao socket como acesso privilegiado. O autoscaler, quando ativado, também tem controle amplo sobre o daemon.
 - **Loki:** auth_enabled está como false, com armazenamento em filesystem, replicação 1 e ring em memória. Adequado à configuração local deste MVP, não a uma implantação multi-tenant ou distribuída exposta à rede.
 - **Alertas:** não há email, Slack, PagerDuty ou webhook externo configurado.
 - **Nginx:** métricas de firewall/gateway não têm exporter Prometheus neste MVP.
-- **Banco:** PostgreSQL da aplicação é instância única; Zabbix não fornece replicação, backup automático nem failover do banco.
+- **Banco:** MariaDB da aplicação é instância única; Zabbix não fornece replicação, backup automático nem failover do banco.
 - **Zabbix:** o papel zbx_monitor deve permanecer de leitura/monitoramento; o Server fica separado de data_net.
 - **Grafana:** a configuração do plugin e datasources é provisionada em arquivos; não existe dashboard Zabbix dedicado. O dashboard geral existente consome Prometheus e Loki.
 - **Retenção:** Prometheus declara retenção de 15 dias. Loki usa armazenamento local, mas a configuração não declara uma política de retenção temporal explícita neste arquivo; monitore o uso de disco e defina uma política deliberadamente antes de acumular logs em uma máquina de longa duração.
@@ -479,8 +480,8 @@ Confira o host **Banco Aurora - PostgreSQL**, o template, estado do Agent 2, con
 | **monitoring/grafana/provisioning/dashboards/json/overview.json** | Dashboard geral provisionado. |
 | **monitoring/zabbix/README.md** | Guia dedicado da integração Zabbix. |
 | **monitoring/zabbix/bootstrap.py** | Provisionamento idempotente via API do Zabbix. |
-| **monitoring/zabbix/agent/postgresql-bank.conf** | Sessão do plugin PostgreSQL Agent 2. |
-| **monitoring/zabbix/templates/template_db_postgresql_agent2.yaml** | Template oficial PostgreSQL by Zabbix agent 2. |
+| **monitoring/zabbix/templates/template_db_mysql_agent2.yaml** | Template oficial MySQL/MariaDB by Zabbix Agent 2. |
+| **monitoring/zabbix/bootstrap.py** | Provisionamento idempotente do host MariaDB e do datasource Zabbix. |
 | **logging/alloy/config.alloy** | Descoberta Docker e envio de logs para Loki. |
 | **logging/loki/loki-config.yml** | Configuração do armazenamento e serviço Loki. |
 | **apps/autoscaler/README.md** | Funcionamento, limiares e riscos do autoscaler. |

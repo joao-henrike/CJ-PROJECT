@@ -33,10 +33,10 @@ class ServiceSettings(BaseSettings):
 
 
 class DatabaseSettings(ServiceSettings):
-    """Conexão com o PostgreSQL (mesmos nomes de variável dos serviços Node)."""
+    """Conexão com MariaDB (mantém os nomes DB_* usados pelo Compose)."""
 
     db_host: str = "localhost"
-    db_port: int = Field(default=5432, ge=1, le=65535)
+    db_port: int = Field(default=3306, ge=1, le=65535)
     db_user: str
     db_password: SecretStr
     db_name: str

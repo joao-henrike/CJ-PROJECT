@@ -2,6 +2,10 @@ name: ${COMPOSE_PROJECT_NAME:-cj-project}
 # O nome do projeto e configuravel para isolar clones/instalacoes.
 # Os servicos usam DNS do Compose; nao fixe container_name, para evitar colisoes.
 
+
+
+
+
 networks:
   # IPAM fixa sub-redes e gateways da bridge. IPs de containers ficam dinâmicos
   # para permitir réplicas; os componentes se encontram pelos nomes DNS do Compose.
@@ -20,14 +24,14 @@ networks:
       config:
         - subnet: 172.30.20.0/24
           gateway: 172.30.20.1
-  # Plano transacional: portal, APIs e gateway; PostgreSQL fica isolado em data_net.
+  # Plano transacional: portal, APIs e gateway; MariaDB fica isolado em data_net.
   bank_net:
     driver: bridge
     ipam:
       config:
         - subnet: 172.30.30.0/24
           gateway: 172.30.30.1
-  # Banco de dados: acessível apenas pelas APIs que precisam de SQL.
+  # Banco MariaDB: acessível apenas pelas APIs que precisam de SQL.
   data_net:
     driver: bridge
     internal: true
@@ -52,12 +56,13 @@ networks:
           gateway: 172.30.60.1
 
 volumes:
-  db_data:
+  mariadb_data:
   prometheus_data:
   grafana_data:
   loki_data:
   alloy_data:
   zabbix_db_data:
+  mobile_node_modules:
 
 services:
 
@@ -75,7 +80,7 @@ services:
     volumes:
       - ../apps/firewall/nginx.conf:/etc/nginx/nginx.conf:ro
     ports:
-      - "127.0.0.1:8080:80"
+      - "${API_BIND_ADDRESS:-127.0.0.1}:8080:80"
       - "127.0.0.1:8090:8081"
     networks:
       - edge_net
@@ -181,10 +186,10 @@ services:
       GOOGLE_CALLBACK_URL: "${GOOGLE_CALLBACK_URL}"
       PORTAL_BASE_URL: "${PORTAL_BASE_URL}"
       DB_HOST: db
-      DB_PORT: "5432"
+      DB_PORT: "3306"
       DB_USER: "bank_app"
       DB_PASSWORD: "${DB_APP_PASSWORD:?Defina DB_APP_PASSWORD em infra/.env}"
-      DB_NAME: "${POSTGRES_DB}"
+      DB_NAME: "${MARIADB_DATABASE}"
     depends_on:
       db:
         condition: service_healthy
@@ -211,14 +216,11 @@ services:
       PORT: "3000"
       JWT_SECRET: "${JWT_SECRET:?Defina JWT_SECRET em infra/.env}"
       BILLERS_ACCOUNT_NUMBER: "BILLERS-0"
-      MFA_ENCRYPTION_KEY: "${MFA_ENCRYPTION_KEY:-}"
-      SMS_PROVIDER_URL: "${SMS_PROVIDER_URL:-}"
-      SMS_PROVIDER_TOKEN: "${SMS_PROVIDER_TOKEN:-}"
       DB_HOST: db
-      DB_PORT: "5432"
+      DB_PORT: "3306"
       DB_USER: "bank_app"
       DB_PASSWORD: "${DB_APP_PASSWORD:?Defina DB_APP_PASSWORD em infra/.env}"
-      DB_NAME: "${POSTGRES_DB}"
+      DB_NAME: "${MARIADB_DATABASE}"
     depends_on:
       db:
         condition: service_healthy
@@ -303,23 +305,24 @@ services:
     restart: unless-stopped
 
   db:
-    image: postgres:16-alpine
+    image: mariadb:11.4
+    command: ["--default-time-zone=+00:00"]
     environment:
-      POSTGRES_USER: "${POSTGRES_USER}"
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD em infra/.env}"
+      MARIADB_ROOT_PASSWORD: "${MARIADB_ROOT_PASSWORD:?Defina MARIADB_ROOT_PASSWORD em infra/.env}"
+      MARIADB_DATABASE: "${MARIADB_DATABASE:-banco_aurora}"
+
       DB_APP_PASSWORD: "${DB_APP_PASSWORD:?Defina DB_APP_PASSWORD em infra/.env}"
-      POSTGRES_DB: "${POSTGRES_DB}"
+      ZABBIX_MARIADB_MONITOR_PASSWORD: "${ZABBIX_MARIADB_MONITOR_PASSWORD:?Defina ZABBIX_MARIADB_MONITOR_PASSWORD em infra/.env}"
     volumes:
-      - db_data:/var/lib/postgresql/data
-      - ../db/init:/docker-entrypoint-initdb.d:ro
+      - mariadb_data:/var/lib/mysql
+      - ../db/mariadb:/docker-entrypoint-initdb.d:ro
       - ../db/healthcheck.sh:/usr/local/bin/db-healthcheck.sh:ro
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:3307:3306"
     networks:
       - data_net
     restart: unless-stopped
     healthcheck:
-      # Confirma que bank_app autentica com DB_APP_PASSWORD, via script montado.
       test: ["CMD", "sh", "/usr/local/bin/db-healthcheck.sh"]
       interval: 10s
       timeout: 5s
@@ -327,8 +330,8 @@ services:
       start_period: 15s
 
   # ==========================================================================
-  # ZABBIX — monitoramento nativo do PostgreSQL transacional
-  # Database proprio; o agente possui acesso somente de leitura a data_net.
+  # ZABBIX — monitoramento nativo do MariaDB transacional
+  # Banco de histórico próprio (PostgreSQL); o agente tem acesso read-only ao MariaDB.
   # Nenhuma porta interna do server/agent e publicada no host.
   # ==========================================================================
 
@@ -396,62 +399,25 @@ services:
       retries: 12
       start_period: 30s
 
-  # Atualiza o papel read-only mesmo se o volume do PostgreSQL da aplicacao
-  # ja existia antes da integracao (scripts initdb nao rodam em volumes usados).
-  zabbix-db-monitor-setup:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: "${POSTGRES_USER}"
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD em infra/.env}"
-      POSTGRES_DB: "${POSTGRES_DB}"
-      ZABBIX_PG_MONITOR_PASSWORD: "${ZABBIX_PG_MONITOR_PASSWORD:?Defina ZABBIX_PG_MONITOR_PASSWORD em infra/.env}"
-    depends_on:
-      db:
-        condition: service_healthy
-    networks:
-      - data_net
-    restart: "no"
-    command:
-      - /bin/sh
-      - -ec
-      - |
-        export PGPASSWORD="$${POSTGRES_PASSWORD}"
-        attempt=1
-        until psql -h db -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}" -v ON_ERROR_STOP=1 -c 'SELECT 1' >/dev/null 2>&1; do
-          if [ "$$attempt" -ge 60 ]; then echo "PostgreSQL monitor-role setup could not connect after 120 seconds" >&2; exit 1; fi
-          sleep 2
-          attempt=$$((attempt + 1))
-        done
-        psql -h db -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}" -v ON_ERROR_STOP=1 -v monitor_password="$${ZABBIX_PG_MONITOR_PASSWORD}" <<'SQL'
-        SELECT format('CREATE ROLE zbx_monitor LOGIN PASSWORD %L INHERIT', :'monitor_password')
-        WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'zbx_monitor')
-        \gexec
-        ALTER ROLE zbx_monitor WITH LOGIN PASSWORD :'monitor_password' INHERIT;
-        GRANT pg_monitor TO zbx_monitor;
-        SQL
-
-  # O agent conecta-se ao PostgreSQL da aplicacao pela data_net. A URI da
-  # sessao nao contem credenciais; a senha e macro secreta no Zabbix.
+  # Usuário read-only do MariaDB é criado pelo script de init do volume novo.
   zabbix-agent2:
     image: zabbix/zabbix-agent2:alpine-7.4.16
     environment:
       ZBX_SERVER_HOST: zabbix-server
-      ZBX_HOSTNAME: bank-db-postgresql
+      ZBX_HOSTNAME: bank-db-mariadb
       ZBX_PASSIVE_ALLOW: "true"
       ZBX_ACTIVE_ALLOW: "false"
       ZBX_TIMEOUT: "5"
-    volumes:
-      - ../monitoring/zabbix/agent/postgresql-bank.conf:/etc/zabbix/zabbix_agent2.d/plugins.d/postgresql-bank.conf:ro
     depends_on:
-      zabbix-db-monitor-setup:
-        condition: service_completed_successfully
+      db:
+        condition: service_healthy
     networks:
       - zabbix_net
       - data_net
     restart: unless-stopped
 
 
-  # Provisionamento idempotente: template oficial, host PostgreSQL e usuario
+  # Provisionamento idempotente: template MariaDB/MySQL, host e usuário
   # somente-leitura para o datasource Grafana, sem dashboard predefinido.
   zabbix-bootstrap:
     image: python:3.12-alpine
@@ -459,17 +425,17 @@ services:
       ZABBIX_API_URL: http://zabbix-web:8080/api_jsonrpc.php
       ZABBIX_ADMIN_PASSWORD: "${ZABBIX_ADMIN_PASSWORD:?Defina ZABBIX_ADMIN_PASSWORD em infra/.env}"
       ZABBIX_GRAFANA_PASSWORD: "${ZABBIX_GRAFANA_PASSWORD:?Defina ZABBIX_GRAFANA_PASSWORD em infra/.env}"
-      ZABBIX_PG_MONITOR_PASSWORD: "${ZABBIX_PG_MONITOR_PASSWORD:?Defina ZABBIX_PG_MONITOR_PASSWORD em infra/.env}"
-      POSTGRES_DB: "${POSTGRES_DB}"
+      ZABBIX_MARIADB_MONITOR_PASSWORD: "${ZABBIX_MARIADB_MONITOR_PASSWORD:?Defina ZABBIX_MARIADB_MONITOR_PASSWORD em infra/.env}"
+      MARIADB_DATABASE: "${MARIADB_DATABASE:-banco_aurora}"
     volumes:
       - ../monitoring/zabbix/bootstrap.py:/bootstrap/bootstrap.py:ro
-      - ../monitoring/zabbix/templates/template_db_postgresql_agent2.yaml:/bootstrap/template.yaml:ro
+      - ../monitoring/zabbix/templates/template_db_mysql_agent2.yaml:/bootstrap/template.yaml:ro
     command: ["python", "/bootstrap/bootstrap.py"]
     depends_on:
       zabbix-web:
         condition: service_healthy
-      zabbix-db-monitor-setup:
-        condition: service_completed_successfully
+      db:
+        condition: service_healthy
       zabbix-agent2:
         condition: service_started
     networks:
@@ -477,8 +443,8 @@ services:
     restart: "no"
 
   # ==========================================================================
-  # OBSERVABILIDADE — Prometheus para metricas de app/host, Zabbix para
-  # metricas especializadas do PostgreSQL, Loki/Alloy para logs.
+  # OBSERVABILIDADE — Prometheus para métricas de app/host, Zabbix para
+  # métricas especializadas do MariaDB, Loki/Alloy para logs.
   # ==========================================================================
 
   prometheus:
@@ -535,7 +501,7 @@ services:
       - /var/lib/docker/:/var/lib/docker:ro
       - /dev/disk/:/dev/disk:ro
     ports:
-      - "127.0.0.1:8081:8080"
+      - "127.0.0.1:18080:8080"
     networks:
       - observability_net
     restart: unless-stopped
@@ -593,4 +559,26 @@ services:
       - loki
     networks:
       - observability_net
+    restart: unless-stopped
+
+  # Expo / Metro em container separado. Ative com --profile mobile.
+  # NFC requer um development build nativo instalado no telefone; Expo Go não inclui esse módulo.
+  mobile:
+    profiles: ["mobile"]
+    build:
+      context: ../apps/mobile
+      dockerfile: Dockerfile
+    working_dir: /app
+    environment:
+      EXPO_PUBLIC_API_URL: "${EXPO_PUBLIC_API_URL:-http://127.0.0.1:8080}"
+      EXPO_TOKEN: "${EXPO_TOKEN:-}"
+    volumes:
+      - ../apps/mobile:/app
+      - mobile_node_modules:/app/node_modules
+    ports:
+      - "${MOBILE_DEV_BIND_ADDRESS:-127.0.0.1}:8081:8081"
+    depends_on:
+      firewall:
+        condition: service_healthy
+    command: ["sh", "/app/start-expo.sh"]
     restart: unless-stopped

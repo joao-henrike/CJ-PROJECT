@@ -1,0 +1,19 @@
+{
+  "name": "deepmerge",
+  "version": "4.3.2-cj.1",
+  "description": "CJ-PROJECT security-patched downstream copy of deepmerge 4.3.1",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "license": "MIT",
+  "homepage": "https://github.com/TehShrike/deepmerge",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TehShrike/deepmerge.git"
+  },
+  "engines": {
+    "node": ">=0.10.0"
+  },
+  "dependencies": {
+    "is-mergeable-object": "1.1.1"
+  }
+}

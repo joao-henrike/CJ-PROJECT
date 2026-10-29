@@ -29,9 +29,8 @@ INTERNAL_ROOTS = {
 # import (módulo de topo) -> distribuição do PyPI. Import novo sem mapeamento faz o teste falhar de propósito.
 IMPORT_TO_DIST = {
     "fastapi": "fastapi", "starlette": "fastapi", "uvicorn": "uvicorn", "pydantic": "pydantic",
-    "pydantic_settings": "pydantic-settings", "psycopg": "psycopg", "psycopg_pool": "psycopg-pool",
+    "pydantic_settings": "pydantic-settings", "asyncmy": "asyncmy",
     "jwt": "pyjwt", "bcrypt": "bcrypt", "httpx": "httpx", "prometheus_client": "prometheus-client",
-    "cryptography": "cryptography",
 }
 
 
@@ -102,7 +101,7 @@ class DependencyClosureTests(unittest.TestCase):
     def test_payments_nao_depende_de_banco_nem_de_jwt_nem_de_bcrypt(self) -> None:
         """Princípio do menor privilégio/menor superfície: ele repassa o token, não o valida."""
         _, third_party = import_closure("payments_service")
-        for forbidden in ("psycopg", "psycopg_pool", "jwt", "bcrypt"):
+        for forbidden in ("psycopg", "psycopg_pool", "asyncmy", "jwt", "bcrypt"):
             self.assertNotIn(forbidden, third_party)
         self.assertNotIn("pyjwt", declared_requirements("payments-service"))
 

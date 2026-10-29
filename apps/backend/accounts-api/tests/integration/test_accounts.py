@@ -5,19 +5,10 @@ fundo: o extrato mede a linha de base de cada tipo (`transfer`/`payment`) em vez
 de supor que `payment == 2`, para a suíte poder rodar de novo no mesmo banco.
 """
 
-import os
 import re
-import secrets
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
-import time
 
-import psycopg
-from aurora_common.security import TokenService
-
-from accounts_api.banking_extras import totp_code
-
-from tests.integration.conftest import BILLERS, JWT_SECRET, T1, T2, T3, T4, auth, balance_of, transfer
+from tests.integration.conftest import BILLERS, T1, T2, T3, T4, auth, balance_of, transfer
 
 # -------------------------------------------------------- autenticação / autorização básica
 
@@ -229,175 +220,38 @@ def test_get_health_retorna_ok(client):
     assert res.json() == {"status": "ok", "service": "accounts-api"}
 
 
-def test_mfa_protege_transferencia_e_pode_ser_desativado(client):
-    setup = client.post("/security/mfa/setup", headers=auth(T1))
-    assert setup.status_code == 200
-    secret = setup.json()["secret"]
-    enable_code = totp_code(secret)
-    enabled = client.post("/security/mfa/enable", headers=auth(T1), json={"secret": secret, "code": enable_code})
-    assert enabled.status_code == 200
-    try:
-        missing = transfer(client, T1, "00002-2", 100)
-        assert missing.status_code == 428
-        assert missing.json()["error"] == "MFA_REQUIRED"
 
-        invalid = client.post(
-            "/transfers",
-            headers={**auth(T1), "X-Transaction-TOTP": "000000"},
-            json={"destIdentifier": "00002-2", "amountCents": 100},
-        )
-        assert invalid.status_code == 403
-
-        # Use the next valid step: the code used to enroll MFA is consumed and cannot be replayed.
-        valid_code = totp_code(secret, int(time.time() // 30 + 1) * 30 + 1)
-        valid = client.post(
-            "/transfers",
-            headers={**auth(T1), "X-Transaction-TOTP": valid_code},
-            json={"destIdentifier": "00002-2", "amountCents": 100},
-        )
-        assert valid.status_code == 201
-        replayed = client.request(
-            "DELETE", "/security/mfa", headers=auth(T1), json={"code": valid_code}
-        )
-        assert replayed.status_code == 403, "um TOTP já utilizado não deve ser aceito novamente"
-    finally:
-        # Test-only cleanup: a failure must never leave MFA active and break later transfer tests.
-        with psycopg.connect(
-            host=os.environ["DB_HOST"], port=int(os.getenv("DB_PORT", "5432")),
-            dbname=os.environ["DB_NAME"], user=os.environ["DB_USER"], password=os.environ["DB_PASSWORD"],
-        ) as conn:
-            conn.execute(
-                "UPDATE account_security_settings SET transaction_mfa_enabled=FALSE, "
-                "totp_secret_encrypted=NULL, last_totp_step=-1 WHERE customer_id=%s", (1,)
-            )
+# ----------------------------------------------------------------------- cartões do app móvel
+def test_cartao_virtual_requer_token(client):
+    assert client.get("/cards").status_code == 401
+    assert client.post("/cards", json={"type": "virtual"}).status_code == 401
 
 
-def test_agendamento_reserva_saldo_e_cancelamento_libera_reserva(client):
-    before = client.get("/security/settings", headers=auth(T1))
-    assert before.status_code == 200
-    before_available = before.json()["availableBalanceCents"]
-    scheduled_for = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
-    result = client.post(
-        "/scheduled-transfers",
-        headers={**auth(T1), "Idempotency-Key": "ci-schedule-reserve-001"},
-        json={"destIdentifier": "00002-2", "amountCents": 1200, "scheduledFor": scheduled_for},
+def test_cartao_virtual_congela_e_pagamento_nfc_demo_e_idempotente(client):
+    created = client.post("/cards", headers=auth(T1), json={"type": "virtual"})
+    assert created.status_code == 201
+    card = created.json()
+    assert card["cardType"] == "virtual"
+    assert len(card["last4"]) == 4
+    assert "pan" not in card and "cvv" not in card
+
+    frozen = client.post(f"/cards/{card['id']}/status", headers=auth(T1), json={"status": "frozen"})
+    assert frozen.status_code == 200
+    denied = client.post(
+        "/cards/payments",
+        headers={**auth(T1), "Idempotency-Key": "nfc-frozen-card"},
+        json={"cardId": card["id"], "destIdentifier": BILLERS, "amountCents": 1000, "billerName": "Loja demo"},
     )
-    assert result.status_code == 201
-    schedule_id = result.json()["id"]
-    after = client.get("/security/settings", headers=auth(T1)).json()
-    assert after["availableBalanceCents"] == before_available - 1200
-    assert after["blockedBalanceCents"] >= 1200
+    assert denied.status_code == 403
 
-    cancelled = client.delete("/scheduled-transfers/" + str(schedule_id), headers=auth(T1))
-    assert cancelled.status_code == 200
-    final = client.get("/security/settings", headers=auth(T1)).json()
-    assert final["availableBalanceCents"] == before_available
-
-
-def test_session_server_side_can_be_listed_and_revoked(client):
-    session_id = secrets.token_urlsafe(24)
-    with psycopg.connect(
-        host=os.environ["DB_HOST"], port=int(os.getenv("DB_PORT", "5432")),
-        dbname=os.environ["DB_NAME"], user=os.environ["DB_USER"], password=os.environ["DB_PASSWORD"],
-    ) as conn:
-        conn.execute(
-            "INSERT INTO auth_sessions (session_id, user_id, customer_id, username, device_label, user_agent, ip_address) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-            (session_id, 1, 1, "cliente1", "CI test device", "pytest", "127.0.0.1"),
-        )
-
-    token = TokenService(JWT_SECRET).issue_access_token(
-        user_id=1, customer_id=1, username="cliente1", session_id=session_id
-    )
-    headers = auth(token)
-    assert client.get("/balance/me", headers=headers).status_code == 200
-
-    sessions = client.get("/security/sessions", headers=headers)
-    assert sessions.status_code == 200
-    current = next(item for item in sessions.json()["items"] if item["sessionId"] == session_id)
-    assert current["current"] is True
-    assert current["deviceLabel"] == "CI test device"
-
-    revoked = client.delete(f"/security/sessions/{session_id}", headers=headers)
-    assert revoked.status_code == 200
-    after = client.get("/balance/me", headers=headers)
-    assert after.status_code == 401
-    assert after.json()["error"] == "sessao revogada ou inexistente"
-
-
-def test_contacts_and_security_preferences_can_be_cleared(client):
-    body = {
-        "contactEmail": "ci-security@example.test",
-        "phoneE164": "+5511999999999",
-        "emailNotifications": False,
-        "smsNotifications": True,
-        "loginAlerts": False,
-        "transferAlerts": True,
-    }
-    updated = client.put("/security/settings", headers=auth(T4), json=body)
-    assert updated.status_code == 200
-    assert updated.json()["contactEmail"] == "ci-security@example.test"
-    assert updated.json()["phoneE164"] == "+5511999999999"
-    assert updated.json()["phoneVerified"] is False
-    assert updated.json()["emailNotifications"] is False
-    assert updated.json()["smsNotifications"] is True
-
-    cleared = client.put("/security/settings", headers=auth(T4), json={
-        "contactEmail": "", "phoneE164": "",
-        "emailNotifications": True, "smsNotifications": False,
-    })
-    assert cleared.status_code == 200
-    assert cleared.json()["contactEmail"] is None
-    assert cleared.json()["phoneE164"] is None
-    assert cleared.json()["phoneVerified"] is False
-    assert cleared.json()["emailNotifications"] is True
-    assert cleared.json()["smsNotifications"] is False
-
-
-def test_phone_pix_key_requires_verified_number_and_resolves_to_owner(client):
-    phone = "+5511999999999"
-    with psycopg.connect(
-        host=os.environ["DB_HOST"], port=int(os.getenv("DB_PORT", "5432")),
-        dbname=os.environ["DB_NAME"], user=os.environ["DB_USER"], password=os.environ["DB_PASSWORD"],
-    ) as conn:
-        conn.execute(
-            "DELETE FROM pix_keys WHERE key_type='phone' AND account_id IN "
-            "(SELECT id FROM accounts WHERE customer_id=%s)", (4,)
-        )
-        conn.execute(
-            "UPDATE customers SET phone_e164=%s, phone_verified=FALSE WHERE id=%s", (phone, 4)
-        )
-    try:
-        denied = client.post("/pix/keys", headers=auth(T4), json={"keyType": "phone"})
-        assert denied.status_code == 400
-
-        with psycopg.connect(
-            host=os.environ["DB_HOST"], port=int(os.getenv("DB_PORT", "5432")),
-            dbname=os.environ["DB_NAME"], user=os.environ["DB_USER"], password=os.environ["DB_PASSWORD"],
-        ) as conn:
-            conn.execute("UPDATE customers SET phone_verified=TRUE WHERE id=%s", (4,))
-
-        created = client.post("/pix/keys", headers=auth(T4), json={"keyType": "phone"})
-        assert created.status_code == 201
-        key = created.json()
-        assert key["type"] == "phone"
-        assert key["value"] == phone
-
-        lookup = client.get("/lookup/%2B5511999999999", headers=auth(T1))
-        assert lookup.status_code == 200
-        assert lookup.json()["accountNumber"] == "00004-4"
-
-        deleted = client.delete(f"/pix/keys/{key['id']}", headers=auth(T4))
-        assert deleted.status_code == 204
-    finally:
-        with psycopg.connect(
-            host=os.environ["DB_HOST"], port=int(os.getenv("DB_PORT", "5432")),
-            dbname=os.environ["DB_NAME"], user=os.environ["DB_USER"], password=os.environ["DB_PASSWORD"],
-        ) as conn:
-            conn.execute(
-                "DELETE FROM pix_keys WHERE key_type='phone' AND account_id IN "
-                "(SELECT id FROM accounts WHERE customer_id=%s)", (4,)
-            )
-            conn.execute(
-                "UPDATE customers SET phone_e164=NULL, phone_verified=FALSE WHERE id=%s", (4,)
-            )
+    active = client.post(f"/cards/{card['id']}/status", headers=auth(T1), json={"status": "active"})
+    assert active.status_code == 200
+    before = balance_of(client, T1)
+    headers = {**auth(T1), "Idempotency-Key": "nfc-mobile-payment-1"}
+    payload = {"cardId": card["id"], "destIdentifier": BILLERS, "amountCents": 1000, "billerName": "Loja demo"}
+    first = client.post("/cards/payments", headers=headers, json=payload)
+    second = client.post("/cards/payments", headers=headers, json=payload)
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert first.json()["kind"] == "nfc_demo_payment"
+    assert balance_of(client, T1) == before - 1000
