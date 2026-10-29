@@ -35,8 +35,8 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 O projeto divide responsabilidades em serviços pequenos e com contratos HTTP explícitos:
 
 - **Frontend:** interface web servida pelo Node.js/Express. Não contém a lógica financeira.
-- **Auth service:** login local, cadastro, OAuth do Google e emissão de JWT.
-- **Accounts API:** saldos, perfil, extrato, transferências, consulta de destinatário e gerenciamento de chaves Pix. É a única dona do ledger de transações e da tabela de chaves.
+- **Auth service:** login local, cadastro, OAuth do Google, registro de sessões e histórico de autenticação com JWT revogável por sessão.
+- **Accounts API:** saldos, perfil, extrato, transferências, chaves Pix, MFA TOTP, verificação de telefone, sessões/revogação, histórico de acessos e transferências agendadas. É a única dona do ledger de transações e da tabela de chaves.
 - **Payments service:** valida um pagamento e o encaminha à Accounts API, que aplica as regras e registra a movimentação no ledger.
 - **Firewall HTTP:** filtro Nginx na borda; única entrada HTTP publicada para a aplicação.
 - **API Gateway:** Nginx interno que roteia caminhos, resolve nomes via DNS do Docker e distribui tráfego entre réplicas.
@@ -47,7 +47,7 @@ O projeto divide responsabilidades em serviços pequenos e com contratos HTTP ex
 
 ### Estado atual da implementação
 
-A branch `main` reúne a aplicação de demonstração, os controles de rede, os testes automatizados e a stack de observabilidade. Os pontos importantes da versão atual são:
+Esta versão reúne a aplicação de demonstração, os controles de rede, os testes automatizados e a stack de observabilidade, com as funcionalidades de conta e segurança integradas ao MariaDB. Os pontos importantes da versão atual são:
 
 - **Aplicação:** frontend Node.js/Express, serviços Python para autenticação, contas e pagamentos, MariaDB 11.4, firewall Nginx e dois gateways (principal e standby manual).
 - **Redes:** seis redes Compose com sub-redes declaradas; `data_net` e `zabbix_net` são internas. O MariaDB transacional continua sendo uma instância única.
@@ -193,12 +193,12 @@ O firewall executa primeiro os controles HTTP de borda (métodos permitidos, lim
 Todas as operações Pix exigem Authorization: Bearer <JWT>:
 
 - GET /api/pix/keys lista as chaves do usuário autenticado.
-- POST /api/pix/keys recebe {"keyType":"cpf"}, {"keyType":"email"} ou {"keyType":"random"}. O CPF vem do cadastro; o e-mail só é elegível quando confirmado pelo Google; a chave aleatória é gerada no servidor.
+- POST /api/pix/keys recebe {"keyType":"cpf"}, {"keyType":"email"}, {"keyType":"random"} ou {"keyType":"phone"}. O CPF vem do cadastro; o e-mail exige confirmação do Google; o telefone exige verificação prévia por SMS; a chave aleatória é gerada no servidor.
 - DELETE /api/pix/keys/{id} remove apenas a chave pertencente à própria conta.
 - POST /api/pix/transfers recebe {"pixKey":"chave cadastrada","amountCents":100} e o cabeçalho Idempotency-Key. O saldo e a transação são registrados pela mesma lógica atômica de transferências.
 - CPF é normalizado para dígitos. A chave email depende de email_verified=true. A API impede cadastro de chaves para contas inativas e não aceita que o cliente escolha livremente a chave aleatória.
 
-A API está implementada no backend, mas o frontend ainda não tem uma tela específica de gerenciamento Pix. Consulte também docs/pix-api.md.
+O perfil web oferece gerenciamento de chaves Pix. A chave por telefone só é válida após verificação por SMS. Consulte também docs/pix-api.md.
 
 ## Funcionalidades do banco fictício
 
@@ -410,6 +410,9 @@ O arquivo de referência é infra/.env.example. O Compose interrompe a inicializ
 | MARIADB_DATABASE | Sim, tem valor padrão | Nome do banco transacional MariaDB. |
 | DB_APP_PASSWORD | Sim | Senha hexadecimal do usuário de execução `bank_app`, separado do administrador. |
 | JWT_SECRET | Sim | Segredo compartilhado usado para validar tokens; use pelo menos 32 caracteres aleatórios. |
+| MFA_ENCRYPTION_KEY | Opcional, recomendado estável | Chave estável para criptografar segredos TOTP no banco; sem ela a aplicação deriva a chave de `JWT_SECRET`. |
+| SMS_PROVIDER_URL | Opcional; necessário para verificação de telefone | Endpoint HTTP do provedor para envio do código OTP. |
+| SMS_PROVIDER_TOKEN | Opcional junto com SMS_PROVIDER_URL | Token Bearer para autenticar chamadas ao provedor SMS. |
 | GRAFANA_ADMIN_USER | Tem valor padrão | Usuário administrador do Grafana. |
 | GRAFANA_ADMIN_PASSWORD | Sim | Senha administrativa do Grafana. |
 | ZABBIX_DB_PASSWORD | Sim | Senha do banco PostgreSQL exclusivo do Zabbix. |
@@ -560,11 +563,15 @@ Os testes podem consumir a porta 8080 e recursos de CPU/RAM; pare a stack quando
 - Segredos operacionais ficam em infra/.env, ignorado pelo Git. O segredo JWT fraco/vazio é rejeitado.
 - O MariaDB separa a conta administrativa `root` do usuário de execução `bank_app`.
 - As portas são vinculadas a 127.0.0.1; o gateway, frontend e APIs não publicam portas próprias no host.
-- O firewall limita os métodos a GET, HEAD, POST e OPTIONS, corpo HTTP a 100 KiB, autenticação a 5 requisições por segundo por IP (burst 10), outras APIs a 30 por segundo por IP (burst 60) e 40 conexões simultâneas por IP.
+- O firewall limita os métodos a GET, HEAD, POST, PUT, DELETE e OPTIONS, corpo HTTP a 100 KiB, autenticação a 5 requisições por segundo por IP (burst 10), outras APIs a 30 por segundo por IP (burst 60) e 40 conexões simultâneas por IP.
 - O firewall bloqueia métricas, documentação automática, arquivos de configuração, pastas .git e URLs de dumps/backups. O gateway também bloqueia métricas como defesa em profundidade.
 - Cabeçalhos básicos são aplicados, X-Powered-By é removido e logs do proxy não gravam query strings.
 - OAuth usa state curto assinado, cookie HttpOnly/SameSite=Lax, comparação do state e validação do ID token.
 - Transferências usam transação SQL e idempotency key; o mesmo pedido repetido não deve debitar novamente. As contas de origem/destino são verificadas e bloqueadas quando inativas.
+- Sessões são registradas no MariaDB; tokens novos incluem `sid` e APIs verificam se a sessão continua ativa, permitindo revogação por sessão e histórico de acesso.
+- MFA transacional usa TOTP com segredo criptografado, impede reutilização do mesmo contador e é exigido em transferências, Pix, pagamentos NFC e agendamentos quando habilitado.
+- Transferências agendadas reservam saldo sob lock MariaDB; operações imediatas só consomem saldo não reservado, e cancelamento/falha libera a reserva.
+- Verificação de telefone depende de `SMS_PROVIDER_URL`/`SMS_PROVIDER_TOKEN`; sem provedor configurado, o backend retorna erro em vez de fingir que enviou SMS.
 - A migração normaliza CPF e sinaliza duplicatas. A chave Pix de e-mail depende de e-mail verificado.
 - Documentação detalhada: apps/firewall/README.md e security/README.md.
 
