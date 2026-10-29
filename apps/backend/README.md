@@ -1,6 +1,6 @@
 # Backend — Banco Aurora (Python)
 
-Documentação técnica e operacional do backend do **Banco Aurora**, uma aplicação bancária **fictícia para laboratório acadêmico**. O backend atende autenticação, cadastro, contas, extrato, transferências, chaves Pix simuladas e pagamento de contas. Ele usa FastAPI e PostgreSQL e é executado em serviços isolados por contêiner.
+Documentação técnica e operacional do backend do **Banco Aurora**, uma aplicação bancária **fictícia para laboratório acadêmico**. O backend atende autenticação, cadastro, contas, extrato, transferências, chaves Pix simuladas e pagamento de contas. Ele usa FastAPI e MariaDB e é executado em serviços isolados por contêiner.
 
 > **Limite de uso:** este projeto é uma demonstração acadêmica. Contas, CPFs, e-mails e operações de seed são fictícios. Não use dados pessoais reais, credenciais de produção nem dinheiro real. As rotas Pix não se conectam ao SPI/DICT do Banco Central.
 
@@ -8,7 +8,7 @@ Documentação técnica e operacional do backend do **Banco Aurora**, uma aplica
 
 O backend tem três serviços HTTP independentes e uma biblioteca compartilhada:
 
-| Componente | Responsabilidade | Acesso ao PostgreSQL | Valida JWT |
+| Componente | Responsabilidade | Acesso ao MariaDB | Valida JWT |
 |---|---|---:|---:|
 | **auth-service** | Login, cadastro local, emissão de JWT e login opcional com Google OAuth | Sim | Emite tokens |
 | **accounts-api** | Perfil, saldo, extrato, comprovantes, consulta de destinatário, transferências e chaves Pix simuladas | Sim | Sim |
@@ -39,8 +39,8 @@ O firewall e o gateway têm responsabilidades próprias; consulte [apps/firewall
 
 ### Comunicação interna
 
-- **auth-service → PostgreSQL:** consulta credenciais e cria titular, usuário, conta e chave CPF inicial quando aplicável.
-- **accounts-api → PostgreSQL:** é o dono das operações de saldo, transações e chaves Pix. Transferências e pagamentos compartilham o mesmo ledger.
+- **auth-service → MariaDB:** consulta credenciais e cria titular, usuário, conta e chave CPF inicial quando aplicável.
+- **accounts-api → MariaDB:** é o dono das operações de saldo, transações e chaves Pix. Transferências e pagamentos compartilham o mesmo ledger.
 - **payments-service → accounts-api:** envia a requisição de transferência para a conta de sistema **BILLERS-0**, preservando o cabeçalho **Authorization** e encaminhando, quando presente, o **Idempotency-Key**.
 - **Google OAuth:** quando configurado, auth-service troca o authorization code com o Google e valida o ID token. O restante do login/cadastro continua funcionando sem OAuth Google.
 
@@ -50,7 +50,7 @@ O firewall e o gateway têm responsabilidades próprias; consulte [apps/firewall
        HTTP       regras de      contratos     SQL / driver
 
 - **routes.py:** transforma HTTP em comando de serviço e produz o status/JSON/redirect esperado.
-- **services.py:** implementa os casos de uso e as regras de negócio sem acoplar a lógica ao FastAPI nem ao driver PostgreSQL.
+- **services.py:** implementa os casos de uso e as regras de negócio sem acoplar a lógica ao FastAPI nem ao driver MariaDB.
 - **ports.py:** define os contratos/protocolos das dependências.
 - **repositories.py:** implementa os contratos com SQL parametrizado; não concatena dados do cliente dentro das consultas.
 - **domain.py, payloads.py, params.py, presenters.py e models.py:** concentram validação, regras puras, parsing, modelos internos e representação JSON.
@@ -72,7 +72,7 @@ Os serviços não são publicados como pacotes Python instaláveis: os Dockerfil
     │   ├── aurora_common/
     │   │   ├── asgi.py                # métricas HTTP, limite do corpo, labels de rota
     │   │   ├── auth.py                # dependência de autenticação das rotas protegidas
-    │   │   ├── db.py                  # pool assíncrono psycopg
+    │   │   ├── db.py                  # pool assíncrono asyncmy
     │   │   ├── dbcheck.py             # ping e espera pela disponibilidade do DB
     │   │   ├── durations.py           # parser de durações
     │   │   ├── errors.py              # erros de aplicação e tradução para HTTP
@@ -102,7 +102,7 @@ Os serviços não são publicados como pacotes Python instaláveis: os Dockerfil
     │   │   ├── passwords.py           # bcrypt
     │   │   ├── payloads.py
     │   │   ├── ports.py
-    │   │   ├── repositories.py        # PostgreSQL
+    │   │   ├── repositories.py        # MariaDB
     │   │   ├── routes.py
     │   │   ├── services.py
     │   │   └── settings.py
@@ -121,7 +121,7 @@ Os serviços não são publicados como pacotes Python instaláveis: os Dockerfil
     │   │   ├── pix.py                 # casos de uso Pix
     │   │   ├── ports.py
     │   │   ├── presenters.py          # modelos -> JSON de API
-    │   │   ├── repositories.py        # PostgreSQL e transações
+    │   │   ├── repositories.py        # MariaDB e transações
     │   │   ├── routes.py
     │   │   ├── services.py
     │   │   └── settings.py
@@ -146,14 +146,14 @@ Os serviços não são publicados como pacotes Python instaláveis: os Dockerfil
 - **Python 3.12**, base das imagens **python:3.12-slim**.
 - **FastAPI 0.115.6** e **Uvicorn 0.34.0** para HTTP/ASGI.
 - **Pydantic 2.10.4** e **pydantic-settings 2.7.1** para parsing/validação e configuração.
-- **psycopg 3.2.3** com extras binários e **psycopg-pool 3.2.3** para PostgreSQL assíncrono.
+- **asyncmy 0.2.10** para conexões assíncronas e pool de conexões MariaDB.
 - **PyJWT 2.10.1** para JWT; o auth-service usa o extra **crypto** para validar ID tokens Google.
 - **bcrypt 4.2.1** para senhas locais.
 - **httpx 0.28.1** para o cliente OAuth e a chamada interna payments-service → accounts-api.
 - **prometheus-client 0.21.1** para métricas.
 - **pytest 8.3.4** para testes; as dependências de runtime têm versões fixadas nos **requirements.txt** de cada serviço.
 
-Não há ORM: o acesso ao PostgreSQL usa SQL explícito nos repositórios. As queries parametrizam dados externos. O backend não inclui um cache/Redis ou fila de mensagens.
+Não há ORM: o acesso ao MariaDB usa SQL explícito nos repositórios. As queries parametrizam dados externos. O backend não inclui um cache/Redis ou fila de mensagens.
 
 ## 5. Configuração
 
@@ -166,19 +166,16 @@ As configurações são validadas na inicialização por Pydantic. Variável vaz
 | **PORT** | Todos | **3000**; inteiro de 1 a 65535 |
 | **LOG_LEVEL** | Todos | **INFO**; valores aceitos: **DEBUG**, **INFO**, **WARNING**, **ERROR**, **CRITICAL** |
 | **DB_HOST** | Auth, accounts | **localhost**; no Compose é **db** |
-| **DB_PORT** | Auth, accounts | **5432** |
+| **DB_PORT** | Auth, accounts | **3306** |
 | **DB_USER** | Auth, accounts | Obrigatória; no Compose é **bank_app** |
 | **DB_PASSWORD** | Auth, accounts | Obrigatória; no Compose vem de **DB_APP_PASSWORD** |
-| **DB_NAME** | Auth, accounts | Obrigatória; no Compose vem de **POSTGRES_DB** |
+| **DB_NAME** | Auth, accounts | Obrigatória; no Compose vem de **MARIADB_DATABASE** |
 | **JWT_SECRET** | Auth, accounts | Obrigatória; segredo aleatório com pelo menos 32 caracteres, não um placeholder |
 | **JWT_EXPIRES_IN** | Auth | **1h**; aceita durações como **30m**, **1h**, **7d** ou número puro em segundos |
 | **GOOGLE_CLIENT_ID** | Auth | Opcional; necessário para Google OAuth |
 | **GOOGLE_CLIENT_SECRET** | Auth | Opcional e secreto; necessário para Google OAuth |
 | **GOOGLE_CALLBACK_URL** | Auth | Opcional; URL de callback registrada no Google |
 | **PORTAL_BASE_URL** | Auth | **http://localhost:8080**; base para redirects ao portal |
-| **MFA_ENCRYPTION_KEY** | Accounts | Opcional; chave estável separada para cifrar TOTP |
-| **SMS_PROVIDER_URL** | Accounts | Opcional; endpoint de códigos telefônicos |
-| **SMS_PROVIDER_TOKEN** | Accounts | Opcional/secreto; Bearer token SMS |
 | **BILLERS_ACCOUNT_NUMBER** | Accounts, payments | **BILLERS-0** |
 | **ACCOUNTS_API_URL** | Payments | **http://accounts-api:3000** |
 | **ACCOUNTS_API_TIMEOUT_SECONDS** | Payments | **10** segundos; deve ser maior que zero e no máximo 60 |
@@ -193,9 +190,9 @@ Estas variáveis são lidas pelo Docker Compose e/ou por outros componentes do p
 
 | Variável | Uso |
 |---|---|
-| **POSTGRES_USER** | Administrador inicial do contêiner PostgreSQL |
-| **POSTGRES_PASSWORD** | Senha do administrador do PostgreSQL |
-| **POSTGRES_DB** | Banco criado no primeiro início do volume |
+| **MARIADB_ROOT_PASSWORD** | Senha da conta administrativa `root` no MariaDB |
+| **DB_APP_PASSWORD** | Senha do usuário de execução `bank_app` (use `openssl rand -hex 32`) |
+| **MARIADB_DATABASE** | Banco criado no primeiro início do volume |
 | **DB_APP_PASSWORD** | Senha exclusiva do usuário de execução **bank_app** |
 | **JWT_SECRET** | Segredo compartilhado para autenticação entre auth-service e accounts-api |
 | **GRAFANA_ADMIN_USER** | Usuário administrador do Grafana |
@@ -207,11 +204,11 @@ Gere segredos novos para cada ambiente. Exemplo de geração, sem copiar o resul
 
     openssl rand -hex 32
 
-A senha do administrador do PostgreSQL deve ser diferente de **DB_APP_PASSWORD**. A aplicação deve usar **bank_app**, e não o superusuário. Não versione **infra/.env**.
+As senhas de **MARIADB_ROOT_PASSWORD** e **DB_APP_PASSWORD** devem ser diferentes. O bootstrap exige **DB_APP_PASSWORD** em formato hexadecimal para evitar interpolação insegura em SQL. A aplicação deve usar **bank_app**, e não o superusuário. Não versione **infra/.env**.
 
 ### 5.3 Banco e pool
 
-O banco é **PostgreSQL 16**. Auth-service e accounts-api usam pool assíncrono psycopg com **min_size=1**, **max_size=5**, **connect_timeout=5** e **autocommit=True**. Escritas que exigem atomicidade abrem transação explicitamente. O startup espera pelo banco por até 20 tentativas com intervalo de 2 segundos. O health dos serviços que dependem do banco executa **SELECT 1**.
+O banco transacional é **MariaDB 11.4**. Auth-service e accounts-api usam pool assíncrono asyncmy com **min_size=1**, **max_size=5**, **connect_timeout=5** e **autocommit=True**. Escritas que exigem atomicidade abrem transação explicitamente. O startup espera pelo banco por até 20 tentativas com intervalo de 2 segundos. O health dos serviços que dependem do banco executa **SELECT 1**.
 
 ## 6. Contrato HTTP
 
@@ -290,7 +287,7 @@ Resposta 201:
       }
     }
 
-O número da conta vem de uma sequência PostgreSQL e é formatado com cinco dígitos e um dígito final simples. O exemplo numérico é ilustrativo; o próximo número depende do estado do banco.
+O número da conta vem de uma sequência MariaDB e é formatado com cinco dígitos e um dígito final simples. O exemplo numérico é ilustrativo; o próximo número depende do estado do banco.
 
 **Login com Google OAuth**
 
@@ -302,27 +299,13 @@ O e-mail só é guardado como verificado quando o Google retorna explicitamente 
 
 | Método e rota | Autenticação | Descrição |
 |---|---|---|
-| **GET /api/accounts/health** | Não | Verifica conexão com PostgreSQL |
+| **GET /api/accounts/health** | Não | Verifica conexão com MariaDB |
 | **GET /api/accounts/balance/me** | JWT | Saldo e estado da conta do titular autenticado |
 | **GET /api/accounts/me** | JWT | Perfil, conta e chaves Pix existentes |
 | **GET /api/accounts/transactions** | JWT | Extrato paginado e filtrável |
 | **GET /api/accounts/lookup/{identifier}** | JWT | Consulta conta ou chave Pix e devolve titular mascarado |
 | **GET /api/accounts/transactions/{id}** | JWT | Comprovante de uma transação à qual o titular tem acesso |
 | **POST /api/accounts/transfers** | JWT | Transferência por número de conta ou identificador Pix |
-| **GET /api/accounts/security/settings** | JWT | Preferências, contato, saldos total/bloqueado/disponível |
-| **PUT /api/accounts/security/settings** | JWT | Atualiza contato e flags persistidas |
-| **POST /api/accounts/security/phone/send-code** | JWT + SMS configurado | Envia código telefônico |
-| **POST /api/accounts/security/phone/verify** | JWT | Verifica telefone |
-| **GET /api/accounts/security/mfa** | JWT | Consulta MFA transacional |
-| **POST /api/accounts/security/mfa/setup** | JWT | Gera segredo/URI otpauth |
-| **POST /api/accounts/security/mfa/enable** | JWT | Confirma TOTP e habilita MFA |
-| **DELETE /api/accounts/security/mfa** | JWT + TOTP | Desabilita MFA |
-| **GET /api/accounts/security/sessions** | JWT | Lista sessões |
-| **DELETE /api/accounts/security/sessions/{session_id}** | JWT | Revoga sessão |
-| **GET /api/accounts/security/access-history** | JWT | Histórico de acesso |
-| **POST /api/accounts/scheduled-transfers** | JWT | Cria agendamento e reserva saldo |
-| **GET /api/accounts/scheduled-transfers** | JWT | Lista agendamentos |
-| **DELETE /api/accounts/scheduled-transfers/{transfer_id}** | JWT | Cancela pendência |
 | **GET /api/pix/keys** | JWT | Lista chaves gerenciadas da própria conta |
 | **POST /api/pix/keys** | JWT | Cria ou recupera chave CPF, e-mail ou aleatória |
 | **DELETE /api/pix/keys/{key_id}** | JWT | Remove chave pertencente à própria conta |
@@ -356,7 +339,7 @@ A conta e o titular são extraídos do token. O cliente não escolhe um **custom
 | Query | Padrão | Regra |
 |---|---:|---|
 | **limit** | 25 | Limitado entre 1 e 100 |
-| **offset** | 0 | Limitado ao mínimo zero e ao máximo compatível com o PostgreSQL |
+| **offset** | 0 | Limitado ao mínimo zero e ao máximo compatível com o MariaDB |
 | **kind** | Sem filtro | **transfer** ou **payment**; outros valores são ignorados |
 
 Resposta:
@@ -438,7 +421,6 @@ A API fica no accounts-api porque esse serviço é dono da tabela **pix_keys** e
 - **cpf:** reaproveita o CPF cadastrado/normalizado. Falta de CPF válido retorna 400. Se a chave já existir na conta, a atual é devolvida.
 - **email:** exige e-mail verificado pelo Google (**email_verified=true**). Se não houver e-mail verificado, retorna 400. Uma chave do tipo e-mail existente pode ser atualizada quando o e-mail verificado muda.
 - **random:** a chave é gerada no servidor; o cliente não escolhe seu valor. Pode haver mais de uma chave aleatória.
-- **phone:** exige telefone E.164 cadastrado e verificado por SMS; usa SMS_PROVIDER_URL e SMS_PROVIDER_TOKEN.
 
 A criação exige conta ativa. Uma chave existente do tipo CPF/e-mail é devolvida com 200; uma nova chave é criada com 201.
 
@@ -495,16 +477,13 @@ As requisições de health e metrics também contam na métrica HTTP. Rotas sem 
 
 ## 7. Banco de dados e inicialização
 
-O schema fica em [db/init](../../db/init):
+O schema fica em [db/mariadb](../../db/mariadb):
 
 | Arquivo | Finalidade |
 |---|---|
-| **000_app_role.sql** | Cria/atualiza o usuário de execução **bank_app** e concede privilégios necessários às tabelas/sequências |
-| **001_init.sql** | Tabelas centrais, índices e dados fictícios iniciais |
-| **002_pix_keys.sql** | Tabela e dados de exemplo de chaves Pix |
-| **003_signup_oauth.sql** | Suporte a cadastro, provedores local/Google, e-mail e sequência para novos números de conta |
-| **004_idempotency_and_cpf.sql** | Normalização canônica de CPFs, índice único parcial, idempotência e nome do beneficiário |
-| **005_extended_banking.sql** | Contato/telefone, saldo bloqueado, preferências, MFA, sessões, histórico, SMS e agendamentos |
+| **001_schema.sql** | Esquema completo, índices, sequência de números de conta e seed de demonstração |
+| **002_app_role.sh** | Cria/atualiza o usuário de runtime `bank_app` com privilégios mínimos de leitura e escrita |
+| **003_zabbix_monitor.sh** | Cria/atualiza `zbx_monitor` com privilégios de monitoramento do MariaDB |
 
 Tabelas centrais:
 
@@ -518,9 +497,9 @@ Os dados de seed incluem usuários sintéticos **cliente1** a **cliente5**, cont
 
 ### Banco/volume novo versus já existente
 
-Os arquivos de **/docker-entrypoint-initdb.d** são aplicados automaticamente pelo contêiner oficial PostgreSQL na primeira inicialização de um volume vazio. Eles não são reaplicados automaticamente quando **db_data** já contém um banco inicializado.
+Os arquivos de **/docker-entrypoint-initdb.d** são aplicados automaticamente pelo contêiner oficial MariaDB na primeira inicialização de um volume vazio. Eles não são reaplicados automaticamente quando **mariadb_data** já contém um banco inicializado.
 
-Para um volume existente, faça backup e execute as migrações previstas pelo projeto; o script [scripts/migrate-db.sh](../../scripts/migrate-db.sh) aplica **000_app_role.sql** e **004_idempotency_and_cpf.sql**. A migração 004 interrompe intencionalmente quando encontra CPFs duplicados após normalização. **Faça backup antes de migrar um banco com dados importantes.**
+Para um volume MariaDB existente, faça backup antes de executar [scripts/migrate-db.sh](../../scripts/migrate-db.sh). O script reaplica `001_schema.sql` e os scripts de contas `002_app_role.sh` e `003_zabbix_monitor.sh`. Como o schema usa `CREATE TABLE IF NOT EXISTS` e seeds com `INSERT IGNORE`, ele cria objetos e linhas ausentes, mas não altera a definição de tabelas já existentes. Esse script também não converte nem importa dados de PostgreSQL; para preservar dados de outro mecanismo, é necessária uma migração de dados separada, revisada e validada.
 
 ## 8. Segurança implementada e limites
 
@@ -530,7 +509,7 @@ Para um volume existente, faça backup e execute as migrações previstas pelo p
 - Tokens de acesso e tokens **state** do OAuth têm propósitos separados; state OAuth tem vida curta e não serve como token de acesso.
 - Login e cadastro usam bcrypt; username inexistente também aciona bcrypt para reduzir a diferença de tempo entre falha por usuário inexistente e senha incorreta.
 - SQL parametrizado no repositório; erros inesperados são convertidos em **500 {"error":"erro interno"}** sem detalhes internos para o cliente.
-- Detalhes de erro do PostgreSQL são reduzidos para a mensagem primária antes de gravar logs, para evitar expor CPF/e-mail em **DETAIL**.
+- Detalhes de erro do MariaDB são reduzidos para a mensagem primária antes de gravar logs, para evitar expor CPF/e-mail em **DETAIL**.
 - Corpo HTTP limitado a 100 KiB; documentação interativa OpenAPI desabilitada.
 - Imagens de serviço executam com usuário sem root (**app**, UID 10001).
 - APIs de conta derivam identidade do JWT; extrato/comprovante não revelam operações de outros titulares.
@@ -544,7 +523,7 @@ O rate limit por IP, limites adicionais de borda, métodos permitidos e bloqueio
 
 ### Limitações conhecidas
 
-- O banco é uma instância PostgreSQL no Compose; não há failover automático real do banco.
+- O banco é uma instância MariaDB no Compose; não há failover automático real do banco.
 - O tráfego entre contêineres não usa TLS por padrão.
 - O JWT compartilha segredo HS256 entre emissor e consumidor; rotação formal e gestão avançada de chaves não são implementadas como solução de produção.
 - O gerenciamento Pix é uma simulação local: não consulta DICT nem liquida pagamentos reais.
@@ -568,7 +547,7 @@ Na raiz do repositório:
     cp infra/.env.example infra/.env
     openssl rand -hex 32
 
-Edite **infra/.env** e preencha pelo menos **POSTGRES_PASSWORD**, **DB_APP_PASSWORD**, **JWT_SECRET** e **GRAFANA_ADMIN_PASSWORD**. Gere segredos distintos; o comando OpenSSL pode ser executado separadamente para cada segredo. Confira também **POSTGRES_USER**, **POSTGRES_DB** e as configurações Google, caso vá usar OAuth.
+Edite **infra/.env** e preencha pelo menos **MARIADB_ROOT_PASSWORD**, **DB_APP_PASSWORD**, **JWT_SECRET** e **GRAFANA_ADMIN_PASSWORD**. Gere segredos distintos; o comando OpenSSL pode ser executado separadamente para cada segredo. Confira também **MARIADB_DATABASE** e as configurações Google, caso vá usar OAuth.
 
 ### 9.3 Subir o stack principal
 
@@ -604,7 +583,7 @@ Isso mantém o volume persistente do banco. Para remover também os dados persis
 
 ## 10. Desenvolvimento local de um serviço
 
-O caminho recomendado para uso normal é o Docker Compose. Para desenvolver um serviço sem contêiner, use Python 3.12, um ambiente virtual e um PostgreSQL de laboratório com o schema de **db/init** aplicado.
+O caminho recomendado para uso normal é o Docker Compose. Para desenvolver um serviço sem contêiner, use Python 3.12, um ambiente virtual e um MariaDB de laboratório com o schema de **db/mariadb** aplicado.
 
 Exemplo para executar o accounts-api a partir da pasta **apps/backend**:
 
@@ -612,7 +591,7 @@ Exemplo para executar o accounts-api a partir da pasta **apps/backend**:
     . .venv/bin/activate
     python -m pip install -r accounts-api/requirements-dev.txt
     export DB_HOST=localhost
-    export DB_PORT=5433
+    export DB_PORT=3307
     export DB_USER=bank_app
     export DB_PASSWORD='senha-do-usuario-bank-app'
     export DB_NAME=banco_aurora
@@ -620,13 +599,13 @@ Exemplo para executar o accounts-api a partir da pasta **apps/backend**:
     export PORT=3000
     PYTHONPATH=accounts-api:common python -m accounts_api
 
-O exemplo usa a porta de host **5433** que o Compose publica para o PostgreSQL por padrão. Use os valores reais do seu **infra/.env**. Não reutilize o banco de demonstração para testes destrutivos. Para auth-service, instale **auth-service/requirements-dev.txt**, configure também **JWT_EXPIRES_IN** e opcionalmente **GOOGLE_CLIENT_ID**, **GOOGLE_CLIENT_SECRET** e **GOOGLE_CALLBACK_URL**, então execute **PYTHONPATH=auth-service:common python -m auth_service**. Para payments-service, instale **payments-service/requirements-dev.txt**, configure **ACCOUNTS_API_URL** e inicie com **PYTHONPATH=payments-service:common python -m payments_service**.
+O exemplo usa a porta de host **3307** que o Compose publica para o MariaDB por padrão. Use os valores reais do seu **infra/.env**. Não reutilize o banco de demonstração para testes destrutivos. Para auth-service, instale **auth-service/requirements-dev.txt**, configure também **JWT_EXPIRES_IN** e opcionalmente **GOOGLE_CLIENT_ID**, **GOOGLE_CLIENT_SECRET** e **GOOGLE_CALLBACK_URL**, então execute **PYTHONPATH=auth-service:common python -m auth_service**. Para payments-service, instale **payments-service/requirements-dev.txt**, configure **ACCOUNTS_API_URL** e inicie com **PYTHONPATH=payments-service:common python -m payments_service**.
 
 ## 11. Testes e qualidade
 
 ### 11.1 Suíte completa em Docker — recomendada
 
-A suíte usa um PostgreSQL **efêmero** diferente do banco de demonstração. Execute na raiz:
+A suíte usa um MariaDB **efêmero** diferente do banco de demonstração. Execute na raiz:
 
     docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests
 
@@ -634,7 +613,7 @@ Depois que a suíte terminar, remova os contêineres e o volume temporário:
 
     docker compose -f infra/docker-compose.test.yml down -v
 
-Esses testes executam operações reais no PostgreSQL de teste. Não aponte as variáveis de um teste de integração para dados de produção.
+Esses testes executam operações reais no MariaDB de teste. Não aponte as variáveis de um teste de integração para dados de produção.
 
 ### 11.2 Suíte local
 
@@ -667,9 +646,9 @@ A configuração compartilhada está em **apps/backend/pyproject.toml**; cada se
 
 O mypy está configurado, mas não é parte do gate descrito pelo README atual. Ao mudar lógica de negócio, drivers, schema ou contratos HTTP, rode a suíte completa, Ruff e os checks de infraestrutura relevantes.
 
-### 11.4 Como interpretar os resultados
+### 11.4 Resultado de teste já registrado no ambiente deste projeto
 
-Contagens antigas são históricas e podem variar conforme branch/suíte. Para o estado atual, execute a suíte em PostgreSQL temporário e confira a CI do commit atual de JoaoH. Execução em andamento não equivale a aprovação. Consulte docs/current-state.md.
+Em uma execução de validação registrada durante o desenvolvimento, os resultados foram: common **75 passed, 2 skipped**; auth-service **115 passed**; accounts-api **132 passed**; payments-service **31 passed** — total de **353 passed e 2 skipped**. Esse número é um registro daquela execução, não garantia de que qualquer checkout futuro continuará com a mesma contagem. Reexecute a suíte para confirmar o estado atual.
 
 ## 12. Logs e diagnóstico
 
@@ -682,12 +661,12 @@ Comandos úteis:
     docker compose --env-file infra/.env -f infra/docker-compose.yml logs --tail=200 auth-service
     docker compose --env-file infra/.env -f infra/docker-compose.yml logs --tail=200 accounts-api
     docker compose --env-file infra/.env -f infra/docker-compose.yml logs --tail=200 payments-service
-    docker compose --env-file infra/.env -f infra/docker-compose.yml exec db pg_isready -U bank_app -d banco_aurora
+    docker compose --env-file infra/.env -f infra/docker-compose.yml exec db sh /usr/local/bin/db-healthcheck.sh
 
 Mensagens comuns:
 
 - **Serviço encerra na inicialização:** confira as variáveis obrigatórias, a força de **JWT_SECRET** e o log **startup_error**.
-- **Auth/accounts ficam unhealthy:** verifique se o PostgreSQL está saudável, se **DB_HOST**, **DB_PORT**, **DB_USER**, **DB_PASSWORD** e **DB_NAME** batem com a configuração do Compose e se o usuário **bank_app** tem permissões.
+- **Auth/accounts ficam unhealthy:** verifique se o MariaDB está saudável, se **DB_HOST**, **DB_PORT**, **DB_USER**, **DB_PASSWORD** e **DB_NAME** batem com a configuração do Compose e se o usuário **bank_app** tem permissões.
 - **Google OAuth não funciona:** confirme se **GOOGLE_CLIENT_ID**, **GOOGLE_CLIENT_SECRET** e **GOOGLE_CALLBACK_URL** estão preenchidas, se **GOOGLE_CALLBACK_URL** corresponde exatamente à URL cadastrada no projeto Google e se **PORTAL_BASE_URL** aponta para o portal correto.
 - **Pagamento retorna 502:** verifique conectividade e saúde entre payments-service e accounts-api, bem como **ACCOUNTS_API_URL**.
 - **401 nas APIs de conta:** confira se o token é válido, se não expirou e se o **JWT_SECRET** é o mesmo no auth-service e no accounts-api.
@@ -699,8 +678,8 @@ Mensagens comuns:
 - Mantenha dependências runtime fixadas nos **requirements.txt**. Ao atualizá-las, rode testes e checks de qualidade em todos os serviços afetados.
 - Não mova SQL para rotas ou serviços: mantenha consultas em repositórios e entradas parametrizadas.
 - Mudanças em nomes de métricas, labels, logs, status HTTP, campos camelCase ou semântica do ledger podem afetar dashboards, alertas, autoscaler e frontend; trate esses elementos como contratos.
-- Mudanças no schema precisam considerar banco novo e volume existente. Os scripts de inicialização do PostgreSQL não se reaplicam sozinhos a um volume já inicializado; crie/aplique uma migração explícita e documente o procedimento de backup.
-- Não troque PostgreSQL por outro banco alterando apenas a imagem/container: o driver, pool, SQL, migrações, restrições, sequência, concorrência e testes atuais são específicos de PostgreSQL.
+- Mudanças no schema precisam considerar banco novo e volume existente. Os scripts de inicialização do MariaDB não se reaplicam sozinhos a um volume já inicializado; crie/aplique uma migração explícita e documente o procedimento de backup.
+- Não troque MariaDB por outro banco alterando apenas a imagem/container: o driver, pool, SQL, migrações, restrições, sequência, concorrência e testes atuais são específicos de MariaDB.
 
 ## 14. Referências do repositório
 
@@ -708,7 +687,7 @@ Mensagens comuns:
 - [Especificação da API Pix simulada](../../docs/pix-api.md)
 - [Configuração do Compose principal](../../infra/docker-compose.yml)
 - [Compose de testes](../../infra/docker-compose.test.yml)
-- [Schema e migrações do banco](../../db/init)
+- [Schema e migrações do banco](../../db/mariadb)
 - [Script de migração de volume existente](../../scripts/migrate-db.sh)
 - [Controles de segurança](../../security/README.md)
 - [Firewall HTTP](../../apps/firewall/README.md)

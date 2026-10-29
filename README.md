@@ -1,17 +1,16 @@
 <p align="center">
-  <img src="assets/cj-bank-banner.jpg" alt="CJ BANK — Banco Aurora" width="100%" />
+  <img src="assets/cj-bank-banner.jpg" alt="CJ BANK" width="100%" />
 </p>
 
-# CJ BANK — Plataforma de demonstração de banco e governança em cibersegurança
+# CJ Bank — Plataforma de demonstração bancária e governança em cibersegurança
 
-Projeto acadêmico de um banco fictício, executado em Docker Compose, com frontend, APIs Python/FastAPI, PostgreSQL, proxy reverso, firewall HTTP, monitoramento, logs centralizados e um autoscaler opcional.
+Projeto acadêmico de um banco fictício, executado em Docker Compose, com frontend, APIs Python/FastAPI, MariaDB 11.4 transacional (e PostgreSQL dedicado ao Zabbix), proxy reverso, firewall HTTP, monitoramento, logs centralizados e um autoscaler opcional.
 
 > **Aviso:** todos os clientes, saldos, chaves e pagamentos são dados de laboratório. O Pix é simulado no ledger local: não existe integração com SPI/DICT do Banco Central e nenhuma movimentação real de dinheiro. Não use este repositório como sistema bancário de produção.
 
 ## Índice
 
 - [Visão geral](#visão-geral)
-- [Referência técnica atual](docs/current-state.md)
 - [Estado atual da implementação](#estado-atual-da-implementação)
 - [Arquitetura e fluxo de requisições](#arquitetura-e-fluxo-de-requisições)
 - [Redes internas e comunicação entre containers](#redes-internas-e-comunicação-entre-containers)
@@ -22,7 +21,7 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 - [Configuração de variáveis e Google OAuth](#configuração-de-variáveis-e-google-oauth)
 - [Banco de dados e migrações](#banco-de-dados-e-migrações)
 - [Observabilidade](#observabilidade)
-- [Zabbix: monitoramento do PostgreSQL](#zabbix-monitoramento-do-postgresql)
+- [Zabbix: monitoramento do MariaDB](#zabbix-monitoramento-do-mariadb)
 - [Testes e CI](#testes-e-ci)
 - [Validador extremo local](#validador-extremo-local)
 - [Operação e diagnóstico](#operação-e-diagnóstico)
@@ -33,7 +32,7 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 
 ## Visão geral
 
-O projeto divide responsabilidades em serviços pequenos e com contratos HTTP explícitos. A matriz consolidada de endpoints, variáveis, dados, portas, limites e operação está em [docs/current-state.md](docs/current-state.md):
+O projeto divide responsabilidades em serviços pequenos e com contratos HTTP explícitos:
 
 - **Frontend:** interface web servida pelo Node.js/Express. Não contém a lógica financeira.
 - **Auth service:** login local, cadastro, OAuth do Google e emissão de JWT.
@@ -41,21 +40,21 @@ O projeto divide responsabilidades em serviços pequenos e com contratos HTTP ex
 - **Payments service:** valida um pagamento e o encaminha à Accounts API, que aplica as regras e registra a movimentação no ledger.
 - **Firewall HTTP:** filtro Nginx na borda; única entrada HTTP publicada para a aplicação.
 - **API Gateway:** Nginx interno que roteia caminhos, resolve nomes via DNS do Docker e distribui tráfego entre réplicas.
-- **PostgreSQL:** persistência das contas, usuários, chaves e transações fictícias.
-- **Observabilidade:** Prometheus, Grafana, Alertmanager, cAdvisor, node-exporter, Loki e Alloy; Zabbix complementa as métricas nativas do PostgreSQL.
+- **MariaDB 11.4:** persistência das contas, usuários, chaves e transações fictícias.
+- **Observabilidade:** Prometheus, Grafana, Alertmanager, cAdvisor, node-exporter, Loki e Alloy; Zabbix coleta métricas específicas do MariaDB usando o template MySQL/MariaDB oficial.
 - **Load generator:** cria tráfego sintético para demonstrar métricas e dashboards.
 - **Autoscaler opcional:** lê métricas do Prometheus e ajusta o número de réplicas pelo Docker Engine.
 
 ### Estado atual da implementação
 
-A branch `JoaoH` é a referência documentada para o estado atual da aplicação, dos testes e da observabilidade. A `main` pode divergir; confira a branch e o status de CI do commit antes de afirmar que a validação está aprovada. Os pontos importantes da versão atual são:
+A branch `main` reúne a aplicação de demonstração, os controles de rede, os testes automatizados e a stack de observabilidade. Os pontos importantes da versão atual são:
 
-- **Aplicação:** frontend Node.js/Express, serviços Python para autenticação, contas e pagamentos, PostgreSQL 16, firewall Nginx e dois gateways (principal e standby manual).
-- **Redes:** seis redes Compose com sub-redes declaradas; `data_net` e `zabbix_net` são internas. O PostgreSQL transacional continua sendo uma instância única.
+- **Aplicação:** frontend Node.js/Express, serviços Python para autenticação, contas e pagamentos, MariaDB 11.4, firewall Nginx e dois gateways (principal e standby manual).
+- **Redes:** seis redes Compose com sub-redes declaradas; `data_net` e `zabbix_net` são internas. O MariaDB transacional continua sendo uma instância única.
 - **Métricas e alertas:** Prometheus coleta `frontend`, `auth-service`, `accounts-api`, `payments-service`, node-exporter e cAdvisor. As regras cobrem indisponibilidade, falhas de transferências, falhas de login e consumo de CPU.
 - **Dashboards e logs:** o dashboard provisionado `Banco Aurora — Visão Geral (v0.1)` consulta Prometheus e Loki. Alloy descobre logs dos containers e os envia ao Loki.
-- **PostgreSQL no Zabbix:** Zabbix Server/Agent 2 e banco próprio, provisionamento automatizado do host `Banco Aurora - PostgreSQL`, template oficial `PostgreSQL by Zabbix agent 2` e datasource Zabbix no Grafana. **Não há dashboard Zabbix dedicado provisionado.**
-- **Documentação:** [monitoring/README.md](monitoring/README.md) é o guia operacional central; [monitoring/zabbix/README.md](monitoring/zabbix/README.md) detalha o monitoramento do PostgreSQL.
+- **MariaDB no Zabbix:** Zabbix Agent 2 monitora o MariaDB transacional pelo template oficial `MySQL by Zabbix agent 2`. O histórico/configuração do Zabbix permanece em um PostgreSQL separado. O datasource Zabbix é provisionado no Grafana. **Não há dashboard Zabbix dedicado provisionado.**
+- **Documentação:** [monitoring/README.md](monitoring/README.md) é o guia operacional central; [monitoring/zabbix/README.md](monitoring/zabbix/README.md) detalha o monitoramento do MariaDB.
 - **Validação:** `scripts/validate-extreme.sh` agrega testes estáticos, runtime, rede, segurança básica, serviços de observabilidade, Zabbix, testes de backend em ambiente temporário e build de imagens.
 - **CI:** `.github/workflows/ci.yml` executa verificações em pushes e pull requests direcionados à `main`. O resultado deve ser conferido na execução associada ao commit; uma execução pendente não é uma aprovação.
 
@@ -81,10 +80,10 @@ Frontend            Auth service        Accounts API        Payments service
                        |                    |                    |
                        +--------------------+                    |
                                             <--------------------+
-                              PostgreSQL (db)
+                              MariaDB (db)
 ~~~
 
-O gateway encaminha caminhos conhecidos para a API responsável. A API de pagamentos chama a Accounts API pela rede interna; ela não mantém um segundo ledger. As APIs de autenticação e contas conectam-se ao PostgreSQL usando o usuário de runtime de privilégio reduzido, chamado bank_app.
+O gateway encaminha caminhos conhecidos para a API responsável. A API de pagamentos chama a Accounts API pela rede interna; ela não mantém um segundo ledger. As APIs de autenticação e contas conectam-se ao MariaDB usando o usuário de runtime de privilégio reduzido, chamado bank_app.
 
 As duas instâncias do gateway usam a mesma configuração. A porta 8080 do firewall encaminha para o gateway principal; a porta 8090 encaminha para o gateway standby. A segunda porta é uma alternativa manual para testes, **não é failover automático**.
 
@@ -98,14 +97,14 @@ A aplicação usa seis redes Docker com propósitos diferentes. Um container só
 |---|---|---|---|
 | `edge_net` | `172.30.10.0/24` | `172.30.10.1` | `bridge`: firewall, gateway e gateway-standby; entrada HTTP isolada. |
 | `client_net` | `172.30.20.0/24` | `172.30.20.1` | `bridge` com `internal: true`: firewall e load-generator; sem saída direta para outras redes/Internet. |
-| `bank_net` | `172.30.30.0/24` | `172.30.30.1` | `bridge`: gateways, frontend, APIs, Prometheus e autoscaler; não inclui PostgreSQL. |
+| `bank_net` | `172.30.30.0/24` | `172.30.30.1` | `bridge`: gateways, frontend, APIs, Prometheus e autoscaler; não inclui MariaDB. |
 | `observability_net` | `172.30.40.0/24` | `172.30.40.1` | `bridge`: Prometheus, Alertmanager, exporters, Grafana, Loki, Alloy, `zabbix-web` (API para o Grafana) e autoscaler. |
-| `data_net` | `172.30.50.0/24` | `172.30.50.1` | `bridge` com `internal: true`: PostgreSQL, auth-service, accounts-api e agente Zabbix de leitura. |
+| `data_net` | `172.30.50.0/24` | `172.30.50.1` | `bridge` com `internal: true`: MariaDB, auth-service, accounts-api e agente Zabbix de leitura. |
 | `zabbix_net` | `172.30.60.0/24` | `172.30.60.1` | `bridge` com `internal: true`: banco próprio do Zabbix, server, web, agente e bootstrap. A interface web também participa de `observability_net`. |
 
 **DNS e atribuição de IP:** o Docker Embedded DNS atende em `127.0.0.11` dentro dos containers conectados às redes. Os serviços são encontrados por nomes estáveis do Compose — por exemplo, `gateway`, `accounts-api`, `payments-service` e `db` — e não por IP individual. Os IPs dos containers são atribuídos dinamicamente dentro dos CIDRs registrados; isso permite escalar réplicas sem endereços fixos conflitantes. O Nginx do API Gateway já consulta `127.0.0.11` com validade de 10 segundos. Os gateways listados acima são os gateways IP das bridges Docker, não o serviço Nginx chamado API Gateway.
 
-**Isolamento do banco:** PostgreSQL não compartilha `bank_net` com o gateway e o serviço de pagamentos; fica em `data_net`, uma rede interna. `auth-service` e `accounts-api` acessam o banco para operações de negócio. O `zabbix-agent2` participa de `data_net` somente para entregar métricas, usando o papel `zbx_monitor` com privilégio `pg_monitor`. O banco de histórico do Zabbix usa outro volume e fica somente em `zabbix_net`; o Zabbix Server não recebe acesso direto a `data_net`. A porta de depuração `127.0.0.1:5433` continua publicada apenas no loopback do host; não é uma porta pública da LAN. Prometheus participa de `bank_net` e `observability_net`; o autoscaler também precisa das duas para consultar métricas. O firewall participa de `edge_net` e `client_net` para separar o tráfego do navegador do tráfego sintético. Se algum CIDR conflitar com a rede local, VPN ou outra rede Docker da máquina, altere o bloco em `infra/docker-compose.yml` e a expectativa em `scripts/test-network.sh`.
+**Isolamento do banco:** MariaDB não compartilha `bank_net` com o gateway e o serviço de pagamentos; fica em `data_net`, uma rede interna. `auth-service` e `accounts-api` acessam o banco para operações de negócio. O `zabbix-agent2` participa de `data_net` para consultar métricas do MariaDB com o usuário `zbx_monitor`, limitado aos privilégios de monitoramento; o Zabbix Server não recebe acesso direto a `data_net`. O banco de histórico/configuração do Zabbix continua sendo um PostgreSQL separado em `zabbix_net`. A porta de depuração `127.0.0.1:3307` é publicada somente no loopback do host; não é uma porta pública da LAN. Prometheus participa de `bank_net` e `observability_net`; o autoscaler também precisa das duas para consultar métricas. O firewall participa de `edge_net` e `client_net` para separar o tráfego do navegador do tráfego sintético. Se algum CIDR conflitar com a rede local, VPN ou outra rede Docker da máquina, altere o bloco em `infra/docker-compose.yml` e a expectativa em `scripts/test-network.sh`.
 ### Matriz dos principais fluxos
 
 | Origem | Destino | Protocolo/porta interna | Finalidade |
@@ -119,14 +118,14 @@ A aplicação usa seis redes Docker com propósitos diferentes. Um container só
 | Gateway | accounts-api | HTTP :3000 | Contas, extrato, transferências e Pix. |
 | Gateway | payments-service | HTTP :3000 | Pagamento de contas. |
 | Payments service | accounts-api | HTTP :3000 | Aplicar pagamento no ledger oficial do projeto. |
-| Auth service / Accounts API | db | PostgreSQL :5432 | Persistência; as próprias rotas /health verificam conexão com o banco. |
+| Auth service / Accounts API | db | MariaDB :3306 | Persistência; as próprias rotas /health verificam conexão com o banco. |
 | Prometheus | frontend / APIs | HTTP :3000, rota /metrics | Métricas da aplicação. |
 | Prometheus | node-exporter / cAdvisor | HTTP :9100 / :8080 | Métricas de host e containers. |
 | Prometheus | Alertmanager | HTTP :9093 | Publicação de alertas. |
 | Grafana | Prometheus / Loki | HTTP :9090 / :3100 | Consultas de métricas e logs. |
 | Alloy | Loki | HTTP :3100 | Enviar logs coletados dos containers. |
-| Zabbix Server | Zabbix Agent 2 | TCP :10050 (rede interna) | Consultar métricas do PostgreSQL através do plugin oficial. |
-| Zabbix Agent 2 | PostgreSQL `db` | TCP :5432 (somente `data_net`) | Consultas de monitoramento com papel `zbx_monitor` e `pg_monitor`. |
+| Zabbix Server | Zabbix Agent 2 | TCP :10050 (rede interna) | Consultar métricas de MariaDB pelo template oficial MySQL/MariaDB. |
+| Zabbix Agent 2 | MariaDB `db` | TCP :3306 (somente `data_net`) | Consultas de monitoramento com o usuário de leitura `zbx_monitor`. |
 | Grafana | Zabbix Web/API | HTTP :8080 (rede interna) | Fonte de dados Zabbix; credencial `grafana_reader` com permissões de leitura. |
 | Autoscaler | Prometheus | HTTP :9090 | Calcular escala usando tráfego observado. |
 
@@ -143,15 +142,15 @@ Todas as portas publicadas são vinculadas a 127.0.0.1. Isso permite acesso loca
 | Grafana | http://localhost:3001 | :3000 | Usuário/senha definidos em infra/.env. |
 | Prometheus | http://localhost:9090 | :9090 | Use /targets para conferir os alvos coletados. |
 | Alertmanager | http://localhost:9093 | :9093 | Estado dos alertas. |
-| cAdvisor | http://localhost:8081 | :8080 | Métricas dos containers; não confundir com a porta interna 8081 do firewall. |
+| cAdvisor | http://localhost:18080 | :8080 | Métricas dos containers; a porta 8081 do host fica reservada ao Expo Mobile. |
 | node-exporter | http://localhost:9100 | :9100 | Métricas do host. |
 | Zabbix Web | http://127.0.0.1:8082 | :8080 | Interface web; acesso local, login Admin com senha definida em infra/.env. |
 | Loki | http://localhost:3100 | :3100 | Backend de logs. |
-| PostgreSQL para depuração | localhost:5433 | :5432 | Acesso administrativo local; APIs não usam essa porta publicada. |
+| MariaDB para depuração | localhost:3307 | :3306 | Acesso local; APIs usam a rede interna e não a porta publicada. |
 | Frontend / APIs / gateways internos | Sem porta HTTP própria no host | :3000 / :80 | Acesso por nomes DNS e redes Docker. |
 | Alloy | Sem porta publicada | :12345 | Interface interna de prontidão/diagnóstico; coleta logs Docker e envia-os ao Loki. |
 
-Volumes persistentes do Compose: `db_data`, `prometheus_data`, `grafana_data`, `loki_data`, `alloy_data` e `zabbix_db_data`. Reiniciar os containers não limpa os dados. O comando **docker compose down -v** remove os volumes e apaga os dados persistidos.
+Volumes persistentes do Compose: `mariadb_data`, `prometheus_data`, `grafana_data`, `loki_data`, `alloy_data` e `zabbix_db_data`. Reiniciar os containers não limpa os dados. O comando **docker compose down -v** remove os volumes e apaga os dados persistidos.
 
 ## Rotas do firewall e do API Gateway
 
@@ -172,17 +171,6 @@ O firewall executa primeiro os controles HTTP de borda (métodos permitidos, lim
 | /api/accounts/transactions/{id} | GET | accounts-api:3000 | /transactions/{id} |
 | /api/accounts/lookup/{identifier} | GET | accounts-api:3000 | /lookup/{identifier} |
 | /api/accounts/transfers | POST | accounts-api:3000 | /transfers |
-| /api/accounts/security/settings | GET/PUT | accounts-api:3000 | /security/settings |
-| /api/accounts/security/phone/send-code | POST | accounts-api:3000 | /security/phone/send-code |
-| /api/accounts/security/phone/verify | POST | accounts-api:3000 | /security/phone/verify |
-| /api/accounts/security/mfa | GET/DELETE | accounts-api:3000 | /security/mfa |
-| /api/accounts/security/mfa/setup | POST | accounts-api:3000 | /security/mfa/setup |
-| /api/accounts/security/mfa/enable | POST | accounts-api:3000 | /security/mfa/enable |
-| /api/accounts/security/sessions | GET | accounts-api:3000 | /security/sessions |
-| /api/accounts/security/sessions/{session_id} | DELETE | accounts-api:3000 | /security/sessions/{session_id} |
-| /api/accounts/security/access-history | GET | accounts-api:3000 | /security/access-history |
-| /api/accounts/scheduled-transfers | POST/GET | accounts-api:3000 | /scheduled-transfers |
-| /api/accounts/scheduled-transfers/{transfer_id} | DELETE | accounts-api:3000 | /scheduled-transfers/{transfer_id} |
 | /api/payments/health | GET | payments-service:3000 | /health |
 | /api/payments/create | POST | payments-service:3000 | /create |
 | /api/pix/keys | GET/POST | accounts-api:3000 | /pix/keys |
@@ -205,12 +193,12 @@ O firewall executa primeiro os controles HTTP de borda (métodos permitidos, lim
 Todas as operações Pix exigem Authorization: Bearer <JWT>:
 
 - GET /api/pix/keys lista as chaves do usuário autenticado.
-- POST /api/pix/keys recebe {"keyType":"cpf"}, {"keyType":"email"}, {"keyType":"random"} ou {"keyType":"phone"}. O CPF vem do cadastro; o e-mail só é elegível quando confirmado pelo Google; a chave aleatória é gerada no servidor; telefone exige verificação SMS.
+- POST /api/pix/keys recebe {"keyType":"cpf"}, {"keyType":"email"} ou {"keyType":"random"}. O CPF vem do cadastro; o e-mail só é elegível quando confirmado pelo Google; a chave aleatória é gerada no servidor.
 - DELETE /api/pix/keys/{id} remove apenas a chave pertencente à própria conta.
 - POST /api/pix/transfers recebe {"pixKey":"chave cadastrada","amountCents":100} e o cabeçalho Idempotency-Key. O saldo e a transação são registrados pela mesma lógica atômica de transferências.
 - CPF é normalizado para dígitos. A chave email depende de email_verified=true. A API impede cadastro de chaves para contas inativas e não aceita que o cliente escolha livremente a chave aleatória.
 
-A API Pix suporta CPF, e-mail verificado, chave aleatória e telefone verificado; a UI cobre transferência, enquanto o gerenciamento de chaves permanece backend-only. A verificação telefônica depende de provedor SMS. Consulte docs/pix-api.md.
+A API está implementada no backend, mas o frontend ainda não tem uma tela específica de gerenciamento Pix. Consulte também docs/pix-api.md.
 
 ## Funcionalidades do banco fictício
 
@@ -218,10 +206,7 @@ A API Pix suporta CPF, e-mail verificado, chave aleatória e telefone verificado
 - Login opcional com Google OAuth 2.0 (Authorization Code), state assinado e vinculado a cookie seguro para reduzir CSRF.
 - Saldo, perfil, extrato com paginação/filtro, consulta de destinatário e comprovante.
 - Transferência e pagamento com validação, transação SQL e idempotência para evitar débitos duplicados em repetição da mesma operação.
-- Chaves Pix de CPF, e-mail verificado, aleatória e telefone verificado; transferências Pix pelo ledger interno simulado.
-- Perfil de segurança com contato, flags persistidas, MFA TOTP transacional, histórico de acessos, sessões revogáveis e saldo bloqueado/disponível.
-- Transferências agendadas com reserva de saldo, worker no accounts-api, cancelamento e estado de execução.
-- Verificação telefônica por SMS se SMS_PROVIDER_URL e SMS_PROVIDER_TOKEN estiverem configurados; alertas de login/transferência ainda não têm envio automático.
+- Chaves Pix de CPF, e-mail verificado ou tipo aleatório; transferências Pix pelo ledger interno.
 - Contas bloqueadas não enviam nem recebem transferências. A tentativa recusada fica visível ao iniciador, sem revelar informações indevidas ao destinatário.
 - Dados sintéticos e gerador de carga para produzir séries de métricas.
 
@@ -231,70 +216,189 @@ Clientes de demonstração: cliente1 a cliente5, senha teste123. Troque/rotacion
 
 ### Pré-requisitos
 
-- Docker Engine instalado e ativo.
-- Plugin Docker Compose v2 (docker compose version).
-- Git e OpenSSL.
-- Portas locais livres: 8080, 8090, 3001, 9090, 9093, 8081, 8082, 9100, 3100 e 5433.
+- Kali Linux ou outra distribuição Linux com acesso à Internet.
+- Docker Engine iniciado e o plugin **Docker Compose v2**.
+- `unzip` e OpenSSL (`openssl`) para extrair o ZIP e gerar os segredos.
+- Portas locais livres: 8080, 8090, 8081, 18080, 3001, 9090, 9093, 8082, 9100, 3100 e 3307.
 
-### Passo a passo
+Se `docker compose version` não funcionar, instale o plugin Compose v2 seguindo a [documentação oficial do Docker para Linux](https://docs.docker.com/compose/install/linux/). Não confunda o comando atual `docker compose` com o antigo `docker-compose`.
 
-Clone o projeto e entre na pasta:
+### 1. Baixe e extraia o ZIP correto
 
-~~~bash
-git clone https://github.com/joao-henrike/CJ-PROJECT.git
-cd CJ-PROJECT
-cp infra/.env.example infra/.env
+Baixe a branch **JoaoH** do repositório:
+
+[**Baixar CJ-PROJECT — branch JoaoH (.zip)**](https://github.com/joao-henrike/CJ-PROJECT/archive/refs/heads/JoaoH.zip)
+
+Extraia o ZIP dentro de `~/Projects`. A estrutura deve ficar semelhante a esta:
+
+~~~text
+~/Projects/CJ-PROJECT-JoaoH/
+├── infra/
+│   ├── docker-compose.yml
+│   ├── docker-compose.test.yml
+│   └── .env.example
+├── apps/
+├── db/
+├── monitoring/
+└── scripts/
 ~~~
 
-A stack usa `COMPOSE_PROJECT_NAME=cj-project` por padrão e não fixa nomes globais de containers. Isso evita reutilizar acidentalmente o volume de outro projeto chamado `banco-aurora`. Se estiver atualizando uma instalação antiga que usava esse nome, pare os containers antigos **sem apagar volumes** antes de iniciar a nova configuração:
+O nome da pasta pode variar. O importante é que `infra/docker-compose.yml` esteja diretamente dentro da raiz do projeto, sem uma pasta duplicada entre a pasta extraída e `infra/`. Por exemplo, evite `~/Projects/CJ-PROJECT-JoaoH/CJ-PROJECT-JoaoH/infra/docker-compose.yml`.
+
+Se o ZIP estiver em `~/Downloads/JoaoH.zip`, você pode extraí-lo pelo terminal assim:
 
 ~~~bash
-sudo docker compose -p banco-aurora --env-file infra/.env -f infra/docker-compose.yml down
+mkdir -p ~/Projects
+unzip ~/Downloads/JoaoH.zip -d ~/Projects
 ~~~
 
-Esse comando remove os containers e as redes da stack antiga, mas preserva o volume `banco-aurora_db_data`. A stack nova usa o volume do projeto `cj-project`; não execute `down -v` a menos que queira apagar dados persistidos.
+Se o navegador salvou o ZIP com outro nome ou em outro diretório, ajuste o caminho do arquivo. O ZIP não inclui o histórico Git (`.git/`); isso não impede a inicialização da aplicação, mas verificações que dependem dos metadados do Git podem ser ignoradas. Para trabalhar com histórico, commits e branches, use um clone Git em vez do ZIP.
 
-Edite infra/.env. Gere segredos fortes e independentes para POSTGRES_PASSWORD, DB_APP_PASSWORD, JWT_SECRET e GRAFANA_ADMIN_PASSWORD. Uma maneira simples de gerar cada valor é executar:
+### 2. Verifique e inicie o Docker
+
+No terminal do Kali, execute:
 
 ~~~bash
-openssl rand -hex 32
+docker --version
+docker compose version
+sudo systemctl enable --now docker
 ~~~
 
-Copie uma saída diferente para cada variável de senha/segredo, incluindo as quatro variáveis `ZABBIX_*` do exemplo. Não reutilize a senha do superusuário PostgreSQL na aplicação, no Zabbix ou no Grafana e nunca versione o arquivo infra/.env.
+O comando `docker compose version` precisa funcionar antes de iniciar a stack. O comando `systemctl` habilita o serviço Docker na inicialização e o inicia agora.
 
-Suba o projeto a partir da pasta infra:
+### 3. Configure o projeto e gere os segredos
+
+Os comandos seguintes consideram que a pasta extraída se chama `CJ-PROJECT-JoaoH`. Se você usou outro nome, altere o caminho do `cd`.
+
+Copie e execute o bloco inteiro:
 
 ~~~bash
-cd infra
-docker compose config --quiet
-docker compose up -d --build
-docker compose ps
+cd ~/Projects/CJ-PROJECT-JoaoH
+
+# Confere se estamos na raiz correta
+if [ ! -f infra/docker-compose.yml ]; then
+    echo "ERRO: infra/docker-compose.yml não encontrado."
+    echo "Entre na pasta raiz onde o ZIP foi extraído."
+    exit 1
+fi
+
+# Cria o arquivo de ambiente sem sobrescrever um já existente
+cp -n infra/.env.example infra/.env
+
+# Define um nome exclusivo para esta instalação local
+sed -i 's/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=cj-project-joaoh-local/' infra/.env
+
+# Preenche somente os segredos vazios, preservando os que já existem
+for key in \
+    MARIADB_ROOT_PASSWORD \
+    DB_APP_PASSWORD \
+    JWT_SECRET \
+    GRAFANA_ADMIN_PASSWORD \
+    ZABBIX_DB_PASSWORD \
+    ZABBIX_ADMIN_PASSWORD \
+    ZABBIX_GRAFANA_PASSWORD \
+    ZABBIX_MARIADB_MONITOR_PASSWORD \
+    MFA_ENCRYPTION_KEY
+do
+    current="$(grep -m1 "^${key}=" infra/.env | cut -d= -f2- || true)"
+
+    if [ -z "$current" ]; then
+        value="$(openssl rand -hex 32)"
+
+        if grep -q "^${key}=" infra/.env; then
+            sed -i "s|^${key}=.*|${key}=${value}|" infra/.env
+        else
+            printf '%s=%s\n' "$key" "$value" >> infra/.env
+        fi
+    fi
+done
+
+chmod 600 infra/.env
+
+echo "Configuração local pronta."
 ~~~
 
-A primeira inicialização pode levar mais tempo porque as imagens são construídas e o PostgreSQL aplica os scripts de inicialização. Confira o estado com docker compose ps; a aplicação depende de healthchecks e aguarda a disponibilidade do banco.
+O bloco mantém os valores existentes e preenche somente as variáveis secretas que estiverem vazias. Ele também restringe as permissões de leitura do arquivo ao usuário proprietário.
 
-Volte à raiz do repositório para executar os testes de ponta a ponta:
+**Não é necessário configurar Google OAuth nem um provedor de SMS para começar a usar o login local de demonstração.** O OAuth do Google só funciona quando suas credenciais são configuradas separadamente. Não compartilhe `infra/.env`: ele contém os segredos locais.
+
+### 4. Valide e inicie o Banco Aurora / CJ Bank
+
+Ainda na raiz `~/Projects/CJ-PROJECT-JoaoH`, valide a configuração do Compose:
 
 ~~~bash
-cd ..
-bash scripts/test-firewall.sh
-bash scripts/test-network.sh
+sudo docker compose \
+  -p cj-project-joaoh-local \
+  --env-file infra/.env \
+  -f infra/docker-compose.yml \
+  config --quiet
 ~~~
 
-### Parar e limpar
+Se o comando terminar sem erro, construa e inicie os serviços:
 
 ~~~bash
-cd infra
-docker compose down
+sudo docker compose \
+  -p cj-project-joaoh-local \
+  --env-file infra/.env \
+  -f infra/docker-compose.yml \
+  up -d --build
 ~~~
 
-Isso preserva os volumes. Para apagar também todos os dados persistidos:
+Confira o estado dos containers:
 
 ~~~bash
-docker compose down -v
+sudo docker compose \
+  -p cj-project-joaoh-local \
+  --env-file infra/.env \
+  -f infra/docker-compose.yml \
+  ps
 ~~~
 
-O segundo comando é destrutivo: apaga os dados do Banco Aurora e do banco próprio do Zabbix, além do histórico do Prometheus, dados do Grafana e armazenamento do Loki.
+A primeira inicialização baixa imagens, constrói os serviços e inicializa os bancos. Pode levar alguns minutos. Se algum serviço ficar reiniciando ou não ficar saudável, consulte os logs:
+
+~~~bash
+sudo docker compose \
+  -p cj-project-joaoh-local \
+  --env-file infra/.env \
+  -f infra/docker-compose.yml \
+  logs --tail=100
+~~~
+
+O nome `cj-project-joaoh-local` isola esta instalação de outras stacks do Compose. Avisos sobre containers órfãos de outro projeto não significam, por si só, que seja necessário apagá-los; não use `--remove-orphans` sem verificar a que projeto esses containers pertencem.
+
+### 5. Abra o projeto
+
+Quando os serviços estiverem inicializados, abra estas URLs no navegador **do próprio computador que executa o Docker**:
+
+| Serviço | Endereço |
+|---|---|
+| Banco Aurora / aplicação principal | [http://localhost:8080](http://localhost:8080) |
+| Grafana — dashboards | [http://localhost:3001](http://localhost:3001) |
+| Prometheus — alvos e métricas | [http://localhost:9090/targets](http://localhost:9090/targets) |
+| Zabbix — monitoramento | [http://localhost:8082](http://localhost:8082) |
+
+As portas publicadas permanecem vinculadas ao loopback do computador por padrão; por isso, esses endereços não ficam automaticamente acessíveis pelo celular ou por outros dispositivos da rede.
+
+Para entrar na aplicação de demonstração, use uma conta fictícia, por exemplo:
+
+- **Usuário:** `cliente1`
+- **Senha:** `teste123`
+
+Use somente os dados fictícios do laboratório. O Pix e os pagamentos são simulados e não movimentam dinheiro real.
+
+### Parar a aplicação sem apagar os dados
+
+Para parar e remover os containers e redes desta stack, preservando os volumes persistidos, execute:
+
+~~~bash
+sudo docker compose \
+  -p cj-project-joaoh-local \
+  --env-file infra/.env \
+  -f infra/docker-compose.yml \
+  down
+~~~
+
+Para subir novamente depois, repita o comando `up -d --build` da etapa 4. **Não adicione `-v` ao comando `down` a menos que queira apagar os volumes e os dados persistidos**, incluindo os dados do banco e o histórico da stack de observabilidade.
 
 ## Configuração de variáveis e Google OAuth
 
@@ -302,24 +406,20 @@ O arquivo de referência é infra/.env.example. O Compose interrompe a inicializ
 
 | Variável | Obrigatória? | Uso |
 |---|---|---|
-| POSTGRES_USER | Sim, tem valor padrão no exemplo | Usuário administrativo para bootstrap do banco. |
-| POSTGRES_PASSWORD | Sim | Senha do usuário administrativo PostgreSQL, sobretudo na criação inicial do volume. |
-| POSTGRES_DB | Sim, tem valor padrão | Nome do banco. |
-| DB_APP_PASSWORD | Sim | Senha do usuário de execução bank_app, separado do administrador. |
+| MARIADB_ROOT_PASSWORD | Sim | Senha da conta administrativa `root` no MariaDB. |
+| MARIADB_DATABASE | Sim, tem valor padrão | Nome do banco transacional MariaDB. |
+| DB_APP_PASSWORD | Sim | Senha hexadecimal do usuário de execução `bank_app`, separado do administrador. |
 | JWT_SECRET | Sim | Segredo compartilhado usado para validar tokens; use pelo menos 32 caracteres aleatórios. |
 | GRAFANA_ADMIN_USER | Tem valor padrão | Usuário administrador do Grafana. |
 | GRAFANA_ADMIN_PASSWORD | Sim | Senha administrativa do Grafana. |
 | ZABBIX_DB_PASSWORD | Sim | Senha do banco PostgreSQL exclusivo do Zabbix. |
 | ZABBIX_ADMIN_PASSWORD | Sim | Senha administrativa da interface do Zabbix; o bootstrap troca a senha inicial padrão. |
 | ZABBIX_GRAFANA_PASSWORD | Sim | Senha do usuário Zabbix `grafana_reader`, com permissões de leitura limitadas aos grupos monitorados. |
-| ZABBIX_PG_MONITOR_PASSWORD | Sim | Senha do papel `zbx_monitor` no PostgreSQL do Banco Aurora; recebe apenas o papel integrado `pg_monitor`. |
+| ZABBIX_MARIADB_MONITOR_PASSWORD | Sim | Senha hexadecimal do usuário de monitoramento `zbx_monitor` no MariaDB transacional; use uma senha distinta. |
 | GOOGLE_CLIENT_ID | Opcional em conjunto | Identificador do OAuth client do Google. |
 | GOOGLE_CLIENT_SECRET | Opcional em conjunto | Segredo do OAuth client. |
 | GOOGLE_CALLBACK_URL | Opcional em conjunto | URL de callback autorizada no Google Cloud. |
 | PORTAL_BASE_URL | Opcional | URL para a qual o fluxo de OAuth volta, por padrão http://localhost:8080. |
-| MFA_ENCRYPTION_KEY | Opcional; recomendada para MFA | Chave estável, forte e independente de JWT_SECRET para cifrar segredo TOTP. |
-| SMS_PROVIDER_URL | Opcional | Endpoint de envio de códigos de verificação telefônica. |
-| SMS_PROVIDER_TOKEN | Opcional | Bearer token secreto do provedor SMS. |
 
 ### Ativar Google OAuth
 
@@ -333,17 +433,31 @@ O botão Google só fica ativo quando as variáveis necessárias estão configur
 
 Para uma URL diferente de localhost, a callback cadastrada no Google, GOOGLE_CALLBACK_URL e PORTAL_BASE_URL precisam ser coerentes. HTTPS, domínio real e proxy confiável precisam ser configurados antes de expor o sistema remotamente.
 
+## App móvel Expo
+
+A branch de desenvolvimento móvel adiciona `apps/mobile`, um app React Native/Expo executado em um container Node separado, com login/cadastro, saldo, cartões virtuais demonstrativos, histórico, transferências, Pix e fluxo NFC NDEF de pagamento demonstrativo.
+
+Configure `EXPO_PUBLIC_API_URL` com o IP LAN do computador que executa o Docker e `API_BIND_ADDRESS` com esse mesmo IP, mantendo o endpoint restrito à rede privada. O exemplo está em `apps/mobile/README.md`. Depois, a partir da raiz:
+
+~~~bash
+sudo docker compose --env-file infra/.env -f infra/docker-compose.yml config --quiet
+sudo docker compose --env-file infra/.env -f infra/docker-compose.yml up -d --build
+sudo docker compose --profile mobile --env-file infra/.env -f infra/docker-compose.yml up -d --build mobile
+sudo docker compose --profile mobile --env-file infra/.env -f infra/docker-compose.yml logs -f mobile
+~~~
+
+O terminal do container mostra o QR code do Expo. Por padrão o serviço usa a rede LAN; para usar o túnel autenticado do Expo SDK 58, configure `EXPO_TOKEN` em `infra/.env` (nunca versione o token). O app integra-se ao backend fictício e não movimenta dinheiro real. Etiquetas NDEF são dados não confiáveis e não assinados: o app valida o formato e o destino e pede confirmação antes de registrar uma operação no ledger de demonstração. Para testar no navegador do próprio computador, mantenha o backend iniciado e use `sudo docker compose --profile mobile --env-file infra/.env -f infra/docker-compose.yml run --rm --no-deps --service-ports -e BROWSER=none -e EXPO_PUBLIC_API_URL=http://127.0.0.1:8080 mobile npm run start:web`; abra `http://127.0.0.1:8081`. A API libera CORS somente para as origens locais `localhost:8081` e `127.0.0.1:8081`. Para NFC nativo, gere e instale um development build Android/iOS conforme `apps/mobile/README.md`; o Expo Go não inclui o módulo NFC. O recurso não implementa EMV, tokenização de carteira, secure element ou homologação de adquirente.
+
 ## Banco de dados e migrações
 
-A definição e os dados iniciais ficam em db/init. Entre as entidades do domínio estão clientes, usuários, contas, transações e chaves Pix. O banco usa PostgreSQL 16; o aplicativo conecta como bank_app, não como o usuário administrativo.
+A definição e os dados iniciais ficam em `db/mariadb`. Entre as entidades estão clientes, usuários, contas, transações, chaves Pix e cartões virtuais de demonstração. O banco transacional usa MariaDB 11.4; o aplicativo conecta como `bank_app`, não como `root`.
 
-- **Volume novo:** os SQL em db/init são aplicados automaticamente na primeira inicialização do volume PostgreSQL.
-- **Volume existente:** os scripts de bootstrap do PostgreSQL não são reaplicados automaticamente quando o diretório de dados já contém uma base inicializada.
-- **Atualização de um banco existente:** faça backup antes e use bash scripts/migrate-db.sh conforme descrito em security/README.md. Essa rotina aplica somente as migrações incrementais previstas para esta versão.
-- **CPFs duplicados após normalização:** a migração é interrompida deliberadamente para que o conflito seja corrigido, em vez de escolher um cliente silenciosamente.
-- **Segredos do banco:** mudar variáveis de senha no .env não altera automaticamente a senha armazenada em um volume PostgreSQL já inicializado. Rotação de senha precisa ser feita no próprio PostgreSQL e refletida no ambiente. O healthcheck do serviço `db` testa a autenticação real de `bank_app`; se falhar, não apague o volume como primeiro passo. Confira se está usando um volume antigo e siga a seção de atualização da instalação acima.
+- **Volume novo:** os scripts em `db/mariadb` são aplicados automaticamente na primeira inicialização do volume MariaDB.
+- **Volume MariaDB existente:** os scripts de bootstrap não são executados automaticamente outra vez. Faça backup antes de usar `bash scripts/migrate-db.sh`: o script reaplica `001_schema.sql` e os scripts de permissões `002_app_role.sh` e `003_zabbix_monitor.sh`. `CREATE TABLE IF NOT EXISTS` e `INSERT IGNORE` criam objetos/linhas de seed ausentes, mas não alteram tabelas já existentes nem convertem ou importam dados PostgreSQL. Para preservar dados de outro mecanismo, prepare e valide uma migração de dados separada.
+- **Credenciais e volume:** mudanças nas variáveis de ambiente não alteram automaticamente senhas já armazenadas no volume. O bootstrap de MariaDB roda apenas na primeira inicialização do volume.
+- **Healthcheck:** o serviço `db` testa uma conexão real do usuário `bank_app`. Se falhar, não apague o volume como primeiro passo; confirme se o volume foi inicializado com os segredos atuais.
 
-Nunca rode a suíte de integração no banco de demonstração: os testes executam operações financeiras fictícias e criam registros. Use o Postgres descartável definido em infra/docker-compose.test.yml.
+Nunca rode a suíte de integração no banco de demonstração: os testes executam operações financeiras fictícias e criam registros. Use o MariaDB descartável definido em `infra/docker-compose.test.yml`.
 
 ## Observabilidade
 
@@ -354,20 +468,20 @@ Resumo:
 - Grafana provisiona o dashboard geral do Banco Aurora e datasources Prometheus, Loki e Zabbix.
 - Alertmanager recebe alertas do Prometheus, mas não há canal de notificação externo configurado.
 - Alloy descobre logs de containers Docker e os encaminha ao Loki.
-- Zabbix complementa o monitoramento do PostgreSQL com o template oficial PostgreSQL by Zabbix agent 2.
+- Zabbix complementa o monitoramento do MariaDB com o template oficial MySQL by Zabbix agent 2.
 - O autoscaler é opcional e exige acesso privilegiado ao Docker socket; veja o guia dedicado antes de ativá-lo.
 
-## Zabbix: monitoramento do PostgreSQL
+## Zabbix: monitoramento do MariaDB
 
-A integração do Zabbix é detalhada em [monitoring/zabbix/README.md](monitoring/zabbix/README.md). O host Banco Aurora - PostgreSQL usa o template oficial PostgreSQL by Zabbix agent 2, e o Grafana possui o datasource Zabbix provisionado. O dashboard geral atual usa Prometheus e Loki; **não há um dashboard Zabbix dedicado provisionado**.
+A integração do Zabbix é detalhada em [monitoring/zabbix/README.md](monitoring/zabbix/README.md). O host Banco Aurora - MariaDB usa o template oficial MySQL by Zabbix agent 2, e o Grafana possui o datasource Zabbix provisionado. O dashboard geral atual usa Prometheus e Loki; **não há um dashboard Zabbix dedicado provisionado**.
 
 ## Testes e CI
 
 ### Testes de backend
 
-A suíte Python cobre testes unitários e de integração: autenticação, validação, JWT, OAuth, transferências, idempotência, pagamentos, Pix, isolamento de dados, concorrência, atomicidade e cenários contra PostgreSQL real.
+A suíte Python cobre testes unitários e de integração: autenticação, validação, JWT, OAuth, transferências, idempotência, pagamentos, Pix, isolamento de dados, concorrência, atomicidade e cenários contra MariaDB real.
 
-Execute contra um Postgres descartável:
+Execute contra um MariaDB descartável:
 
 ~~~bash
 docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests
@@ -385,11 +499,11 @@ Com a aplicação principal em execução e o arquivo infra/.env configurado:
 - bash scripts/test-firewall.sh valida health do firewall, frontend, bloqueios de rotas internas/arquivos sensíveis e rejeição de TRACE.
 - bash scripts/test-network.sh valida o DNS e HTTP de cada rede, o acesso dos clientes apenas através do firewall, rotas de auth/accounts/payments/Pix e alvos saudáveis no Prometheus.
 
-O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda em pushes e pull requests direcionados às branches `main` e `JoaoH`. Ele valida a configuração Compose, sintaxe do Nginx e Alloy, testes do backend com PostgreSQL temporário, sintaxe de JavaScript/Shell/Python, lint Ruff, arquivos YAML, sobe a stack de smoke test, executa os testes de firewall e rede e confirma que o datasource Zabbix está saudável no Grafana. Consulte a aba **Actions** e confira o status da execução do commit em questão: uma execução ainda em andamento não deve ser tratada como sucesso.
+O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda em pushes e pull requests direcionados à `main`. Ele valida a configuração Compose, sintaxe do Nginx e Alloy, testes do backend com MariaDB temporário, sintaxe de JavaScript/Shell/Python, lint Ruff, arquivos YAML, sobe a stack de smoke test, executa os testes de firewall e rede e confirma que o datasource Zabbix está saudável no Grafana. Consulte a aba **Actions** e confira o status da execução do commit em questão: uma execução ainda em andamento não deve ser tratada como sucesso.
 
 ## Validador extremo local
 
-O script `scripts/validate-extreme.sh` concentra verificações locais da stack sem apagar volumes persistentes nem reiniciar os serviços da aplicação. Pode ser executado em um clone Git ou em um ZIP extraído; em ZIP, as verificações que dependem do histórico/índice Git são marcadas como `SKIP`. Execute-o na raiz do projeto com o arquivo `infra/.env` configurado:
+O script `scripts/validate-extreme.sh` concentra verificações locais da stack sem apagar volumes persistentes nem reiniciar os serviços da aplicação. Execute-o na raiz do clone com o arquivo `infra/.env` configurado:
 
 ~~~bash
 cd ~/Projects/CJ-PROJECT
@@ -398,13 +512,13 @@ bash scripts/validate-extreme.sh
 
 O validador cobre:
 
-- **Repositório e segredos:** estrutura esperada, estado do Git quando houver metadados `.git`, variáveis obrigatórias, proteção de `infra/.env`, permissões do arquivo e varredura de padrões comuns de segredos nos arquivos locais.
-- **Configuração e código:** Compose, sintaxe Shell/JavaScript/Python, parse YAML quando PyYAML está disponível, Ruff quando instalado, Nginx e Alloy. A verificação de JavaScript e os contratos de integração do frontend são executados em um container Node; não exigem Node.js instalado no host.
-- **Runtime e rede:** estado e saúde dos serviços, quantidade mínima esperada de réplicas, bind das portas em loopback, mounts persistentes/read-only, papéis PostgreSQL, firewall e isolamento/rotas das redes.
-- **Observabilidade:** endpoints do Prometheus, estado dos targets, Grafana e seus datasources, Loki, Alertmanager, exporters e API do Zabbix, incluindo consulta de linhas recentes no Loki e health do datasource Zabbix.
-- **Testes e build:** suíte de backend com banco PostgreSQL temporário e build das imagens definidas no Compose.
+- **Repositório e segredos:** estrutura esperada, estado do Git, variáveis obrigatórias, proteção de `infra/.env`, permissões do arquivo e padrões comuns de segredos nos arquivos versionados.
+- **Configuração e código:** Compose, sintaxe de Shell/JavaScript/Python, parse YAML quando PyYAML está disponível, Ruff quando instalado, Nginx e Alloy.
+- **Runtime e rede:** estado e saúde dos serviços, quantidade mínima esperada de réplicas, bind das portas em loopback, mounts persistentes/read-only, usuários MariaDB, firewall e isolamento/rotas das redes.
+- **Observabilidade:** endpoints do Prometheus, estado dos targets, Grafana e seus datasources, Loki, Alertmanager, exporters e API do Zabbix, incluindo host/template e o health do datasource Zabbix.
+- **Testes e build:** suíte de backend com banco MariaDB temporário e build das imagens definidas no Compose.
 
-O relatório completo é criado em `/tmp/cj-project-validation-<data-hora>.log`; o terminal apresenta o resumo de `PASS`, `FAIL`, `WARN` e `SKIP`. Em ZIP extraído, só as verificações que dependem de metadados/histórico Git são ignoradas; validações de código e runtime continuam disponíveis.
+O relatório completo é criado em `/tmp/cj-project-validation-<data-hora>.log`; o terminal apresenta o resumo de `PASS`, `FAIL`, `WARN` e `SKIP`. Ausência de ferramentas opcionais pode fazer algumas verificações serem marcadas como ignoradas.
 
 **Impacto e limites:** o teste de backend cria um projeto Compose isolado e temporário; a etapa de build pode consumir CPU, memória, disco e rede. O validador não recria os containers existentes, não executa migrações no banco de demonstração e não chama `down -v`. Ele é uma bateria de diagnóstico, não um scanner de segurança completo: um resultado limpo não prova ausência de todas as vulnerabilidades nem substitui revisão manual e CI.
 
@@ -444,9 +558,9 @@ Os testes podem consumir a porta 8080 e recursos de CPU/RAM; pare a stack quando
 ### Controles implementados
 
 - Segredos operacionais ficam em infra/.env, ignorado pelo Git. O segredo JWT fraco/vazio é rejeitado.
-- O PostgreSQL separa o usuário administrativo do usuário de runtime bank_app.
+- O MariaDB separa a conta administrativa `root` do usuário de execução `bank_app`.
 - As portas são vinculadas a 127.0.0.1; o gateway, frontend e APIs não publicam portas próprias no host.
-- O firewall permite GET, HEAD, POST, PUT, DELETE e OPTIONS; TRACE, PATCH, CONNECT e outros métodos não permitidos retornam 405. O corpo HTTP é limitado a 100 KiB, autenticação a 5 requisições por segundo por IP (burst 10), outras APIs a 30 por segundo por IP (burst 60) e conexões simultâneas a 40 por IP.
+- O firewall limita os métodos a GET, HEAD, POST e OPTIONS, corpo HTTP a 100 KiB, autenticação a 5 requisições por segundo por IP (burst 10), outras APIs a 30 por segundo por IP (burst 60) e 40 conexões simultâneas por IP.
 - O firewall bloqueia métricas, documentação automática, arquivos de configuração, pastas .git e URLs de dumps/backups. O gateway também bloqueia métricas como defesa em profundidade.
 - Cabeçalhos básicos são aplicados, X-Powered-By é removido e logs do proxy não gravam query strings.
 - OAuth usa state curto assinado, cookie HttpOnly/SameSite=Lax, comparação do state e validação do ID token.
@@ -459,7 +573,7 @@ Os testes podem consumir a porta 8080 e recursos de CPU/RAM; pare a stack quando
 - O firewall é um filtro HTTP de camada 7; não substitui regras nftables/iptables do host nem NetworkPolicy do Kubernetes.
 - HTTP sem TLS é usado porque o alvo é um laboratório local com portas presas a loopback. Não publique isso na Internet sem domínio, HTTPS, certificados, políticas de rede e configuração explícita de proxies confiáveis.
 - client_net é interna. As redes compartilham apenas os containers que precisam conversar; isso não é uma promessa de comunicação irrestrita entre qualquer par de serviços.
-- PostgreSQL é uma instância única, sem replicação nem failover automático. O gateway standby é uma via manual, não alta disponibilidade automática.
+- MariaDB transacional é uma instância única, sem replicação nem failover automático. O gateway standby é uma via manual, não alta disponibilidade automática.
 - O autoscaler exige o socket Docker e deve permanecer desligado quando não for necessário.
 - JWT usa HS256 com segredo compartilhado; um ambiente de produção de alto risco exigiria gestão/rotação formal de chaves, controles adicionais de identidade e revisão de segurança.
 - Os manifests Kubernetes são uma base de migração, não uma instalação pronta para produção: faltam domínio, TLS, políticas de rede específicas do cluster e validação no cluster de destino.
@@ -480,7 +594,7 @@ Antes de aplicar em um cluster real, revise namespace, ingressClassName, políti
 │   └── cj-bank-banner.jpg          # Banner do README principal
 ├── infra/
 │   ├── docker-compose.yml          # Stack principal, serviços, redes e volumes
-│   ├── docker-compose.test.yml     # PostgreSQL temporário para testes do backend
+│   ├── docker-compose.test.yml     # MariaDB temporário para testes do backend
 │   └── .env.example                # Modelo de configuração sem segredos
 ├── apps/
 │   ├── frontend/                   # Interface Node.js/Express e métricas HTTP
@@ -492,9 +606,9 @@ Antes de aplicar em um cluster real, revise namespace, ingressClassName, políti
 │   │   └── payments-service/       # Casos de uso de pagamento
 │   ├── autoscaler/                 # Escalonamento opcional via Docker Engine
 │   └── load-generator/             # Tráfego sintético
-├── db/init/                        # Schema, seed e SQL de inicialização
+├── db/mariadb/                    # Schema, seed e scripts de inicialização MariaDB
 ├── scripts/
-│   ├── migrate-db.sh               # Migrações incrementais em banco existente
+│   ├── migrate-db.sh               # Reaplica bootstrap idempotente; não importa dados PostgreSQL
 │   ├── test-firewall.sh            # Testes de segurança da borda HTTP
 │   ├── test-network.sh             # DNS, redes, isolamento e rotas
 │   └── validate-extreme.sh         # Auditoria local da stack e relatório
@@ -503,14 +617,13 @@ Antes de aplicar em um cluster real, revise namespace, ingressClassName, políti
 │   ├── prometheus/                 # Scrape jobs e regras de alerta
 │   ├── grafana/provisioning/       # Datasources e dashboard geral versionado
 │   ├── alertmanager/               # Agrupamento e inibição de alertas
-│   └── zabbix/                     # Agent 2, template PostgreSQL e bootstrap
+│   └── zabbix/                     # Agent 2, template MariaDB/MySQL e bootstrap
 ├── logging/
 │   ├── alloy/                      # Descoberta e encaminhamento de logs
 │   └── loki/                       # Armazenamento/consulta local de logs
 ├── security/                       # Controles, operação e limitações de segurança
 ├── k8s/                            # Manifests de evolução para Kubernetes
-├── docs/                           # Arquitetura, estado atual, Pix, incidentes e migrações
-│   └── current-state.md             # Referência consolidada do estado atual
+├── docs/                           # Arquitetura, Pix, incidentes e migrações
 ├── README.md                       # Entrada principal do projeto
 └── .github/workflows/ci.yml        # Pipeline automatizado
 ~~~
@@ -518,17 +631,4 @@ Antes de aplicar em um cluster real, revise namespace, ingressClassName, políti
 
 ## Limitações e próximos passos
 
-O escopo atual prioriza uma stack local funcional, testes reproduzíveis, observabilidade básica e separação de serviços. Itens para evoluir incluem: TLS e domínio para deployment remoto; NetworkPolicies; revisão final de compatibilidade de contratos; lockfile do frontend; dashboards adicionais para as cinco visões de governança; mais testes de segurança autorizados; e uma estratégia de alta disponibilidade/backup/restore de PostgreSQL. Integração com sistemas de pagamentos reais exigiria um projeto separado, credenciais e homologação formal — não é parte desta simulação.
-
-
-## Recursos adicionais de conta e segurança
-
-A migração db/init/005_extended_banking.sql adiciona contatos, preferências de notificação, MFA TOTP, sessões revogáveis, histórico de acessos, verificação de telefone e transferências agendadas com reserva de saldo. Para uma base existente, faça backup e execute bash scripts/migrate-db.sh; uma base nova aplica as migrações da pasta db/init automaticamente.
-
-- Transferências agendadas são executadas pelo worker do accounts-api a cada cinco segundos, exclusivamente no ledger de demonstração. O saldo é reservado, aparece como indisponível e é liberado ao cancelar ou se o processamento falhar.
-- O MFA usa TOTP em aplicativo autenticador; seu segredo é criptografado em repouso. Defina MFA_ENCRYPTION_KEY e mantenha-a estável em ambientes persistentes.
-- Novas sessões têm um identificador server-side e podem ser revogadas; tokens antigos sem identificador continuam válidos até vencerem naturalmente.
-- Pix por telefone exige SMS_PROVIDER_URL e SMS_PROVIDER_TOKEN configurados para um gateway que aceite POST com JSON {"to":"+E164","message":"..."} e Bearer token. Sem isso, a verificação falha fechada.
-- Preferências e contatos são armazenados; o envio efetivo de alertas por e-mail/SMS exige provedores de entrega configurados.
-- Limite externo: Pix real, pagamento/liquidação de boleto e movimentação bancária continuam indisponíveis. É necessário integrar uma instituição/provedor de pagamentos real, com sandbox, credenciais, webhooks, reconciliação e homologação; o projeto não deve indicar operações fictícias como liquidação real.
-
+O escopo atual prioriza uma stack local funcional, testes reproduzíveis, observabilidade básica e separação de serviços. Itens para evoluir incluem: TLS e domínio para deployment remoto; NetworkPolicies; revisão final de compatibilidade de contratos; lockfile do frontend; dashboards adicionais para as cinco visões de governança; mais testes de segurança autorizados; e uma estratégia de alta disponibilidade/backup/restore de MariaDB. Integração com sistemas de pagamentos reais exigiria um projeto separado, credenciais e homologação formal — não é parte desta simulação.

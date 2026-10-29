@@ -114,7 +114,7 @@ assert_internal_network "client_net" "$client_net"
 assert_internal_network "data_net" "$data_net"
 assert_internal_network "zabbix_net" "$zabbix_net"
 
-# PostgreSQL e as APIs SQL compartilham data_net; gateways e payments não.
+# MariaDB e as APIs SQL compartilham data_net; gateways e payments não.
 assert_membership "db" "data_net" yes
 assert_membership "auth-service" "data_net" yes
 assert_membership "accounts-api" "data_net" yes
@@ -131,10 +131,15 @@ assert_membership "zabbix-web" "observability_net" yes
 assert_membership "zabbix-agent2" "zabbix_net" yes
 assert_membership "zabbix-agent2" "data_net" yes
 
-# Verifica DNS + TCP do PostgreSQL usando a rede real, não apenas o YAML.
-docker run --rm --network "$data_net" --pull=missing postgres:16-alpine \
-  pg_isready -h db -p 5432 -U bank_app
-echo "OK: PostgreSQL resolves and accepts connections on data_net"
+# Verifica conexão autenticada com MariaDB usando a rede real.
+# Lê as variáveis do container para também funcionar na CI sem infra/.env.
+db_password="$(compose exec -T db sh -ec 'printf %s "$DB_APP_PASSWORD"')"
+db_name="$(compose exec -T db sh -ec 'printf %s "$MARIADB_DATABASE"')"
+: "${db_password:?DB_APP_PASSWORD ausente no container MariaDB}"
+: "${db_name:?MARIADB_DATABASE ausente no container MariaDB}"
+docker run --rm --network "$data_net" --pull=missing -e "MYSQL_PWD=$db_password" mariadb:11.4 \
+  mariadb --protocol=tcp -h db -P 3306 -u bank_app -D "$db_name" -N -e "SELECT 1" | grep -qx "1"
+echo "OK: MariaDB resolves and accepts authenticated queries on data_net"
 
 # Gateway and firewall can see each other only on edge_net.
 probe_group "Edge gateway resolution" "$edge_net" \
@@ -207,22 +212,6 @@ wait_http "Zabbix web readiness" "$observability_net" "http://zabbix-web:8080/" 
 assert_status "/api/auth/health" "200"
 assert_status "/api/accounts/health" "200"
 assert_status "/api/payments/health" "200"
-# Protected routes must reach backend auth; HTTP 405 means the firewall blocked the method.
-put_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
-  -X PUT -H 'Content-Type: application/json' --data '{}' \
-  "$BASE_URL/api/accounts/security/settings" || true)"
-if [[ "$put_status" != "401" ]]; then
-  echo "FAIL: PUT /api/accounts/security/settings returned HTTP $put_status; expected 401 without JWT" >&2
-  exit 1
-fi
-echo "OK: PUT security settings -> HTTP 401 (method passed firewall; JWT required)"
-delete_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
-  -X DELETE "$BASE_URL/api/accounts/security/sessions/sessao-inexistente" || true)"
-if [[ "$delete_status" != "401" ]]; then
-  echo "FAIL: DELETE /api/accounts/security/sessions returned HTTP $delete_status; expected 401 without JWT" >&2
-  exit 1
-fi
-echo "OK: DELETE security sessions -> HTTP 401 (method passed firewall; JWT required)"
 assert_status "/api/accounts/balance/me" "401"
 assert_status "/api/pix/keys" "401"
 assert_status "/api/pix/metrics" "404"

@@ -12,7 +12,6 @@ class AccountSummary:
     account_number: str
     balance_cents: int
     status: str
-    blocked_balance_cents: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,11 +29,21 @@ class ManagedPixKey:
 
 
 @dataclass(frozen=True, slots=True)
+class PaymentCard:
+    id: int
+    account_id: int
+    card_type: str
+    brand: str
+    last_four: str
+    status: str
+    created_at: datetime
+    expires_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
 class PixKeyMaterial:
     document_id: str | None
     verified_email: str | None
-    phone_e164: str | None = None
-    phone_verified: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,7 +99,6 @@ class LockedAccount:
     account_number: str
     balance_cents: int
     status: str = "active"
-    blocked_balance_cents: int = 0
 
 
 @dataclass(frozen=True, slots=True)

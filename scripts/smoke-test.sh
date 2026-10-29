@@ -94,11 +94,11 @@ out=$(call -X POST "${AUTH[@]}" -H 'content-type: application/json' "$BASE/api/p
 [ "$(echo "$out" | status_of)" = 201 ] || die "pagamento: $(echo "$out" | status_of) $(echo "$out" | body_of)"
 ok "pagamento #$(echo "$out" | body_of | json "d['transactionId']")"
 
-step "saldo = 1500 - 400 e extrato com 2 itens"
+step "saldo = 1500 - 400 e extrato com 3 itens (inclui tentativa sem saldo)"
 out=$(call "${AUTH[@]}" "$BASE/api/accounts/balance/me")
 [ "$(echo "$out" | body_of | json "d['balanceCents']")" = 1100 ] || die "saldo esperado 1100"
 out=$(call "${AUTH[@]}" "$BASE/api/accounts/transactions")
-[ "$(echo "$out" | body_of | json "d['total']")" = 2 ] || die "extrato deveria ter 2 itens"
+[ "$(echo "$out" | body_of | json "d['total']")" = 3 ] || die "extrato deveria ter 3 itens (inclui tentativa sem saldo)"
 ok "saldo e extrato corretos"
 
 step "comprovante: dono ve (200), terceiro nao (404)"
@@ -114,10 +114,14 @@ out=$(call "$BASE/api/accounts/nao-existe")
 [ "$(echo "$out" | status_of)" = 404 ] || die "rota inexistente deveria ser 404"
 ok "$(echo "$out" | body_of)"
 
-step "metricas expostas (bank_*)"
-for svc in auth accounts payments; do
-  curl -fsS "$BASE/api/$svc/metrics" | grep -q '^bank_http_requests_total' || die "$svc sem bank_http_requests_total"
-  ok "$svc"
+step "metricas internas protegidas pelo gateway"
+
+for svc in auth accounts payments pix; do
+  status=$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/api/$svc/metrics") \
+    || die "falha ao consultar endpoint de metricas $svc"
+
+  [ "$status" = 404 ] || die "metricas de $svc deveriam retornar 404 pelo gateway, veio $status"
+  ok "$svc: metricas protegidas (404)"
 done
 
 printf '\nSMOKE TEST OK\n'

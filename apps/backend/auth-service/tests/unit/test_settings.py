@@ -6,7 +6,7 @@ from datetime import timedelta
 from unittest import mock
 
 HAS_PYDANTIC_SETTINGS = importlib.util.find_spec("pydantic_settings") is not None
-BASE_ENV = {"DB_USER": "bank_admin", "DB_PASSWORD": "senha-do-banco", "DB_NAME": "banco_aurora", "JWT_SECRET": "s" * 40}
+BASE_ENV = {"DB_USER": "bank_app", "DB_PASSWORD": "senha-do-banco", "DB_NAME": "banco_aurora", "JWT_SECRET": "s" * 40}
 GOOGLE_ENV = {"GOOGLE_CLIENT_ID": "id", "GOOGLE_CLIENT_SECRET": "segredo", "GOOGLE_CALLBACK_URL": "http://x/cb"}
 
 
@@ -21,7 +21,7 @@ def load(env: dict[str, str]):
 class AuthSettingsTests(unittest.TestCase):
     def test_padroes(self) -> None:
         settings = load(BASE_ENV)
-        self.assertEqual((settings.port, settings.db_host, settings.db_port), (3000, "localhost", 5432))
+        self.assertEqual((settings.port, settings.db_host, settings.db_port), (3000, "localhost", 3306))
         self.assertEqual(settings.jwt_expires_in, timedelta(hours=1))
         self.assertEqual(settings.portal_base_url, "http://localhost:8080")
         self.assertFalse(settings.google_enabled)

@@ -13,12 +13,11 @@ from typing import Any
 API_URL = os.environ["ZABBIX_API_URL"]
 ADMIN_PASSWORD = os.environ["ZABBIX_ADMIN_PASSWORD"]
 GRAFANA_PASSWORD = os.environ["ZABBIX_GRAFANA_PASSWORD"]
-PG_PASSWORD = os.environ["ZABBIX_PG_MONITOR_PASSWORD"]
-PG_DATABASE = os.environ["POSTGRES_DB"]
+MARIADB_PASSWORD = os.environ["ZABBIX_MARIADB_MONITOR_PASSWORD"]
 TEMPLATE_PATH = Path("/bootstrap/template.yaml")
-HOST_NAME = "bank-db-postgresql"
-HOST_VISIBLE_NAME = "Banco Aurora - PostgreSQL"
-TEMPLATE_NAME = "PostgreSQL by Zabbix agent 2"
+HOST_NAME = "bank-db-mariadb"
+HOST_VISIBLE_NAME = "Banco Aurora - MariaDB"
+TEMPLATE_NAME = "MySQL by Zabbix agent 2"
 HOST_GROUP_NAME = "Hosts/Bank Aurora"
 TEMPLATE_GROUP_NAME = "Templates/Databases"
 GRAFANA_GROUP_NAME = "Grafana read-only"
@@ -249,10 +248,9 @@ def ensure_monitored_host(
 ) -> None:
     template_id = str(template["templateid"])
     macros = [
-        {"macro": "{$PG.CONNSTRING.AGENT2}", "value": "bank"},
-        {"macro": "{$PG.USER}", "value": "zbx_monitor"},
-        {"macro": "{$PG.PASSWORD}", "value": PG_PASSWORD, "type": 1},
-        {"macro": "{$PG.DATABASE}", "value": PG_DATABASE},
+        {"macro": "{$MYSQL.DSN}", "value": "tcp://db:3306"},
+        {"macro": "{$MYSQL.USER}", "value": "zbx_monitor"},
+        {"macro": "{$MYSQL.PASSWORD}", "value": MARIADB_PASSWORD, "type": 1},
     ]
     interfaces = [{
         "type": 1,
@@ -310,7 +308,7 @@ def main() -> None:
     ensure_monitored_host(api, template, host_group_id)
     ensure_grafana_user(api, host_group_id, template_group_id)
     print(
-        "Zabbix bootstrap completed: PostgreSQL template/host and Grafana read-only user are ready.",
+        "Zabbix bootstrap completed: MariaDB template/host and Grafana read-only user are ready.",
         flush=True,
     )
 
