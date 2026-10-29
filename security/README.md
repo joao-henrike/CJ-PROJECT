@@ -9,7 +9,7 @@
 - O gateway remove os prefixos das APIs. O firewall limita métodos, conexões, tamanho do corpo e taxa por IP; não registra query strings e bloqueia as rotas `/metrics` publicamente.
 - OAuth Google exige state assinado, expiração curta e correspondência com cookie `HttpOnly; SameSite=Lax` do navegador. O cookie é removido após o callback.
 - Transferências derivam a conta de origem do JWT, travam origem/destino em ordem determinística e atualizam saldo/ledger na mesma transação. Contas bloqueadas não podem enviar ou receber. `Idempotency-Key` evita débitos duplicados em repetição da mesma operação.
-- CPF é guardado apenas com dígitos, verificado contra duplicatas e usado como chave Pix quando informado no cadastro. A migração do banco interrompe se encontrar CPFs duplicados após normalização, em vez de escolher um registro silenciosamente.
+- O cadastro normaliza e verifica CPFs antes de gravá-los; `document_id` também tem uma restrição de unicidade sobre o valor armazenado. `scripts/migrate-db.sh` não audita nem corrige CPFs duplicados em dados históricos e não instala uma restrição de unicidade baseada em uma expressão normalizada. Antes de importar dados antigos, faça uma auditoria separada de duplicatas.
 - Tentativas de transferência recusadas aparecem apenas no extrato de quem as iniciou; o destinatário não recebe o número de conta de origem nem comprovante da tentativa.
 - Logs de autenticação e pagamento evitam gravar username, e-mail, IP do cliente ou nome livre do beneficiário. Os comprovantes persistem e devolvem o nome de beneficiário informado no pagamento.
 
