@@ -584,22 +584,37 @@ function BankApp() {
       setScreen("history");
       const operationName = action.kind === "nfc" ? action.payment.merchant
         : action.kind === "bill" ? action.payload.billerName : "Transferência";
-      const receipt = operationName + "\\nValor: " + money(result.amountCents) +
-        "\\nTransação nº " + result.transactionId;
+      const receipt = operationName + "\nValor: " + money(result.amountCents) +
+        "\nTransação nº " + result.transactionId;
       try {
         await loadData();
         Alert.alert("Operação aprovada", receipt);
       } catch (_) {
-        Alert.alert("Operação aprovada", receipt + "\\nA movimentação foi registrada, mas não consegui atualizar o saldo/extrato agora.");
+        Alert.alert("Operação aprovada", receipt + "\nA movimentação foi registrada, mas não consegui atualizar o saldo/extrato agora.");
       }
     } catch (error) {
-      setMfaRequired(true);
-      setMfaCode("");
-      if (error.status === 403 || error.code === "MFA_REQUIRED") {
+      const invalidTotp = error.code === "MFA_REQUIRED" ||
+        (error.status === 403 && /mfa|totp|codigo/i.test(error.message || ""));
+      if (invalidTotp) {
+        setMfaRequired(true);
+        setMfaCode("");
         Alert.alert("Código TOTP inválido ou expirado", "Use o código atual do autenticador e tente novamente. A operação permanece pendente de confirmação.");
-      } else {
+      } else if (shouldKeepIdempotencyKey(error)) {
+        setMfaRequired(true);
+        setMfaCode("");
         Alert.alert("Operação não confirmada", (error.message || "Não foi possível confirmar a operação.") +
-          "\\nA chave de idempotência permanece associada à tentativa.");
+          "\nA mesma chave de idempotência será mantida para uma tentativa segura.");
+      } else {
+        if (action.kind === "transfer" || action.kind === "bill") {
+          idempotencyKeysRef.current.clear(action.requestFingerprint);
+        } else if (!action.payment.requestIdFromTag) {
+          idempotencyKeysRef.current.clear(action.retryFingerprint);
+        }
+        if (action.kind === "nfc") setNfcTag(null);
+        setPendingMfaAction(null);
+        setMfaRequired(false);
+        setMfaCode("");
+        Alert.alert("Operação recusada", error.message || "Não foi possível confirmar a operação.");
       }
     } finally {
       setBusy(false);
