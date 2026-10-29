@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test ponta a ponta da stack no ar (gateway -> servicos -> Postgres), usando so curl e python3.
+# Smoke test ponta a ponta da stack no ar (gateway -> servicos -> MariaDB), usando so curl e python3.
 #
 #   cd infra && docker compose up -d --build        # suba o ambiente antes
 #   scripts/smoke-test.sh [URL_DO_GATEWAY]           # padrao: http://localhost:8080
