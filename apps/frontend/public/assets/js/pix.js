@@ -22,6 +22,14 @@
     closeReceiptButton: $('closeReceiptButton')
   };
 
+  // Add support for verified E.164 phone keys at runtime without editing original HTML/CSS.
+  if (elements.pixKeyType && !Array.from(elements.pixKeyType.options).some((option) => option.value === 'telefone' || option.value === 'phone')) {
+    const phoneOption = document.createElement('option');
+    phoneOption.value = 'telefone';
+    phoneOption.textContent = 'Telefone (verificado)';
+    elements.pixKeyType.appendChild(phoneOption);
+  }
+
   function requireSession() {
     const token = sessionStorage.getItem(tokenKey);
     if (!token) {
@@ -40,6 +48,11 @@
     try { response = await fetch('/api' + path, Object.assign({}, opts, { headers: headers, cache: 'no-store' })); }
     catch { throw new Error('Não foi possível conectar ao servidor.'); }
     const data = response.status === 204 ? {} : await response.json().catch(() => ({}));
+    if (response.status === 428 && data.error === 'MFA_REQUIRED' && !(opts.headers && (opts.headers['X-Transaction-TOTP'] || opts.headers['x-transaction-totp']))) {
+      const code = window.prompt('Confirme a operação com o código de 6 dígitos do seu aplicativo autenticador.');
+      if (!code || !/^\d{6}$/.test(code.trim())) throw new Error('Código MFA obrigatório.');
+      return api(path, Object.assign({}, opts, { headers: Object.assign({}, opts.headers || {}, { 'X-Transaction-TOTP': code.trim() }) }));
+    }
     if (response.status === 401) {
       sessionStorage.removeItem(tokenKey);
       sessionStorage.removeItem('bankCustomerName');
@@ -85,7 +98,7 @@
       const strong = qs('strong', source);
       const balance = qs('.available-balance', source);
       if (strong) strong.textContent = 'Conta ' + me.account.accountNumber;
-      if (balance) balance.textContent = 'Saldo disponível: ' + money(me.account.balanceCents);
+      if (balance) balance.textContent = 'Saldo disponível: ' + money(me.account.availableBalanceCents ?? me.account.balanceCents);
       const dashboardLink = qs('a[href="/dashboard"]');
       if (dashboardLink) dashboardLink.href = '/dashboard.html';
     } catch (error) {
@@ -99,10 +112,12 @@
     if (!key) return showError(elements.pixKeyError, 'Informe a chave Pix ou o identificador do destinatário.');
     const keyType = elements.pixKeyType?.value || '';
     let normalizedKey = key;
-    if (keyType === 'telefone') {
-      return showError(elements.pixKeyError, 'A API atual não suporta chaves Pix por telefone. Use CPF, e-mail ou chave aleatória.');
-    }
-    if (keyType === 'cpf') {
+    if (keyType === 'telefone' || keyType === 'phone') {
+      normalizedKey = key.replace(/[()\s-]/g, '');
+      if (!/^\+[1-9][0-9]{7,14}$/.test(normalizedKey)) {
+        return showError(elements.pixKeyError, 'Informe o telefone internacional completo, por exemplo +5511999999999.');
+      }
+    } else if (keyType === 'cpf') {
       normalizedKey = key.replace(/\D/g, '');
       if (normalizedKey.length !== 11) return showError(elements.pixKeyError, 'Informe um CPF com 11 dígitos.');
     } else if (keyType === 'email') {
@@ -134,12 +149,14 @@
     const rawKey = elements.pixKey?.value.trim() || '';
     const keyType = elements.pixKeyType?.value || '';
     const key = keyType === 'cpf' ? rawKey.replace(/\D/g, '') :
-      keyType === 'email' ? rawKey.toLowerCase() : rawKey;
+      keyType === 'email' ? rawKey.toLowerCase() :
+      (keyType === 'telefone' || keyType === 'phone') ? rawKey.replace(/[()\s-]/g, '') : rawKey;
     const cents = parseMoneyCents(elements.pixAmount?.value);
     if (!state.recipient || key !== state.key) return showError(elements.pixKeyError, 'Consulte novamente o destinatário antes de continuar.');
     if (!Number.isSafeInteger(cents) || cents <= 0) return showError(elements.pixAmountError, 'Informe um valor maior que R$ 0,00.');
     if (!state.account) return showError(elements.pixAmountError, 'Os dados da conta não estão disponíveis.');
-    if (cents > Number(state.account.balanceCents)) return showError(elements.pixAmountError, 'Saldo insuficiente.');
+    if (cents > Number(state.account.availableBalanceCents ?? state.account.balanceCents)) return showError(elements.pixAmountError, 'Saldo disponível insuficiente.');
+    if (state.amountCents !== cents) state.idempotencyKey = null;
     state.amountCents = cents;
     if (elements.confirmationRecipient) elements.confirmationRecipient.textContent = state.recipient.holderName || 'Destinatário';
     if (elements.confirmationInstitution) elements.confirmationInstitution.textContent = 'Banco Aurora · ambiente simulado';
