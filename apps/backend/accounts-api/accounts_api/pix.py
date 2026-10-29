@@ -10,7 +10,7 @@ from accounts_api.payloads import TransferCommand
 from accounts_api.ports import AccountsDatabase
 from accounts_api.services import AccountsService
 
-ALLOWED_KEY_TYPES = {"cpf", "email", "random"}
+ALLOWED_KEY_TYPES = {"cpf", "email", "random", "phone"}
 
 
 class PixService:
@@ -27,7 +27,7 @@ class PixService:
 
     async def create_key(self, customer_id: int, key_type: str) -> tuple[ManagedPixKey, bool]:
         if key_type not in ALLOWED_KEY_TYPES:
-            raise AppError(400, "keyType deve ser cpf, email ou random")
+            raise AppError(400, "keyType deve ser cpf, email, random ou phone")
 
         async with self._db.repository() as repo:
             account = await repo.find_account_by_customer(customer_id)
@@ -55,6 +55,15 @@ class PixService:
                     key_value = re.sub(r"[^0-9]", "", material.document_id or "") if material else ""
                     if len(key_value) != 11:
                         raise AppError(400, "CPF nao cadastrado para esta conta")
+                elif key_type == "phone":
+                    if not material or not material.phone_e164 or not material.phone_verified:
+                        raise AppError(400, "verifique o telefone antes de cadastra-lo como chave Pix")
+                    key_value = material.phone_e164
+                    existing = await repo.find_pix_key_by_type(account.id, key_type)
+                    if existing and existing.value == key_value:
+                        return existing, False
+                    if existing:
+                        await repo.delete_pix_key(account.id, existing.id)
                 else:
                     key_value = ""
 
