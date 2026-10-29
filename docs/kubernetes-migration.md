@@ -1,12 +1,11 @@
 # Caminho de evolução — Docker Compose → Kubernetes
 
-Este projeto roda hoje em Docker Compose, já com redundância real (réplicas,
-load balancing dinâmico, auto-scaler próprio — ver `docs/architecture.md`).
-Os manifests em `k8s/` são o próximo degrau, pensados especificamente para
-o **Container Cluster da Binario Cloud** (Kubernetes gerenciado, com
-auto-scaling e alta disponibilidade nativos — a mesma plataforma que o
-manual do curso já recomenda), mas funcionam em qualquer cluster K8s
-padrão.
+A configuração operacional documentada do projeto usa Docker Compose. Há réplicas para
+alguns serviços e balanceamento dinâmico, mas o MariaDB continua sendo uma instância
+única e o `gateway-standby` exige failover manual. Os manifests em `k8s/` são um
+caminho de evolução/referência para Kubernetes, não uma implantação já validada em
+cluster real. Foram pensados inicialmente para o **Container Cluster da Binario Cloud**,
+mas precisam ser conferidos e ajustados ao cluster escolhido.
 
 ## O que muda de um lado pro outro
 
