@@ -4,6 +4,8 @@ Registro das decisões, das diferenças em relação ao backend Node e — com a
 ênfase — **do que foi e do que não foi validado**. Para uso no dia a dia do backend
 novo, veja [`apps/backend/README.md`](../apps/backend/README.md).
 
+> **Nota de contexto (outubro de 2026):** este documento é um registro histórico da migração Node → Python, escrito quando o banco transacional ainda era PostgreSQL. O estado atual usa MariaDB 11.4 no CJ Bank; o PostgreSQL que permanece no Compose guarda apenas metadados/histórico do próprio Zabbix. Referências aqui a `pg`, `psycopg`, `db/init`, manifests PostgreSQL e testes contra PostgreSQL descrevem aquela etapa antiga, não são instruções de operação da migração atual. Consulte o README do backend e `docs/architecture.md` para o estado atual.
+
 ## 1. Escopo
 
 | Migrado para Python | Mantido como está (e por quê) |
@@ -17,7 +19,7 @@ cópias órfãs `apps/auth-service`, `apps/accounts-api`, `apps/payments-service
 a `apps/backend/*` (verificado com `diff -r`) e nenhum arquivo de build/deploy as referenciava. `apps/portal`
 (cópia idêntica de `apps/frontend`) foi mantida por ser frontend; vale removê-la em separado.
 
-O schema base e os dados de seed continuam compatíveis. A branch `main` agora inclui duas migrações incrementais para papel de aplicação, CPF canônico e idempotência; em volumes existentes, aplique-as com `bash scripts/migrate-db.sh` após backup.
+Na etapa histórica da migração Node → Python, o schema base e os dados de seed foram mantidos compatíveis. O esquema transacional e os scripts de inicialização foram posteriormente consolidados em `db/mariadb/`; as instruções atuais para volumes MariaDB estão em [`apps/backend/README.md`](../apps/backend/README.md).
 
 ## 2. Decisões de arquitetura e de stack
 
