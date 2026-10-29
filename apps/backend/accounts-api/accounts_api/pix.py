@@ -73,7 +73,7 @@ class PixService:
                     created = await repo.insert_managed_pix_key(account.id, key_type, value)
                     if created is not None:
                         return created, True
-                    if key_type in {"cpf", "email"}:
+                    if key_type in {"cpf", "email", "phone"}:
                         existing = await repo.find_pix_key_by_type(account.id, key_type)
                         if existing is not None and existing.value == key_value:
                             return existing, False
