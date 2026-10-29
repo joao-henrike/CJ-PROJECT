@@ -16,6 +16,8 @@ class Store:
         self.users: dict[int, dict[str, Any]] = {}
         self.accounts: list[dict[str, Any]] = []
         self.pix_keys: list[dict[str, Any]] = []
+        self.sessions: list[dict[str, Any]] = []
+        self.access_events: list[dict[str, Any]] = []
         self.sequence = 5            # o seed termina em 5; o próximo nextval é 6
         self.fail_on: str | None = None   # método do repositório que deve falhar
         self.force_duplicate: str | None = None  # "username" | "document": simula corrida no INSERT
@@ -28,11 +30,13 @@ class FakeRepository:
 
     @asynccontextmanager
     async def transaction(self):
-        snapshot = (dict(self.store.customers), dict(self.store.users), list(self.store.accounts), list(self.store.pix_keys))
+        snapshot = (dict(self.store.customers), dict(self.store.users), list(self.store.accounts), list(self.store.pix_keys),
+                    list(self.store.sessions), list(self.store.access_events))
         try:
             yield None
         except BaseException:
-            self.store.customers, self.store.users, self.store.accounts, self.store.pix_keys = snapshot  # rollback
+            (self.store.customers, self.store.users, self.store.accounts, self.store.pix_keys,
+             self.store.sessions, self.store.access_events) = snapshot  # rollback
             raise
 
     def _maybe_fail(self, method: str) -> None:
@@ -105,6 +109,21 @@ class FakeRepository:
         if any(key["key_value"] == key_value for key in self.store.pix_keys):
             raise DuplicateDocumentError(key_value)
         self.store.pix_keys.append({"account_id": account_id, "key_type": key_type, "key_value": key_value})
+
+    async def create_session(self, *, session_id: str, user_id: int, customer_id: int, username: str | None,
+                            device_label: str, user_agent: str | None, ip_address: str | None) -> None:
+        self._maybe_fail("create_session")
+        self.store.sessions.append({"session_id": session_id, "user_id": user_id, "customer_id": customer_id,
+                                    "username": username, "device_label": device_label,
+                                    "user_agent": user_agent, "ip_address": ip_address, "revoked": False})
+
+    async def record_access_event(self, *, user_id: int | None, customer_id: int | None, username: str | None,
+                                  event_type: str, success: bool, ip_address: str | None,
+                                  user_agent: str | None, session_id: str | None = None) -> None:
+        self._maybe_fail("record_access_event")
+        self.store.access_events.append({"user_id": user_id, "customer_id": customer_id, "username": username,
+                                         "event_type": event_type, "success": success, "ip_address": ip_address,
+                                         "user_agent": user_agent, "session_id": session_id})
 
     async def update_local_password(self, username: str, expected_hash: str, new_hash: str) -> bool:
         self._maybe_fail("update_local_password")
