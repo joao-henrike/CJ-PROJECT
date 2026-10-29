@@ -1,0 +1,124 @@
+name: One-time Zod 4.6.7 security remediation
+on:
+  push:
+    branches: [TESTE]
+    paths:
+      - .github/workflows/mobile-zod4-remediation.yml
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  remediate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: TESTE
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22.13"
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - name: Add a pinned security override and regenerate the lockfile
+        working-directory: apps/mobile
+        env:
+          EXPO_NO_TELEMETRY: "1"
+        run: |
+          npm ci --no-audit --no-fund
+          node <<'NODE'
+          const fs = require("node:fs");
+          const path = "package.json";
+          const pkg = JSON.parse(fs.readFileSync(path, "utf8"));
+          pkg.overrides = { ...(pkg.overrides || {}), zod: "4.6.7" };
+          fs.writeFileSync(path, JSON.stringify(pkg, null, 2) + "\n");
+          NODE
+          npm install --package-lock-only --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          node <<'NODE'
+          const fs = require("node:fs");
+          const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+          const entries = Object.entries(lock.packages || {}).filter(([path]) => /(^|\/)node_modules\/zod$/.test(path));
+          console.log("Resolved Zod packages:", entries.map(([path, item]) => ({ path, version: item.version })));
+          if (!entries.length || entries.some(([, item]) => item.version !== "4.6.7")) {
+            console.error("Expected every Zod package resolution to be 4.6.7.");
+            process.exit(1);
+          }
+          NODE
+
+      - name: Audit dependencies and require zero high or critical findings
+        working-directory: apps/mobile
+        run: |
+          npm audit --json > "$RUNNER_TEMP/mobile-npm-audit.json" || true
+          node - "$RUNNER_TEMP/mobile-npm-audit.json" <<'NODE'
+          const fs = require("node:fs");
+          const report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const vulnerabilities = report.metadata?.vulnerabilities || {};
+          console.log("Post-Zod-override npm audit:", JSON.stringify(vulnerabilities));
+          for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+            console.log("AUDIT " + item.severity + ": " + name +
+              "; direct=" + item.isDirect +
+              "; range=" + item.range +
+              "; fixAvailable=" + JSON.stringify(item.fixAvailable));
+          }
+          if ((vulnerabilities.high || 0) + (vulnerabilities.critical || 0) > 0) {
+            console.error("Blocked: high/critical npm advisories remain after Zod override.");
+            process.exit(1);
+          }
+          NODE
+
+      - name: Verify Expo CLI and package compatibility
+        working-directory: apps/mobile
+        env:
+          EXPO_NO_TELEMETRY: "1"
+        run: |
+          npx expo --version
+          npx expo install --check
+          npx expo config --type public >/dev/null
+
+      - name: Test mobile logic and frontend/backend contracts
+        run: |
+          node --test apps/mobile/test/*.test.cjs
+          node scripts/test-frontend-integration.cjs
+
+      - name: Build Docker image and export Android/Web bundles
+        run: |
+          docker build --tag cj-project-mobile-zod4-ci --file apps/mobile/Dockerfile apps/mobile
+          docker run --rm cj-project-mobile-zod4-ci npx expo export --platform android
+          docker run --rm cj-project-mobile-zod4-ci npx expo export --platform web
+
+      - name: Validate shell and Compose configuration with CI-only test values
+        run: |
+          sh -n apps/mobile/start-expo.sh
+          env \
+            POSTGRES_USER=bank_admin \
+            POSTGRES_PASSWORD=ci-postgres-secret \
+            POSTGRES_DB=banco_aurora \
+            DB_APP_PASSWORD=ci-application-secret \
+            JWT_SECRET=ci-jwt-secret-with-at-least-32-characters \
+            GRAFANA_ADMIN_USER=admin \
+            GRAFANA_ADMIN_PASSWORD=ci-grafana-secret \
+            ZABBIX_DB_PASSWORD=0e7a91c4b6d82f350e1a78c49d2f6b03 \
+            ZABBIX_ADMIN_PASSWORD=7b1e9c4d6a203f85d7c2a9e4b6031f8d \
+            ZABBIX_GRAFANA_PASSWORD=5c8f2a1e7d4b9036a2f5c8e1d7b40963 \
+            ZABBIX_PG_MONITOR_PASSWORD=8d2f5a7c1e904b63d7a2c5e8f1b4096c \
+            docker compose -f infra/docker-compose.yml config --quiet
+          git diff --check
+
+      - name: Commit the override only after all checks pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm .github/workflows/mobile-zod4-remediation.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/mobile/package.json apps/mobile/package-lock.json
+          git add -u .github/workflows/mobile-zod4-remediation.yml
+          git commit -m "fix(mobile): override vulnerable Zod dependency"
+          gh auth setup-git
+          git push origin HEAD:TESTE
+          gh workflow run ci.yml --ref TESTE
