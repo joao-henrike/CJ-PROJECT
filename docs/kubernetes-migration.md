@@ -42,17 +42,21 @@ pensando nessa portabilidade.
    # edite k8s/01-secrets.yaml com os valores em base64:
    #   echo -n 'valor-real' | base64
    ```
-4. **Crie o ConfigMap dos scripts de inicialização do banco**:
+4. **Configure as credenciais e crie o ConfigMap do schema MariaDB**:
    ```bash
    kubectl create namespace banco-aurora
-   kubectl create configmap db-init-scripts --from-file=db/init -n banco-aurora
+   # Preencha k8s/01-secrets.yaml com valores base64: MARIADB_ROOT_PASSWORD,
+   # DB_APP_PASSWORD (hexadecimal), ZABBIX_MARIADB_MONITOR_PASSWORD (hexadecimal),
+   # JWT_SECRET e os segredos opcionais necessários.
+   kubectl create configmap db-init-scripts --from-file=db/mariadb -n banco-aurora
    ```
+   Os scripts da pasta `db/mariadb` só inicializam um volume MariaDB vazio. Eles não importam dados de um banco PostgreSQL.
 5. **Aplique tudo, na ordem dos números do arquivo**:
    ```bash
    kubectl apply -f k8s/00-namespace.yaml
    kubectl apply -f k8s/01-secrets.yaml
    kubectl apply -f k8s/02-configmap.yaml
-   kubectl apply -f k8s/03-postgres.yaml
+   kubectl apply -f k8s/03-mariadb.yaml
    kubectl apply -f k8s/04-backend-services.yaml
    kubectl apply -f k8s/05-frontend.yaml
    kubectl apply -f k8s/06-ingress.yaml
@@ -78,8 +82,6 @@ pensando nessa portabilidade.
 - **TLS/HTTPS** não está configurado no Ingress — depende de como o
   Container Cluster expõe certificado (normalmente via annotation do
   ingress controller ou um `cert-manager`).
-- Nenhum destes manifests foi testado contra um cluster real (este
-  ambiente de desenvolvimento não tem acesso a Kubernetes) — a sintaxe foi
-  validada, a lógica segue os padrões documentados do K8s, mas o primeiro
-  `kubectl apply` de vocês é também o primeiro teste de verdade. Reserve
-  tempo pra isso antes de depender disso numa apresentação.
+- Os manifests são uma referência de migração e não foram testados contra um cluster real. Confirme a sintaxe e os valores no seu ambiente antes de depender deles.
+- O StatefulSet usa o nome `mariadb` para criar um PVC distinto do antigo exemplo PostgreSQL (`data-db-0`). Não conecte o novo serviço a um volume PostgreSQL nem remova volumes antigos sem backup e decisão explícita.
+- Este conjunto de manifests não implanta a stack de observabilidade nem o PostgreSQL dedicado que o Zabbix usa no Compose. O PostgreSQL que permanece no Compose é apenas o banco de metadados/histórico do Zabbix; o banco transacional da aplicação é MariaDB.
