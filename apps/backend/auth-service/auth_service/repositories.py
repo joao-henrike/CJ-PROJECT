@@ -111,6 +111,31 @@ class PostgresAuthRepository:
     async def insert_pix_key(self, account_id: int, key_type: str, key_value: str) -> None:
         await self._conn.execute(_INSERT_PIX_KEY_SQL, (account_id, key_type, key_value))
 
+    async def create_session(
+        self, *, session_id: str, user_id: int, customer_id: int, username: str | None,
+        device_label: str, user_agent: str | None, ip_address: str | None,
+    ) -> None:
+        await self._conn.execute(
+            "INSERT INTO auth_sessions "
+            "(session_id,user_id,customer_id,username,device_label,user_agent,ip_address) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+            (session_id, user_id, customer_id, (username or "")[:160] or None,
+             device_label[:200], user_agent, (ip_address or "")[:64] or None),
+        )
+
+    async def record_access_event(
+        self, *, user_id: int | None, customer_id: int | None, username: str | None,
+        event_type: str, success: bool, ip_address: str | None, user_agent: str | None,
+        session_id: str | None = None,
+    ) -> None:
+        await self._conn.execute(
+            "INSERT INTO auth_access_events "
+            "(user_id,customer_id,username,event_type,success,ip_address,user_agent,session_id) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+            (user_id, customer_id, (username or "")[:160] or None, event_type, success,
+             (ip_address or "")[:64] or None, user_agent, session_id),
+        )
+
     async def update_local_password(self, username: str, expected_hash: str, new_hash: str) -> bool:
         """Troca a senha somente se o hash verificado ainda for o atual."""
         cursor = await self._conn.execute(
