@@ -220,7 +220,7 @@ não só um monólito por trás de um proxy:
   em vez de peças montadas à mão. Pensado para o Container Cluster da
   Binario Cloud, que o próprio manual do curso recomenda.
 
-**O que não é redundante, de propósito**: o `db` (Postgres) continua sendo
+**O que não é redundante, de propósito**: o `db` (MariaDB) continua sendo
 uma única instância — replicação real de banco relacional (Patroni ou
 operador equivalente) é um projeto à parte, fora do escopo deste MVP. Isso
 está registrado como limitação conhecida, não escondido.
@@ -257,7 +257,7 @@ está registrado como limitação conhecida, não escondido.
 ## Testes automatizados
 
 Os três serviços do backend (Python) têm testes em `apps/backend/<serviço>/tests/`
-(`pytest`): `unit/` roda sem banco; `integration/` roda contra Postgres de
+(`pytest`): `unit/` roda sem banco; `integration/` roda contra MariaDB de
 verdade (sem mocks de banco), exceto o `payments-service`, cujo upstream
 (`accounts-api`) é simulado com `httpx.MockTransport`. Cobrem, entre outras coisas:
 
@@ -278,13 +278,12 @@ verdade (sem mocks de banco), exceto o `payments-service`, cujo upstream
 Rodar (contra um banco de **teste dedicado**, nunca o usado para demonstração):
 
 ```bash
-# opção 1 — Postgres efêmero + todos os testes, num comando
+# Opção 1 — MariaDB efêmero + todos os testes (recomendado)
 docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests
 
-# opção 2 — local (Python 3.12 + um banco de teste com as 3 migrações aplicadas)
-docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests
+# Opção 2 — execução local, somente com um MariaDB de teste isolado já disponível
 cd apps/backend && pip install -r requirements-test.txt
-DB_HOST=localhost DB_USER=bank_admin DB_PASSWORD=<sua_senha> DB_NAME=banco_aurora_test sh run-tests.sh
+DB_HOST=localhost DB_PORT=3307 DB_USER=bank_app DB_PASSWORD=<senha_de_teste> DB_NAME=banco_aurora_test sh run-tests.sh
 ```
 
 Os 54 testes de integração do backend antigo (22 `auth-service` + 7 OAuth + 25
