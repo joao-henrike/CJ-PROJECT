@@ -184,7 +184,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const label = document.createElement('span');
         label.textContent = key.type === 'random' ? 'Chave aleatória' :
-          key.type === 'cpf' ? 'CPF' : key.type === 'email' ? 'E-mail' : String(key.type || 'Chave Pix');
+          key.type === 'cpf' ? 'CPF' : key.type === 'email' ? 'E-mail' :
+          key.type === 'phone' ? 'Telefone verificado' : String(key.type || 'Chave Pix');
 
         const value = document.createElement('strong');
         value.textContent = String(key.value || '—');
