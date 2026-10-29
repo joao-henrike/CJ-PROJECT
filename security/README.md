@@ -9,6 +9,10 @@
 - O gateway remove os prefixos das APIs. O firewall limita métodos, conexões, tamanho do corpo e taxa por IP; não registra query strings e bloqueia as rotas `/metrics` publicamente.
 - OAuth Google exige state assinado, expiração curta e correspondência com cookie `HttpOnly; SameSite=Lax` do navegador. O cookie é removido após o callback.
 - Transferências derivam a conta de origem do JWT, travam origem/destino em ordem determinística e atualizam saldo/ledger na mesma transação. Contas bloqueadas não podem enviar ou receber. `Idempotency-Key` evita débitos duplicados em repetição da mesma operação.
+- MFA transacional TOTP é opcional por titular; quando ativo, exige um código válido nas transferências, transferências Pix, pagamentos NFC e agendamentos. O segredo é criptografado em repouso com Fernet, e o contador TOTP é persistido para impedir reutilização.
+- Sessões emitidas por login local, cadastro e OAuth são registradas no MariaDB; a API confere a revogação de cada token com `sid` e mantém histórico de eventos de autenticação.
+- Transferências agendadas reservam o saldo em `blocked_balance_cents`. Transferências normais e pagamentos não podem gastar o valor reservado; execução, cancelamento e falha atualizam saldo/reserva e ledger no banco.
+- Chave Pix por telefone exige verificação de OTP. O envio real depende de `SMS_PROVIDER_URL` e `SMS_PROVIDER_TOKEN`, um provedor HTTP externo compatível; nenhum SMS é enviado sem configuração.
 - O cadastro normaliza e verifica CPFs antes de gravá-los; `document_id` também tem uma restrição de unicidade sobre o valor armazenado. `scripts/migrate-db.sh` não audita nem corrige CPFs duplicados em dados históricos e não instala uma restrição de unicidade baseada em uma expressão normalizada. Antes de importar dados antigos, faça uma auditoria separada de duplicatas.
 - Tentativas de transferência recusadas aparecem apenas no extrato de quem as iniciou; o destinatário não recebe o número de conta de origem nem comprovante da tentativa.
 - Logs de autenticação e pagamento evitam gravar username, e-mail, IP do cliente ou nome livre do beneficiário. Os comprovantes persistem e devolvem o nome de beneficiário informado no pagamento.
@@ -25,7 +29,7 @@
 - O stack é um MVP/laboratório: o MariaDB continua sendo uma instância única; não há failover automático real de banco/gateway.
 - O Ingress Kubernetes ainda exige configuração de domínio, certificado TLS e políticas de rede pelo operador. O tráfego entre contêineres não usa TLS por padrão.
 - O rate limit do firewall é por IP e protege a borda; não substitui controle distribuído de abuso nem limitação na aplicação. Se houver proxy/CDN, configure explicitamente os proxies confiáveis e não aceite X-Forwarded-For arbitrário.
-- Clientes sem CPF, como contas Google, podem criar chave Pix aleatória; chave por e-mail só fica disponível quando o Google confirmou `email_verified=true`. A API de gerenciamento Pix é backend-only; ainda não há tela no frontend. Consulte `docs/pix-api.md`.
+- Clientes sem CPF, como contas Google, podem criar chave Pix aleatória; chave por e-mail só fica disponível quando o Google confirmou `email_verified=true`; chave por telefone exige verificação. O perfil web disponibiliza gerenciamento de chaves e controles de conta. Consulte `docs/pix-api.md`.
 - O JWT HS256 é validado pelas APIs com um segredo compartilhado. Para ambientes de maior risco, prefira assinatura assimétrica ou um serviço de identidade separado e rotação formal de chaves.
 - Contas e pagamentos aqui são fictícios. Não use esse projeto para movimentar dinheiro real nem como evidência de conformidade regulatória.
 
