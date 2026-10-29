@@ -67,6 +67,9 @@ jobs:
       - name: Build reproducible Expo mobile image
         run: docker build --tag cj-project-mobile-ci --file apps/mobile/Dockerfile apps/mobile
 
+      - name: Test vendored deepmerge security regressions
+        run: docker run --rm cj-project-mobile-ci node --test vendor/deepmerge/test/security.test.cjs
+
       - name: Report mobile dependency audit
         working-directory: apps/mobile
         run: |
@@ -77,8 +80,8 @@ jobs:
           try {
             report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
           } catch (error) {
-            console.log("npm audit could not return JSON:", error.message);
-            process.exit(0);
+            console.error("npm audit could not return JSON:", error.message);
+            process.exit(1);
           }
           console.log("Mobile dependency audit:", JSON.stringify(report.metadata?.vulnerabilities || {}));
           for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
