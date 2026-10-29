@@ -39,6 +39,18 @@ Aplicativo React Native/Expo no projeto CJ-PROJECT. O servidor Metro/Expo roda e
 
 O container Expo está no perfil opcional `mobile` e não é iniciado pelo `docker compose up` normal. O container expõe Metro na porta 8081; o túnel do Expo facilita o download do bundle, mas **não cria túnel para a API bancária**.
 
+## Testar no navegador do computador (Expo Web)
+
+Com a stack do backend iniciada, rode este comando na raiz do repositório. Ele usa `127.0.0.1` para a API porque o JavaScript do navegador é executado no próprio computador, e desativa a abertura automática de navegador dentro do container:
+
+```bash
+sudo docker compose --profile mobile --env-file infra/.env -f infra/docker-compose.yml run --rm --no-deps --service-ports -e BROWSER=none -e EXPO_PUBLIC_API_URL=http://127.0.0.1:8080 mobile npm run start:web
+```
+
+Abra manualmente [http://127.0.0.1:8081](http://127.0.0.1:8081). O cAdvisor usa agora a porta host `18080`, evitando colisão com o Metro/Expo na `8081`.
+
+No Web, a sessão usa `sessionStorage` do navegador e termina quando a aba/sessão é encerrada; isso é apenas para desenvolvimento. A versão nativa continua usando `expo-secure-store`. O adaptador Web desativa NFC explicitamente, pois leitura e gravação NFC requerem um development build nativo e hardware compatível. A API autoriza CORS somente para as duas origens locais usadas nesse tutorial.
+
 ## NFC: development build obrigatório
 
 `react-native-nfc-manager` contém código nativo e não funciona no Expo Go padrão. Para usar leitura/gravação NFC, instale um development build próprio no telefone. Um caminho com EAS (requer conta Expo e internet):

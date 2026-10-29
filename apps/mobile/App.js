@@ -5,8 +5,8 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
-import * as SecureStore from "expo-secure-store";
-import NfcManager, { Ndef, NfcTech } from "react-native-nfc-manager";
+import * as SecureStore from "./session-store";
+import NfcManager, { Ndef, NfcTech } from "./nfc-api";
 import CJ_BANK_LOGO from "./assets/cj-bank-banner.base64.json";
 const { centsOf, keyForRequest, parsePaymentTag, nfcPaymentFingerprint, buildPaymentTag, createIdempotencyKeyStore, shouldKeepIdempotencyKey } = require("./banking-logic");
 

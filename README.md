@@ -142,7 +142,7 @@ Todas as portas publicadas são vinculadas a 127.0.0.1. Isso permite acesso loca
 | Grafana | http://localhost:3001 | :3000 | Usuário/senha definidos em infra/.env. |
 | Prometheus | http://localhost:9090 | :9090 | Use /targets para conferir os alvos coletados. |
 | Alertmanager | http://localhost:9093 | :9093 | Estado dos alertas. |
-| cAdvisor | http://localhost:8081 | :8080 | Métricas dos containers; não confundir com a porta interna 8081 do firewall. |
+| cAdvisor | http://localhost:18080 | :8080 | Métricas dos containers; a porta 8081 do host fica reservada ao Expo Mobile. |
 | node-exporter | http://localhost:9100 | :9100 | Métricas do host. |
 | Zabbix Web | http://127.0.0.1:8082 | :8080 | Interface web; acesso local, login Admin com senha definida em infra/.env. |
 | Loki | http://localhost:3100 | :3100 | Backend de logs. |
@@ -219,7 +219,7 @@ Clientes de demonstração: cliente1 a cliente5, senha teste123. Troque/rotacion
 - Kali Linux ou outra distribuição Linux com acesso à Internet.
 - Docker Engine iniciado e o plugin **Docker Compose v2**.
 - `unzip` e OpenSSL (`openssl`) para extrair o ZIP e gerar os segredos.
-- Portas locais livres: 8080, 8090, 3001, 9090, 9093, 8081, 8082, 9100, 3100 e 5433.
+- Portas locais livres: 8080, 8090, 8081, 18080, 3001, 9090, 9093, 8082, 9100, 3100 e 5433.
 
 Se `docker compose version` não funcionar, instale o plugin Compose v2 seguindo a [documentação oficial do Docker para Linux](https://docs.docker.com/compose/install/linux/). Não confunda o comando atual `docker compose` com o antigo `docker-compose`.
 
@@ -447,7 +447,7 @@ sudo docker compose --profile mobile --env-file infra/.env -f infra/docker-compo
 sudo docker compose --profile mobile --env-file infra/.env -f infra/docker-compose.yml logs -f mobile
 ~~~
 
-O terminal do container mostra o QR code do Expo. O app integra-se ao backend fictício e não movimenta dinheiro real. Etiquetas NDEF são dados não confiáveis e não assinados: o app valida o formato e o destino e pede confirmação antes de registrar uma operação no ledger de demonstração. Para NFC nativo, gere e instale um development build Android/iOS conforme `apps/mobile/README.md`; o Expo Go não inclui o módulo NFC. O recurso não implementa EMV, tokenização de carteira, secure element ou homologação de adquirente.
+O terminal do container mostra o QR code do Expo. O app integra-se ao backend fictício e não movimenta dinheiro real. Etiquetas NDEF são dados não confiáveis e não assinados: o app valida o formato e o destino e pede confirmação antes de registrar uma operação no ledger de demonstração. Para testar no navegador do próprio computador, mantenha o backend iniciado e use `sudo docker compose --profile mobile --env-file infra/.env -f infra/docker-compose.yml run --rm --no-deps --service-ports -e BROWSER=none -e EXPO_PUBLIC_API_URL=http://127.0.0.1:8080 mobile npm run start:web`; abra `http://127.0.0.1:8081`. A API libera CORS somente para as origens locais `localhost:8081` e `127.0.0.1:8081`. Para NFC nativo, gere e instale um development build Android/iOS conforme `apps/mobile/README.md`; o Expo Go não inclui o módulo NFC. O recurso não implementa EMV, tokenização de carteira, secure element ou homologação de adquirente.
 
 ## Banco de dados e migrações
 
