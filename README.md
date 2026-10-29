@@ -216,70 +216,189 @@ Clientes de demonstração: cliente1 a cliente5, senha teste123. Troque/rotacion
 
 ### Pré-requisitos
 
-- Docker Engine instalado e ativo.
-- Plugin Docker Compose v2 (docker compose version).
-- Git e OpenSSL.
+- Kali Linux ou outra distribuição Linux com acesso à Internet.
+- Docker Engine iniciado e o plugin **Docker Compose v2**.
+- \`unzip\` e OpenSSL (\`openssl\`) para extrair o ZIP e gerar os segredos.
 - Portas locais livres: 8080, 8090, 3001, 9090, 9093, 8081, 8082, 9100, 3100 e 5433.
 
-### Passo a passo
+Se \`docker compose version\` não funcionar, instale o plugin Compose v2 seguindo a [documentação oficial do Docker para Linux](https://docs.docker.com/compose/install/linux/). Não confunda o comando atual \`docker compose\` com o antigo \`docker-compose\`.
 
-Clone o projeto e entre na pasta:
+### 1. Baixe e extraia o ZIP correto
 
-~~~bash
-git clone https://github.com/joao-henrike/CJ-PROJECT.git
-cd CJ-PROJECT
-cp infra/.env.example infra/.env
+Baixe a branch **JoaoH** do repositório:
+
+[**Baixar CJ-PROJECT — branch JoaoH (.zip)**](https://github.com/joao-henrike/CJ-PROJECT/archive/refs/heads/JoaoH.zip)
+
+Extraia o ZIP dentro de \`~/Projects\`. A estrutura deve ficar semelhante a esta:
+
+~~~text
+~/Projects/CJ-PROJECT-JoaoH/
+├── infra/
+│   ├── docker-compose.yml
+│   ├── docker-compose.test.yml
+│   └── .env.example
+├── apps/
+├── db/
+├── monitoring/
+└── scripts/
 ~~~
 
-A stack usa `COMPOSE_PROJECT_NAME=cj-project` por padrão e não fixa nomes globais de containers. Isso evita reutilizar acidentalmente o volume de outro projeto chamado `banco-aurora`. Se estiver atualizando uma instalação antiga que usava esse nome, pare os containers antigos **sem apagar volumes** antes de iniciar a nova configuração:
+O nome da pasta pode variar. O importante é que \`infra/docker-compose.yml\` esteja diretamente dentro da raiz do projeto, sem uma pasta duplicada entre a pasta extraída e \`infra/\`. Por exemplo, evite \`~/Projects/CJ-PROJECT-JoaoH/CJ-PROJECT-JoaoH/infra/docker-compose.yml\`.
+
+Se o ZIP estiver em \`~/Downloads/JoaoH.zip\`, você pode extraí-lo pelo terminal assim:
 
 ~~~bash
-sudo docker compose -p banco-aurora --env-file infra/.env -f infra/docker-compose.yml down
+mkdir -p ~/Projects
+unzip ~/Downloads/JoaoH.zip -d ~/Projects
 ~~~
 
-Esse comando remove os containers e as redes da stack antiga, mas preserva o volume `banco-aurora_db_data`. A stack nova usa o volume do projeto `cj-project`; não execute `down -v` a menos que queira apagar dados persistidos.
+Se o navegador salvou o ZIP com outro nome ou em outro diretório, ajuste o caminho do arquivo. O ZIP não inclui o histórico Git (\`.git/\`); isso não impede a inicialização da aplicação, mas verificações que dependem dos metadados do Git podem ser ignoradas. Para trabalhar com histórico, commits e branches, use um clone Git em vez do ZIP.
 
-Edite infra/.env. Gere segredos fortes e independentes para POSTGRES_PASSWORD, DB_APP_PASSWORD, JWT_SECRET e GRAFANA_ADMIN_PASSWORD. Uma maneira simples de gerar cada valor é executar:
+### 2. Verifique e inicie o Docker
+
+No terminal do Kali, execute:
 
 ~~~bash
-openssl rand -hex 32
+docker --version
+docker compose version
+sudo systemctl enable --now docker
 ~~~
 
-Copie uma saída diferente para cada variável de senha/segredo, incluindo as quatro variáveis `ZABBIX_*` do exemplo. Não reutilize a senha do superusuário PostgreSQL na aplicação, no Zabbix ou no Grafana e nunca versione o arquivo infra/.env.
+O comando \`docker compose version\` precisa funcionar antes de iniciar a stack. O comando \`systemctl\` habilita o serviço Docker na inicialização e o inicia agora.
 
-Suba o projeto a partir da pasta infra:
+### 3. Configure o projeto e gere os segredos
+
+Os comandos seguintes consideram que a pasta extraída se chama \`CJ-PROJECT-JoaoH\`. Se você usou outro nome, altere o caminho do \`cd\`.
+
+Copie e execute o bloco inteiro:
 
 ~~~bash
-cd infra
-docker compose config --quiet
-docker compose up -d --build
-docker compose ps
+cd ~/Projects/CJ-PROJECT-JoaoH
+
+# Confere se estamos na raiz correta
+if [ ! -f infra/docker-compose.yml ]; then
+    echo "ERRO: infra/docker-compose.yml não encontrado."
+    echo "Entre na pasta raiz onde o ZIP foi extraído."
+    exit 1
+fi
+
+# Cria o arquivo de ambiente sem sobrescrever um já existente
+cp -n infra/.env.example infra/.env
+
+# Define um nome exclusivo para esta instalação local
+sed -i 's/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=cj-project-joaoh-local/' infra/.env
+
+# Preenche somente os segredos vazios, preservando os que já existem
+for key in \
+    POSTGRES_PASSWORD \
+    DB_APP_PASSWORD \
+    JWT_SECRET \
+    GRAFANA_ADMIN_PASSWORD \
+    ZABBIX_DB_PASSWORD \
+    ZABBIX_ADMIN_PASSWORD \
+    ZABBIX_GRAFANA_PASSWORD \
+    ZABBIX_PG_MONITOR_PASSWORD \
+    MFA_ENCRYPTION_KEY
+do
+    current="$(grep -m1 "^\${key}=" infra/.env | cut -d= -f2- || true)"
+
+    if [ -z "$current" ]; then
+        value="$(openssl rand -hex 32)"
+
+        if grep -q "^\${key}=" infra/.env; then
+            sed -i "s|\^\${key}=.*|\${key}=\${value}|" infra/.env
+        else
+            printf '%s=%s\n' "$key" "$value" >> infra/.env
+        fi
+    fi
+done
+
+chmod 600 infra/.env
+
+echo "Configuração local pronta."
 ~~~
 
-A primeira inicialização pode levar mais tempo porque as imagens são construídas e o PostgreSQL aplica os scripts de inicialização. Confira o estado com docker compose ps; a aplicação depende de healthchecks e aguarda a disponibilidade do banco.
+O bloco mantém os valores existentes e preenche somente as variáveis secretas que estiverem vazias. Ele também restringe as permissões de leitura do arquivo ao usuário proprietário.
 
-Volte à raiz do repositório para executar os testes de ponta a ponta:
+**Não é necessário configurar Google OAuth nem um provedor de SMS para começar a usar o login local de demonstração.** O OAuth do Google só funciona quando suas credenciais são configuradas separadamente. Não compartilhe \`infra/.env\`: ele contém os segredos locais.
+
+### 4. Valide e inicie o Banco Aurora / CJ Bank
+
+Ainda na raiz \`~/Projects/CJ-PROJECT-JoaoH\`, valide a configuração do Compose:
 
 ~~~bash
-cd ..
-bash scripts/test-firewall.sh
-bash scripts/test-network.sh
+sudo docker compose \
+  -p cj-project-joaoh-local \
+  --env-file infra/.env \
+  -f infra/docker-compose.yml \
+  config --quiet
 ~~~
 
-### Parar e limpar
+Se o comando terminar sem erro, construa e inicie os serviços:
 
 ~~~bash
-cd infra
-docker compose down
+sudo docker compose \
+  -p cj-project-joaoh-local \
+  --env-file infra/.env \
+  -f infra/docker-compose.yml \
+  up -d --build
 ~~~
 
-Isso preserva os volumes. Para apagar também todos os dados persistidos:
+Confira o estado dos containers:
 
 ~~~bash
-docker compose down -v
+sudo docker compose \
+  -p cj-project-joaoh-local \
+  --env-file infra/.env \
+  -f infra/docker-compose.yml \
+  ps
 ~~~
 
-O segundo comando é destrutivo: apaga os dados do Banco Aurora e do banco próprio do Zabbix, além do histórico do Prometheus, dados do Grafana e armazenamento do Loki.
+A primeira inicialização baixa imagens, constrói os serviços e inicializa os bancos. Pode levar alguns minutos. Se algum serviço ficar reiniciando ou não ficar saudável, consulte os logs:
+
+~~~bash
+sudo docker compose \
+  -p cj-project-joaoh-local \
+  --env-file infra/.env \
+  -f infra/docker-compose.yml \
+  logs --tail=100
+~~~
+
+O nome \`cj-project-joaoh-local\` isola esta instalação de outras stacks do Compose. Avisos sobre containers órfãos de outro projeto não significam, por si só, que seja necessário apagá-los; não use \`--remove-orphans\` sem verificar a que projeto esses containers pertencem.
+
+### 5. Abra o projeto
+
+Quando os serviços estiverem inicializados, abra estas URLs no navegador **do próprio computador que executa o Docker**:
+
+| Serviço | Endereço |
+|---|---|
+| Banco Aurora / aplicação principal | [http://localhost:8080](http://localhost:8080) |
+| Grafana — dashboards | [http://localhost:3001](http://localhost:3001) |
+| Prometheus — alvos e métricas | [http://localhost:9090/targets](http://localhost:9090/targets) |
+| Zabbix — monitoramento | [http://localhost:8082](http://localhost:8082) |
+
+As portas publicadas permanecem vinculadas ao loopback do computador por padrão; por isso, esses endereços não ficam automaticamente acessíveis pelo celular ou por outros dispositivos da rede.
+
+Para entrar na aplicação de demonstração, use uma conta fictícia, por exemplo:
+
+- **Usuário:** \`cliente1\`
+- **Senha:** \`teste123\`
+
+Use somente os dados fictícios do laboratório. O Pix e os pagamentos são simulados e não movimentam dinheiro real.
+
+### Parar a aplicação sem apagar os dados
+
+Para parar e remover os containers e redes desta stack, preservando os volumes persistidos, execute:
+
+~~~bash
+sudo docker compose \
+  -p cj-project-joaoh-local \
+  --env-file infra/.env \
+  -f infra/docker-compose.yml \
+  down
+~~~
+
+Para subir novamente depois, repita o comando \`up -d --build\` da etapa 4. **Não adicione \`-v\` ao comando \`down\` a menos que queira apagar os volumes e os dados persistidos**, incluindo os dados do banco e o histórico da stack de observabilidade.
 
 ## Configuração de variáveis e Google OAuth
 
