@@ -119,6 +119,9 @@ function BankApp() {
   const [nfcAmount, setNfcAmount] = useState("12,50");
   const [nfcBusy, setNfcBusy] = useState(false);
   const [nfcTag, setNfcTag] = useState(null);
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaCode, setMfaCode] = useState("");
+  const [pendingMfaAction, setPendingMfaAction] = useState(null);
 
   async function request(path, options, authToken) {
     const opts = options || {};
@@ -136,6 +139,7 @@ function BankApp() {
     if (!response.ok) {
       const error = new Error(errorMessage(data, "Erro HTTP " + response.status));
       error.status = response.status;
+      error.code = data && typeof data.error === "string" ? data.error : null;
       throw error;
     }
     return data;
@@ -288,6 +292,13 @@ function BankApp() {
               Alert.alert("Operação concluída", "Transação nº " + result.transactionId + " foi registrada. Não consegui atualizar o saldo/extrato agora; use Atualizar extrato.");
             }
           } catch (error) {
+            if (error.code === "MFA_REQUIRED") {
+              queueMfaAction({
+                kind: "transfer", path, payload, requestFingerprint,
+                idempotencyKey: idempotencyKeysRef.current.get(requestFingerprint)
+              });
+              return;
+            }
             if (!shouldKeepIdempotencyKey(error)) idempotencyKeysRef.current.clear(requestFingerprint);
             Alert.alert("Operação não confirmada", (error.message || "Não foi possível confirmar a operação.") + "\nSe a conexão caiu, tente novamente com os mesmos dados; a chave de idempotência será reutilizada.");
           } finally {
@@ -367,6 +378,14 @@ function BankApp() {
             Alert.alert("Pagamento registrado", "Comprovante nº " + result.transactionId + " foi registrado. Não consegui atualizar o saldo/extrato agora; use Atualizar extrato.");
           }
         } catch (error) {
+          if (error.code === "MFA_REQUIRED") {
+            queueMfaAction({
+              kind: "bill", path: "/api/payments/create",
+              payload: { billerName: bill, amountCents: cents }, requestFingerprint,
+              idempotencyKey: idempotencyKeysRef.current.get(requestFingerprint)
+            });
+            return;
+          }
           if (!shouldKeepIdempotencyKey(error)) idempotencyKeysRef.current.clear(requestFingerprint);
           Alert.alert("Pagamento não confirmado", (error.message || "Não foi possível confirmar o pagamento.") + "\nSe a conexão caiu, tente novamente com os mesmos dados; a chave de idempotência será reutilizada.");
         } finally {
@@ -501,12 +520,90 @@ function BankApp() {
         Alert.alert("Pagamento aprovado", receipt + "\nA movimentação foi registrada, mas não consegui atualizar o saldo/extrato. Use Atualizar extrato.");
       }
     } catch (error) {
+      if (error.code === "MFA_REQUIRED") {
+        queueMfaAction({
+          kind: "nfc", path: "/api/accounts/cards/payments", payment, retryFingerprint, idempotencyKey,
+          payload: {
+            cardId: active.id, destIdentifier: payment.destination,
+            amountCents: payment.amountCents, billerName: payment.merchant
+          }
+        });
+        return;
+      }
       if (!payment.requestIdFromTag && !shouldKeepIdempotencyKey(error)) {
         idempotencyKeysRef.current.clear(retryFingerprint);
       }
       Alert.alert("Pagamento não concluído", (error.message || "Não foi possível concluir o pagamento.") +
         "\nSe a conexão caiu, tente novamente; a chave de idempotência será reutilizada.");
     } finally { setBusy(false); }
+  }
+
+  function queueMfaAction(action) {
+    setPendingMfaAction(action);
+    setMfaRequired(true);
+    setMfaCode("");
+    Alert.alert(
+      "Confirmação MFA necessária",
+      "Esta conta exige um código TOTP de seis dígitos. Informe o código atual no painel da tela para confirmar a operação."
+    );
+  }
+
+  async function submitPendingMfa() {
+    const action = pendingMfaAction;
+    const code = String(mfaCode || "").replace(/[^0-9]/g, "");
+    if (!action) return;
+    if (!/^[0-9]{6}$/.test(code)) {
+      Alert.alert("Código incompleto", "Informe o código TOTP atual com seis dígitos.");
+      return;
+    }
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await request(action.path, {
+        method: "POST",
+        headers: {
+          "Idempotency-Key": action.idempotencyKey,
+          "X-Transaction-TOTP": code
+        },
+        body: JSON.stringify(action.payload)
+      });
+      if (action.kind === "transfer") {
+        idempotencyKeysRef.current.clear(action.requestFingerprint);
+        setAmount("");
+        setDestination("");
+      } else if (action.kind === "bill") {
+        idempotencyKeysRef.current.clear(action.requestFingerprint);
+        setBillAmount("");
+      } else if (action.kind === "nfc") {
+        if (!action.payment.requestIdFromTag) idempotencyKeysRef.current.clear(action.retryFingerprint);
+        setNfcTag(null);
+      }
+      setPendingMfaAction(null);
+      setMfaRequired(false);
+      setMfaCode("");
+      setScreen("history");
+      const operationName = action.kind === "nfc" ? action.payment.merchant
+        : action.kind === "bill" ? action.payload.billerName : "Transferência";
+      const receipt = operationName + "\\nValor: " + money(result.amountCents) +
+        "\\nTransação nº " + result.transactionId;
+      try {
+        await loadData();
+        Alert.alert("Operação aprovada", receipt);
+      } catch (_) {
+        Alert.alert("Operação aprovada", receipt + "\\nA movimentação foi registrada, mas não consegui atualizar o saldo/extrato agora.");
+      }
+    } catch (error) {
+      setMfaRequired(true);
+      setMfaCode("");
+      if (error.status === 403 || error.code === "MFA_REQUIRED") {
+        Alert.alert("Código TOTP inválido ou expirado", "Use o código atual do autenticador e tente novamente. A operação permanece pendente de confirmação.");
+      } else {
+        Alert.alert("Operação não confirmada", (error.message || "Não foi possível confirmar a operação.") +
+          "\\nA chave de idempotência permanece associada à tentativa.");
+      }
+    } finally {
+      setBusy(false);
+    }
   }
 
   function navigate(next) {
@@ -783,6 +880,18 @@ function BankApp() {
           {screen === "nfc" ? renderNfc() : null}
           {screen === "history" ? renderHistory() : null}
           {screen === "profile" ? renderProfile() : null}
+          {mfaRequired && pendingMfaAction ? (
+            <View style={styles.formCard}>
+              <SectionTitle title="Confirmação adicional de segurança" />
+              <Text style={styles.bodyMuted}>A conta exige TOTP. Informe o código atual de seis dígitos; a operação será repetida com a mesma chave de idempotência.</Text>
+              <Field label="Código TOTP" value={mfaCode}
+                onChangeText={value => setMfaCode(String(value || "").replace(/[^0-9]/g, "").slice(0, 6))}
+                placeholder="000000" keyboardType="number-pad" />
+              <Button title={busy ? "Confirmando…" : "Confirmar com MFA"} onPress={submitPendingMfa} disabled={busy || mfaCode.length !== 6} />
+              <Button title="Cancelar confirmação" onPress={() => { setMfaRequired(false); setMfaCode(""); setPendingMfaAction(null); }}
+                disabled={busy} secondary />
+            </View>
+          ) : null}
         </ScrollView>
         <View style={styles.bottomBar}>
           <Tab title="Início" glyph="⌂" active={screen === "home"} onPress={() => navigate("home")} />
