@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
 # Imagem de TESTES do backend: dependencias dos 3 servicos + pytest. Contexto: apps/backend.
-# Uso normal: infra/docker-compose.test.yml (sobe um Postgres efemero junto).
+# Uso normal: infra/docker-compose.test.yml (sobe um MariaDB efemero junto).
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
