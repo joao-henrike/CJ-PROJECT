@@ -1,5 +1,7 @@
 """Casos de uso do auth-service: login, cadastro e login social com Google."""
 
+import secrets
+
 from aurora_common.errors import INTERNAL_ERROR_MESSAGE, AppError, error_message
 from aurora_common.jsonlog import log_event
 from aurora_common.netutil import encode_uri_component
@@ -50,8 +52,10 @@ class AuthService:
         return self._google is not None
 
     # ------------------------------------------------------------------- login
-    async def login(self, data: LoginData, ip: str | None) -> LoginResult:
+    async def login(self, data: LoginData, ip: str | None, user_agent: str | None = None) -> LoginResult:
         if not data.username or not data.password:
+            await self._record_access_event(user_id=None, customer_id=None, username=data.username,
+                event_type="login", success=False, ip_address=ip, user_agent=user_agent)
             log_event("login_attempt", result="failure", reason="campos_ausentes")
             self._metrics.login_attempt("failure")
             raise AppError(400, "username e password sao obrigatorios")
@@ -65,12 +69,16 @@ class AuthService:
             password_ok = await self._hasher.verify(password, user.password_hash if user else None)
 
             if user is None or not password_ok:
+                await self._record_access_event(user_id=user.id if user else None,
+                    customer_id=user.customer_id if user else None, username=username,
+                    event_type="login", success=False, ip_address=ip, user_agent=user_agent)
                 log_event("login_attempt", level="warn", result="failure", reason="credenciais_invalidas")
                 self._metrics.login_attempt("failure")
                 raise AppError(401, "credenciais invalidas")
 
-            token = self._tokens.issue_access_token(
-                user_id=user.id, customer_id=user.customer_id, username=username
+            token = await self._issue_session_token(
+                user_id=user.id, customer_id=user.customer_id, username=username,
+                ip_address=ip, user_agent=user_agent, event_type="login",
             )
             log_event("login_attempt", result="success")
             self._metrics.login_attempt("success")
@@ -82,7 +90,7 @@ class AuthService:
             raise AppError(500, INTERNAL_ERROR_MESSAGE) from exc
 
     # ------------------------------------------------------------------ cadastro
-    async def signup(self, data: SignupData) -> SignupResult:
+    async def signup(self, data: SignupData, *, ip: str | None = None, user_agent: str | None = None) -> SignupResult:
         """Cria titular, conta (saldo zero) e credencial numa transação; já devolve o token."""
         if not data.full_name or not data.username or not data.password:
             # Sem métrica: o Node também não contava este caso.
@@ -109,8 +117,9 @@ class AuthService:
                     password_hash=password_hash,
                 )
             )
-            token = self._tokens.issue_access_token(
-                user_id=created.user_id, customer_id=created.customer_id, username=username
+            token = await self._issue_session_token(
+                user_id=created.user_id, customer_id=created.customer_id, username=username,
+                ip_address=ip, user_agent=user_agent, event_type="signup",
             )
             self._metrics.signup("local", "success")
             log_event(
@@ -220,7 +229,10 @@ class AuthService:
         google = self._require_google(f"{GOOGLE_NOT_CONFIGURED} (faltam credenciais OAuth)")
         return google.authorization_url(state or self.new_google_state())
 
-    async def google_callback(self, *, code: str | None, state: str | None, error: str | None) -> str:
+    async def google_callback(
+        self, *, code: str | None, state: str | None, error: str | None,
+        ip_address: str | None = None, user_agent: str | None = None,
+    ) -> str:
         """Conclui o login e devolve a URL do portal para onde redirecionar (nunca levanta 5xx)."""
         google = self._require_google(GOOGLE_NOT_CONFIGURED)
 
@@ -235,12 +247,15 @@ class AuthService:
             return self._portal_url("/app.html?oauth_error=state_invalido")
 
         try:
-            return await self._complete_google_login(google, code)
+            return await self._complete_google_login(google, code, ip_address=ip_address, user_agent=user_agent)
         except Exception as exc:
             log_event("google_login_error", level="error", error=error_message(exc))
             return self._portal_url("/app.html?oauth_error=falha_ao_autenticar")
 
-    async def _complete_google_login(self, google: GoogleIdentityProvider, code: str | None) -> str:
+    async def _complete_google_login(
+        self, google: GoogleIdentityProvider, code: str | None, *,
+        ip_address: str | None = None, user_agent: str | None = None,
+    ) -> str:
         if not code:
             raise ValueError("parametro 'code' ausente no callback")
         profile = await google.fetch_profile(code)
@@ -268,7 +283,10 @@ class AuthService:
             async with self._db.repository() as repo, repo.transaction():
                 await repo.update_google_email(profile.sub, verified_email, verified_email is not None)
 
-        token = self._tokens.issue_access_token(user_id=user.id, customer_id=user.customer_id, username=verified_email)
+        token = await self._issue_session_token(
+            user_id=user.id, customer_id=user.customer_id, username=verified_email,
+            ip_address=ip_address, user_agent=user_agent, event_type="google_login",
+        )
         if is_new_account:
             self._metrics.signup("google", "success")
         log_event("google_login", result="success", newAccount=is_new_account)
@@ -277,6 +295,34 @@ class AuthService:
         return self._portal_url(
             f"/app.html#token={encode_uri_component(token)}&name={encode_uri_component(user.full_name)}"
         )
+
+    async def _issue_session_token(
+        self, *, user_id: int, customer_id: int, username: str | None,
+        ip_address: str | None, user_agent: str | None, event_type: str,
+    ) -> str:
+        session_id = secrets.token_urlsafe(32)
+        token = self._tokens.issue_access_token(
+            user_id=user_id, customer_id=customer_id, username=username, session_id=session_id
+        )
+        device_label = (user_agent or "Navegador desconhecido").strip()[:200] or "Navegador desconhecido"
+        async with self._db.repository() as repo, repo.transaction():
+            await repo.create_session(session_id=session_id, user_id=user_id, customer_id=customer_id,
+                username=username, device_label=device_label, user_agent=user_agent, ip_address=ip_address)
+            await repo.record_access_event(user_id=user_id, customer_id=customer_id, username=username,
+                event_type=event_type, success=True, ip_address=ip_address, user_agent=user_agent,
+                session_id=session_id)
+        return token
+
+    async def _record_access_event(
+        self, *, user_id: int | None, customer_id: int | None, username: str | None,
+        event_type: str, success: bool, ip_address: str | None, user_agent: str | None,
+    ) -> None:
+        try:
+            async with self._db.repository() as repo:
+                await repo.record_access_event(user_id=user_id, customer_id=customer_id, username=username,
+                    event_type=event_type, success=success, ip_address=ip_address, user_agent=user_agent)
+        except Exception as exc:
+            log_event("access_event_write_failed", level="warn", error=error_message(exc))
 
     def _require_google(self, not_configured_message: str) -> GoogleIdentityProvider:
         if self._google is None:
