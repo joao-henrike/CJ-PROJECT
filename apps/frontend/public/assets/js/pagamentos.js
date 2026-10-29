@@ -38,6 +38,11 @@ document.addEventListener('DOMContentLoaded', () => {
     try { response = await fetch('/api' + path, Object.assign({}, opts, { headers: headers, cache: 'no-store' })); }
     catch { throw new Error('Não foi possível conectar ao servidor.'); }
     const data = await response.json().catch(() => ({}));
+    if (response.status === 428 && data.error === 'MFA_REQUIRED' && !(opts.headers && (opts.headers['X-Transaction-TOTP'] || opts.headers['x-transaction-totp']))) {
+      const code = window.prompt('Confirme a operação com o código de 6 dígitos do seu aplicativo autenticador.');
+      if (!code || !/^\d{6}$/.test(code.trim())) throw new Error('Código MFA obrigatório.');
+      return api(path, Object.assign({}, opts, { headers: Object.assign({}, opts.headers || {}, { 'X-Transaction-TOTP': code.trim() }) }));
+    }
     if (response.status === 401) {
       sessionStorage.removeItem(tokenKey);
       sessionStorage.removeItem('bankCustomerName');
