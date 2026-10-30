@@ -60,6 +60,25 @@ Esta versão reúne a aplicação de demonstração, os controles de rede, os te
 
 Essa stack é para laboratório acadêmico. Pix, clientes e pagamentos são simulados; não há conexão com sistemas de pagamento reais. Alertmanager não possui destino externo de notificação configurado, o banco não tem replicação/failover automático e o autoscaler permanece opcional por exigir acesso privilegiado ao Docker Engine.
 
+## Estado de validação registrado (29/10/2026)
+
+Esta seção registra resultados locais observados durante a integração publicada na `main`, commit `9c98c6ad8d6e8c1d7290dcdcd26d89661c402129`. Os números descrevem aquela execução, não garantem o resultado em outro host/commit e não substituem o status do GitHub Actions.
+
+| Verificação | Resultado registrado |
+|---|---|
+| Suíte backend com MariaDB temporário | common: 75 passed / 2 skipped; auth-service: 121 passed; accounts-api: 140 passed; payments-service: 32 passed |
+| Preflight MariaDB | Driver `asyncmy` conectou e executou `SELECT 1` |
+| Firewall | `scripts/test-firewall.sh`: passou |
+| Redes e comunicação | `scripts/test-network.sh`: passou; IPAM, isolamento, DNS, HTTP, rotas e targets Prometheus |
+| Validador extremo | 24 PASS, 0 FAIL, 0 WARN, 2 SKIP |
+| Roteiro E2E complementar | 59 PASS, 0 FAIL |
+
+Os dois SKIP do validador extremo foram a análise de JSX de `apps/mobile/App.js` (o `node --check` do host não interpreta JSX sem Expo/Babel) e Ruff ausente no host. As warnings do pytest nos serviços auth, accounts e payments não foram falhas de teste.
+
+O roteiro E2E complementar percorreu páginas/recursos HTTP, autenticação, persistência em MariaDB, transferências entre contas temporárias, idempotência, ledger, comprovantes, rejeição de pagamento por saldo insuficiente, Pix e rejeição de token inválido. Foram usados dados temporários, sem movimentar saldo seed.
+
+Veja [docs/validation-2026-10-29.md](docs/validation-2026-10-29.md) para escopo e limitações. Consulte **Actions** no GitHub para o resultado real de cada execução de CI; a existência do workflow não prova que um commit passou.
+
 ## Arquitetura e fluxo de requisições
 
 O caminho normal do navegador é:
@@ -223,36 +242,39 @@ Clientes de demonstração: cliente1 a cliente5, senha teste123. Troque/rotacion
 
 Se `docker compose version` não funcionar, instale o plugin Compose v2 seguindo a [documentação oficial do Docker para Linux](https://docs.docker.com/compose/install/linux/). Não confunda o comando atual `docker compose` com o antigo `docker-compose`.
 
-### 1. Baixe e extraia o ZIP correto
+### 1. Clone a branch principal (`main`)
 
-Baixe a branch **JoaoH** do repositório:
+Use a branch `main` como ponto de entrada do projeto. O clone mantém o histórico Git e permite executar os validadores que consultam branches, commits e arquivos versionados.
 
-[**Baixar CJ-PROJECT — branch JoaoH (.zip)**](https://github.com/joao-henrike/CJ-PROJECT/archive/refs/heads/JoaoH.zip)
+```bash
+mkdir -p ~/Projects
+git clone --branch main --single-branch https://github.com/joao-henrike/CJ-PROJECT.git ~/Projects/CJ-PROJECT
+cd ~/Projects/CJ-PROJECT
+```
 
-Extraia o ZIP dentro de `~/Projects`. A estrutura deve ficar semelhante a esta:
+A estrutura esperada é:
 
-~~~text
-~/Projects/CJ-PROJECT-JoaoH/
+```text
+~/Projects/CJ-PROJECT/
+├── .git/
 ├── infra/
 │   ├── docker-compose.yml
 │   ├── docker-compose.test.yml
 │   └── .env.example
 ├── apps/
 ├── db/
+├── docs/
 ├── monitoring/
 └── scripts/
-~~~
+```
 
-O nome da pasta pode variar. O importante é que `infra/docker-compose.yml` esteja diretamente dentro da raiz do projeto, sem uma pasta duplicada entre a pasta extraída e `infra/`. Por exemplo, evite `~/Projects/CJ-PROJECT-JoaoH/CJ-PROJECT-JoaoH/infra/docker-compose.yml`.
+Confirme a raiz antes de continuar:
 
-Se o ZIP estiver em `~/Downloads/JoaoH.zip`, você pode extraí-lo pelo terminal assim:
+```bash
+test -f infra/docker-compose.yml && git branch --show-current
+```
 
-~~~bash
-mkdir -p ~/Projects
-unzip ~/Downloads/JoaoH.zip -d ~/Projects
-~~~
-
-Se o navegador salvou o ZIP com outro nome ou em outro diretório, ajuste o caminho do arquivo. O ZIP não inclui o histórico Git (`.git/`); isso não impede a inicialização da aplicação, mas verificações que dependem dos metadados do Git podem ser ignoradas. Para trabalhar com histórico, commits e branches, use um clone Git em vez do ZIP.
+O segundo comando deve mostrar `main`. Para atualizar um clone existente, confira primeiro `git status -sb`; não sobrescreva alterações locais sem revisá-las.
 
 ### 2. Verifique e inicie o Docker
 
@@ -268,12 +290,12 @@ O comando `docker compose version` precisa funcionar antes de iniciar a stack. O
 
 ### 3. Configure o projeto e gere os segredos
 
-Os comandos seguintes consideram que a pasta extraída se chama `CJ-PROJECT-JoaoH`. Se você usou outro nome, altere o caminho do `cd`.
+Os comandos seguintes consideram que a pasta extraída se chama `CJ-PROJECT`. Se você usou outro nome, altere o caminho do `cd`.
 
 Copie e execute o bloco inteiro:
 
 ~~~bash
-cd ~/Projects/CJ-PROJECT-JoaoH
+cd ~/Projects/CJ-PROJECT
 
 # Confere se estamos na raiz correta
 if [ ! -f infra/docker-compose.yml ]; then
@@ -286,7 +308,7 @@ fi
 cp -n infra/.env.example infra/.env
 
 # Define um nome exclusivo para esta instalação local
-sed -i 's/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=cj-project-joaoh-local/' infra/.env
+sed -i 's/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=cj-project-main-local/' infra/.env
 
 # Preenche somente os segredos vazios, preservando os que já existem
 for key in \
@@ -324,11 +346,11 @@ O bloco mantém os valores existentes e preenche somente as variáveis secretas 
 
 ### 4. Valide e inicie o Banco Aurora / CJ Bank
 
-Ainda na raiz `~/Projects/CJ-PROJECT-JoaoH`, valide a configuração do Compose:
+Ainda na raiz `~/Projects/CJ-PROJECT`, valide a configuração do Compose:
 
 ~~~bash
 sudo docker compose \
-  -p cj-project-joaoh-local \
+  -p cj-project-main-local \
   --env-file infra/.env \
   -f infra/docker-compose.yml \
   config --quiet
@@ -338,7 +360,7 @@ Se o comando terminar sem erro, construa e inicie os serviços:
 
 ~~~bash
 sudo docker compose \
-  -p cj-project-joaoh-local \
+  -p cj-project-main-local \
   --env-file infra/.env \
   -f infra/docker-compose.yml \
   up -d --build
@@ -348,7 +370,7 @@ Confira o estado dos containers:
 
 ~~~bash
 sudo docker compose \
-  -p cj-project-joaoh-local \
+  -p cj-project-main-local \
   --env-file infra/.env \
   -f infra/docker-compose.yml \
   ps
@@ -358,13 +380,13 @@ A primeira inicialização baixa imagens, constrói os serviços e inicializa os
 
 ~~~bash
 sudo docker compose \
-  -p cj-project-joaoh-local \
+  -p cj-project-main-local \
   --env-file infra/.env \
   -f infra/docker-compose.yml \
   logs --tail=100
 ~~~
 
-O nome `cj-project-joaoh-local` isola esta instalação de outras stacks do Compose. Avisos sobre containers órfãos de outro projeto não significam, por si só, que seja necessário apagá-los; não use `--remove-orphans` sem verificar a que projeto esses containers pertencem.
+O nome `cj-project-main-local` isola esta instalação de outras stacks do Compose. Avisos sobre containers órfãos de outro projeto não significam, por si só, que seja necessário apagá-los; não use `--remove-orphans` sem verificar a que projeto esses containers pertencem.
 
 ### 5. Abra o projeto
 
@@ -392,7 +414,7 @@ Para parar e remover os containers e redes desta stack, preservando os volumes p
 
 ~~~bash
 sudo docker compose \
-  -p cj-project-joaoh-local \
+  -p cj-project-main-local \
   --env-file infra/.env \
   -f infra/docker-compose.yml \
   down
@@ -503,6 +525,18 @@ Com a aplicação principal em execução e o arquivo infra/.env configurado:
 - bash scripts/test-network.sh valida o DNS e HTTP de cada rede, o acesso dos clientes apenas através do firewall, rotas de auth/accounts/payments/Pix e alvos saudáveis no Prometheus.
 
 O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda em pushes e pull requests direcionados à `main`. Ele valida a configuração Compose, sintaxe do Nginx e Alloy, testes do backend com MariaDB temporário, sintaxe de JavaScript/Shell/Python, lint Ruff, arquivos YAML, sobe a stack de smoke test, executa os testes de firewall e rede e confirma que o datasource Zabbix está saudável no Grafana. Consulte a aba **Actions** e confira o status da execução do commit em questão: uma execução ainda em andamento não deve ser tratada como sucesso.
+
+### Validação ponta a ponta (frontend → backend → MariaDB)
+
+Com a stack principal em execução e `infra/.env` configurado:
+
+```bash
+bash scripts/validate-e2e.sh
+```
+
+O script verifica entrega HTTP das páginas e recursos locais, health/roteamento, cadastro e login de usuário temporário, persistência direta no MariaDB, recusa de pagamento por saldo insuficiente, CRUD de chave Pix e rejeição de JWT inválido. Ao terminar, remove somente os registros relacionados ao usuário E2E criado. Não usa clientes seed, não executa migrações e não chama `down`, `down -v`, `prune` nem reinicia a stack.
+
+Requisitos: Docker/Compose, `curl`, Python 3, `infra/.env` e aplicação iniciada. Esse script não substitui teste automatizado de navegador, aparelho móvel físico ou o caminho de pagamento bem-sucedido. Consulte [docs/validation-2026-10-29.md](docs/validation-2026-10-29.md).
 
 ## Validador extremo local
 
@@ -618,6 +652,7 @@ Antes de aplicar em um cluster real, revise namespace, ingressClassName, políti
 │   ├── migrate-db.sh               # Reaplica bootstrap idempotente; não importa dados PostgreSQL
 │   ├── test-firewall.sh            # Testes de segurança da borda HTTP
 │   ├── test-network.sh             # DNS, redes, isolamento e rotas
+│   ├── validate-e2e.sh             # Fluxo HTTP/frontend/backend/MariaDB com usuário temporário
 │   └── validate-extreme.sh         # Auditoria local da stack e relatório
 ├── monitoring/
 │   ├── README.md                   # Manual central de observabilidade
@@ -630,7 +665,8 @@ Antes de aplicar em um cluster real, revise namespace, ingressClassName, políti
 │   └── loki/                       # Armazenamento/consulta local de logs
 ├── security/                       # Controles, operação e limitações de segurança
 ├── k8s/                            # Manifests de evolução para Kubernetes
-├── docs/                           # Arquitetura, Pix, incidentes e migrações
+├── docs/                           # Arquitetura, Pix, incidentes, migrações e evidências
+│   └── validation-2026-10-29.md    # Registro das validações locais
 ├── README.md                       # Entrada principal do projeto
 └── .github/workflows/ci.yml        # Pipeline automatizado
 ~~~
