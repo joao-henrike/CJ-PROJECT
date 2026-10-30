@@ -8,7 +8,7 @@ import unittest
 from unittest import mock
 
 HAS_BCRYPT = importlib.util.find_spec("bcrypt") is not None
-# Hash do usuário `cliente1` no seed (db/init/001_init.sql): senha "teste123".
+# Hash do usuário `cliente1` no seed (db/mariadb/001_schema.sql): senha "teste123".
 SEED_HASH = "$2b$10$0p/PSJw7ywK2trOT2CU0g.iBV8CKwfLOLABiGEbSWmSmRzd.Lg1dy"
 
 
