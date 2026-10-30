@@ -31,16 +31,19 @@ As chamadas são same-origin e passam pelo gateway Nginx. Endpoints de API receb
 
 As transferências, pagamentos e Pix geram uma chave `Idempotency-Key` quando a API suporta o cabeçalho. Os dados e todas as operações são fictícios, não há conexão com sistemas bancários reais.
 
-## Limites funcionais explícitos
+## Funcionalidades integradas e limites explícitos
 
-Os scripts antigos da branch `Tiago` apontavam para rotas que não existem no backend atual. Eles foram adaptados nos arquivos JS, preservando os HTML/CSS. Não foi inventado comportamento no navegador para encobrir APIs ausentes.
+O frontend mantém as oito telas originais e integra os JavaScripts com os contratos disponíveis no backend atual. As operações financeiras permanecem no backend; o navegador não é fonte de verdade de saldo nem de ledger.
 
-- O backend aceita transferências imediatas; agendamento futuro não é oferecido pelo endpoint atual.
-- Pagamentos são registros simulados. Não existe consulta a código de barras/boletos reais.
-- Pix suporta as chaves e os identificadores que o `accounts-api` consegue resolver; chave de telefone não é suportada atualmente.
-- O backend ainda não oferece MFA de transação, histórico de acessos, lista de dispositivos, preferências de segurança, e-mail/telefone do perfil ou saldo bloqueado/saldo após transação.
-- A troca de senha está integrada para credenciais locais; login social não tem senha local para alterar.
-- Campos auxiliares estritamente necessários (por exemplo, nome completo no cadastro e beneficiário/valor do pagamento simulado) podem ser inseridos pelo JavaScript em runtime; os arquivos fonte HTML e CSS não são editados para isso.
+- **Autenticação:** login e cadastro local, sessão JWT e troca autenticada de senha para contas locais. Google OAuth é iniciado pelo backend quando as credenciais estão configuradas.
+- **Conta e movimentações:** consulta de perfil, saldo, extrato, destinatário e comprovante; transferência imediata autenticada com confirmação do destinatário.
+- **Pagamentos e Pix:** pagamentos demonstrativos pelo `payments-service`; criação, listagem, exclusão de chaves e transferência Pix pelo `accounts-api`. Operações compatíveis enviam `Idempotency-Key`.
+- **Perfil e segurança:** o JavaScript do perfil monta seções de gerenciamento de chaves Pix, contato e preferências de notificação, verificação de telefone, configuração/ativação/desativação de MFA TOTP, consulta/revogação de sessões, histórico de acessos e transferências agendadas.
+- **MFA transacional:** quando habilitado no perfil, operações transacionais compatíveis exigem `X-Transaction-TOTP` com código válido. A interface web configura o MFA; o app mobile solicita o código na confirmação.
+- **Telefone/SMS:** a verificação depende de `SMS_PROVIDER_URL` e `SMS_PROVIDER_TOKEN` em `infra/.env`. Sem provedor configurado, o backend não simula envio de SMS.
+- **Limite financeiro:** contas, saldos, chaves e pagamentos são fictícios. Não existe integração com SPI/DICT, boleto real ou movimentação de dinheiro.
+
+O perfil injeta dinamicamente alguns controles no DOM para integrar recursos sem alterar o HTML/CSS original preservado. A funcionalidade efetiva depende das rotas e configurações descritas em [apps/backend/README.md](../backend/README.md) e [docs/pix-api.md](../../docs/pix-api.md).
 
 ## Validação e preservação visual
 
