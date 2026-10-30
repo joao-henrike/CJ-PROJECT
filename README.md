@@ -12,6 +12,7 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 
 - [Visão geral](#visão-geral)
 - [Estado atual da implementação](#estado-atual-da-implementação)
+- [Estado de validação registrado](#estado-de-validação-registrado-29102026)
 - [Arquitetura e fluxo de requisições](#arquitetura-e-fluxo-de-requisições)
 - [Redes internas e comunicação entre containers](#redes-internas-e-comunicação-entre-containers)
 - [Serviços e portas](#serviços-e-portas)
