@@ -4,7 +4,7 @@
 # (ex.: `uv pip compile requirements.txt --generate-hashes`).
 fastapi==0.115.6            # framework HTTP (Starlette e Pydantic vem junto)
 uvicorn==0.34.0             # servidor ASGI
-pydantic==2.10.4            # validacao de dados
+pydantic==2.14.1            # validacao de dados
 pydantic-settings==2.7.1    # configuracao por variaveis de ambiente
 httpx==0.28.1               # cliente HTTP para o accounts-api
 prometheus-client==0.21.1   # metricas
