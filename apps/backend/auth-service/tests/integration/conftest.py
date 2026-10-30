@@ -1,6 +1,6 @@
-"""Fixtures de integração: exigem um Postgres inicializado com db/init/*.sql.
+"""Fixtures de integração: exigem MariaDB 11.4 de teste inicializado com db/mariadb/*.sql.
 
-Variáveis: DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME (e, opcionalmente, JWT_SECRET).
+Use infra/docker-compose.test.yml para a base descartável. Variáveis: DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME (e, opcionalmente, JWT_SECRET).
 Sem elas, os testes de integração são PULADOS (os unitários continuam rodando).
 """
 
