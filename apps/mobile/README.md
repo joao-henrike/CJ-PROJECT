@@ -98,7 +98,7 @@ O fluxo aceita apenas o destino de lojista configurado e sempre pede confirmaç�
 
 Este projeto é um laboratório acadêmico de operações fictícias. O cartão representa um registro demonstrativo no banco, não um instrumento de pagamento emitido por bandeira/adquirente. NFC implementa leitura/gravação NDEF e inicia uma transferência para o ledger local de demonstração; **não implementa pagamento EMV/contactless, tokenização de carteira, secure element, PIN de rede, certificação PCI/EMV nem movimentação de dinheiro real**. Não aproxime cartões bancários reais e não use CPF, senha ou dados financeiros reais.
 
-A API cria a tabela `payment_cards` automaticamente em volumes novos, através de `db/init/005_mobile_cards.sql`. Em banco PostgreSQL já inicializado, faça backup e rode `bash scripts/migrate-db.sh` antes de usar os endpoints de cartões.
+A tabela `payment_cards` faz parte do schema MariaDB em `db/mariadb/001_schema.sql` e é criada automaticamente quando um volume MariaDB novo é inicializado. Em um volume MariaDB já existente, faça backup e execute `bash scripts/migrate-db.sh` para reaplicar o schema idempotente antes de usar os endpoints de cartões. O script cria objetos ausentes, mas não altera automaticamente a definição de tabelas existentes nem importa dados de PostgreSQL.
 
 
 ## Testes rápidos da lógica mobile
