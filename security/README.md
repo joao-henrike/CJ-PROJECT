@@ -33,6 +33,17 @@
 - O JWT HS256 é validado pelas APIs com um segredo compartilhado. Para ambientes de maior risco, prefira assinatura assimétrica ou um serviço de identidade separado e rotação formal de chaves.
 - Contas e pagamentos aqui são fictícios. Não use esse projeto para movimentar dinheiro real nem como evidência de conformidade regulatória.
 
+## Evidências de validação (29/10/2026)
+
+Durante a consolidação da `main`, foram reportadas execuções locais com:
+
+- `scripts/test-firewall.sh`: passou; inclui health da borda, proteção de rotas internas/arquivos, métodos HTTP e CORS restrito às origens locais do Expo.
+- `scripts/test-network.sh`: passou; inclui sub-redes IPAM, redes internas, participação dos containers, resolução DNS, acesso ao MariaDB, rotas públicas e saúde dos targets Prometheus.
+- `scripts/validate-extreme.sh`: 24 PASS, 0 FAIL, 0 WARN e 2 SKIP. Os skips registrados foram validação de JSX que requer Expo/Babel e Ruff ausente no host.
+- Roteiro E2E complementar: 59 PASS, 0 FAIL; verificou autenticação, persistência, operações temporárias, idempotência, Pix, ledger e cenários negativos. O registro descritivo está em [docs/validation-2026-10-29.md](../docs/validation-2026-10-29.md).
+
+Esses resultados são evidência de uma execução de laboratório em 29/10/2026; não constituem pentest independente, certificação, garantia de ausência de vulnerabilidades ou status do GitHub Actions. Verifique a execução de CI associada ao SHA que pretende publicar e repita os testes no ambiente de destino.
+
 ## Testes de segurança sugeridos
 
 Use exclusivamente o laboratório autorizado e os dados sintéticos do repositório: força bruta controlada para verificar o rate limit, chamadas a rotas de métricas pela borda, tentativas de transferência com conta bloqueada, replay da mesma `Idempotency-Key`, CPFs com/sem máscara e indisponibilidade deliberada de um serviço.
