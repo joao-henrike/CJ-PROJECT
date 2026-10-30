@@ -1,289 +1,212 @@
-# Arquitetura — Banco Aurora (MVP, Sprint 1)
+# Arquitetura atual — CJ Bank (29/10/2026)
 
-## Visão geral
+## Escopo e aviso
 
-Este ambiente simula um banco fictício ("Banco Aurora") para o **Cenário 1 —
-Banco** do Projeto Integrador IV. O Docker Compose separa a comunicação em
-seis redes com funções diferentes:
+O CJ Bank é uma aplicação bancária fictícia para laboratório acadêmico e demonstração de arquitetura, segurança, redes e observabilidade. Clientes, contas, saldos, cartões, chaves Pix e pagamentos são dados de teste. Não existe integração com SPI/DICT do Banco Central, adquirentes, boletos reais ou movimentação de dinheiro. Este repositório não é um sistema bancário de produção.
 
-- **`edge_net`**: firewall HTTP e gateways; o firewall é a única entrada publicada da aplicação.
-- **`client_net`** (interna): o gerador de carga alcança o firewall, sem rota direta para o gateway.
-- **`bank_net`**: gateways, frontend, APIs e coleta de métricas do plano transacional; não inclui MariaDB.
-- **`data_net`** (interna): MariaDB, auth-service, accounts-api e Agent 2 de monitoramento. O gateway e o payments-service não têm acesso direto à rede do banco.
-- **`observability_net`**: Prometheus, Alertmanager, exporters, Loki, Alloy e Grafana.
-- **`zabbix_net`** (interna): PostgreSQL próprio do Zabbix, Zabbix Server, Web/API, Agent 2 e bootstrap. O Agent 2 também participa de `data_net` para consultar o MariaDB de negócio; o Zabbix Server não participa dessa rede.
+Este documento descreve o estado versionado na branch `main` após a integração do trabalho validado em `TESTE2`, commit-base `9c98c6ad8d6e8c1d7290dcdcd26d89661c402129`. Consulte o README principal para a instalação passo a passo e os guias especializados para os procedimentos operacionais.
 
-Os containers têm IPs atribuídos dinamicamente e se descobrem pelo DNS interno
-do Docker (`127.0.0.11`). As sub-redes e os gateways das bridges são registrados
-em `infra/docker-compose.yml` e verificados por `scripts/test-network.sh`.
+## Componentes
 
-As conexões entre redes são intencionais: firewall entre `edge_net` e
-`client_net`; gateways entre `edge_net` e `bank_net`; auth/accounts entre
-`bank_net` e `data_net`; Prometheus e autoscaler entre `bank_net` e
-`observability_net`. O autoscaler também tem acesso ao socket Docker do host,
-um privilégio elevado que permanece opcional no perfil Compose `autoscaling`.
+| Componente | Responsabilidade | Persistência |
+|---|---|---|
+| Firewall HTTP (Nginx) | Entrada HTTP, limites de método/corpo/conexões/taxa e bloqueio de rotas internas | — |
+| Gateway e gateway-standby (Nginx) | Roteamento HTTP e resolução dinâmica de réplicas via DNS Docker | — |
+| Frontend (Node.js/Express) | Páginas HTML/CSS/JS servidas na mesma origem | — |
+| auth-service (FastAPI) | Cadastro, login local, Google OAuth opcional, emissão e revogação de sessão | MariaDB |
+| accounts-api (FastAPI) | Conta, saldo, extrato, comprovantes, ledger, transferências, Pix, cartões e controles de segurança | MariaDB |
+| payments-service (FastAPI) | Valida pagamento demonstrativo e delega a operação à Accounts API | Não conecta diretamente ao banco |
+| MariaDB 11.4 | Banco transacional da aplicação: titulares, usuários, contas, ledger, chaves Pix, segurança e cartões demonstrativos | Volume `mariadb_data` |
+| Prometheus / Grafana / Alertmanager | Coleta, visualização e encaminhamento de alertas | Volumes Prometheus/Grafana |
+| cAdvisor / node-exporter | Métricas de containers e host | — |
+| Alloy / Loki | Coleta e consulta local de logs dos containers | Volumes Loki/Alloy |
+| Zabbix | Monitoramento específico do MariaDB via Agent 2 e template MySQL/MariaDB | PostgreSQL 16 separado para dados do Zabbix |
+| Load generator | Produz tráfego HTTP sintético pela borda | — |
+| Autoscaler (opcional) | Ajusta réplicas com base em RPS do Prometheus, usando Docker Engine do host | — |
+| Mobile Expo (perfil opcional) | App React Native; cliente da API, com NFC NDEF demonstrativo | Usa as APIs existentes |
 
-## Diagrama de conexões
+**Separação importante de bancos:** MariaDB 11.4 é o banco da aplicação. PostgreSQL 16 continua no Compose somente como banco de histórico/configuração do Zabbix; não armazena as contas transacionais do CJ Bank.
 
-```mermaid
-flowchart TB
-    Browser["Cliente (navegador)"] -->|"HTTP :8080"| FW["firewall HTTP (Nginx)"]
-    FW --> GW["gateway (Nginx interno)"]
+## Fluxo principal de requisições
 
-    subgraph Transacional [Plano transacional - bank_net]
-        GW -->|"/"| Frontend["frontend"]
-        GW -->|"/api/auth/*"| Auth["auth-service"]
-        GW -->|"/api/accounts/*"| Accounts["accounts-api"]
-        GW -->|"/api/payments/*"| Payments["payments-service"]
-        GW -->|"/api/pix/*"| Accounts
-        Payments -->|"debita conta (JWT repassado)"| Accounts
-        Load["load-generator"] -->|"trafego sintetico (client_net interna)"| FW
-    end
+```text
+Navegador / App Expo
+        |
+        v
+Firewall HTTP (Nginx)
+  host :8080 (principal)
+  host :8090 (standby manual)
+        |
+        v
+Gateway Nginx interno
+  |          |             |               |
+  v          v             v               v
+Frontend   Auth API     Accounts API    Payments API
+                         ^                 |
+                         |<----------------+
+                         |
+                    MariaDB 11.4
 
-    subgraph Dados ["Rede de dados - data_net interna"]
-        DB[("MariaDB")]
-    end
-    Auth -->|"SQL"| DB
-    Accounts -->|"SQL"| DB
-
-    subgraph Observabilidade [Plano de observabilidade - observability_net]
-        Prom["prometheus"] -->|"alertas"| AM["alertmanager"]
-        NE["node-exporter"]
-        CA["cadvisor"]
-        Loki["loki"]
-        Alloy["alloy"]
-        Graf["grafana"] -->|"query"| Prom
-        Graf -->|"query"| Loki
-        Alloy --> Loki
-    end
-
-    Prom -.->|"scrape /metrics"| Auth
-    Prom -.->|"scrape /metrics"| Accounts
-    Prom -.->|"scrape /metrics"| Payments
-    Prom -.->|"scrape /metrics"| Frontend
-    Prom -.->|"scrape"| NE
-    Prom -.->|"scrape"| CA
+Prometheus -> aplicações, exporters e cAdvisor
+Grafana -> Prometheus / Loki / Zabbix datasource
+Alloy -> Loki
+Zabbix Server -> Zabbix Agent 2 -> MariaDB (usuário de monitoramento)
+Zabbix Server -> PostgreSQL dedicado ao Zabbix
 ```
 
-## Por que os serviços se conectam assim
+O gateway encaminha `/api/auth/*` para auth-service, `/api/accounts/*` para accounts-api, `/api/pix/*` para accounts-api preservando o prefixo interno `/pix/*`, e `/api/payments/*` para payments-service. Caminhos não mapeados sob `/api/` retornam 404; não caem no frontend.
 
-- **Firewall HTTP como única entrada publicada**: limita métodos, tamanho do corpo, conexões e taxa por IP antes do gateway interno. O gateway retira os prefixos das APIs tradicionais; as rotas Pix preservam `/pix` dentro do accounts-api.
-- **`payments-service` não duplica lógica de saldo**: um pagamento de boleto
-  é, internamente, uma transferência para a conta de sistema `BILLERS-0`.
-  O `payments-service` repassa o JWT do cliente sem alteração — quem
-  valida e aplica a regra de saldo continua sendo o `accounts-api`. Isso
-  evita ter duas fontes de verdade sobre saldo.
-- **A conta de origem nunca vem do cliente**: tanto em `/transfers` quanto
-  em `/balance/me`, a conta é sempre derivada do `customerId` dentro do JWT
-  validado — nunca de um parâmetro que o cliente poderia manipular.
-- **Prometheus faz scrape direto dos serviços** (não através do gateway),
-  porque métricas são dado operacional interno, não tráfego de cliente.
+O payments-service encaminha a operação ao accounts-api e preserva JWT/cabeçalhos relevantes. A Accounts API continua sendo a única dona do saldo, das chaves Pix e do ledger. Auth-service e Accounts API usam o usuário MariaDB `bank_app`, não o superusuário `root`.
 
-## Rotas da API (plano transacional)
+O gateway consulta o DNS embutido do Docker em `127.0.0.11` com validade de 10 segundos e usa `proxy_pass` dinâmico para descobrir endereços de réplicas. A configuração é validada pela CI e pelos testes de rede; isso não é, isoladamente, prova de alta disponibilidade ponta a ponta.
 
-Todas passam pelo gateway; nenhuma aceita a conta de origem vinda do cliente.
+## Redes Docker e isolamento
 
-| Método | Rota (via gateway) | Serviço | Auth | O que faz |
-|---|---|---|---|---|
-| POST | `/api/auth/login` | auth-service | — | Valida credenciais (login local) e emite JWT |
-| POST | `/api/auth/signup` | auth-service | — | Cadastra cliente novo (nome, CPF opcional, usuário, senha) e já retorna token |
-| GET | `/api/auth/google` | auth-service | — | Inicia o login com Google (redireciona para o Google) |
-| GET | `/api/auth/google/callback` | auth-service | — | Callback do Google; cria cliente no primeiro login e redireciona ao app com o token |
-| GET | `/api/accounts/me` | accounts-api | JWT | Perfil do titular + dados da conta |
-| GET | `/api/accounts/balance/me` | accounts-api | JWT | Saldo da conta do titular |
-| GET | `/api/accounts/transactions` | accounts-api | JWT | Extrato paginado (`limit`, `offset`, `kind`) |
-| GET | `/api/accounts/transactions/:id` | accounts-api | JWT | Comprovante de uma transação |
-| GET | `/api/accounts/lookup/:conta` | accounts-api | JWT | Confirma destinatário antes de transferir |
-| POST | `/api/accounts/transfers` | accounts-api | JWT | Transferência atômica (`destIdentifier` = conta ou chave Pix) |
-| GET | `/api/pix/keys` | accounts-api | JWT | Lista chaves Pix da própria conta |
-| POST | `/api/pix/keys` | accounts-api | JWT | Cria chave CPF, e-mail verificado ou aleatória |
-| DELETE | `/api/pix/keys/:id` | accounts-api | JWT | Exclui chave da própria conta |
-| POST | `/api/pix/transfers` | accounts-api | JWT | Transfere por chave Pix no ledger existente e com idempotência |
-| POST | `/api/payments/create` | payments-service | JWT | Pagamento (transferência para `BILLERS-0`) |
-| GET | `/health`, `/metrics` | serviços internos | — | Health checks; métricas bloqueadas pela borda pública |
+Os seis segmentos estão declarados em `infra/docker-compose.yml` e são conferidos por `scripts/test-network.sh`.
 
-Decisões de segurança embutidas nessas rotas:
+| Rede | Sub-rede / gateway | `internal` | Participantes e finalidade |
+|---|---|---:|---|
+| `edge_net` | `172.30.10.0/24` / `172.30.10.1` | não | Firewall e gateways; entrada HTTP. |
+| `client_net` | `172.30.20.0/24` / `172.30.20.1` | sim | Firewall e load-generator; cliente sintético não contorna o firewall. |
+| `bank_net` | `172.30.30.0/24` / `172.30.30.1` | não | Gateways, frontend, APIs e serviços que precisam do plano de negócio. |
+| `observability_net` | `172.30.40.0/24` / `172.30.40.1` | não | Prometheus, Alertmanager, exporters, Grafana, Loki, Alloy, Zabbix Web e autoscaler. |
+| `data_net` | `172.30.50.0/24` / `172.30.50.1` | sim | MariaDB, auth-service, accounts-api e Zabbix Agent 2. |
+| `zabbix_net` | `172.30.60.0/24` / `172.30.60.1` | sim | PostgreSQL do Zabbix, Zabbix Server/Web/Agent e bootstrap. |
 
-- O campo `kind` (`transfer`/`payment`) é **derivado no servidor** pela conta
-  de destino — o cliente não falsifica a classificação de uma operação.
-- `/transactions/:id` de outra pessoa retorna **404, não 403**: o sistema não
-  confirma sequer que a transação existe.
-- `/lookup/:identifier` aceita número de conta **ou chave Pix** (CPF, e-mail
-  ou aleatória — tabela `pix_keys`, definida em `db/mariadb/001_schema.sql`) e devolve o
-  nome do titular **mascarado** (`Cliente T**** D***`).
-  Confirmar o destinatário é necessário para evitar transferência para conta
-  errada, mas devolver o nome completo transformaria a rota em ferramenta de
-  enumeração de titulares. O mascaramento é o meio-termo — e a rota continua
-  exigindo sessão válida, o que limita quem consegue varrer.
+Os endereços de containers são dinâmicos e devem ser descobertos por nomes de serviço via DNS Docker; os valores acima são CIDRs/gateways das bridges. Gateway e payments-service não participam de `data_net`. O Zabbix Server não participa de `data_net` e não consulta diretamente MariaDB; o Agent 2 faz a consulta com o usuário `zbx_monitor`.
 
-## Telas do portal (cliente final)
+## Réplicas e disponibilidade
 
-`/` é a home pública. `/app.html` é o app autenticado, com roteamento por hash
-e layout diferente por plataforma: **navegação lateral no desktop** (≥860px) e
-**barra inferior fixa no celular**, com `safe-area-inset` para aparelhos com
-notch e `font-size: 16px` nos campos para evitar zoom automático no iOS.
+A configuração Compose define duas réplicas-base para frontend, auth-service, accounts-api e payments-service. O gateway resolve dinamicamente os nomes de serviços para distribuir requisições. A segunda instância `gateway-standby` fica disponível pela porta local 8090 como alternativa **manual**.
 
-Rotas do app: `#/inicio` (saldo, atalhos, últimos movimentos), `#/transferir`
-(duas etapas: dados → confirmação do destinatário), `#/pagar`, `#/extrato`
-(paginado, filtro por tipo), `#/comprovante/:id` e `#/perfil`.
+O perfil Compose `autoscaling` é opcional. Ele consulta Prometheus e pode escalar os serviços configurados:
+- accounts-api: mínimo 2, máximo 6;
+- auth-service: mínimo 2, máximo 4;
+- payments-service: mínimo 1, máximo 3;
+- frontend: mínimo 2, máximo 4.
 
-## Mapeamento: ativos → KPIs/KRIs (Cenário Banco)
+O autoscaler usa `/var/run/docker.sock`, que equivale a controle privilegiado do daemon/host. Ative-o somente quando necessário e após ler [apps/autoscaler/README.md](../apps/autoscaler/README.md). Ele escala imagens já construídas; não faz build.
 
-| Ativo / evento | KPI ou KRI alimentado | Como é medido no MVP |
+**Limitações de disponibilidade:** MariaDB é uma instância única, sem replicação/failover automático. O gateway standby não é failover automático. Réplicas de aplicação e gateway dinâmico não tornam o banco redundante nem provam HA completo.
+
+## Portas publicadas no host
+
+As portas são locais por padrão. A única entrada principal da aplicação é o firewall.
+
+| Serviço | Host | Destino interno / finalidade |
+|---|---:|---|
+| Firewall principal | `127.0.0.1:8080` | Nginx :80 → gateway principal |
+| Firewall / gateway standby | `127.0.0.1:8090` | Nginx :8081 → gateway standby |
+| Expo Metro | `127.0.0.1:8081` | Perfil mobile |
+| Grafana | `127.0.0.1:3001` | UI :3000 |
+| Prometheus | `127.0.0.1:9090` | UI/API :9090 |
+| Alertmanager | `127.0.0.1:9093` | UI/API :9093 |
+| cAdvisor | `127.0.0.1:18080` | Métricas :8080; evita colisão com Expo :8081 |
+| node-exporter | `127.0.0.1:9100` | Métricas :9100 |
+| Zabbix Web | `127.0.0.1:8082` | UI/API :8080 |
+| Loki | `127.0.0.1:3100` | API :3100 |
+| MariaDB (debug local) | `127.0.0.1:3307` | MariaDB :3306; APIs usam rede interna |
+
+Frontend, APIs, gateways, Zabbix Server/Agent, Alloy e demais serviços internos não devem receber publicação direta de portas no host. Para acessar o app no celular, configure deliberadamente `API_BIND_ADDRESS`, `MOBILE_DEV_BIND_ADDRESS` e `EXPO_PUBLIC_API_URL` conforme [apps/mobile/README.md](../apps/mobile/README.md), restringindo o firewall do host à LAN.
+
+## Contratos HTTP relevantes
+
+As rotas protegidas exigem JWT. A borda pública é o firewall/gateway.
+
+| Área | Método e rota externa | Responsabilidade |
 |---|---|---|
-| `up{job=...}` de frontend/auth/accounts/payments | Disponibilidade dos canais digitais | Painel "Disponibilidade" (Prometheus `up`) |
-| `bank_transfers_total{status}` | % de transações concluídas com sucesso | Painel "% transferências com sucesso" |
-| `bank_http_request_duration_seconds` | Tempo médio de resposta da API | Painel "Tempo médio de resposta" |
-| `bank_login_attempts_total{result="failure"}` | Nº de autenticações suspeitas (KRI) | Painel "Logins malsucedidos" + alerta `PicoDeAutenticacoesMalsucedidas` |
-| `bank_transfers_total{status="failed"}` | Taxa de incidentes/transações acima do esperado | Alerta `TaxaDeErroAltaTransferencias` |
-| `container_cpu_usage_seconds_total`, `container_memory_usage_bytes` | Saúde de infraestrutura (CPU/memória) | Painéis de CPU/memória por contêiner (cAdvisor) |
-| Logs JSON de todos os serviços | Evidências / rastreabilidade de incidentes | Painel de logs (Loki), rotulado por `container` |
+| Auth | `GET /api/auth/health` | Health e configuração Google |
+| Auth | `POST /api/auth/login`, `POST /api/auth/signup` | Login e cadastro local |
+| Auth | `PUT /api/auth/password` | Troca autenticada de senha local |
+| Auth | `GET /api/auth/google`, `GET /api/auth/google/callback` | Google OAuth opcional |
+| Accounts | `GET /api/accounts/me`, `GET /api/accounts/balance/me` | Perfil e saldo autenticado |
+| Accounts | `GET /api/accounts/transactions`, `GET /api/accounts/transactions/{id}` | Extrato e comprovante |
+| Accounts | `GET /api/accounts/lookup/{identifier}` | Consulta mascarada de conta/chave Pix |
+| Accounts | `POST /api/accounts/transfers` | Transferência no ledger |
+| Pix | `GET/POST /api/pix/keys`, `DELETE /api/pix/keys/{id}` | Gerenciamento de chaves |
+| Pix | `POST /api/pix/transfers` | Transferência pela chave no ledger comum |
+| Payments | `POST /api/payments/create` | Pagamento fictício encaminhado a Accounts API |
+| Segurança | `GET/PUT /api/accounts/security/settings` | Contato, preferências e estado de segurança |
+| Segurança | `POST /api/accounts/security/phone/send-code`, `POST /api/accounts/security/phone/verify` | Verificação de telefone com provedor SMS |
+| Segurança | `GET /api/accounts/security/mfa`, `POST /api/accounts/security/mfa/setup`, `POST /api/accounts/security/mfa/enable`, `DELETE /api/accounts/security/mfa` | Configuração de MFA TOTP |
+| Sessões | `GET /api/accounts/security/sessions`, `DELETE /api/accounts/security/sessions/{session_id}` | Consulta e revogação de sessões |
+| Sessões | `GET /api/accounts/security/access-history` | Histórico de acessos |
+| Agendamentos | `POST/GET /api/accounts/scheduled-transfers`, `DELETE /api/accounts/scheduled-transfers/{id}` | Agendar/cancelar transferência interna |
+| Cartões | `GET/POST /api/accounts/cards`, `POST /api/accounts/cards/{id}/status` | Cartões virtuais demonstrativos |
+| NFC | `POST /api/accounts/cards/payments` | Pagamento NDEF fictício após confirmação |
 
-Os 4 painéis sugeridos no documento do cenário ("Saúde dos canais digitais",
-"Transações e comportamento anômalo", "Incidentes e fraude simulada",
-"Riscos e controles prioritários") **não têm mapeamento 1:1** com as 5 visões
-obrigatórias do manual do projeto (executiva, infraestrutura/desempenho,
-segurança/incidentes, vulnerabilidades/riscos, governança/conformidade). O
-dashboard `overview.json` deste MVP cobre principalmente as duas primeiras
-visões obrigatórias; **segurança/incidentes** (parcialmente, via KRIs de
-login), **vulnerabilidades/riscos** e **governança/conformidade** ainda
-precisam de painéis dedicados — previsto para os dashboards v0.2/v1.0
-(Sprints 2 e 3), quando houver registro de riscos, vulnerabilidades e
-controles para alimentá-los.
+O Pix é implementado dentro de accounts-api para compartilhar a mesma tabela de chaves e o ledger. Chaves CPF, e-mail verificado, telefone verificado ou aleatória seguem [docs/pix-api.md](pix-api.md). Quando habilitado, MFA TOTP é exigido por operações transacionais compatíveis; o código é enviado em `X-Transaction-TOTP` e o contador é persistido para impedir reutilização.
 
-## O que é MVP (Sprint 1) vs próximos passos
+## Frontend e aplicativo móvel
 
-**Entregue neste MVP (Sprint 1 — Construir):**
-ambiente funcional completo, dashboard v0.1 com KPIs iniciais, logs
-centralizados, alertas básicos testáveis, tráfego sintético contínuo.
+O frontend tem oito telas HTML: login, cadastro, dashboard, conta, transferências, pagamentos, Pix e perfil. O CSS e o logo originais são preservados; os JavaScripts foram integrados aos contratos atuais. `scripts/test-frontend-integration.cjs` verifica hashes das páginas, CSS e logo, referências HTML/JS/CSS e contratos de backend.
 
-**Entregue nesta rodada (parte do Sprint 2 — Analisar):**
-cenário de incidente simulado e executado (indisponibilidade do
-accounts-api, MTTD/MTTR reais medidos via Prometheus — ver
-`docs/incidente-simulado.md`), com achados já convertidos em recomendações
-de risco.
+O app móvel é um cliente React Native/Expo executado pelo perfil `mobile`. Inclui login/cadastro, saldo, extrato, cartões demonstrativos, transferências/Pix, pagamentos e leitura/gravação NFC NDEF. NFC nativo exige development build; Expo Go não inclui o módulo nativo. NFC aqui não é EMV/contactless e não se conecta a carteira ou adquirente.
 
-**Ainda não entregue (Sprint 2 — Analisar):**
-baseline formal de comportamento normal ao longo do tempo, testes de
-vulnerabilidade adicionais, registro de riscos completo com
-probabilidade/impacto formal, KRIs adicionais, dashboard v0.2, execução
-real (não só desenhada) do Incidente 2.
+## Banco de dados e inicialização
 
-**Ainda não entregue (Sprint 3 — Integrar e Comunicar):**
-casos de uso de detecção documentados, conformidade/gaps de controle,
-dashboard v1.0 com as 5 visões obrigatórias completas, relatório
-técnico-executivo, defesa em banca.
+O schema da aplicação está concentrado em:
+- `db/mariadb/001_schema.sql`: estrutura, índices, tabelas, sequência e dados seed;
+- `db/mariadb/002_app_role.sh`: usuário de runtime `bank_app` com privilégios mínimos;
+- `db/mariadb/003_zabbix_monitor.sh`: usuário `zbx_monitor` com permissões de monitoramento.
 
+Em volume novo, o MariaDB executa os scripts de `db/mariadb` em `/docker-entrypoint-initdb.d`. Em volume existente, esses scripts não são repetidos automaticamente. Após backup, `bash scripts/migrate-db.sh` reaplica o schema e os scripts de usuários; a rotina cria objetos/linhas ausentes, mas `CREATE TABLE IF NOT EXISTS` não altera a definição de tabelas já existentes. Ela não apaga volumes e não importa dados PostgreSQL. Planeje mudanças incompatíveis como migração explícita e verificada.
 
-## Cadastro e login com Google
+O PostgreSQL do Compose é exclusivo do Zabbix. Não confunda o banco de histórico do Zabbix com o banco transacional do CJ Bank.
 
-- **`/signup`**: cria `customers` + `users` + `accounts` numa única transação
-  atômica (`AuthService._provision`, reaproveitada pelo login Google).
-  Conta nova começa com **saldo zero** (realista — banco não presenteia
-  dinheiro na abertura de conta) e número de conta sequencial
-  (`account_number_seq`, migração `003_signup_oauth.sql`).
-- **CPF é opcional** e, quando informado, validado pelo algoritmo de dígito
-  verificador (módulo 11) — mesma regra usada por qualquer sistema brasileiro
-  real. Login via Google não coleta CPF neste MVP (seria uma etapa de
-  "completar cadastro" numa aplicação real, por exigência de KYC).
-- **Login com Google** usa OAuth2 Authorization Code e `state` JWT curto vinculado a cookie `HttpOnly; SameSite=Lax`; o callback rejeita state ausente ou diferente do cookie. O ID token é verificado antes de confiar na identidade, e e-mail só pode virar chave Pix se `email_verified=true`.
-- **Sem credenciais Google configuradas**, `/google` e `/google/callback`
-  respondem `501` em vez de derrubar o serviço — login local e cadastro
-  continuam funcionando normalmente. Ver `infra/.env.example` para o passo a
-  passo de como obter `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` no Google
-  Cloud Console.
+## Observabilidade
 
-## Arquitetura de redundância (revisão pós-MVP)
+- **Prometheus:** coleta métricas das APIs/frontend, node-exporter e cAdvisor; targets em `http://127.0.0.1:9090/targets`.
+- **Grafana:** dashboards e datasources Prometheus, Loki e Zabbix.
+- **Alertmanager:** recebe alertas configurados pelo Prometheus; não há destino externo de notificação habilitado por padrão.
+- **Alloy/Loki:** descoberta e consulta local de logs dos containers.
+- **Zabbix:** Agent 2 com template MySQL/MariaDB e PostgreSQL próprio para histórico/configuração.
+- **Autoscaler:** integração opcional descrita acima.
 
-A pedido explícito, a arquitetura foi reforçada para ter redundância real,
-não só um monólito por trás de um proxy:
+Manual operacional: [monitoring/README.md](../monitoring/README.md).
 
-- **Separação física frontend/backend**: `apps/frontend/` (só interface) e
-  `apps/backend/{auth-service,accounts-api,payments-service}/` (só lógica
-  de negócio) — nenhum código compartilhado entre eles, cada um com seu
-  próprio Dockerfile e ciclo de vida.
-- **Réplicas reais**: `frontend`, `auth-service`, `accounts-api` e
-  `payments-service` sobem com `deploy.replicas` (2 réplicas de base cada,
-  accounts-api pode chegar a 6). Se uma réplica cair, as outras continuam
-  servindo — sem esse serviço específico ficar fora do ar.
-- **Load balancing dinâmico de verdade**: o `nginx.conf` do gateway não usa
-  mais um `upstream {}` estático (que resolve o DNS uma vez, no início, e
-  nunca mais). Usa `resolver 127.0.0.11` (DNS interno do Docker) combinado
-  com `proxy_pass` via variável — isso força o Nginx a reconsultar quais
-  réplicas estão vivas a cada 10s, e distribuir requisições entre todas
-  elas.
-- **Auto-scaler opcional** (`apps/autoscaler/`): ativado pelo perfil Compose `autoscaling`, consulta o Prometheus e usa `docker compose up --scale`. Fica desativado por padrão porque precisa do socket Docker, que concede controle privilegiado do host; escala apenas imagens já construídas.
-- **Kubernetes documentado como evolução** (`k8s/` +
-  `docs/kubernetes-migration.md`): os mesmos conceitos (réplicas, load
-  balancing, auto-scaling), só que usando os mecanismos nativos do
-  cluster (`Deployment`, `Service`, `HorizontalPodAutoscaler`, `Ingress`)
-  em vez de peças montadas à mão. Pensado para o Container Cluster da
-  Binario Cloud, que o próprio manual do curso recomenda.
+## Testes e validação
 
-**O que não é redundante, de propósito**: o `db` (MariaDB) continua sendo
-uma única instância — replicação real de banco relacional (Patroni ou
-operador equivalente) é um projeto à parte, fora do escopo deste MVP. Isso
-está registrado como limitação conhecida, não escondido.
-
-**Verificação — o que foi testado de verdade e o que não foi**
-
-- **Auto-scaler — verificado com dado real.** Rodei o `index.js` de verdade
-  contra um Prometheus real (v2.53.0, mesma versão do compose) coletando
-  métricas de um `accounts-api` real, com um `docker` CLI-espião no lugar do
-  Docker (não há Docker no ambiente onde desenvolvi). Confirmado: lê o RPS
-  real do Prometheus (`bank_http_requests_total`), lê o número de réplicas
-  pela saída de `docker compose ps --format json`, decide corretamente
-  (não escala com tráfego baixo; escala com limiar excedido) e monta o
-  comando exato: `docker compose -f ... up -d --scale accounts-api=3
-  --no-recreate accounts-api`. **Não foi testado**: o efeito real desse
-  comando sobre um daemon Docker de verdade — só que o comando é o certo.
-- **Load balancing dinâmico do Nginx — sintaxe validada, roteamento ao vivo
-  não reconfirmado nesta rodada.** `nginx -t` passa. O padrão (`resolver`
-  + `proxy_pass` com variável) é o documentado pelo próprio Nginx para
-  resolver DNS dinamicamente; o roteamento equivalente (com config
-  estática) foi testado exaustivamente antes. Durante os testes descobri
-  que os travamentos que eu tinha no ambiente de desenvolvimento eram por
-  eu invocar `nginx` fora do Docker sem `daemon off;` — a imagem oficial
-  `nginx:alpine` já roda com `daemon off;` por padrão, então isso **nunca
-  foi um risco pro projeto**, só pro meu jeito de testar.
-- **Gateway redundante — adicionado, com um limite honesto.** Agora existem
-  `gateway` (porta 8080) e `gateway-standby` (porta 8090), ambos com
-  healthcheck real (`/gateway-health`). Isso dá **failover manual** e um
-  ponto de partida para DNS round-robin — mas o Compose sozinho não
-  consegue expor as duas instâncias numa única URL sempre-no-ar; isso
-  exige um balanceador de camada 4 na frente (ou Kubernetes, onde o
-  Ingress faz exatamente isso). Não estou vendendo isso como HA completo.
-
-## Testes automatizados
-
-Os três serviços do backend (Python) têm testes em `apps/backend/<serviço>/tests/`
-(`pytest`): `unit/` roda sem banco; `integration/` roda contra MariaDB de
-verdade (sem mocks de banco), exceto o `payments-service`, cujo upstream
-(`accounts-api`) é simulado com `httpx.MockTransport`. Cobrem, entre outras coisas:
-
-- autenticação (login válido/inválido, token ausente/forjado);
-- transferência com sucesso, saldo insuficiente, conta/chave inexistente,
-  auto-transferência, payload inválido;
-- resolução de destino por número de conta **e** por chave Pix (CPF, e-mail);
-- classificação correta de pagamento vs. transferência;
-- **concorrência**: duas transferências simultâneas que juntas excederiam o
-  saldo — exatamente uma deve suceder (valida o `SELECT ... FOR UPDATE`);
-- extrato: filtro por tipo, paginação, e isolamento (cliente nunca vê
-  transação alheia);
-- comprovante: dono e contraparte acessam, terceiro recebe 404 (não 403);
-- **sem deadlock** em transferências cruzadas simultâneas (A→B e B→A);
-- compatibilidade de tokens emitidos pelo backend antigo (`sub` numérico), formatos
-  de data/ids do JSON, rótulos das métricas e rejeição de entradas malformadas.
-
-Rodar (contra um banco de **teste dedicado**, nunca o usado para demonstração):
+Com a stack principal no ar e `infra/.env` configurado, execute na raiz:
 
 ```bash
-# MariaDB efêmero + suíte completa (recomendado)
-docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests
+bash scripts/test-firewall.sh
+bash scripts/test-network.sh
+bash scripts/validate-e2e.sh
+bash scripts/validate-extreme.sh
+node scripts/test-frontend-integration.cjs
+node --test apps/mobile/test/*.test.cjs
 ```
 
-A execução local é uma alternativa somente se já houver um MariaDB descartável e isolado disponível: instale `apps/backend/requirements-test.txt` e configure `DB_HOST`, `DB_PORT`, `DB_USER=bank_app`, `DB_PASSWORD` e `DB_NAME` para esse banco. Não use o MariaDB da demonstração nem qualquer banco com dados que precisem ser preservados.
+A suíte do backend usa MariaDB temporário:
 
-Os 54 testes de integração do backend antigo (22 `auth-service` + 7 OAuth + 25
-`accounts-api`) foram portados 1:1; a matriz de equivalência e o estado de
-validação desta migração estão em `docs/backend-python-migration.md`.
+```bash
+docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests
+docker compose -f infra/docker-compose.test.yml down -v
+```
+
+O `down -v` acima se aplica somente ao projeto de teste isolado e remove seus volumes temporários. Não use o banco de demonstração para testes que escrevem dados.
+
+A CI em `.github/workflows/ci.yml` está configurada para validar Compose/Nginx/Alloy, backend com MariaDB temporário, sintaxe JavaScript/Shell/Python, testes mobile, preservação dos artefatos do frontend, builds/exports Expo, auditoria de dependências, YAML/Kubernetes, smoke tests de firewall/rede e imagens backend. Consulte Actions para o status real de cada commit.
+
+## Limitações conhecidas
+
+- Tudo é demonstrativo; não há dinheiro real, SPI/DICT, EMV, adquirente ou integração com boletos reais.
+- O MariaDB transacional é uma instância única, sem replicação/failover automático.
+- O gateway standby é manual e não configura HA automático.
+- O firewall é HTTP e local por padrão; não exponha o laboratório à Internet sem TLS, regras de rede, domínio e revisão de segurança.
+- O autoscaler usa Docker socket e requer avaliação de privilégio.
+- A validação E2E HTTP não substitui automação de navegador, teste em dispositivo físico, teste de NFC em hardware, teste de carga/concor­rência ponta a ponta ou auditoria de segurança independente.
+- Os manifests Kubernetes são ponto de partida e precisam de domínio, TLS, storage, NetworkPolicies e validação no cluster de destino.
+
+## Referências operacionais
+
+- [README principal](../README.md)
+- [Backend Python](../apps/backend/README.md)
+- [Frontend](../apps/frontend/README.md)
+- [Mobile Expo/NFC](../apps/mobile/README.md)
+- [Firewall HTTP](../apps/firewall/README.md)
+- [Segurança](../security/README.md)
+- [Observabilidade](../monitoring/README.md)
+- [API Pix](pix-api.md)
+- [Validação de 29/10/2026](validation-2026-10-29.md)
