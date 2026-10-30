@@ -11,7 +11,7 @@ O backend tem três serviços HTTP independentes e uma biblioteca compartilhada:
 | Componente | Responsabilidade | Acesso ao MariaDB | Valida JWT |
 |---|---|---:|---:|
 | **auth-service** | Login, cadastro local, emissão de JWT e login opcional com Google OAuth | Sim | Emite tokens |
-| **accounts-api** | Perfil, saldo, extrato, comprovantes, consulta de destinatário, transferências e chaves Pix simuladas | Sim | Sim |
+| **accounts-api** | Perfil, saldo, extrato, comprovantes, consulta de destinatário, transferências, Pix, cartões demonstrativos, MFA, sessões, histórico de acesso e agendamentos | Sim | Sim |
 | **payments-service** | Endpoint de pagamento de contas; encaminha a operação para o ledger do accounts-api | Não | Não; repassa o JWT do cliente |
 | **aurora_common** | Configuração, JWT, pool de banco, middlewares, erros HTTP, logs JSON, métricas e utilitários compartilhados | Fornece a camada comum | Implementa emissão/verificação |
 | **aurora_testing** | Helpers usados nos testes — dados, tokens e métricas de teste | Não é biblioteca de runtime | Uso exclusivo em testes |
@@ -664,9 +664,21 @@ A configuração compartilhada está em **apps/backend/pyproject.toml**; cada se
 
 O mypy está configurado, mas não é parte do gate descrito pelo README atual. Ao mudar lógica de negócio, drivers, schema ou contratos HTTP, rode a suíte completa, Ruff e os checks de infraestrutura relevantes.
 
-### 11.4 Resultado de teste já registrado no ambiente deste projeto
+### 11.4 Resultado de teste registrado em 29/10/2026
 
-Em uma execução de validação registrada durante o desenvolvimento, os resultados foram: common **75 passed, 2 skipped**; auth-service **115 passed**; accounts-api **132 passed**; payments-service **31 passed** — total de **353 passed e 2 skipped**. Esse número é um registro daquela execução, não garantia de que qualquer checkout futuro continuará com a mesma contagem. Reexecute a suíte para confirmar o estado atual.
+Na execução local registrada durante a integração da branch `TESTE2` à `main`, a suíte rodou contra um MariaDB temporário. O preflight do driver `asyncmy` conectou ao banco e executou `SELECT 1`.
+
+| Componente | Resultado observado |
+|---|---:|
+| common | 75 passed, 2 skipped |
+| auth-service | 121 passed, 2 warnings |
+| accounts-api | 140 passed, 1 warning |
+| payments-service | 32 passed, 1 warning |
+| **Total** | **368 passed, 2 skipped** |
+
+As warnings do pytest não foram falhas; os dois skips pertencem aos testes de common. Esses números descrevem aquela execução e não garantem a contagem de outro checkout. Reexecute a suíte no ambiente atual e consulte GitHub Actions para confirmar um commit específico.
+
+Resultados complementares de firewall, rede, validador extremo e roteiro E2E estão registrados em [docs/validation-2026-10-29.md](../../docs/validation-2026-10-29.md).
 
 ## 12. Logs e diagnóstico
 
