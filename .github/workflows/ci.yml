@@ -72,6 +72,16 @@ jobs:
           python -m py_compile monitoring/zabbix/bootstrap.py
           sh -n db/healthcheck.sh
 
+      - name: Validate and audit Node service dependencies
+        run: |
+          node --version
+          npm --version
+          for dir in apps/frontend apps/portal apps/autoscaler apps/load-generator; do
+            echo "Validating locked dependencies in $dir"
+            (cd "$dir" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund)
+            (cd "$dir" && npm audit --omit=dev --audit-level=high)
+          done
+
       - name: Test mobile amount and NFC logic
         run: node --test apps/mobile/test/*.test.cjs
 
