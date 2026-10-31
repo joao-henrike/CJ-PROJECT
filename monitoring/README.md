@@ -490,13 +490,13 @@ Confira o host **Banco Aurora - MariaDB**, o template, estado do Agent 2, conect
 - **Loopback:** Prometheus, Grafana, Alertmanager, cAdvisor, node-exporter, Loki, Zabbix Web e a porta de desenvolvimento do MariaDB são publicados em 127.0.0.1.
 - **Segredos:** infra/.env não deve ser versionado. Use senhas fortes, independentes e não inclua credenciais em logs, screenshots, issues ou documentação.
 - **Docker socket:** Alloy monta o socket Docker para descobrir logs. Mesmo quando o bind mount está marcado como read-only, isso não equivale a uma API Docker com permissões read-only. Trate o acesso ao socket como acesso privilegiado. O autoscaler, quando ativado, também tem controle amplo sobre o daemon.
-- **Loki:** auth_enabled está como false, com armazenamento em filesystem, replicação 1 e ring em memória. Adequado à configuração local deste MVP, não a uma implantação multi-tenant ou distribuída exposta à rede.
+- **Loki:** auth_enabled está como false, com armazenamento em filesystem, replicação 1 e ring em memória. A retenção global de 7 dias é aplicada pelo Compactor. Adequado à configuração local deste MVP, não a uma implantação multi-tenant ou distribuída exposta à rede.
 - **Alertas:** não há email, Slack, PagerDuty ou webhook externo configurado.
 - **Nginx:** métricas de firewall/gateway não têm exporter Prometheus neste MVP.
 - **Banco:** MariaDB da aplicação é instância única; Zabbix não fornece replicação, backup automático nem failover do banco.
 - **Zabbix:** o papel zbx_monitor deve permanecer de leitura/monitoramento; o Server fica separado de data_net.
 - **Grafana:** a configuração do plugin e datasources é provisionada em arquivos; não existe dashboard Zabbix dedicado. O dashboard geral existente consome Prometheus e Loki.
-- **Retenção:** Prometheus declara retenção de 15 dias. Loki usa armazenamento local, mas a configuração não declara uma política de retenção temporal explícita neste arquivo; monitore o uso de disco e defina uma política deliberadamente antes de acumular logs em uma máquina de longa duração.
+- **Retenção:** Prometheus declara retenção de 15 dias; Loki declara retenção de 7 dias (`168h`) pelo Compactor. O volume `loki_data` continua sujeito à capacidade de disco disponível; monitore seu crescimento e mantenha espaço livre para a janela de atraso e compactação.
 - **Sem garantia de produção:** este conjunto é um MVP de laboratório; não oferece por si só HA do monitoramento, alertas externos, armazenamento remoto, gestão central de segredos, SLOs completos ou controle de acesso de nível produção.
 
 ## Mapa dos arquivos
