@@ -156,6 +156,22 @@ jobs:
               if not docs:
                   raise SystemExit(f"{path}: no YAML documents found")
               print(f"OK: {path} ({len(docs)} YAML document(s))")
+
+          compose_path = Path("infra/docker-compose.yml")
+          with compose_path.open(encoding="utf-8") as stream:
+              compose = yaml.safe_load(stream)
+          expected_logging = {
+              "driver": "json-file",
+              "options": {"max-size": "10m", "max-file": "3", "compress": "true"},
+          }
+          services = compose.get("services", {})
+          missing_logging = [
+              name for name, service in services.items()
+              if service.get("logging") != expected_logging
+          ]
+          if not services or missing_logging:
+              raise SystemExit(f"Docker log rotation missing/mismatched for: {missing_logging}")
+          print(f"OK: bounded Docker log rotation configured for {len(services)} services")
           PY
 
       - name: Smoke-test firewall, internal networks and API Gateway routes
