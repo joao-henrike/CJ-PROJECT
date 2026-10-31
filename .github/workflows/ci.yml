@@ -172,6 +172,54 @@ jobs:
           if not services or missing_logging:
               raise SystemExit(f"Docker log rotation missing/mismatched for: {missing_logging}")
           print(f"OK: bounded Docker log rotation configured for {len(services)} services")
+
+          # Resource ceilings and privilege-reduction must be explicit for every Compose service.
+          missing_limits = []
+          missing_nnp = []
+          privileged = []
+          for name, service in services.items():
+              if not service.get("cpus") or not service.get("mem_limit") or not isinstance(service.get("pids_limit"), int) or service["pids_limit"] <= 0:
+                  missing_limits.append(name)
+              if "no-new-privileges:true" not in service.get("security_opt", []):
+                  missing_nnp.append(name)
+              if service.get("privileged", False):
+                  privileged.append(name)
+          if missing_limits or missing_nnp or privileged:
+              raise SystemExit(f"Compose hardening invalid: limits={missing_limits}, no-new-privileges={missing_nnp}, privileged={privileged}")
+          read_only_services = {
+              "firewall", "gateway", "gateway-standby", "frontend", "auth-service",
+              "accounts-api", "payments-service", "load-generator", "zabbix-bootstrap",
+              "prometheus", "node-exporter", "grafana", "loki", "alloy",
+          }
+          missing_read_only = sorted(name for name in read_only_services if services.get(name, {}).get("read_only") is not True)
+          if missing_read_only:
+              raise SystemExit(f"Read-only root filesystem missing for: {missing_read_only}")
+          cap_drop_services = read_only_services - {"firewall", "gateway", "gateway-standby"}
+          missing_cap_drop = sorted(name for name in cap_drop_services if "ALL" not in services.get(name, {}).get("cap_drop", []))
+          if missing_cap_drop:
+              raise SystemExit(f"cap_drop: ALL missing for: {missing_cap_drop}")
+          print(f"OK: resource limits, PID ceilings, no-new-privileges and read-only filesystems validated for {len(services)} services")
+
+          loki_path = Path("logging/loki/loki-config.yml")
+          with loki_path.open(encoding="utf-8") as stream:
+              loki = yaml.safe_load(stream)
+          retention = loki.get("limits_config", {}).get("retention_period")
+          compactor = loki.get("compactor", {})
+          schema_periods = [item.get("index", {}).get("period") for item in loki.get("schema_config", {}).get("configs", [])]
+          if retention != "168h" or not compactor.get("retention_enabled") or compactor.get("delete_request_store") != "filesystem" or "24h" not in schema_periods:
+              raise SystemExit("Loki retention must be 168h with Compactor enabled, filesystem delete store and 24h TSDB index period")
+          if "loki_data:/loki" not in services.get("loki", {}).get("volumes", []):
+              raise SystemExit("Loki compactor and chunk data must live on the persistent loki_data volume")
+          print("OK: Loki seven-day retention and persistent Compactor storage validated")
+
+          jwt_pins = {
+              "apps/backend/auth-service/requirements.txt": "PyJWT[crypto]==2.15.1",
+              "apps/backend/accounts-api/requirements.txt": "PyJWT==2.15.1",
+          }
+          for filename, expected in jwt_pins.items():
+              if expected not in Path(filename).read_text(encoding="utf-8"):
+                  raise SystemExit(f"Unexpected PyJWT pin in {filename}; expected {expected}")
+          print("OK: PyJWT 2.15.1 is pinned consistently in both token services")
           PY
 
       - name: Smoke-test firewall, internal networks and API Gateway routes
