@@ -62,7 +62,7 @@ jobs:
             node --check "$file"
           done
           node -e "JSON.parse(require('fs').readFileSync('apps/mobile/package.json', 'utf8')); JSON.parse(require('fs').readFileSync('apps/mobile/app.json', 'utf8')); JSON.parse(require('fs').readFileSync('apps/mobile/eas.json', 'utf8'));"
-          for file in scripts/test-network.sh scripts/test-firewall.sh scripts/migrate-db.sh; do
+          for file in scripts/test-network.sh scripts/test-firewall.sh scripts/validate-e2e.sh scripts/migrate-db.sh; do
             bash -n "$file"
           done
           python -m py_compile monitoring/zabbix/bootstrap.py
