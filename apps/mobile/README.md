@@ -71,7 +71,7 @@ Baixe e instale o APK gerado. Depois abra o development client e escaneie o QR d
 
 ```bash
 cd apps/mobile
-npm install
+npm ci
 npx expo prebuild --platform android
 npx expo run:android --device
 npx expo start --dev-client --tunnel
