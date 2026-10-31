@@ -114,7 +114,7 @@ As versões abaixo são as tags configuradas atualmente em **infra/docker-compos
 | cAdvisor | ghcr.io/google/cadvisor:v0.60.6 |
 | node-exporter | prom/node-exporter:v1.12.1 |
 | Loki | grafana/loki:3.7.8 |
-| Alloy | grafana/alloy:v1.21.2 |
+| Alloy | grafana/alloy:v1.21.3 |
 | Zabbix Server | zabbix/zabbix-server-pgsql:alpine-7.4.16 |
 | Zabbix Web | zabbix/zabbix-web-nginx-pgsql:alpine-7.4.16 |
 | Zabbix Agent 2 | zabbix/zabbix-agent2:alpine-7.4.16 |
