@@ -8,6 +8,6 @@ pydantic==2.14.2            # validacao de dados
 pydantic-settings==2.16.2  # configuracao por variaveis de ambiente
 asyncmy==0.2.17            # driver MariaDB; atualiza correção de SQL injection no escape_dict
 PyJWT==2.15.1               # validacao dos JWT (HS256, so stdlib: nao precisa de cryptography)
-prometheus-client==0.21.1   # metricas
+prometheus-client==0.26.0   # metricas
 cryptography==50.0.2       # criptografia autenticada dos segredos TOTP em repouso
 httpx==0.28.1              # entrega de OTP por SMS ao provedor configurado
