@@ -261,7 +261,7 @@ Arquivos:
 3. Alloy envia lotes para **http://loki:3100/loki/api/v1/push**.
 4. Grafana consulta Loki por meio do datasource de UID **loki**.
 
-A configuração atual não transforma todos os logs em métricas e não substitui uma política de auditoria durável. O Compose limita os logs locais do Docker a **10 MB × 3 arquivos por container**, com compressão, mantendo o driver `json-file` para compatibilidade com a API consumida pelo Alloy. Essa rotação limita o fallback local quando a coleta fica indisponível; ela não define a retenção no Loki. O Loki ainda não possui `retention_period` configurado e seu volume pode crescer até consumir o disco. Defina uma retenção no Loki de acordo com a necessidade de histórico antes de usar a stack continuamente.
+A configuração atual não transforma todos os logs em métricas e não substitui uma política de auditoria durável. O Compose limita os logs locais do Docker a **10 MB × 3 arquivos por container**, com compressão, mantendo o driver `json-file` para compatibilidade com a API consumida pelo Alloy. No Loki, o Compactor aplica retenção global de **7 dias (`168h`)**, com `delete_request_store: filesystem`; os índices TSDB usam período de 24 horas e o volume persistente `loki_data` também guarda os marcadores de exclusão. A exclusão é assíncrona e não é imediata: o intervalo de compactação é 10 minutos e há atraso de exclusão de 2 horas. Essa retenção limita o histórico de logs de operação; não deve ser usada como trilha de auditoria legal ou financeira. A política é aplicada pelo Compactor aos dados gerenciados após a configuração e não recupera logs já eliminados.
 
 ### Consultas LogQL úteis
 
