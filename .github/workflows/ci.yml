@@ -130,7 +130,7 @@ jobs:
 
       - name: Check Python static correctness
         run: |
-          python -m pip install --disable-pip-version-check ruff==0.8.4
+          python -m pip install --disable-pip-version-check ruff==0.17.3
           ruff check apps/backend --select F,ASYNC --ignore ASYNC109
 
       - name: Parse YAML configuration and Kubernetes manifests
@@ -243,6 +243,26 @@ jobs:
               if missing:
                   raise SystemExit(f"Outdated/inconsistent Python framework pins in {filename}: {missing}")
           print("OK: FastAPI, Starlette, Uvicorn, Pydantic, pydantic-settings, asyncmy and Prometheus client pins are aligned")
+
+          # Dev tools stay aligned across services; mypy remains on 1.x until the
+          # type-checker migration is explicitly enabled and validated in CI.
+          dev_files = [
+              "apps/backend/auth-service/requirements-dev.txt",
+              "apps/backend/accounts-api/requirements-dev.txt",
+              "apps/backend/payments-service/requirements-dev.txt",
+          ]
+          for filename in dev_files:
+              content = Path(filename).read_text(encoding="utf-8")
+              missing = [pin for pin in ("pytest==9.2.0", "ruff==0.17.3", "mypy==1.14.0") if pin not in content]
+              if missing:
+                  raise SystemExit(f"Outdated/inconsistent dev tool pins in {filename}: {missing}")
+          root_test = Path("apps/backend/requirements-test.txt").read_text(encoding="utf-8")
+          if "pytest==9.2.0" not in root_test:
+              raise SystemExit("Backend test image must use pytest==9.2.0")
+          ruff_config = Path("apps/backend/pyproject.toml").read_text(encoding="utf-8")
+          if 'target-version = "py312"' not in ruff_config:
+              raise SystemExit("Ruff target-version must remain explicitly set to py312")
+          print("OK: pytest 9.2.0, Ruff 0.17.3 and explicit Python 3.12 target validated for dev tooling")
           PY
 
       - name: Smoke-test firewall, internal networks and API Gateway routes
