@@ -11,4 +11,4 @@ PyJWT[crypto]==2.15.1       # JWT (HS256 do sistema) e ID token do Google (RS256
 cryptography==50.0.2      # JWT/Google token verification, version pinned for reproducible builds
 bcrypt==4.2.1               # hash de senhas
 httpx==0.28.1               # troca do code OAuth com o Google
-prometheus-client==0.21.1   # metricas
+prometheus-client==0.26.0   # metricas
