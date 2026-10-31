@@ -176,7 +176,7 @@ Pydantic, Uvicorn, prometheus_client, httpx nem pytest**. O que isso significa, 
 - Memória, CPU e latência dos novos processos (limite do K8s: 256Mi/192Mi) — **não medidos**.
 - `ruff` e `mypy` não foram executados. As versões fixadas em `requirements.txt` foram escolhidas de memória e
   não puderam ser instaladas aqui; se algum pin não existir, o `pip install` falha de forma explícita.
-  Em especial, a compatibilidade de tokens legados foi testada com PyJWT 2.7; a versão fixada é a 2.10.1.
+  Em especial, a compatibilidade de tokens legados foi testada com PyJWT 2.7; a versão fixada nesta revisão é a 2.15.1. A atualização também incorpora as correções de segurança publicadas a partir da 2.13.0.
 
 **Checklist de aceite (nesta ordem):**
 
