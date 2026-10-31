@@ -552,6 +552,8 @@ services:
       - /tmp:rw,noexec,nosuid,size=32m
     image: python:3.12-alpine
     environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
       ZABBIX_API_URL: http://zabbix-web:8080/api_jsonrpc.php
       ZABBIX_ADMIN_PASSWORD: "${ZABBIX_ADMIN_PASSWORD:?Defina ZABBIX_ADMIN_PASSWORD em infra/.env}"
       ZABBIX_GRAFANA_PASSWORD: "${ZABBIX_GRAFANA_PASSWORD:?Defina ZABBIX_GRAFANA_PASSWORD em infra/.env}"
