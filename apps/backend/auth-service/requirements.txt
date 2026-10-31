@@ -9,6 +9,6 @@ pydantic-settings==2.16.2  # configuracao por variaveis de ambiente
 asyncmy==0.2.17            # driver MariaDB; atualiza correção de SQL injection no escape_dict
 PyJWT[crypto]==2.15.1       # JWT (HS256 do sistema) e ID token do Google (RS256, exige `cryptography`)
 cryptography==50.0.2      # JWT/Google token verification, version pinned for reproducible builds
-bcrypt==4.2.1               # hash de senhas
+bcrypt==5.0.0               # hash de senhas
 httpx==0.28.1               # troca do code OAuth com o Google
 prometheus-client==0.26.0   # metricas
