@@ -535,7 +535,7 @@ Com a stack principal em execução e `infra/.env` configurado:
 bash scripts/validate-e2e.sh
 ```
 
-O script verifica entrega HTTP das páginas e recursos locais, health/roteamento, cadastro e login de usuário temporário, persistência direta no MariaDB, recusa de pagamento por saldo insuficiente, CRUD de chave Pix e rejeição de JWT inválido. Ao terminar, remove somente os registros relacionados ao usuário E2E criado. Não usa clientes seed, não executa migrações e não chama `down`, `down -v`, `prune` nem reinicia a stack.
+O script verifica entrega HTTP das páginas e recursos locais, health/roteamento, cadastro e login de usuário temporário, persistência direta no MariaDB, preservação do IP real entre firewall e gateway (incluindo rejeição de X-Real-IP forjado), recusa de pagamento por saldo insuficiente, CRUD de chave Pix e rejeição de JWT inválido. Ao terminar, remove somente os registros relacionados ao usuário E2E criado. Não usa clientes seed, não executa migrações e não chama `down`, `down -v`, `prune` nem reinicia a stack.
 
 Requisitos: Docker/Compose, `curl`, Python 3, `infra/.env` e aplicação iniciada. Esse script não substitui teste automatizado de navegador, aparelho móvel físico ou o caminho de pagamento bem-sucedido. Consulte [docs/validation-2026-10-29.md](docs/validation-2026-10-29.md).
 
