@@ -499,7 +499,7 @@ nginx_config_check() {
 }
 
 alloy_config_check() {
-  local image="grafana/alloy:v1.21.2"
+  local image="grafana/alloy:v1.21.3"
 
   "${DOCKER[@]}" image inspect "$image" >/dev/null
 
