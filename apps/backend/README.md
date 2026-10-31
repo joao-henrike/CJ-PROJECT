@@ -146,7 +146,7 @@ Os serviços não são publicados como pacotes Python instaláveis: os Dockerfil
 - **Python 3.12**, base das imagens **python:3.12-slim**.
 - **FastAPI 0.162.0**, **Starlette 1.10.0** e **Uvicorn 0.54.0** para HTTP/ASGI; Starlette fica fixado explicitamente para controlar a dependência transitiva corrigida.
 - **Pydantic 2.14.2** e **pydantic-settings 2.16.2** para parsing/validação e configuração.
-- **asyncmy 0.2.10** para conexões assíncronas e pool de conexões MariaDB.
+- **asyncmy 0.2.17** para conexões assíncronas e pool de conexões MariaDB.
 - **PyJWT 2.15.1** para JWT; o auth-service usa o extra **crypto** para validar ID tokens Google.
 - **bcrypt 4.2.1** para senhas locais.
 - **httpx 0.28.1** para o cliente OAuth e a chamada interna payments-service → accounts-api.
