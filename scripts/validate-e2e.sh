@@ -400,9 +400,10 @@ print(json.dumps({
 }, ensure_ascii=False))
 PYSIGNUP
 
+SPOOFED_IP="198.51.100.123"
 expect_status "Cadastro cria usuário e conta no backend" "201" \
-  -X POST -H 'Content-Type: application/json' --data-binary "@$PAYLOAD_FILE" \
-  "$BASE_URL/api/auth/signup"
+  -X POST -H 'Content-Type: application/json' -H "X-Real-IP: $SPOOFED_IP" \
+  --data-binary "@$PAYLOAD_FILE" "$BASE_URL/api/auth/signup"
 
 CUSTOMER_ID="$(json_value customer.id)" || fail "cadastro não devolveu customer.id"
 ACCOUNT_NUMBER="$(json_value account.accountNumber)" || fail "cadastro não devolveu account.accountNumber"
@@ -449,6 +450,22 @@ IFS='|' read -r DB_CUSTOMER_ID DB_ACCOUNT_ID DB_BALANCE <<<"$DB_ROW"
 [[ "$DB_CUSTOMER_ID" == "$CUSTOMER_ID" ]] || fail "customer.id da API diverge do MariaDB"
 [[ "$DB_BALANCE" == "0" ]] || fail "saldo persistido inicial não é zero"
 pass "mesmo titular/conta confirmado diretamente no MariaDB"
+
+# A firewall deve substituir um X-Real-IP forjado pelo endereço de origem;
+# o gateway deve preservar esse valor, e nunca gravar o IP do próprio proxy.
+RECORDED_IP="$(db_query "SELECT COALESCE(ip_address, '') FROM auth_access_events WHERE username='$TEST_USERNAME' AND event_type='signup' ORDER BY id DESC LIMIT 1;")" \
+  || fail "não foi possível consultar o IP registrado no evento de cadastro"
+[[ -n "$RECORDED_IP" ]] || fail "evento de cadastro não registrou o IP de origem"
+[[ "$RECORDED_IP" != "$SPOOFED_IP" ]] || fail "o X-Real-IP enviado pelo cliente foi aceito sem sobrescrita"
+
+FIREWALL_ID="$("${COMPOSE[@]}" ps -q firewall | head -n 1)"
+[[ -n "$FIREWALL_ID" ]] || fail "não foi possível localizar o container da firewall"
+FIREWALL_IPS="$("${DOCKER[@]}" inspect --format '{{range .NetworkSettings.Networks}}{{println .IPAddress}}{{end}}' "$FIREWALL_ID")"
+while IFS= read -r firewall_ip; do
+  [[ -n "$firewall_ip" ]] || continue
+  [[ "$RECORDED_IP" != "$firewall_ip" ]] || fail "o IP gravado pertence ao container da firewall ($firewall_ip), não ao cliente"
+done <<<"$FIREWALL_IPS"
+pass "IP de origem preservado através da firewall e gateway; spoofing e IP do proxy rejeitados"
 
 # ---------------------------------------------------------------------------
 # 4. Payments -> Accounts -> MariaDB. O saldo zero deve produzir 422 sem
