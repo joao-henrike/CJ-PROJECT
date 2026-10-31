@@ -9,7 +9,7 @@ from aurora_common.errors import AppError
 
 
 def choose_client_ip(real_ip_header: str | None, peer_host: str | None) -> str | None:
-    """IP a registrar nos logs: `X-Real-IP` (definido pelo gateway) ou o par TCP.
+    """IP a registrar: `X-Real-IP` definido pela firewall de borda e preservado pelo gateway, ou par TCP.
 
     O cabeçalho só é aceito se for um IP válido: evita lixo/valores gigantes
     forjados por quem alcançar o serviço direto.
