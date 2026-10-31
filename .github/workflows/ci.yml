@@ -275,6 +275,21 @@ jobs:
           print("OK: pytest 9.2.0, Ruff 0.17.3 and explicit Python 3.12 target validated for dev tooling")
           PY
 
+      - name: Validate Prometheus configuration and replica alert rules
+        run: |
+          docker run --rm --entrypoint /bin/promtool \
+            -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v3.13.5 \
+            check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint /bin/promtool \
+            -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v3.13.5 \
+            check rules /etc/prometheus/alert-rules.yml
+          docker run --rm --entrypoint /bin/promtool \
+            -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v3.13.5 \
+            test rules /etc/prometheus/alert-tests.yml
+
       - name: Smoke-test firewall, internal networks and API Gateway routes
         env:
           MARIADB_ROOT_PASSWORD: f00d1234aabbccdd5678ef0099aabbcc
