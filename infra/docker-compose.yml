@@ -86,7 +86,7 @@ services:
   firewall:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.25"
+    cpus: 0.25
     mem_limit: 128m
     pids_limit: 64
     read_only: true
@@ -123,7 +123,7 @@ services:
   gateway:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.25"
+    cpus: 0.25
     mem_limit: 128m
     pids_limit: 64
     read_only: true
@@ -160,7 +160,7 @@ services:
   gateway-standby:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.25"
+    cpus: 0.25
     mem_limit: 128m
     pids_limit: 64
     read_only: true
@@ -199,7 +199,7 @@ services:
   frontend:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.50"
+    cpus: 0.50
     mem_limit: 192m
     pids_limit: 128
     cap_drop: [ALL]
@@ -231,7 +231,7 @@ services:
   auth-service:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.50"
+    cpus: 0.50
     mem_limit: 256m
     pids_limit: 128
     cap_drop: [ALL]
@@ -275,7 +275,7 @@ services:
   accounts-api:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.75"
+    cpus: 0.75
     mem_limit: 384m
     pids_limit: 128
     cap_drop: [ALL]
@@ -318,7 +318,7 @@ services:
   payments-service:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.50"
+    cpus: 0.50
     mem_limit: 192m
     pids_limit: 128
     cap_drop: [ALL]
@@ -358,7 +358,7 @@ services:
   autoscaler:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.25"
+    cpus: 0.25
     mem_limit: 128m
     pids_limit: 64
     # O socket Docker equivale a acesso root ao host: habilite conscientemente.
@@ -385,7 +385,7 @@ services:
   load-generator:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.25"
+    cpus: 0.25
     mem_limit: 128m
     pids_limit: 64
     cap_drop: [ALL]
@@ -406,7 +406,7 @@ services:
   db:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "1.00"
+    cpus: 1.00
     mem_limit: 768m
     pids_limit: 256
     image: mariadb:11.4
@@ -442,7 +442,7 @@ services:
   zabbix-db:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.50"
+    cpus: 0.50
     mem_limit: 384m
     pids_limit: 128
     image: postgres:16-alpine
@@ -465,7 +465,7 @@ services:
   zabbix-server:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.50"
+    cpus: 0.50
     mem_limit: 384m
     pids_limit: 256
     image: zabbix/zabbix-server-pgsql:alpine-7.4.16
@@ -488,7 +488,7 @@ services:
   zabbix-web:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.50"
+    cpus: 0.50
     mem_limit: 192m
     pids_limit: 128
     image: zabbix/zabbix-web-nginx-pgsql:alpine-7.4.16
@@ -522,7 +522,7 @@ services:
   zabbix-agent2:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.25"
+    cpus: 0.25
     mem_limit: 96m
     pids_limit: 128
     image: zabbix/zabbix-agent2:alpine-7.4.16
@@ -546,7 +546,7 @@ services:
   zabbix-bootstrap:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.25"
+    cpus: 0.25
     mem_limit: 128m
     pids_limit: 64
     cap_drop: [ALL]
@@ -585,7 +585,7 @@ services:
   prometheus:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.75"
+    cpus: 0.75
     mem_limit: 512m
     pids_limit: 256
     cap_drop: [ALL]
@@ -611,7 +611,7 @@ services:
   alertmanager:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.25"
+    cpus: 0.25
     mem_limit: 96m
     pids_limit: 64
     image: prom/alertmanager:v0.34.1
@@ -626,7 +626,7 @@ services:
   node-exporter:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.25"
+    cpus: 0.25
     mem_limit: 64m
     pids_limit: 64
     cap_drop: [ALL]
@@ -653,7 +653,7 @@ services:
   cadvisor:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.35"
+    cpus: 0.35
     mem_limit: 192m
     pids_limit: 128
     image: ghcr.io/google/cadvisor:v0.60.6
@@ -672,7 +672,7 @@ services:
   grafana:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.50"
+    cpus: 0.50
     mem_limit: 384m
     pids_limit: 128
     cap_drop: [ALL]
@@ -705,7 +705,7 @@ services:
   loki:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.50"
+    cpus: 0.50
     mem_limit: 384m
     pids_limit: 256
     cap_drop: [ALL]
@@ -727,7 +727,7 @@ services:
   alloy:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.25"
+    cpus: 0.25
     mem_limit: 96m
     pids_limit: 128
     cap_drop: [ALL]
@@ -756,7 +756,7 @@ services:
   mobile:
     logging: *default-logging
     <<: *default-hardening
-    cpus: "0.75"
+    cpus: 0.75
     mem_limit: 768m
     pids_limit: 256
     profiles: ["mobile"]
