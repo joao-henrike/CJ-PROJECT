@@ -261,7 +261,7 @@ Arquivos:
 3. Alloy envia lotes para **http://loki:3100/loki/api/v1/push**.
 4. Grafana consulta Loki por meio do datasource de UID **loki**.
 
-A configuração atual não transforma todos os logs em métricas e não substitui uma política de auditoria durável. O conteúdo disponível depende dos logs produzidos pelos containers e da disponibilidade do armazenamento local.
+A configuração atual não transforma todos os logs em métricas e não substitui uma política de auditoria durável. O Compose limita os logs locais do Docker a **10 MB × 3 arquivos por container**, com compressão, mantendo o driver `json-file` para compatibilidade com a API consumida pelo Alloy. Essa rotação limita o fallback local quando a coleta fica indisponível; ela não define a retenção no Loki. O Loki ainda não possui `retention_period` configurado e seu volume pode crescer até consumir o disco. Defina uma retenção no Loki de acordo com a necessidade de histórico antes de usar a stack continuamente.
 
 ### Consultas LogQL úteis
 
