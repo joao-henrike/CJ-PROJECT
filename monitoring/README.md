@@ -122,6 +122,39 @@ As versões abaixo são as tags configuradas atualmente em **infra/docker-compos
 | MariaDB da aplicação | mariadb:11.4 |
 | PostgreSQL dedicado ao Zabbix | postgres:16-alpine |
 
+### Limites de recursos e hardening dos containers
+
+Os valores são **limites máximos por container**, não reservas garantidas. Quando um serviço tem réplicas, cada réplica recebe seu próprio limite; o autoscaler pode elevar a quantidade até os máximos declarados anteriormente. Eles são valores iniciais conservadores para o laboratório, não resultados de benchmark. Ajuste após observar o consumo real com `docker stats`.
+
+| Serviço | CPU máxima | Memória máxima | PIDs |
+|---|---:|---:|---:|
+| firewall, gateway e gateway-standby | 0,25 | 128 MiB | 64 |
+| frontend (2 iniciais; até 4) | 0,50 | 192 MiB | 128 |
+| auth-service (2 iniciais; até 4) | 0,50 | 256 MiB | 128 |
+| accounts-api (2 iniciais; até 6) | 0,75 | 384 MiB | 128 |
+| payments-service (2 iniciais; até 3) | 0,50 | 192 MiB | 128 |
+| autoscaler | 0,25 | 128 MiB | 64 |
+| load-generator | 0,25 | 128 MiB | 64 |
+| MariaDB da aplicação | 1,00 | 768 MiB | 256 |
+| Zabbix DB / Server | 0,50 | 384 MiB cada | 128 / 256 |
+| Zabbix Web | 0,50 | 192 MiB | 128 |
+| Zabbix Agent 2 | 0,25 | 96 MiB | 128 |
+| Zabbix bootstrap | 0,25 | 128 MiB | 64 |
+| Prometheus | 0,75 | 512 MiB | 256 |
+| Alertmanager | 0,25 | 96 MiB | 64 |
+| node-exporter | 0,25 | 64 MiB | 64 |
+| cAdvisor | 0,35 | 192 MiB | 128 |
+| Grafana | 0,50 | 384 MiB | 128 |
+| Loki | 0,50 | 384 MiB | 256 |
+| Alloy | 0,25 | 96 MiB | 128 |
+| Mobile/Expo (perfil opcional) | 0,75 | 768 MiB | 256 |
+
+O Compose aplica `no-new-privileges` e um limite de PIDs a todos os serviços. Os containers do frontend, APIs, gerador de carga, bootstrap e componentes de observabilidade selecionados também usam filesystem raiz somente-leitura; os diretórios temporários necessários ficam em `tmpfs`, e os diretórios de dados continuam em volumes graváveis. Os serviços listados com hardening adicional descartam todas as capabilities Linux. Nginx mantém as capabilities padrão necessárias para iniciar nas portas 80/8081.
+
+**Limites importantes:** MariaDB e os serviços Zabbix não receberam `cap_drop: ALL` nem filesystem somente-leitura porque suas imagens de runtime inicializam usuários, permissões e diretórios de dados. cAdvisor e node-exporter mantêm leitura de recursos do host para cumprir a função de monitoramento, sem `privileged: true`.
+
+**Socket Docker:** Alloy ainda precisa consultar o Docker socket para descobrir containers; a montagem `:ro` não transforma a API Docker em uma API de leitura restrita. O autoscaler, quando ativado pelo perfil `autoscaling`, recebe o socket com escrita e pode controlar o daemon/host. Mantenha esse perfil desligado quando não estiver testando autoscaling.
+
 ## Métricas Prometheus
 
 ### Configuração da coleta
