@@ -147,7 +147,7 @@ Os serviços não são publicados como pacotes Python instaláveis: os Dockerfil
 - **FastAPI 0.115.6** e **Uvicorn 0.34.0** para HTTP/ASGI.
 - **Pydantic 2.10.4** e **pydantic-settings 2.7.1** para parsing/validação e configuração.
 - **asyncmy 0.2.10** para conexões assíncronas e pool de conexões MariaDB.
-- **PyJWT 2.10.1** para JWT; o auth-service usa o extra **crypto** para validar ID tokens Google.
+- **PyJWT 2.15.1** para JWT; o auth-service usa o extra **crypto** para validar ID tokens Google.
 - **bcrypt 4.2.1** para senhas locais.
 - **httpx 0.28.1** para o cliente OAuth e a chamada interna payments-service → accounts-api.
 - **prometheus-client 0.21.1** para métricas.
