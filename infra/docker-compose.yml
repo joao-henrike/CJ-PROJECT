@@ -93,6 +93,7 @@ services:
     tmpfs:
       - /var/cache/nginx:rw,noexec,nosuid,size=16m
       - /var/run:rw,noexec,nosuid,size=4m
+      - /etc/nginx/conf.d:rw,noexec,nosuid,size=4m
       - /tmp:rw,noexec,nosuid,size=16m
     image: nginx:1.30.6-alpine3.24-slim
     depends_on:
@@ -129,6 +130,7 @@ services:
     tmpfs:
       - /var/cache/nginx:rw,noexec,nosuid,size=16m
       - /var/run:rw,noexec,nosuid,size=4m
+      - /etc/nginx/conf.d:rw,noexec,nosuid,size=4m
       - /tmp:rw,noexec,nosuid,size=16m
     image: nginx:1.30.6-alpine3.24-slim
     depends_on:
@@ -165,6 +167,7 @@ services:
     tmpfs:
       - /var/cache/nginx:rw,noexec,nosuid,size=16m
       - /var/run:rw,noexec,nosuid,size=4m
+      - /etc/nginx/conf.d:rw,noexec,nosuid,size=4m
       - /tmp:rw,noexec,nosuid,size=16m
     image: nginx:1.30.6-alpine3.24-slim
     depends_on:
