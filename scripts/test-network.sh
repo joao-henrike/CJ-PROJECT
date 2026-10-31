@@ -208,6 +208,61 @@ wait_http "Loki readiness" "$observability_net" "http://loki:3100/ready" 60
 wait_http "Alloy readiness" "$observability_net" "http://alloy:12345/-/ready" 30
 wait_http "Zabbix web readiness" "$observability_net" "http://zabbix-web:8080/" 120
 
+# Prova o fluxo real: um container efêmero emite um marcador depois que Alloy
+# tem tempo de descobri-lo; a validação só passa quando Loki retorna esse log.
+probe_container="cj-alloy-log-probe-$"
+probe_marker="cj_alloy_ingestion_$"
+cleanup_loki_probe() {
+  docker rm -f "$probe_container" >/dev/null 2>&1 || true
+}
+trap cleanup_loki_probe EXIT
+
+docker run -d --name "$probe_container" --network "$observability_net" \
+  --pull=missing --entrypoint sh curlimages/curl:8.10.1 \
+  -c "sleep 8; printf '%s\\n' '$probe_marker'; sleep 90" >/dev/null
+sleep 10
+
+loki_ingestion_ok=0
+for attempt in $(seq 1 30); do
+  query_response="$(curl --silent --show-error --fail --get \
+    --data-urlencode "query={job=\\"containers\\",container=\\"$probe_container\\"} |= \\"$probe_marker\\"" \
+    --data-urlencode "start=$(date -u -d '5 minutes ago' +%s%N)" \
+    --data-urlencode "end=$(date -u +%s%N)" \
+    --data-urlencode "limit=10" \
+    "http://127.0.0.1:3100/loki/api/v1/query_range" 2>/dev/null || true)"
+  if [[ -n "$query_response" ]] && printf '%s' "$query_response" | python3 -c '
+import json
+import sys
+
+marker = sys.argv[1]
+try:
+    payload = json.load(sys.stdin)
+except (json.JSONDecodeError, ValueError):
+    raise SystemExit(1)
+
+for stream in payload.get("data", {}).get("result", []):
+    for _, line in stream.get("values", []):
+        if marker in line:
+            raise SystemExit(0)
+raise SystemExit(1)
+' "$probe_marker"; then
+    loki_ingestion_ok=1
+    break
+  fi
+  sleep 2
+done
+
+if [[ "$loki_ingestion_ok" != "1" ]]; then
+  echo "FAIL: Alloy did not deliver the probe log to Loki within 60 seconds" >&2
+  docker logs "$probe_container" >&2 || true
+  exit 1
+fi
+echo "OK: Alloy delivered a real container log to Loki"
+cleanup_loki_probe
+trap - EXIT
+
+wait_http "Zabbix web readiness" "$observability_net" "http://zabbix-web:8080/" 120
+
 # Public paths must route through firewall -> gateway -> correct API.
 assert_status "/api/auth/health" "200"
 assert_status "/api/accounts/health" "200"
