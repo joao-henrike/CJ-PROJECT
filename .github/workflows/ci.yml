@@ -220,6 +220,27 @@ jobs:
               if expected not in Path(filename).read_text(encoding="utf-8"):
                   raise SystemExit(f"Unexpected PyJWT pin in {filename}; expected {expected}")
           print("OK: PyJWT 2.15.1 is pinned consistently in both token services")
+
+          shared_pins = {
+              "apps/backend/auth-service/requirements.txt": [
+                  "fastapi==0.162.0", "starlette==1.10.0", "uvicorn==0.54.0",
+                  "pydantic==2.14.2", "pydantic-settings==2.16.2",
+              ],
+              "apps/backend/accounts-api/requirements.txt": [
+                  "fastapi==0.162.0", "starlette==1.10.0", "uvicorn==0.54.0",
+                  "pydantic==2.14.2", "pydantic-settings==2.16.2",
+              ],
+              "apps/backend/payments-service/requirements.txt": [
+                  "fastapi==0.162.0", "starlette==1.10.0", "uvicorn==0.54.0",
+                  "pydantic==2.14.2", "pydantic-settings==2.16.2",
+              ],
+          }
+          for filename, expected_pins in shared_pins.items():
+              content = Path(filename).read_text(encoding="utf-8")
+              missing = [pin for pin in expected_pins if pin not in content]
+              if missing:
+                  raise SystemExit(f"Outdated/inconsistent Python framework pins in {filename}: {missing}")
+          print("OK: FastAPI, Starlette, Uvicorn, Pydantic and pydantic-settings pins are aligned")
           PY
 
       - name: Smoke-test firewall, internal networks and API Gateway routes
