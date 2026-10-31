@@ -407,7 +407,7 @@ bash scripts/test-network.sh
 ~~~
 
 - **scripts/test-firewall.sh** verifica o health do firewall, o frontend, bloqueio de /metrics, bloqueio de métricas de autenticação, acesso a /.env e rejeição de TRACE.
-- **scripts/test-network.sh** verifica redes, sub-redes/gateways, redes internas, associação de serviços e rotas HTTP por meio de containers de teste efêmeros. Pode baixar a imagem de teste curlimages/curl:8.10.1 se ela não estiver local.
+- **scripts/test-network.sh** verifica redes, sub-redes/gateways, redes internas, associação de serviços e rotas HTTP por meio de containers de teste efêmeros. Também emite um marcador em um container de prova e exige encontrá-lo na API do Loki, validando a entrega real Alloy → Loki. Pode baixar a imagem de teste curlimages/curl:8.10.1 se ela não estiver local.
 - O workflow de GitHub Actions valida Compose, sintaxe do Nginx/Alloy, backend com MariaDB temporário, sintaxe estática, configuração YAML e smoke tests da stack, incluindo o health do datasource Zabbix no Grafana.
 - Para uma checagem extensa local, use também **scripts/validate-extreme.sh** se essa versão do script estiver presente no seu clone. Ela é um diagnóstico local, não substitui a CI nem garante a ausência de todos os riscos de segurança.
 
