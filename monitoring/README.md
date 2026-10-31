@@ -124,7 +124,7 @@ As versões abaixo são as tags configuradas atualmente em **infra/docker-compos
 
 ### Limites de recursos e hardening dos containers
 
-Os valores são **limites máximos por container**, não reservas garantidas. Quando um serviço tem réplicas, cada réplica recebe seu próprio limite; o autoscaler pode elevar a quantidade até os máximos declarados anteriormente. Eles são valores iniciais conservadores para o laboratório, não resultados de benchmark. Ajuste após observar o consumo real com `docker stats`.
+Os valores são **limites máximos por container**, não reservas garantidas. Quando um serviço tem réplicas, cada réplica recebe seu próprio limite; o autoscaler pode elevar a quantidade até os máximos declarados anteriormente. Eles são valores iniciais conservadores para o laboratório, não resultados de benchmark. Ajuste após observar o consumo real com `docker stats`. Somando os limites de memória com as quantidades máximas do autoscaler e o perfil mobile ativo, o teto teórico da stack fica em aproximadamente **9,53 GiB** (9.760 MiB). Esse cálculo soma limites por réplica; não inclui o sistema operacional, o daemon Docker, outros processos do host nem margem de segurança. O consumo real pode ser menor, mas a máquina precisa ter folga para esses componentes.
 
 | Serviço | CPU máxima | Memória máxima | PIDs |
 |---|---:|---:|---:|
