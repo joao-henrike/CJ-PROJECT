@@ -1,4 +1,4 @@
-FROM node:24.21.0-alpine3.24
+FROM node:24.22.2-alpine3.24
 
 WORKDIR /app
 
@@ -11,4 +11,5 @@ COPY public ./public
 ENV NODE_ENV=production
 EXPOSE 3000
 
+USER node
 CMD ["node", "server.js"]
