@@ -144,12 +144,16 @@ class ParseBearerTests(unittest.TestCase):
         cases = {
             "Bearer abc": "abc",
             "bearer abc": "abc",
-            "Foo abc": "abc",  # o Node nunca conferiu o esquema
+            "BEARER abc": "abc",
+            "  Bearer   abc  ": "abc",
+            "Bearer\tabc": "abc",
+            "Foo abc": "",
+            "Basic abc": "",
             "Bearer": "",
+            "Bearer abc extra": "",
             "abc": "",
             "": "",
             None: "",
-            "Bearer  abc": "",  # dois espaços: o split(' ') do Node também dava vazio
         }
         for header, expected in cases.items():
             with self.subTest(header=header):
