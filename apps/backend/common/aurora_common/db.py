@@ -50,7 +50,7 @@ class MariaDBConnection:
         self._connection = connection
 
     async def execute(self, query: str, params: Any = None) -> MariaDBCursor:
-        # asyncmy 0.2.10 returns the cursor directly; do not await this factory.
+        # Keep the direct cursor API; supported alongside the awaitable cursor form.
         cursor = self._connection.cursor(DictCursor)
         try:
             await cursor.execute(query, params)
