@@ -1,0 +1,37 @@
+rule_files:
+  - /etc/prometheus/alert-rules.yml
+
+evaluation_interval: 15s
+
+tests:
+  - name: degraded accounts-api capacity fires with only one healthy replica
+    interval: 15s
+    input_series:
+      - series: 'up{job="accounts-api",instance="accounts-api-1:3000"}'
+        values: '1 1 1 1 1 1 1'
+      - series: 'up{job="accounts-api",instance="accounts-api-2:3000"}'
+        values: '0 0 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 60s
+        alertname: ServicoComReplicasDegradadas
+        exp_alerts:
+          - exp_labels:
+              job: accounts-api
+              severity: warning
+            exp_annotations:
+              summary: "Serviço accounts-api está com menos de duas réplicas saudáveis"
+              description: "O Prometheus detectou capacidade reduzida em accounts-api. Verifique réplicas, DNS-SD e estado dos containers."
+
+  - name: missing frontend discovery targets fires a critical alert
+    interval: 15s
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: AlvosFrontendAusentes
+        exp_alerts:
+          - exp_labels:
+              job: frontend
+              severity: critical
+              service: frontend
+            exp_annotations:
+              summary: "Prometheus não possui alvos para frontend"
+              description: "Nenhuma série up foi observada para frontend por mais de um minuto. Verifique DNS-SD e containers."
