@@ -150,7 +150,7 @@ Os serviços não são publicados como pacotes Python instaláveis: os Dockerfil
 - **PyJWT 2.15.1** para JWT; o auth-service usa o extra **crypto** para validar ID tokens Google.
 - **bcrypt 4.2.1** para senhas locais.
 - **httpx 0.28.1** para o cliente OAuth e a chamada interna payments-service → accounts-api.
-- **prometheus-client 0.21.1** para métricas.
+- **prometheus-client 0.26.0** para métricas.
 - **pytest 8.3.4** para testes; as dependências de runtime têm versões fixadas nos **requirements.txt** de cada serviço.
 
 Não há ORM: o acesso ao MariaDB usa SQL explícito nos repositórios. As queries parametrizam dados externos. O backend não inclui um cache/Redis ou fila de mensagens.
