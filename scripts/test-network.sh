@@ -210,8 +210,9 @@ wait_http "Zabbix web readiness" "$observability_net" "http://zabbix-web:8080/" 
 
 # Prova o fluxo real: um container efêmero emite um marcador depois que Alloy
 # tem tempo de descobri-lo; a validação só passa quando Loki retorna esse log.
-probe_container="cj-alloy-log-probe-$"
-probe_marker="cj_alloy_ingestion_$"
+probe_suffix="$(date -u +%s)-$RANDOM"
+probe_container="cj-alloy-log-probe-$probe_suffix"
+probe_marker="cj_alloy_ingestion_$probe_suffix"
 cleanup_loki_probe() {
   docker rm -f "$probe_container" >/dev/null 2>&1 || true
 }
@@ -224,8 +225,9 @@ sleep 10
 
 loki_ingestion_ok=0
 for attempt in $(seq 1 30); do
+  query="{job=\"containers\",container=\"$probe_container\"} |= \"$probe_marker\""
   query_response="$(curl --silent --show-error --fail --get \
-    --data-urlencode "query={job=\\"containers\\",container=\\"$probe_container\\"} |= \\"$probe_marker\\"" \
+    --data-urlencode "query=$query" \
     --data-urlencode "start=$(date -u -d '5 minutes ago' +%s%N)" \
     --data-urlencode "end=$(date -u +%s%N)" \
     --data-urlencode "limit=10" \
@@ -260,9 +262,6 @@ fi
 echo "OK: Alloy delivered a real container log to Loki"
 cleanup_loki_probe
 trap - EXIT
-
-wait_http "Zabbix web readiness" "$observability_net" "http://zabbix-web:8080/" 120
-
 # Public paths must route through firewall -> gateway -> correct API.
 assert_status "/api/auth/health" "200"
 assert_status "/api/accounts/health" "200"
