@@ -48,7 +48,7 @@ jobs:
 
       - name: Validate Grafana Alloy log pipeline
         run: |
-          docker run --rm -v "$PWD/logging/alloy/config.alloy:/etc/alloy/config.alloy:ro" grafana/alloy:v1.21.2 validate /etc/alloy/config.alloy
+          docker run --rm -v "$PWD/logging/alloy/config.alloy:/etc/alloy/config.alloy:ro" grafana/alloy:v1.21.3 validate /etc/alloy/config.alloy
 
       - name: Test Python backend with temporary MariaDB
         run: docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests
