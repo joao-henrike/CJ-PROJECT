@@ -144,8 +144,8 @@ Os serviços não são publicados como pacotes Python instaláveis: os Dockerfil
 ## 4. Stack e dependências
 
 - **Python 3.12**, base das imagens **python:3.12-slim**.
-- **FastAPI 0.115.6** e **Uvicorn 0.34.0** para HTTP/ASGI.
-- **Pydantic 2.10.4** e **pydantic-settings 2.7.1** para parsing/validação e configuração.
+- **FastAPI 0.162.0**, **Starlette 1.10.0** e **Uvicorn 0.54.0** para HTTP/ASGI; Starlette fica fixado explicitamente para controlar a dependência transitiva corrigida.
+- **Pydantic 2.14.2** e **pydantic-settings 2.16.2** para parsing/validação e configuração.
 - **asyncmy 0.2.10** para conexões assíncronas e pool de conexões MariaDB.
 - **PyJWT 2.15.1** para JWT; o auth-service usa o extra **crypto** para validar ID tokens Google.
 - **bcrypt 4.2.1** para senhas locais.
