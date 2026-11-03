@@ -371,6 +371,40 @@ jobs:
         if: always()
         run: docker compose -f infra/docker-compose.test.yml down -v
 
+  grafana-dashboard-import:
+    name: Validate Grafana dashboard auto-import
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GRAFANA_ADMIN_USER: admin
+      GRAFANA_ADMIN_PASSWORD: ci-only-grafana-password
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validate dashboard files and datasource mappings
+        run: python3 scripts/validate-grafana-provisioning.py
+      - name: Start Grafana 13 using the real provisioning files
+        run: |
+          docker run --detach --name cj-bank-grafana-dashboards-ci \
+            --publish 127.0.0.1:3001:3000 \
+            --env "GF_SECURITY_ADMIN_USER=$GRAFANA_ADMIN_USER" \
+            --env "GF_SECURITY_ADMIN_PASSWORD=$GRAFANA_ADMIN_PASSWORD" \
+            --env GF_USERS_ALLOW_SIGN_UP=false \
+            --env GF_PLUGINS_PREINSTALL_SYNC=alexanderzobnin-zabbix-app@6.10.1 \
+            --env ZABBIX_GRAFANA_PASSWORD=ci-only-zabbix-secret \
+            --volume "$PWD/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro" \
+            grafana/grafana:13.2.4
+      - name: Prove all three dashboards load through Grafana API
+        run: |
+          if ! python3 scripts/check-grafana-dashboards.py; then
+            docker logs --tail=160 cj-bank-grafana-dashboards-ci
+            exit 1
+          fi
+      - name: Clean up isolated Grafana
+        if: always()
+        run: docker rm -f cj-bank-grafana-dashboards-ci 2>/dev/null || true
+
   backend-images:
     name: Build backend runtime images
     runs-on: ubuntu-24.04
