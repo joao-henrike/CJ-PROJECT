@@ -234,6 +234,8 @@ O perfil web oferece gerenciamento de chaves Pix. A chave por telefone só é v�
 
 Clientes de demonstração: cliente1 a cliente5, senha teste123. Troque/rotacione essas credenciais antes de qualquer demonstração compartilhada e nunca use dados pessoais ou senhas reais.
 
+> **Guia consolidado de execução e histórico (03/11/2026):** [baixar, configurar, subir e testar toda a stack](docs/INSTALLATION_AND_TEST_HISTORY.md), incluindo três dashboards Grafana e validação via API. A modernização do frontend ficou para uma fase futura, com [oito referências visuais registradas](docs/FRONTEND_REDESIGN_REFERENCES.md) e [histórico de decisões](docs/PROJECT_DECISIONS_HISTORY.md).
+
 ## Instalação e primeiro start
 
 ### Pré-requisitos
