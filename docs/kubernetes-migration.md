@@ -1,5 +1,7 @@
 # Caminho de evolução — Docker Compose → Kubernetes
 
+> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+
 A configuração operacional documentada do projeto usa Docker Compose. Há réplicas para
 alguns serviços e balanceamento dinâmico, mas o MariaDB continua sendo uma instância
 única e o `gateway-standby` exige failover manual. Os manifests em `k8s/` são um

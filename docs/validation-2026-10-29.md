@@ -1,5 +1,7 @@
 # Registro de validação local — 29/10/2026
 
+> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+
 ## Contexto
 
 Este documento registra os resultados locais compartilhados durante a consolidação da branch `TESTE2` na `main` do CJ-PROJECT.

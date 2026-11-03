@@ -1,0 +1,93 @@
+# CJ Bank — runbook de operação, diagnóstico e recuperação
+
+> **Ambiente:** host Linux com Docker Engine e plugin Compose. O arquivo de orquestração principal fica em `infra/docker-compose.yml`. Estes comandos referem-se a laboratório e **não** destroem volumes por padrão.
+
+## Pré-requisitos e segredos
+
+1. Clone o repositório, entre na raiz e confirme o Docker (`docker version`, `docker compose version`).
+2. `cp -n infra/.env.example infra/.env`; edite `infra/.env`, criando **segredos distintos** para root MariaDB, usuário `bank_app`, JWT, Grafana e Zabbix. Use `openssl rand -hex 32` para chaves indicadas como hexadecimais.
+3. Mantenha `API_BIND_ADDRESS=127.0.0.1` e `MOBILE_DEV_BIND_ADDRESS=127.0.0.1` no ambiente local; não versione o `.env`.
+4. Verifique conflitos das redes `172.30.10.0/24` até `172.30.60.0/24` com VPNs, interfaces e redes Docker existentes.
+
+## Inicialização idempotente
+
+Execute **da raiz** do repositório:
+
+```bash
+docker compose --env-file infra/.env -f infra/docker-compose.yml config --quiet
+docker compose --env-file infra/.env -f infra/docker-compose.yml up -d --build
+docker compose --env-file infra/.env -f infra/docker-compose.yml ps
+```
+
+`--build` constrói as imagens locais; `depends_on: service_healthy` aguarda os componentes contemplados pelas dependências de saúde, mas não prova funcionalidade E2E. Use `docker compose ... logs --tail=100 <serviço>` para investigar erros. Não use `down -v` no banco de demonstração.
+
+## Verificações rápidas
+
+```bash
+curl -fsS http://127.0.0.1:8080/firewall-health
+curl -fsS http://127.0.0.1:8080/api/auth/health
+curl -fsS http://127.0.0.1:8080/api/accounts/health
+curl -fsS http://127.0.0.1:8080/api/payments/health
+curl -fsS http://127.0.0.1:9090/-/ready
+curl -fsS http://127.0.0.1:3100/ready
+docker compose --env-file infra/.env -f infra/docker-compose.yml ps
+```
+
+Interfaces (sempre locais no padrão): portal `:8080`, standby manual `:8090`, Zabbix `:8082`, Grafana `:3001`, Prometheus `:9090`, Alertmanager `:9093`, Loki `:3100`, cAdvisor `:18080`, node-exporter `:9100`, MariaDB `:3307`.
+
+## Diagnóstico orientado a sintomas
+
+| Sintoma | Inspecionar | Cuidado |
+| --- | --- | --- |
+| Portal indisponível | `firewall`, `gateway`, `frontend`, DNS e 8080 | `/firewall-health` não comprova backend |
+| API 502/503 | `gateway` + serviço alvo + `db`; `docker compose ps` | Não reiniciar banco antes de salvar logs |
+| Login falha | auth-service, MariaDB, JWT_SECRET, sessões, OAuth opcional | Não exibir JWT/segredos no log compartilhado |
+| Transferência rejeitada | accounts-api, status/reserva de saldo, idempotência, MFA | Não fazer retry com nova chave de idempotência sem investigar |
+| Zabbix não vê MariaDB | zabbix-agent2 ↔ db na `data_net`, zabbix-server na `zabbix_net` | Zabbix DB PostgreSQL não é banco do aplicativo |
+| Grafana vazio | Prometheus/Loki/Zabbix datasources; targets Prometheus | Um target DNS não prova coleta de cada réplica |
+| Worker agendado suspeito | logs `accounts-api` de todas as réplicas + `scheduled_transfers` | Testar concorrência antes de escalar |
+| Autoscaling não funciona | perfil `autoscaling`, Docker socket, métricas `bank_http_requests_total` | Socket equivale a permissão elevada no host |
+
+## Parada e reinício
+
+```bash
+docker compose --env-file infra/.env -f infra/docker-compose.yml stop
+docker compose --env-file infra/.env -f infra/docker-compose.yml start
+# Para derrubar containers e redes mantendo volumes:
+docker compose --env-file infra/.env -f infra/docker-compose.yml down
+```
+
+`down` sem `-v` mantém volumes nomeados. Nunca execute `down -v` sem autorização específica, backup verificado e pleno entendimento da perda de dados.
+
+## Migração de schema existente
+
+`scripts/migrate-db.sh` reaplica `001_schema.sql`, `002_app_role.sh` e `003_zabbix_monitor.sh`, verificando `bank_app`. Os scripts `docker-entrypoint-initdb.d` só executam automaticamente **na primeira criação de volume**. `CREATE TABLE IF NOT EXISTS` não altera colunas existentes; a rotina **não converte** PostgreSQL em MariaDB e não substitui migração versionada.
+
+## Backup de dados de laboratório
+
+Antes de qualquer alteração de schema, faça backup do MariaDB e valide a restauração **em um ambiente isolado**. Exemplo de dump lógico, sem colocar segredo na linha de comando do host:
+
+```bash
+mkdir -p backups
+chmod 700 backups
+docker compose --env-file infra/.env -f infra/docker-compose.yml exec -T db \
+  sh -ec 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-dump --protocol=socket -uroot --single-transaction "$MARIADB_DATABASE"' \
+  > "backups/cj-bank-$(date +%Y%m%d-%H%M%S).sql"
+chmod 600 backups/*.sql
+```
+
+O diretório `backups/` deve permanecer fora do Git; confirme a política de `.gitignore` ou mova os dumps para um armazenamento restrito. **Restauração:** crie uma instância/volume de teste descartável, importe o dump nela e compare tabelas, contagens e testes de integridade; não aplique automaticamente sobre a instância ativa. Faça backup separado do PostgreSQL de Zabbix se desejar preservar histórico e usuários de monitoramento.
+
+## Perfis opcionais
+
+```bash
+docker compose --env-file infra/.env -f infra/docker-compose.yml --profile mobile up -d mobile
+# AUTOSCALER: requer avaliação de segurança prévia por montar /var/run/docker.sock:
+docker compose --env-file infra/.env -f infra/docker-compose.yml --profile autoscaling up -d autoscaler
+```
+
+Mobile Expo na porta 8081 do host; `EXPO_PUBLIC_API_URL` precisa apontar ao host acessível ao dispositivo, sem jamais presumir que `localhost` no telefone é a máquina do Docker. Ver [guia mobile](../apps/mobile/README.md).
+
+## Testes e observações
+
+`bash scripts/smoke-test.sh`, `bash scripts/test-firewall.sh`, `bash scripts/test-network.sh`, `bash scripts/validate-e2e.sh` e `bash scripts/validate-extreme.sh` existem, mas têm pré-condições próprias: leia os scripts antes de rodar contra dados persistentes e consulte [matriz](VALIDATION_MATRIX.md). O validador extremo documenta que não reinicia a aplicação e não executa `down -v` contra o banco principal.

@@ -1,5 +1,7 @@
 # Relatório de Incidente Simulado — Sprint 2
 
+> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+
 Documento de evidência técnica exigido pelo manual do projeto ("ao menos um
 cenário de incidente simulado", seção 7) e pela unidade curricular Resposta
 a Incidentes Cibernéticos (classificação, severidade, MTTD, MTTR, timeline,
