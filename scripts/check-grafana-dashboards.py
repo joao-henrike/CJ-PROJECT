@@ -8,7 +8,6 @@ import base64
 import json
 import os
 import time
-from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 EXPECTED_TITLES = {
@@ -42,7 +41,7 @@ def main():
                     print(" - " + title)
                 return
             last_error = "missing dashboards: " + ", ".join(sorted(EXPECTED_TITLES - seen))
-        except (HTTPError, URLError, TimeoutError, ValueError, json.JSONDecodeError) as exc:
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
             last_error = str(exc)
         if attempt < 29:
             time.sleep(2)
