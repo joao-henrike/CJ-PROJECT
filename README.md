@@ -493,7 +493,7 @@ A stack de monitoramento é documentada de ponta a ponta em [monitoring/README.m
 
 Resumo:
 - Prometheus coleta as métricas instrumentadas da aplicação e métricas de host/containers.
-- Grafana provisiona o dashboard geral do Banco Aurora e datasources Prometheus, Loki e Zabbix.
+- Grafana provisiona automaticamente três dashboards (Visão Geral, Disponibilidade dos Serviços e Transações Bancárias) na pasta Banco Aurora e os datasources Prometheus, Loki e Zabbix; basta iniciar o Compose.
 - Alertmanager recebe alertas do Prometheus, mas não há canal de notificação externo configurado.
 - Alloy descobre logs de containers Docker e os encaminha ao Loki.
 - Zabbix complementa o monitoramento do MariaDB com o template oficial MySQL by Zabbix agent 2.

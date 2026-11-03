@@ -51,7 +51,7 @@ Targets Prometheus: `prometheus:9090`, `node-exporter:9100`, `cadvisor:8080`, `f
 
 `alloy` usa `discovery.docker` com o socket do Docker para coletar logs stdout/stderr; `loki.write` envia para `http://loki:3100/loki/api/v1/push`. Logs locais usam rotação `json-file` com 10MB × 3 arquivos/container, `compress=true`. Loki possui retenção declarada de **7 dias** no arquivo de configuração.
 
-Grafana provisiona os datasources Prometheus, Loki e Zabbix (`alexanderzobnin-zabbix-datasource`) e o dashboard `monitoring/grafana/provisioning/dashboards/json/overview.json`. Existe datasource Zabbix, **não** dashboard Zabbix dedicado provisionado.
+Grafana provisiona os datasources Prometheus, Loki e Zabbix (`alexanderzobnin-zabbix-datasource`) e três dashboards: `overview.json` (9 painéis), `disponibilidade-servicos.json` (10) e `transacoes-bancarias.json` (8), todos em `monitoring/grafana/provisioning/dashboards/json/`. Os dois últimos foram integrados da pasta `Monitoramento` da branch `Alisson` em formato Grafana v13 V2, com datasources ajustados. Há datasource Zabbix, mas **não** dashboard Zabbix dedicado.
 
 Para Zabbix, o agente acessa MariaDB com `zbx_monitor` em `data_net`, e o Server consulta o agente pela `zabbix_net`. O PostgreSQL de Zabbix não armazena a tabela `transactions`.
 

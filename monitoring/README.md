@@ -237,15 +237,26 @@ A ausência de dados pode significar: alvo DOWN, intervalo ainda sem amostras, m
 
 O provisionamento está em **monitoring/grafana/provisioning**. O provider lê arquivos de **monitoring/grafana/provisioning/dashboards/json**, em uma pasta do Grafana chamada **Banco Aurora**.
 
-Dashboard provisionado atualmente:
+Dashboards provisionados automaticamente no início do container (pasta **Banco Aurora**, sem upload manual):
 
-- **Banco Aurora — Visão Geral (v0.1)**, definido em **monitoring/grafana/provisioning/dashboards/json/overview.json**.
-- Datasource principal do dashboard: Prometheus.
+- **Banco Aurora — Visão Geral (v0.1)**: `monitoring/grafana/provisioning/dashboards/json/overview.json` — 9 painéis (existente).
+- **Banco Aurora — Disponibilidade dos Serviços**: `monitoring/grafana/provisioning/dashboards/json/disponibilidade-servicos.json` — 10 painéis, obtidos de `Alisson/Monitoramento/Disponibilidade-dos-Servicos`.
+- **Banco Aurora — Transações Bancárias**: `monitoring/grafana/provisioning/dashboards/json/transacoes-bancarias.json` — 8 painéis, obtidos de `Alisson/Monitoramento/Transacoes-Bancarias`.
+
+Os dois novos dashboards são **Grafana v13 Dashboard V2 resources**. Foram preservados os layouts, títulos, painéis e configurações originais; removidos metadados do servidor de origem; e normalizados os nomes de datasource `Prometheus`/`Loki` para corresponder a `datasources.yml`. O painel de Transações foi configurado para atualizar a cada 15 segundos. **Não** há dependência de um Grafana Operator, importação manual ou de um serviço extra. Os dashboards são arquivos versionados, carregados pelo provider em `dashboards.yml` automaticamente.
+
+**Primeiro start (após copiar/configurar infra/.env)**: `docker compose --env-file infra/.env -f infra/docker-compose.yml up -d --build`. Grafana já monta todo o diretório `monitoring/grafana/provisioning` em `/etc/grafana/provisioning:ro`. A cada 30 segundos o provider também relê os arquivos. Navegue até `http://127.0.0.1:3001` → Dashboards → pasta Banco Aurora.
+
+**Comprovação do import automático**: `python3 scripts/validate-grafana-provisioning.py` verifica arquivos, 27 painéis, UIDs e dependências sem iniciar Docker. Com a stack ativa, `GRAFANA_ADMIN_PASSWORD=... python3 scripts/check-grafana-dashboards.py` consulta a API do Grafana para confirmar a importação dos três dashboards. A CI executa as duas verificações (estática e com container iniciado). A senha real deve vir do seu ambiente `infra/.env`, nunca de um commit.
+
+**Atenção sobre dados:** o carregamento dos dashboards não cria métricas históricas. Contadores de transações e pagamentos podem não possuir séries até que operações de laboratório sejam realizadas. A coleta atual por alvo estático do Prometheus não garante visibilidade de todas as réplicas. Ainda não há dashboard Zabbix dedicado, mas a fonte Zabbix continua provisionada.
+
+- Datasource principal dos dashboards: Prometheus.
 - Painéis de logs usam Loki.
 - Os painéis mostram disponibilidade, serviços monitorados, taxa de transferências com sucesso, logins malsucedidos, requisições por serviço, duração média das requisições de accounts-api, CPU/memória de containers e logs recentes.
 - O datasource Zabbix é provisionado, mas não há painel Zabbix dedicado incluído neste dashboard.
 
-O dashboard é carregado por provisionamento a partir de arquivo; suas consultas estão versionadas no Git. Se você editar o dashboard na interface do Grafana, a alteração pode ser substituída pelo JSON do repositório. Para persistir uma mudança, atualize o arquivo **overview.json**.
+O dashboard é carregado por provisionamento a partir de arquivo; suas consultas estão versionadas no Git. Se você editar o dashboard na interface do Grafana, a alteração pode ser substituída pelo JSON do repositório. Para persistir uma mudança, atualize o JSON correspondente no diretório de provisionamento e deixe a CI validar o arquivo.
 
 ### Datasources provisionados
 
