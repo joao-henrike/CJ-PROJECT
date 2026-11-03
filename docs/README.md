@@ -7,7 +7,7 @@
 | Documento | O que cobre | Fonte técnica primária |
 | --- | --- | --- |
 | [Instalação e testes — guia consolidado](INSTALLATION_AND_TEST_HISTORY.md) | Clone, segredos locais, Compose, Grafana, rede, backend, E2E e auditoria extrema | `infra/`, `scripts/`, `monitoring/` |
-| [Futura modernização do frontend — 8 referências](FRONTEND_REDESIGN_REFERENCES.md) | Links originais, pontos de inspiração, regras e proposta de execução futura | `apps/frontend/`, sites indicados |
+| [Modernização WEB e MOBILE — 22 referências](FRONTEND_REDESIGN_REFERENCES.md) | 8 sites web originais + 14 apps mobile, fontes oficiais, comparação de UX e plano futuro | `apps/frontend/`, sites indicados |
 | [Histórico de decisões e continuidade](PROJECT_DECISIONS_HISTORY.md) | Evidências da integração Grafana e decisões para próximos trabalhos | `main`, GitHub Actions |
 | [Arquitetura atual](ARCHITECTURE_CURRENT.md) | Diagramas, serviços, redes, portas, réplicas, modos de operação e limites | `infra/docker-compose.yml`, Nginx |
 | [Catálogo de serviços e APIs](SERVICES_AND_CONTRACTS.md) | Responsabilidades, rotas, schema e fluxos do ledger | `apps/backend`, `db/mariadb` |

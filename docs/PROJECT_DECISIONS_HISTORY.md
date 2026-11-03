@@ -18,6 +18,15 @@
 - Próxima proposta (somente quando retomada/autorizada): **auditar o frontend atual e elaborar design system original inspirado nas referências; depois implementar tela a tela**. Exige atualização controlada dos testes históricos que exigem HTML/CSS originais da branch `Tiago`.
 - Limite da mudança atual: **somente documentação**. Não altera CI, backend, Docker, segurança, dashboards nem arquivos da interface.
 
+## 03/11/2026 — Pesquisa de apps bancários para UX MOBILE
+
+- Pedido: ampliar o mesmo documento de referências existente, preservando os oito links WEB do usuário e **rotulando explicitamente** WEB versus MOBILE.
+- Pesquisa em páginas oficiais: **14 apps móveis bancários/financeiros** — Nubank, Inter, Itaú, C6 Bank, Neon, Revolut, Monzo, N26, Wise, bunq, Starling Bank, Mercury, Chime e Cash App.
+- Entrega: arquivo consolidado [FRONTEND_REDESIGN_REFERENCES.md](FRONTEND_REDESIGN_REFERENCES.md), agora com **22 referências (8 WEB + 14 MOBILE)**, URLs originais preservadas, links de fontes oficiais para apps, matriz de dimensões UX e pontos de estudo para telas web e mobile.
+- Pesquisa pública não substitui walkthrough das versões atuais dos aplicativos; descrições são diretrizes de estudo, não componentes implementados.
+- **Escopo desta alteração:** somente documentação e histórico, sem HTML/CSS/JS, interfaces mobile, configurações Docker ou CI modificados.
+- Sugestão futura: iniciar pela auditoria das telas existentes, comparando WEB (identidade/estrutura) e MOBILE (fluxos de conta/Pix/extratos) antes de implementar.
+
 ## Como manter o registro
 
 Após uma mudança relevante, adicione uma seção datada com: motivação, escopo, caminhos alterados, testes realmente executados e links de evidência, pendências e próximos passos. Nunca armazene credenciais, URLs com tokens, dados reais de clientes ou dumps de bancos aqui.
