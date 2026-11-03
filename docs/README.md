@@ -1,11 +1,14 @@
 # CJ Bank — Centro de documentação técnica
 
-> **Revisão documental:** 03/11/2026 · **Fonte de verdade:** arquivos versionados na `main` do CJ-PROJECT, inspecionados a partir do commit `c011180d9d60`. A imagem CloudStart enviada como referência orienta somente o **estilo visual**; nenhuma infraestrutura AWS foi inferida. Esta atualização **não** constitui execução de testes ou homologação.
+> **Revisão documental:** 03/11/2026 (índice ampliado) · **Fonte de verdade:** arquivos versionados na `main` do CJ-PROJECT; histórico anterior analisado a partir do commit `c011180d9d60`. A imagem CloudStart enviada como referência orienta somente o **estilo visual**; nenhuma infraestrutura AWS foi inferida. Esta atualização **não** constitui execução de testes ou homologação.
 
 ## Como navegar
 
 | Documento | O que cobre | Fonte técnica primária |
 | --- | --- | --- |
+| [Instalação e testes — guia consolidado](INSTALLATION_AND_TEST_HISTORY.md) | Clone, segredos locais, Compose, Grafana, rede, backend, E2E e auditoria extrema | `infra/`, `scripts/`, `monitoring/` |
+| [Futura modernização do frontend — 8 referências](FRONTEND_REDESIGN_REFERENCES.md) | Links originais, pontos de inspiração, regras e proposta de execução futura | `apps/frontend/`, sites indicados |
+| [Histórico de decisões e continuidade](PROJECT_DECISIONS_HISTORY.md) | Evidências da integração Grafana e decisões para próximos trabalhos | `main`, GitHub Actions |
 | [Arquitetura atual](ARCHITECTURE_CURRENT.md) | Diagramas, serviços, redes, portas, réplicas, modos de operação e limites | `infra/docker-compose.yml`, Nginx |
 | [Catálogo de serviços e APIs](SERVICES_AND_CONTRACTS.md) | Responsabilidades, rotas, schema e fluxos do ledger | `apps/backend`, `db/mariadb` |
 | [Operações e recuperação](OPERATIONS_RUNBOOK.md) | Inicialização, health checks, backup/restauração segura, diagnóstico | `infra/`, `scripts/` |

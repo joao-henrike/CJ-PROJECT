@@ -2,6 +2,8 @@
 
 > **Ambiente:** host Linux com Docker Engine e plugin Compose. O arquivo de orquestração principal fica em `infra/docker-compose.yml`. Estes comandos referem-se a laboratório e **não** destroem volumes por padrão.
 
+> **Passo a passo completo e histórico de comandos:** [instalação, inicialização e testes](INSTALLATION_AND_TEST_HISTORY.md). O documento abaixo permanece como referência de operação/recuperação.
+
 ## Pré-requisitos e segredos
 
 1. Clone o repositório, entre na raiz e confirme o Docker (`docker version`, `docker compose version`).

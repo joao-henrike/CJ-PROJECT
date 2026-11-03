@@ -34,6 +34,10 @@ Esses números são registros daquela execução, **não** uma execução nossa 
 
 Na consulta de 03/11/2026, a execução da `main` iniciada em **31/10/2026** para o commit `c011180d9d60ab47da0670c5c74f0d82356f9532`, [run 41249817177](https://github.com/joao-henrike/CJ-PROJECT/actions/runs/41249817177), concluiu **failure**. Os três jobs falharam: `Audit backend dependencies`, `test`, `Build backend runtime images`. Os logs específicos dos steps não foram obtidos nesta inspeção; a causa **não está diagnosticada**. A PR de descoberta de réplicas [#31](https://github.com/joao-henrike/CJ-PROJECT/pull/31) estava aberta na consulta, portanto não faz parte da topologia vigente da `main`.
 
+## Atualização — integração Grafana (03/11/2026)
+
+O [workflow 41727803049](https://github.com/joao-henrike/CJ-PROJECT/actions/runs/41727803049), executado na `main` em 03/11/2026, confirmou no **job isolado** `Validate Grafana dashboard auto-import` a importação via API do Grafana 13 de **3 dashboards e 27 painéis**, com JSONs válidos. A execução geral permaneceu `failure` devido a um teste legado de backend: `test_esquema_do_authorization_nao_e_conferido_como_sempre_foi_no_node`, que esperava HTTP 200 com `Authorization: Token` mas recebeu 401. Não foi corrigido nesta documentação e requer decisão sobre contrato de autenticação. O roteiro de reprodução atualizado está em [instalação e testes](INSTALLATION_AND_TEST_HISTORY.md).
+
 ## Sequência recomendada de comprovação
 
 1. Garantir `docker compose config --quiet` com segredos locais fictícios e imagens construíveis.
