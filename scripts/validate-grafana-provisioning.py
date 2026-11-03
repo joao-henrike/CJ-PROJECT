@@ -28,7 +28,7 @@ def check():
     provider = (DIRECTORY.parent / "dashboards.yml").read_text(encoding="utf-8")
     require("path: /etc/grafana/provisioning/dashboards/json" in provider,
             "file provider does not read mounted dashboard directory")
-    require(re.search(r"updateIntervalSeconds:\\s+([1-9]\\d*)", provider),
+    require(re.search(r"updateIntervalSeconds:\s+([1-9]\d*)", provider),
             "no positive dashboard reload interval")
     compose = (ROOT / "infra/docker-compose.yml").read_text(encoding="utf-8")
     require("../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro" in compose,
