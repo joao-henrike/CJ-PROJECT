@@ -6,7 +6,7 @@ O frontend é servido pelo Express em `apps/frontend`. As oito telas originais d
 
 ## Próxima fase planejada: modernização visual
 
-Em 03/11/2026 foram registradas **oito referências de sites** para um redesign posterior do frontend. A lista integral, o roteiro de UX e os cuidados com a CI estão em [`docs/FRONTEND_REDESIGN_REFERENCES.md`](../../docs/FRONTEND_REDESIGN_REFERENCES.md). **Ainda não há autorização de implementação**; as telas e os contratos existentes devem permanecer intactos até a decisão de iniciar essa fase. Ao redesenhar, rever os testes que congelam os hashes do visual original, mantendo cobertura de comportamento e integrações.
+Em 03/11/2026 foram registradas **8 referências WEB originais e 14 referências MOBILE de apps bancários/financeiros (22 no total)** para uma modernização posterior das interfaces web e do aplicativo Expo/React Native. A lista integral, a separação por plataforma, o roteiro de UX e os cuidados com a CI estão em [`docs/FRONTEND_REDESIGN_REFERENCES.md`](../../docs/FRONTEND_REDESIGN_REFERENCES.md). **Ainda não há autorização de implementação**; as telas e os contratos existentes devem permanecer intactos até a decisão de iniciar essa fase. Ao redesenhar, rever os testes que congelam os hashes do visual original, mantendo cobertura de comportamento e integrações.
 
 ## Telas originais e endereços
 
