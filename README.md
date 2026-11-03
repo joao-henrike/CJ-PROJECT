@@ -4,6 +4,8 @@
 
 # CJ Bank — Plataforma de demonstração bancária e governança em cibersegurança
 
+> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+
 Projeto acadêmico de um banco fictício, executado em Docker Compose, com frontend, APIs Python/FastAPI, MariaDB 11.4 transacional (e PostgreSQL dedicado ao Zabbix), proxy reverso, firewall HTTP, monitoramento, logs centralizados e um autoscaler opcional.
 
 > **Aviso:** todos os clientes, saldos, chaves e pagamentos são dados de laboratório. O Pix é simulado no ledger local: não existe integração com SPI/DICT do Banco Central e nenhuma movimentação real de dinheiro. Não use este repositório como sistema bancário de produção.

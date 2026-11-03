@@ -1,5 +1,7 @@
 # Monitoramento e observabilidade — Banco Aurora
 
+> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+
 Este documento é a referência operacional central para **métricas, dashboards, alertas, logs, coleta de MariaDB, diagnóstico e autoscaling** do CJ-PROJECT. Ele descreve a configuração presente no repositório, sem tratar componentes planejados como se já estivessem implementados.
 
 > **Escopo:** ambiente de laboratório acadêmico em Docker Compose. Os serviços de observabilidade são publicados apenas em loopback por padrão. Não exponha essas portas diretamente à LAN ou à Internet sem autenticação, TLS, firewall e revisão de configuração.

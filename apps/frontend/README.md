@@ -1,5 +1,7 @@
 # Frontend — Banco Aurora
 
+> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+
 O frontend é servido pelo Express em `apps/frontend`. As oito telas originais da branch `Tiago` foram copiadas para `apps/frontend/public`; **todos os arquivos HTML, CSS e a imagem original foram preservados byte a byte**. A integração com as APIs é feita nos JavaScripts de cada tela, mais um endpoint de backend para troca de senha autenticada.
 
 ## Telas originais e endereços

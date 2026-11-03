@@ -1,5 +1,7 @@
 # Zabbix — monitoramento do MariaDB do CJ Bank
 
+> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+
 ## Escopo
 
 O Zabbix complementa Prometheus/Grafana/Loki/Alloy com métricas do MariaDB transacional da aplicação. O banco de histórico e configuração do próprio Zabbix continua sendo um PostgreSQL separado (`zabbix-db`); essa instância não é usada pelo backend bancário.

@@ -1,5 +1,7 @@
 # CJ Bank Mobile — Expo + NFC NDEF demonstrativo
 
+> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+
 Aplicativo React Native/Expo no projeto CJ-PROJECT. O servidor Metro/Expo roda em um container Node separado para mostrar o QR code; a API bancária continua no stack Docker existente.
 
 ## Funcionalidades implementadas

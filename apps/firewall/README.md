@@ -1,5 +1,7 @@
 # Firewall HTTP do Banco Aurora
 
+> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+
 ## Papel e limites
 
 O contêiner usa Nginx como firewall de camada 7 (HTTP), à frente do gateway. Ele não é um firewall de kernel e não pretende filtrar todo pacote entre todos os contêineres. A proteção de rede é feita também pela segmentação do Docker Compose; somente o firewall publica portas no host.

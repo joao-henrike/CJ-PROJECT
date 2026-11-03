@@ -1,5 +1,7 @@
 # Backend — Banco Aurora (Python)
 
+> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+
 Documentação técnica e operacional do backend do **Banco Aurora**, uma aplicação bancária **fictícia para laboratório acadêmico**. O backend atende autenticação, cadastro, contas, extrato, transferências, chaves Pix simuladas e pagamento de contas. Ele usa FastAPI e MariaDB e é executado em serviços isolados por contêiner.
 
 > **Limite de uso:** este projeto é uma demonstração acadêmica. Contas, CPFs, e-mails e operações de seed são fictícios. Não use dados pessoais reais, credenciais de produção nem dinheiro real. As rotas Pix não se conectam ao SPI/DICT do Banco Central.

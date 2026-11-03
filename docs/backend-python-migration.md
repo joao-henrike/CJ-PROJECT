@@ -1,5 +1,7 @@
 # Migração do backend: JavaScript → Python
 
+> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+
 Registro das decisões, das diferenças em relação ao backend Node e — com a mesma
 ênfase — **do que foi e do que não foi validado**. Para uso no dia a dia do backend
 novo, veja [`apps/backend/README.md`](../apps/backend/README.md).

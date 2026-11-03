@@ -1,5 +1,7 @@
 # Segurança — Banco Aurora (laboratório fictício)
 
+> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+
 ## Controles implementados
 
 - Dados e contas de teste são sintéticos; nunca use dados ou credenciais reais.

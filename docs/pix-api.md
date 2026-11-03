@@ -1,5 +1,7 @@
 # API Pix — Banco Aurora
 
+> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+
 Todas as rotas exigem `Authorization: Bearer <JWT>`. A API fica no `accounts-api` porque esse serviço é dono de `pix_keys` e do ledger; não existe um segundo serviço/ledger duplicado.
 
 | Método e rota | Uso |

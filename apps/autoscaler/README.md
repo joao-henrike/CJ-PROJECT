@@ -1,5 +1,7 @@
 # Auto-scaler — como funciona e limitações conhecidas
 
+> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+
 ## Mecanismo
 
 Este serviço roda **dentro** de um contêiner, mas comanda o Docker do

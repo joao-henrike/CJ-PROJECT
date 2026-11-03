@@ -1,5 +1,7 @@
 # Arquitetura atual — CJ Bank (29/10/2026)
 
+> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+
 ## Escopo e aviso
 
 O CJ Bank é uma aplicação bancária fictícia para laboratório acadêmico e demonstração de arquitetura, segurança, redes e observabilidade. Clientes, contas, saldos, cartões, chaves Pix e pagamentos são dados de teste. Não existe integração com SPI/DICT do Banco Central, adquirentes, boletos reais ou movimentação de dinheiro. Este repositório não é um sistema bancário de produção.
