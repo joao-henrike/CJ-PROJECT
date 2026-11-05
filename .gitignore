@@ -1,0 +1,37 @@
+# Segredos — nunca versionar
+infra/.env
+*.env
+!*.env.example
+
+# Node (frontend, autoscaler e load-generator)
+node_modules/
+npm-debug.log*
+
+# Python (backend)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Dados locais / volumes montados manualmente (se houver)
+evidence/*
+!evidence/.gitkeep
+
+# SO / editores
+.DS_Store
+*.swp
+
+# MITRE integration - sensitive/generated files
+monitoring/mitre/.env
+monitoring/mitre/secrets/alertmanager-token
+monitoring/mitre/output/events.jsonl
+
+# Local credentials and virtual environments
+**/.env
+**/.env.*
+!**/.env.example
+**/.venv*/
+**/venv/

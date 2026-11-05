@@ -1,0 +1,89 @@
+groups:
+  - name: disponibilidade
+    rules:
+      - alert: ServicoIndisponivel
+        expr: up{job=~"frontend|auth-service|accounts-api|payments-service"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Servico {{ $labels.job }} esta fora do ar"
+          description: "O Prometheus nao consegue coletar metricas de {{ $labels.job }} ha pelo menos 30s."
+      
+      - alert: ServidorIndisponivel
+        expr: up{job="node-exporter"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Servidor monitorado indisponivel"
+          description: "O Node Exporter nao responde ao Prometheus ha pelo menos 30 segundos."
+
+  - name: transacional
+    rules:
+      - alert: TaxaDeErroAltaTransferencias
+        expr: (sum(rate(bank_transfers_total{status="failed"}[5m])) / sum(rate(bank_transfers_total[5m]))) > 0.2
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Taxa de falha de transferencias acima de 20%"
+          description: "Mais de 20% das transferencias falharam nos ultimos 5 minutos."
+
+      - alert: PicoDeAutenticacoesMalsucedidas
+        expr: sum(rate(bank_login_attempts_total{result="failure"}[5m])) > 0.5
+        for: 1m
+        labels:
+          severity: warning
+          asset: auth-service
+        annotations:
+          summary: "Pico de tentativas de login malsucedidas"
+          description: "Possivel indicio de forca bruta ou credential stuffing contra o auth-service."
+          
+      - alert: TaxaDeErrosHTTPAlta
+        expr: |
+          (
+            sum by (servico) (
+              rate(bank_http_requests_total{status=~"5.."}[5m])
+            )
+            /
+            sum by (servico) (
+              rate(bank_http_requests_total[5m])
+            )
+          ) > 0.05
+          and
+          sum by (servico) (
+            rate(bank_http_requests_total[5m])
+          ) > 0.2
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Taxa de erros HTTP elevada em {{ $labels.servico }}"
+          description: "Mais de 5% das requisicoes HTTP retornaram erros 5xx nos ultimos 5 minutos."   
+          
+      - alert: AltaLatenciaAPI
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, servico) (
+              rate(bank_http_request_duration_seconds_bucket[5m])
+            )
+          ) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Alta latencia em {{ $labels.servico }}"
+          description: "O P95 do tempo de resposta HTTP ultrapassou 1 segundo durante 5 minutos."  
+
+  - name: infraestrutura
+    rules:
+      - alert: ContainerAltoUsoCPU
+        expr: sum by (name) (rate(container_cpu_usage_seconds_total{name=~".*-(firewall|gateway|gateway-standby|frontend|auth-service|accounts-api|payments-service|load-generator|db|zabbix-db|zabbix-server|zabbix-web|zabbix-agent2|zabbix-bootstrap|zabbix-db-monitor-setup|prometheus|alertmanager|node-exporter|cadvisor|grafana|loki|alloy|autoscaler)-[0-9]+"}[2m])) > 0.9
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Contêiner {{ $labels.name }} com consumo sustentado acima de 0,9 CPU (aprox. 90% de um núcleo)"
+          description: "Pode indicar sobrecarga, loop de erro ou necessidade de escalar o servico."

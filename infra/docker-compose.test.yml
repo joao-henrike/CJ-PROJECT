@@ -1,0 +1,42 @@
+# Suite de testes do backend contra MariaDB efêmero (tmpfs, descartado ao terminar).
+#
+#   docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests
+#   docker compose -f infra/docker-compose.test.yml down -v
+#
+# Nao usa o banco da demonstracao: os testes escrevem dados (transferencias de verdade).
+name: banco-aurora-tests
+
+services:
+  test-db:
+    image: mariadb:11.4
+    command: ["--default-time-zone=+00:00"]
+    environment:
+      MARIADB_ROOT_PASSWORD: apenas_para_testes
+      MARIADB_DATABASE: banco_aurora_test
+      DB_APP_PASSWORD: 0123456789abcdef0123456789abcdef
+      ZABBIX_MARIADB_MONITOR_PASSWORD: abcdef0123456789abcdef0123456789
+    volumes:
+      - ../db/mariadb:/docker-entrypoint-initdb.d:ro
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "healthcheck.sh --connect --innodb_initialized"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  backend-tests:
+    build:
+      context: ../apps/backend
+      dockerfile: Dockerfile.test
+    depends_on:
+      test-db:
+        condition: service_healthy
+    environment:
+      DB_HOST: test-db
+      DB_PORT: "3306"
+      DB_USER: bank_app
+      DB_PASSWORD: 0123456789abcdef0123456789abcdef
+      DB_NAME: banco_aurora_test
+      JWT_SECRET: segredo-de-teste-somente-para-a-suite-1234567890
+      BILLERS_ACCOUNT_NUMBER: BILLERS-0

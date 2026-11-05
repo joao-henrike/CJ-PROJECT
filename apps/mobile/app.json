@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "CJ Bank",
+    "slug": "cj-bank-mobile",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "platforms": [
+      "android",
+      "ios",
+      "web"
+    ],
+    "plugins": [
+      "expo-secure-store",
+      [
+        "react-native-nfc-manager",
+        {
+          "nfcPermission": "Permita ao CJ Bank ler e gravar etiquetas NFC de pagamento demonstrativo."
+        }
+      ]
+    ],
+    "android": {
+      "package": "br.com.cjbank.mobile",
+      "permissions": [
+        "android.permission.NFC"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "br.com.cjbank.mobile",
+      "infoPlist": {
+        "NFCReaderUsageDescription": "O CJ Bank usa NFC para ler e gravar etiquetas de pagamento demonstrativo."
+      }
+    }
+  }
+}

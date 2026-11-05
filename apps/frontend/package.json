@@ -1,0 +1,14 @@
+{
+  "name": "portal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Portal/app bancario simulado do Banco Aurora - MVP Projeto Integrador IV",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "prom-client": "^15.1.3"
+  }
+}

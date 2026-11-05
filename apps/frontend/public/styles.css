@@ -1,0 +1,145 @@
+/* =========================================================================
+   Banco Aurora — design system
+   Mobile-first. Breakpoint principal: 860px (>= desktop).
+   ========================================================================= */
+
+:root {
+  --ink: #0a0d18;
+  --ink-2: #0e1322;
+  --panel: #131829;
+  --hairline: #1d2440;
+  --hairline-2: #2b3455;
+  --dawn-1: #ff8a65;
+  --dawn-2: #ffd37a;
+  --violet: #927cff;
+  --mint: #6fd9ae;
+  --err: #ff6b6b;
+  --ivory: #f1ede4;
+  --muted: #8891ac;
+  --muted-2: #5b6280;
+
+  --tabbar-h: 66px;
+  --sidebar-w: 236px;
+}
+
+* { box-sizing: border-box; }
+html { color-scheme: dark; -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--ink);
+  color: var(--ivory);
+  font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  position: relative;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+body::before {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(70vw 70vw at 96% -12%, rgba(255,138,101,.22), rgba(255,211,122,.08) 40%, transparent 66%),
+    radial-gradient(60vw 60vw at -10% 112%, rgba(146,124,255,.14), transparent 58%),
+    radial-gradient(ellipse 120% 90% at 50% 45%, transparent 52%, rgba(0,0,0,.34) 100%);
+}
+body::after {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  opacity: .05;
+  mix-blend-mode: overlay;
+}
+
+/* ------------------------------ tipografia ------------------------------ */
+
+.serif {
+  font-family: 'Fraunces', Georgia, serif;
+  font-optical-sizing: auto;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+.wordmark {
+  font-family: 'Fraunces', Georgia, serif;
+  font-optical-sizing: auto;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  margin: 0;
+  display: inline-block;
+}
+a.wordmark-link { text-decoration: none; color: inherit; }
+.num { font-variant-numeric: tabular-nums; }
+.gold {
+  background: linear-gradient(115deg, var(--ivory) 22%, var(--dawn-2) 64%, var(--dawn-1) 94%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+
+.hidden { display: none !important; }
+
+/* -------------------------------- botões -------------------------------- */
+
+button, .btn {
+  display: inline-block;
+  padding: 14px 22px;
+  border-radius: 9px;
+  border: none;
+  background: var(--ivory);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background .15s ease, opacity .15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+button:hover, .btn:hover { background: #fff; }
+button:focus-visible, .btn:focus-visible { outline: 2px solid var(--dawn-2); outline-offset: 2px; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+
+button.ghost, .btn.ghost {
+  background: transparent; color: var(--ivory);
+  border: 1px solid var(--hairline-2);
+}
+button.ghost:hover, .btn.ghost:hover { background: rgba(255,255,255,.03); border-color: var(--hairline-2); }
+button.block, .btn.block { display: block; width: 100%; }
+
+/* -------------------------------- campos -------------------------------- */
+
+.field { margin-bottom: 18px; }
+.field label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 7px; }
+.field input {
+  width: 100%;
+  padding: 13px 14px;
+  border-radius: 9px;
+  background: var(--panel);
+  border: 1px solid var(--hairline-2);
+  color: var(--ivory);
+  font-family: inherit;
+  font-size: 16px; /* 16px evita zoom automático no iOS */
+  font-variant-numeric: tabular-nums;
+}
+.field input:focus { outline: none; border-color: var(--dawn-2); }
+.field input::placeholder { color: var(--muted-2); }
+
+.msg { font-size: 13px; margin-top: 12px; display: none; line-height: 1.5; }
+.msg.show { display: block; }
+.msg.ok { color: var(--mint); }
+.msg.err { color: var(--err); }
+
+.rule { height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--dawn-1), var(--dawn-2)); }
+
+.badge {
+  display: inline-block; padding: 4px 11px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 600; letter-spacing: .02em;
+}
+.badge.ok   { background: rgba(111,217,174,.14); color: var(--mint); }
+.badge.fail { background: rgba(255,107,107,.13); color: var(--err); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

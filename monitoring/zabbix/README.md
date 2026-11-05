@@ -1,0 +1,56 @@
+# Zabbix — monitoramento do MariaDB do CJ Bank
+
+## Escopo
+
+O Zabbix complementa Prometheus/Grafana/Loki/Alloy com métricas do MariaDB transacional da aplicação. O banco de histórico e configuração do próprio Zabbix continua sendo um PostgreSQL separado (`zabbix-db`); essa instância não é usada pelo backend bancário.
+
+## Componentes e redes
+
+- `zabbix-db`: PostgreSQL 16 exclusivo do Zabbix, com volume `zabbix_db_data` e rede `zabbix_net`.
+- `zabbix-server` e `zabbix-web`: Zabbix 7.4.16; a UI está publicada apenas em `127.0.0.1:8082`.
+- `zabbix-agent2`: agente 7.4.16 conectado a `zabbix_net` e `data_net`. Não publica portas no host.
+- `db`: MariaDB 11.4 da aplicação, isolado em `data_net`; a porta de depuração opcional é `127.0.0.1:3307`.
+- `zabbix-bootstrap`: importa o template oficial MySQL/MariaDB, provisiona o host `bank-db-mariadb` e configura o usuário read-only do Grafana.
+
+`zabbix-server` não participa de `data_net`. Apenas o Agent 2 consulta o MariaDB, usando `zbx_monitor` com privilégios de monitoramento e sem permissões de escrita. O banco do Zabbix permanece separado em `zabbix_net`.
+
+## Template e credenciais
+
+O template versionado é o **MySQL by Zabbix agent 2**, importado da linha 7.4 oficial do Zabbix. Ele usa a conexão `tcp://db:3306` e as macros `{$MYSQL.USER}`, `{$MYSQL.PASSWORD}` e `{$MYSQL.DSN}`. O usuário de monitoramento é criado pelos scripts `db/mariadb/003_zabbix_monitor.sh` durante a primeira inicialização de um volume MariaDB vazio.
+
+Configure em `infra/.env` quatro segredos distintos:
+
+- `ZABBIX_DB_PASSWORD`: senha do PostgreSQL dedicado ao histórico/configuração do Zabbix.
+- `ZABBIX_ADMIN_PASSWORD`: credencial administrativa da UI/API Zabbix.
+- `ZABBIX_GRAFANA_PASSWORD`: senha do usuário de leitura `grafana_reader` no Zabbix.
+- `ZABBIX_MARIADB_MONITOR_PASSWORD`: senha hexadecimal usada por `zbx_monitor` no MariaDB transacional.
+
+Gere valores independentes com `openssl rand -hex 32`. Nunca versione `infra/.env` nem copie os segredos para logs ou documentação. Os scripts de inicialização do MariaDB só executam quando o volume é criado; mudanças de senha posteriores precisam ser aplicadas no banco já inicializado e no ambiente.
+
+## Inicialização e verificação
+
+Execute na raiz do clone:
+
+~~~bash
+docker compose --env-file infra/.env -f infra/docker-compose.yml config --quiet
+sudo docker compose --env-file infra/.env -f infra/docker-compose.yml up -d
+sudo docker compose --env-file infra/.env -f infra/docker-compose.yml ps
+sudo docker compose --env-file infra/.env -f infra/docker-compose.yml logs --tail=100 zabbix-server zabbix-web zabbix-agent2 zabbix-bootstrap grafana
+~~~
+
+Espere o `zabbix-bootstrap` encerrar com código zero. O provisionamento garante o template e host; os itens podem precisar de alguns intervalos de coleta antes de mostrar valores recentes.
+
+- Zabbix: [http://127.0.0.1:8082](http://127.0.0.1:8082)
+- Grafana: [http://127.0.0.1:3001](http://127.0.0.1:3001)
+- Saúde do datasource Zabbix: `GET /api/datasources/uid/zabbix/health` com credenciais administrativas do Grafana.
+
+Para verificar a coleta, abra **Monitoring → Hosts → Banco Aurora - MariaDB** e confira se os itens do template estão habilitados e recebendo valores. Um datasource saudável confirma que o Grafana consegue consultar a API do Zabbix, mas não prova sozinho que todos os itens MariaDB estão coletando.
+
+## Limites conhecidos
+
+- O ambiente é um laboratório de nó único; não há replicação/failover automático do MariaDB.
+- A disponibilidade de métricas depende do plugin MySQL do Agent 2 e dos privilégios de `zbx_monitor`.
+- O template Zabbix não cria um dashboard dedicado. O dashboard geral do Grafana usa Prometheus e Loki.
+- O PostgreSQL do serviço `zabbix-db` é independente do banco transacional MariaDB e não deve ser removido como parte da migração do banco do CJ Bank.
+
+Template oficial upstream: https://github.com/zabbix/zabbix/blob/release/7.4/templates/db/mysql_agent2/template_db_mysql_agent2.yaml

@@ -1,0 +1,232 @@
+name: CI
+
+on:
+  push:
+    branches: [main, TESTE, 'feature/mariadb-migration']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Validate Compose configuration
+        env:
+          MARIADB_ROOT_PASSWORD: f00d1234aabbccdd5678ef0099aabbcc
+          MARIADB_DATABASE: banco_aurora
+          DB_APP_PASSWORD: 0123456789abcdef0123456789abcdef
+          JWT_SECRET: ci-jwt-secret-with-at-least-32-characters
+          GRAFANA_ADMIN_USER: admin
+          GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
+          ZABBIX_DB_PASSWORD: 0e7a91c4b6d82f350e1a78c49d2f6b03
+          ZABBIX_ADMIN_PASSWORD: 7b1e9c4d6a203f85d7c2a9e4b6031f8d
+          ZABBIX_GRAFANA_PASSWORD: 5c8f2a1e7d4b9036a2f5c8e1d7b40963
+          ZABBIX_MARIADB_MONITOR_PASSWORD: 8d2f5a7c1e904b63d7a2c5e8f1b4096c
+        run: docker compose -f infra/docker-compose.yml config --quiet
+
+      - name: Validate Nginx firewall and gateway configurations
+        run: |
+          docker run --rm -v "$PWD/apps/firewall/nginx.conf:/etc/nginx/nginx.conf:ro" nginx:1.30.6-alpine3.24-slim nginx -t
+          docker run --rm -v "$PWD/apps/gateway/nginx.conf:/etc/nginx/nginx.conf:ro" nginx:1.30.6-alpine3.24-slim nginx -t
+
+      - name: Validate Grafana Alloy log pipeline
+        run: |
+          docker run --rm -v "$PWD/logging/alloy/config.alloy:/etc/alloy/config.alloy:ro" grafana/alloy:v1.21.2 validate /etc/alloy/config.alloy
+
+      - name: Test Python backend with temporary MariaDB
+        run: docker compose -f infra/docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from backend-tests
+
+      - name: Check JavaScript and shell syntax
+        run: |
+          for file in apps/frontend/server.js apps/frontend/public/app.js apps/portal/server.js apps/portal/public/app.js apps/autoscaler/index.js apps/load-generator/index.js; do
+            node --check "$file"
+          done
+          for file in apps/frontend/public/assets/js/*.js; do
+            node --check "$file"
+          done
+          node -e "JSON.parse(require('fs').readFileSync('apps/mobile/package.json', 'utf8')); JSON.parse(require('fs').readFileSync('apps/mobile/app.json', 'utf8')); JSON.parse(require('fs').readFileSync('apps/mobile/eas.json', 'utf8'));"
+          for file in scripts/test-network.sh scripts/test-firewall.sh scripts/migrate-db.sh; do
+            bash -n "$file"
+          done
+          python -m py_compile monitoring/zabbix/bootstrap.py
+          sh -n db/healthcheck.sh
+
+      - name: Test mobile amount and NFC logic
+        run: node --test apps/mobile/test/*.test.cjs
+
+      - name: Verify preserved frontend and backend contracts
+        run: node scripts/test-frontend-integration.cjs
+
+      - name: Build reproducible Expo mobile image
+        run: docker build --tag cj-project-mobile-ci --file apps/mobile/Dockerfile apps/mobile
+
+      - name: Test vendored deepmerge security regressions
+        run: docker run --rm cj-project-mobile-ci node --test vendor/deepmerge/test/security.test.cjs
+
+      - name: Report mobile dependency audit
+        working-directory: apps/mobile
+        run: |
+          npm audit --json > "$RUNNER_TEMP/mobile-npm-audit.json" || true
+          node - "$RUNNER_TEMP/mobile-npm-audit.json" <<'NODE'
+          const fs = require("node:fs");
+          let report;
+          try {
+            report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          } catch (error) {
+            console.error("npm audit could not return JSON:", error.message);
+            process.exit(1);
+          }
+          console.log("Mobile dependency audit:", JSON.stringify(report.metadata?.vulnerabilities || {}));
+          for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+            const via = (item.via || []).map(entry => typeof entry === "string" ? entry : entry.title);
+            console.log("AUDIT " + item.severity + ": " + name +
+              "; direct=" + item.isDirect +
+              "; range=" + item.range +
+              "; fixAvailable=" + JSON.stringify(item.fixAvailable) +
+              "; via=" + via.join(" | "));
+          }
+          if (report.error) {
+            console.error("npm audit did not complete:", JSON.stringify(report.error));
+            process.exit(1);
+          }
+          const vulnerabilities = report.metadata?.vulnerabilities;
+          if (!vulnerabilities) {
+            console.error("npm audit did not return vulnerability metadata.");
+            process.exit(1);
+          }
+          console.log("Mobile dependency audit:", JSON.stringify(vulnerabilities));
+          if ((vulnerabilities.total || 0) > 0) {
+            console.error("CI blocked: npm audit reports known vulnerabilities.");
+            process.exit(1);
+          }
+          NODE
+
+      - name: Bundle Expo Android app
+        run: docker run --rm cj-project-mobile-ci npx expo export --platform android
+
+      - name: Bundle Expo Web app
+        run: docker run --rm cj-project-mobile-ci npx expo export --platform web
+
+      - name: Check Python static correctness
+        run: |
+          python -m pip install --disable-pip-version-check ruff==0.8.4
+          ruff check apps/backend --select F,ASYNC --ignore ASYNC109
+
+      - name: Parse YAML configuration and Kubernetes manifests
+        run: |
+          python -m pip install --disable-pip-version-check PyYAML==6.0.2
+          python - <<'PY'
+          from pathlib import Path
+          import yaml
+
+          paths = [
+              *Path("k8s").glob("*.yaml"),
+              *Path("monitoring").rglob("*.yaml"),
+              *Path("monitoring").rglob("*.yml"),
+              *Path("logging").rglob("*.yml"),
+          ]
+          if not paths:
+              raise SystemExit("No configuration files found")
+          for path in sorted(paths):
+              with path.open(encoding="utf-8") as stream:
+                  docs = [item for item in yaml.safe_load_all(stream) if item is not None]
+              if not docs:
+                  raise SystemExit(f"{path}: no YAML documents found")
+              print(f"OK: {path} ({len(docs)} YAML document(s))")
+          PY
+
+      - name: Smoke-test firewall, internal networks and API Gateway routes
+        env:
+          MARIADB_ROOT_PASSWORD: f00d1234aabbccdd5678ef0099aabbcc
+          MARIADB_DATABASE: banco_aurora
+          DB_APP_PASSWORD: 0123456789abcdef0123456789abcdef
+          JWT_SECRET: ci-jwt-secret-with-at-least-32-characters
+          GRAFANA_ADMIN_USER: admin
+          GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
+          ZABBIX_DB_PASSWORD: 0e7a91c4b6d82f350e1a78c49d2f6b03
+          ZABBIX_ADMIN_PASSWORD: 7b1e9c4d6a203f85d7c2a9e4b6031f8d
+          ZABBIX_GRAFANA_PASSWORD: 5c8f2a1e7d4b9036a2f5c8e1d7b40963
+          ZABBIX_MARIADB_MONITOR_PASSWORD: 8d2f5a7c1e904b63d7a2c5e8f1b4096c
+        run: |
+          if ! docker compose -f infra/docker-compose.yml up --build -d; then
+            docker compose -f infra/docker-compose.yml logs --no-color --tail=200 \
+              zabbix-db zabbix-server zabbix-web zabbix-agent2 zabbix-bootstrap grafana
+            exit 1
+          fi
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8080/firewall-health >/dev/null; then break; fi
+            sleep 2
+          done
+          bash scripts/test-firewall.sh
+
+          # Verify all original Tiago screens and their static assets are served through the public firewall.
+          for page in login.html cadastro.html dashboard.html conta.html transferencias.html pagamentos.html pix.html perfil.html; do
+            if ! curl --fail --silent --show-error "http://127.0.0.1:8080/$page" | grep -qi '<!DOCTYPE html>'; then
+              echo "FAIL: frontend page was not served correctly: $page"
+              exit 1
+            fi
+            echo "OK: frontend page /$page"
+          done
+          for file in apps/frontend/public/assets/css/*.css apps/frontend/public/assets/js/*.js apps/frontend/public/assets/images/logo.png; do
+            asset="${file#apps/frontend/public/}"
+            if ! curl --fail --silent --show-error "http://127.0.0.1:8080/$asset" -o /dev/null; then
+              echo "FAIL: frontend asset was not served correctly: $asset"
+              exit 1
+            fi
+          done
+          echo "OK: original frontend CSS, JavaScript and logo are served"
+
+          if ! bash scripts/test-network.sh; then
+            docker compose -f infra/docker-compose.yml logs --no-color --tail=100 loki alloy prometheus zabbix-server zabbix-web zabbix-agent2 zabbix-bootstrap
+            exit 1
+          fi
+          # Prove Grafana can authenticate to the Zabbix API using the provisioned datasource.
+          datasource_health=""
+          for i in $(seq 1 30); do
+            datasource_health="$(curl --silent --show-error --user "${GRAFANA_ADMIN_USER}:${GRAFANA_ADMIN_PASSWORD}" \
+              http://127.0.0.1:3001/api/datasources/uid/zabbix/health 2>/dev/null || true)"
+            if printf '%s' "$datasource_health" | python3 -c '
+          import json
+          import sys
+          try:
+              result = json.load(sys.stdin)
+          except (json.JSONDecodeError, ValueError):
+              raise SystemExit(1)
+          raise SystemExit(0 if result.get("status") == "OK" else 1)
+          '; then
+              echo "OK: Grafana Zabbix datasource is healthy"
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              echo "FAIL: Grafana Zabbix datasource did not become healthy"
+              printf '%s\n' "$datasource_health"
+              docker compose -f infra/docker-compose.yml logs --no-color --tail=100 grafana zabbix-web zabbix-server zabbix-agent2 zabbix-bootstrap
+              exit 1
+            fi
+            sleep 2
+          done
+
+      - name: Clean up application stack
+        if: always()
+        env:
+          MARIADB_ROOT_PASSWORD: f00d1234aabbccdd5678ef0099aabbcc
+          MARIADB_DATABASE: banco_aurora
+          DB_APP_PASSWORD: 0123456789abcdef0123456789abcdef
+          JWT_SECRET: ci-jwt-secret-with-at-least-32-characters
+          GRAFANA_ADMIN_USER: admin
+          GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
+          ZABBIX_DB_PASSWORD: 0e7a91c4b6d82f350e1a78c49d2f6b03
+          ZABBIX_ADMIN_PASSWORD: 7b1e9c4d6a203f85d7c2a9e4b6031f8d
+          ZABBIX_GRAFANA_PASSWORD: 5c8f2a1e7d4b9036a2f5c8e1d7b40963
+          ZABBIX_MARIADB_MONITOR_PASSWORD: 8d2f5a7c1e904b63d7a2c5e8f1b4096c
+        run: docker compose -f infra/docker-compose.yml down -v
+
+      - name: Clean up test containers
+        if: always()
+        run: docker compose -f infra/docker-compose.test.yml down -v

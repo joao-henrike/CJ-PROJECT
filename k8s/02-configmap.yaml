@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: banco-aurora-config
+  namespace: banco-aurora
+data:
+  MARIADB_DATABASE: "banco_aurora"
+  BILLERS_ACCOUNT_NUMBER: "BILLERS-0"
+  JWT_EXPIRES_IN: "1h"
+  GOOGLE_CALLBACK_URL: "https://SEU_DOMINIO/api/auth/google/callback"
+  PORTAL_BASE_URL: "https://SEU_DOMINIO"

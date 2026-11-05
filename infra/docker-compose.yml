@@ -1,0 +1,586 @@
+name: ${COMPOSE_PROJECT_NAME:-cj-project}
+# O nome do projeto e configuravel para isolar clones/instalacoes.
+# Os servicos usam DNS do Compose; nao fixe container_name, para evitar colisoes.
+
+
+
+
+
+networks:
+  # IPAM fixa sub-redes e gateways da bridge. IPs de containers ficam dinâmicos
+  # para permitir réplicas; os componentes se encontram pelos nomes DNS do Compose.
+  # Só firewall e gateways compartilham a rede de entrada.
+  edge_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.10.0/24
+          gateway: 172.30.10.1
+  # O gerador conversa apenas com o firewall, não com o gateway diretamente.
+  client_net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.20.0/24
+          gateway: 172.30.20.1
+  # Plano transacional: portal, APIs e gateway; MariaDB fica isolado em data_net.
+  bank_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.30.0/24
+          gateway: 172.30.30.1
+  # Banco MariaDB: acessível apenas pelas APIs que precisam de SQL.
+  data_net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.50.0/24
+          gateway: 172.30.50.1
+  # Plano de monitoramento e logs.
+  observability_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.40.0/24
+          gateway: 172.30.40.1
+  # Control plane do Zabbix; interno e separado das redes da aplicacao.
+  zabbix_net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.60.0/24
+          gateway: 172.30.60.1
+
+volumes:
+  mariadb_data:
+  prometheus_data:
+  grafana_data:
+  loki_data:
+  alloy_data:
+  zabbix_db_data:
+  mobile_node_modules:
+
+services:
+
+  # ==========================================================================
+  # FIREWALL HTTP — única porta publicada no host. Filtra métodos, rotas,
+  # tamanho de corpo, conexões e taxa por IP antes de chegar ao gateway.
+  # ==========================================================================
+  firewall:
+    image: nginx:1.30.6-alpine3.24-slim
+    depends_on:
+      gateway:
+        condition: service_healthy
+      gateway-standby:
+        condition: service_healthy
+    volumes:
+      - ../apps/firewall/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "${API_BIND_ADDRESS:-127.0.0.1}:8080:80"
+      - "127.0.0.1:8090:8081"
+    networks:
+      - edge_net
+      - client_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/firewall-health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  # ==========================================================================
+  # GATEWAY — interno, faz load balancing dinamico entre replicas
+  # ==========================================================================
+  gateway:
+    image: nginx:1.30.6-alpine3.24-slim
+    depends_on:
+      frontend:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      accounts-api:
+        condition: service_healthy
+      payments-service:
+        condition: service_healthy
+    volumes:
+      - ../apps/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - edge_net
+      - bank_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/gateway-health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  # Segunda instância interna: o firewall expõe a via alternativa na porta 8090.
+  # Isto continua sendo failover manual, não alta disponibilidade automática.
+  gateway-standby:
+    image: nginx:1.30.6-alpine3.24-slim
+    depends_on:
+      frontend:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      accounts-api:
+        condition: service_healthy
+      payments-service:
+        condition: service_healthy
+    volumes:
+      - ../apps/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - edge_net
+      - bank_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/gateway-health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  # ==========================================================================
+  # FRONTEND — container proprio, isolado de qualquer logica de backend
+  # ==========================================================================
+
+  frontend:
+    build: ../apps/frontend
+    # sem container_name: replicas precisam de nomes gerados pelo Compose
+    environment:
+      PORT: "3000"
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+    networks:
+      - bank_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  # ==========================================================================
+  # BACKEND — 3 servicos independentes, cada um redundante (2+ replicas)
+  # ==========================================================================
+
+  auth-service:
+    build:
+      context: ../apps/backend
+      dockerfile: auth-service/Dockerfile
+    environment:
+      PORT: "3000"
+      JWT_SECRET: "${JWT_SECRET:?Defina JWT_SECRET em infra/.env}"
+      JWT_EXPIRES_IN: "1h"
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID}"
+      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET}"
+      GOOGLE_CALLBACK_URL: "${GOOGLE_CALLBACK_URL}"
+      PORTAL_BASE_URL: "${PORTAL_BASE_URL}"
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: "bank_app"
+      DB_PASSWORD: "${DB_APP_PASSWORD:?Defina DB_APP_PASSWORD em infra/.env}"
+      DB_NAME: "${MARIADB_DATABASE}"
+    depends_on:
+      db:
+        condition: service_healthy
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+    networks:
+      - bank_net
+      - data_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  accounts-api:
+    build:
+      context: ../apps/backend
+      dockerfile: accounts-api/Dockerfile
+    environment:
+      PORT: "3000"
+      JWT_SECRET: "${JWT_SECRET:?Defina JWT_SECRET em infra/.env}"
+      BILLERS_ACCOUNT_NUMBER: "BILLERS-0"
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: "bank_app"
+      DB_PASSWORD: "${DB_APP_PASSWORD:?Defina DB_APP_PASSWORD em infra/.env}"
+      DB_NAME: "${MARIADB_DATABASE}"
+    depends_on:
+      db:
+        condition: service_healthy
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+    networks:
+      - bank_net
+      - data_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  payments-service:
+    build:
+      context: ../apps/backend
+      dockerfile: payments-service/Dockerfile
+    environment:
+      PORT: "3000"
+      ACCOUNTS_API_URL: "http://accounts-api:3000"
+      BILLERS_ACCOUNT_NUMBER: "BILLERS-0"
+    depends_on:
+      accounts-api:
+        condition: service_healthy
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+    networks:
+      - bank_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  # ==========================================================================
+  # AUTO-SCALER — observa metricas reais do Prometheus e ajusta o numero de
+  # replicas via Docker Engine (nao e enfeite: chama "docker compose ... up
+  # --scale" de verdade). Ver apps/autoscaler/README.md.
+  # ==========================================================================
+
+  autoscaler:
+    # O socket Docker equivale a acesso root ao host: habilite conscientemente.
+    profiles: ["autoscaling"]
+    build: ../apps/autoscaler
+    environment:
+      PROMETHEUS_URL: "http://prometheus:9090"
+      COMPOSE_PROJECT_DIR: "/workspace/infra"
+      POLL_INTERVAL_MS: "20000"
+      SERVICES: "accounts-api:2:6,auth-service:2:4,payments-service:1:3,frontend:2:4"
+      # formato "servico:min:max", separado por virgula
+      SCALE_UP_RPS_PER_REPLICA: "5"
+      SCALE_DOWN_RPS_PER_REPLICA: "1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ../:/workspace:ro
+    depends_on:
+      - prometheus
+    networks:
+      - bank_net
+      - observability_net
+    restart: unless-stopped
+
+  load-generator:
+    build: ../apps/load-generator
+    environment:
+      GATEWAY_URL: "http://firewall"
+      REQUEST_INTERVAL_MS: "1000"
+    depends_on:
+      firewall:
+        condition: service_healthy
+    networks:
+      - client_net
+    restart: unless-stopped
+
+  db:
+    image: mariadb:11.4
+    command: ["--default-time-zone=+00:00"]
+    environment:
+      MARIADB_ROOT_PASSWORD: "${MARIADB_ROOT_PASSWORD:?Defina MARIADB_ROOT_PASSWORD em infra/.env}"
+      MARIADB_DATABASE: "${MARIADB_DATABASE:-banco_aurora}"
+
+      DB_APP_PASSWORD: "${DB_APP_PASSWORD:?Defina DB_APP_PASSWORD em infra/.env}"
+      ZABBIX_MARIADB_MONITOR_PASSWORD: "${ZABBIX_MARIADB_MONITOR_PASSWORD:?Defina ZABBIX_MARIADB_MONITOR_PASSWORD em infra/.env}"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      - ../db/mariadb:/docker-entrypoint-initdb.d:ro
+      - ../db/healthcheck.sh:/usr/local/bin/db-healthcheck.sh:ro
+    ports:
+      - "127.0.0.1:3307:3306"
+    networks:
+      - data_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "sh", "/usr/local/bin/db-healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ==========================================================================
+  # ZABBIX — monitoramento nativo do MariaDB transacional
+  # Banco de histórico próprio (PostgreSQL); o agente tem acesso read-only ao MariaDB.
+  # Nenhuma porta interna do server/agent e publicada no host.
+  # ==========================================================================
+
+  zabbix-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: zabbix
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: "${ZABBIX_DB_PASSWORD:?Defina ZABBIX_DB_PASSWORD em infra/.env}"
+    volumes:
+      - zabbix_db_data:/var/lib/postgresql/data
+    networks:
+      - zabbix_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  zabbix-server:
+    image: zabbix/zabbix-server-pgsql:alpine-7.4.16
+    environment:
+      DB_SERVER_HOST: zabbix-db
+      POSTGRES_DB: zabbix
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: "${ZABBIX_DB_PASSWORD:?Defina ZABBIX_DB_PASSWORD em infra/.env}"
+      ZBX_CACHESIZE: "32M"
+      ZBX_HISTORYCACHESIZE: "16M"
+      ZBX_STARTPOLLERS: "5"
+      ZBX_STARTDBSYNCERS: "2"
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+    networks:
+      - zabbix_net
+      - observability_net
+    restart: unless-stopped
+
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-pgsql:alpine-7.4.16
+    environment:
+      ZBX_SERVER_HOST: zabbix-server
+      DB_SERVER_HOST: zabbix-db
+      POSTGRES_DB: zabbix
+      POSTGRES_USER: zabbix
+      POSTGRES_PASSWORD: "${ZABBIX_DB_PASSWORD:?Defina ZABBIX_DB_PASSWORD em infra/.env}"
+      ZBX_SERVER_NAME: Banco Aurora
+      PHP_TZ: America/Sao_Paulo
+    ports:
+      - "127.0.0.1:8082:8080"
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+      zabbix-server:
+        condition: service_started
+    networks:
+      - zabbix_net
+      - observability_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  # Usuário read-only do MariaDB é criado pelo script de init do volume novo.
+  zabbix-agent2:
+    image: zabbix/zabbix-agent2:alpine-7.4.16
+    environment:
+      ZBX_SERVER_HOST: zabbix-server
+      ZBX_HOSTNAME: bank-db-mariadb
+      ZBX_PASSIVE_ALLOW: "true"
+      ZBX_ACTIVE_ALLOW: "false"
+      ZBX_TIMEOUT: "5"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - zabbix_net
+      - data_net
+    restart: unless-stopped
+
+
+  # Provisionamento idempotente: template MariaDB/MySQL, host e usuário
+  # somente-leitura para o datasource Grafana, sem dashboard predefinido.
+  zabbix-bootstrap:
+    image: python:3.12-alpine
+    environment:
+      ZABBIX_API_URL: http://zabbix-web:8080/api_jsonrpc.php
+      ZABBIX_ADMIN_PASSWORD: "${ZABBIX_ADMIN_PASSWORD:?Defina ZABBIX_ADMIN_PASSWORD em infra/.env}"
+      ZABBIX_GRAFANA_PASSWORD: "${ZABBIX_GRAFANA_PASSWORD:?Defina ZABBIX_GRAFANA_PASSWORD em infra/.env}"
+      ZABBIX_MARIADB_MONITOR_PASSWORD: "${ZABBIX_MARIADB_MONITOR_PASSWORD:?Defina ZABBIX_MARIADB_MONITOR_PASSWORD em infra/.env}"
+      MARIADB_DATABASE: "${MARIADB_DATABASE:-banco_aurora}"
+    volumes:
+      - ../monitoring/zabbix/bootstrap.py:/bootstrap/bootstrap.py:ro
+      - ../monitoring/zabbix/templates/template_db_mysql_agent2.yaml:/bootstrap/template.yaml:ro
+    command: ["python", "/bootstrap/bootstrap.py"]
+    depends_on:
+      zabbix-web:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      zabbix-agent2:
+        condition: service_started
+    networks:
+      - zabbix_net
+    restart: "no"
+
+  # ==========================================================================
+  # OBSERVABILIDADE — Prometheus para métricas de app/host, Zabbix para
+  # métricas especializadas do MariaDB, Loki/Alloy para logs.
+  # ==========================================================================
+
+  prometheus:
+    image: prom/prometheus:v3.13.5
+    volumes:
+      - ../monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../monitoring/prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+      - "--web.enable-lifecycle"
+    ports:
+      - "127.0.0.1:9090:9090"
+    networks:
+      - bank_net
+      - observability_net
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.34.1
+    volumes:
+      - ../monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "127.0.0.1:9093:9093"
+    networks:
+      - observability_net
+    restart: unless-stopped
+
+  node-exporter:
+    image: prom/node-exporter:v1.12.1
+    pid: host
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - "--path.procfs=/host/proc"
+      - "--path.sysfs=/host/sys"
+      - "--path.rootfs=/rootfs"
+      - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)"
+    ports:
+      - "127.0.0.1:9100:9100"
+    networks:
+      - observability_net
+    restart: unless-stopped
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.60.6
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    ports:
+      - "127.0.0.1:18080:8080"
+    networks:
+      - observability_net
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.2.4
+    environment:
+      GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER}"
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?Defina GRAFANA_ADMIN_PASSWORD em infra/.env}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_PLUGINS_PREINSTALL_SYNC: "alexanderzobnin-zabbix-app@6.10.1"
+      ZABBIX_GRAFANA_PASSWORD: "${ZABBIX_GRAFANA_PASSWORD:?Defina ZABBIX_GRAFANA_PASSWORD em infra/.env}"
+    volumes:
+      - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      prometheus:
+        condition: service_started
+      loki:
+        condition: service_started
+      zabbix-bootstrap:
+        condition: service_completed_successfully
+    networks:
+      - observability_net
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.7.8
+    volumes:
+      - ../logging/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki_data:/loki
+    command: -config.file=/etc/loki/loki-config.yml
+    ports:
+      - "127.0.0.1:3100:3100"
+    networks:
+      - observability_net
+    restart: unless-stopped
+
+  # Alloy substitui o Promtail, que chegou ao fim de suporte em março de 2026.
+  alloy:
+    image: grafana/alloy:v1.21.2
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+      - /etc/alloy/config.alloy
+    volumes:
+      - ../logging/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy_data:/var/lib/alloy/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - loki
+    networks:
+      - observability_net
+    restart: unless-stopped
+
+  # Expo / Metro em container separado. Ative com --profile mobile.
+  # NFC requer um development build nativo instalado no telefone; Expo Go não inclui esse módulo.
+  mobile:
+    profiles: ["mobile"]
+    build:
+      context: ../apps/mobile
+      dockerfile: Dockerfile
+    working_dir: /app
+    environment:
+      EXPO_PUBLIC_API_URL: "${EXPO_PUBLIC_API_URL:-http://127.0.0.1:8080}"
+      EXPO_TOKEN: "${EXPO_TOKEN:-}"
+    volumes:
+      - ../apps/mobile:/app
+      - mobile_node_modules:/app/node_modules
+    ports:
+      - "${MOBILE_DEV_BIND_ADDRESS:-127.0.0.1}:8081:8081"
+    depends_on:
+      firewall:
+        condition: service_healthy
+    command: ["sh", "/app/start-expo.sh"]
+    restart: unless-stopped

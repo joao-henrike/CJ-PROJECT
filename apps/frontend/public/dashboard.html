@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Internet Banking - Dashboard</title>
+
+    <link rel="stylesheet" href="assets/css/dashboard.css">
+</head>
+
+<body>
+
+    <div class="dashboard">
+
+        <aside class="sidebar">
+
+            <div class="logo-container">
+                <img
+                    src="assets/images/logo.png"
+                    alt="Logo do Banco"
+                    class="bank-logo"
+                >
+            </div>
+
+            <nav class="main-navigation">
+
+                <a href="dashboard.html" class="nav-item active">
+                    <span class="nav-icon">⌂</span>
+                    <span>Dashboard</span>
+                </a>
+
+                <a href="conta.html" class="nav-item">
+                    <span class="nav-icon">▣</span>
+                    <span>Minha conta</span>
+                </a>
+
+                <a href="transferencias.html" class="nav-item">
+                    <span class="nav-icon">↔</span>
+                    <span>Transferências</span>
+                </a>
+
+                <a href="pix.html" class="nav-item">
+                    <span class="nav-icon">◆</span>
+                    <span>PIX</span>
+                </a>
+
+                <a href="pagamentos.html" class="nav-item">
+                    <span class="nav-icon">▤</span>
+                    <span>Pagamentos</span>
+                </a>
+
+            </nav>
+
+            <div class="sidebar-bottom">
+
+                <a href="perfil.html" class="nav-item">
+                    <span class="nav-icon">⚙</span>
+                    <span>Perfil e segurança</span>
+                </a>
+
+                <a href="login.html" class="nav-item logout">
+                    <span class="nav-icon">↪</span>
+                    <span>Sair</span>
+                </a>
+
+            </div>
+
+        </aside>
+
+        <main class="main-content">
+
+            <header class="topbar">
+
+                <div class="page-title">
+
+                    <span class="greeting">
+                        Olá,
+                    </span>
+
+                    <h1></h1>
+
+                </div>
+
+                <div class="topbar-actions">
+
+                    <button
+                        type="button"
+                        class="icon-button notification-button"
+                        aria-label="Notificações"
+                    >
+                        <span>♢</span>
+
+                        <span class="notification-badge"></span>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="profile-button"
+                        aria-label="Abrir perfil"
+                    >
+                        <span class="profile-avatar"></span>
+
+                        <span class="profile-name"></span>
+
+                        <span class="profile-arrow">▾</span>
+                    </button>
+
+                </div>
+
+            </header>
+
+            <section class="dashboard-content">
+
+                <section class="account-card">
+
+                    <div class="account-card-header">
+
+                        <div>
+                            <span class="section-label">
+                                Conta corrente
+                            </span>
+
+                            <h2>Minha conta</h2>
+                        </div>
+
+                        <button
+                            type="button"
+                            class="account-selector"
+                        >
+                            <span>Conta corrente</span>
+                            <span>▾</span>
+                        </button>
+
+                    </div>
+
+                    <div class="account-details">
+
+                        <div class="account-number">
+
+                            <span>Agência</span>
+
+                            <strong></strong>
+
+                        </div>
+
+                        <div class="account-divider"></div>
+
+                        <div class="account-number">
+
+                            <span>Conta</span>
+
+                            <strong></strong>
+
+                        </div>
+
+                    </div>
+
+                    <div class="balance-area">
+
+                        <span class="balance-label">
+                            Saldo disponível
+                        </span>
+
+                        <div class="balance-value">
+                            <span>R$</span>
+                            <strong></strong>
+                        </div>
+
+                    </div>
+
+                    <button
+                        type="button"
+                        class="balance-link"
+                    >
+                        Ver detalhes da conta →
+                    </button>
+
+                </section>
+
+                <section class="shortcuts-section">
+
+                    <div class="section-heading">
+
+                        <div>
+                            <span class="section-label">
+                                Acesso rápido
+                            </span>
+
+                            <h2>O que você deseja fazer?</h2>
+                        </div>
+
+                    </div>
+
+                    <div class="shortcuts-grid">
+
+                        <a href="pix.html" class="shortcut-card">
+                            <div class="shortcut-icon pix">◆</div>
+
+                            <div>
+                                <strong>PIX</strong>
+                                <span>Enviar ou receber</span>
+                            </div>
+
+                            <span class="shortcut-arrow">→</span>
+                        </a>
+
+                        <a href="transferencias.html" class="shortcut-card">
+                            <div class="shortcut-icon transfer">↔</div>
+
+                            <div>
+                                <strong>Transferência</strong>
+                                <span>Envie dinheiro</span>
+                            </div>
+
+                            <span class="shortcut-arrow">→</span>
+                        </a>
+
+                        <a href="pagamentos.html" class="shortcut-card">
+                            <div class="shortcut-icon payment">▤</div>
+
+                            <div>
+                                <strong>Pagamento</strong>
+                                <span>Pague suas contas</span>
+                            </div>
+
+                            <span class="shortcut-arrow">→</span>
+                        </a>
+
+                        <a href="conta.html" class="shortcut-card">
+                            <div class="shortcut-icon statement">☷</div>
+
+                            <div>
+                                <strong>Extrato</strong>
+                                <span>Veja suas movimentações</span>
+                            </div>
+
+                            <span class="shortcut-arrow">→</span>
+                        </a>
+
+                    </div>
+
+                </section>
+
+                <div class="dashboard-grid">
+
+                    <section class="panel transactions-panel">
+
+                        <div class="panel-header">
+
+                            <div>
+                                <span class="section-label">
+                                    Movimentações
+                                </span>
+
+                                <h2>Últimas transações</h2>
+                            </div>
+
+                            <a href="conta.html" class="view-all">
+                                Ver histórico
+                            </a>
+
+                        </div>
+
+                        <div class="transactions-list">
+
+                        </div>
+
+                    </section>
+
+
+                    <section class="panel alerts-panel">
+
+                        <div class="panel-header">
+
+                            <div>
+                                <span class="section-label">
+                                    Segurança
+                                </span>
+
+                                <h2>Alertas</h2>
+                            </div>
+
+                            <span class="alert-count"></span>
+
+                        </div>
+
+                        <div class="security-link">
+                            <a href="perfil.html">
+                                Ver configurações de segurança →
+                            </a>
+                        </div>
+
+                    </section>
+
+                </div>
+
+                <section class="notifications-section">
+
+                    <div class="section-heading">
+
+                        <div>
+                            <span class="section-label">
+                                Atualizações
+                            </span>
+
+                            <h2>Notificações</h2>
+                        </div>
+
+                        <a href="#" class="view-all">
+                            Ver todas
+                        </a>
+
+                    </div>
+
+                    <div class="notifications-grid">
+
+                    </div>
+
+                </section>
+
+            </section>
+
+            <footer class="dashboard-footer">
+
+                <span>
+                    © 2026 Banco Exemplo
+                </span>
+
+                <div>
+                    <a href="#">Termos de uso</a>
+                    <a href="#">Privacidade</a>
+                    <a href="#">Segurança</a>
+                </div>
+
+            </footer>
+
+        </main>
+
+    </div>
+
+    <script src="assets/js/dashboard.js"></script>
+
+</body>
+</html>
