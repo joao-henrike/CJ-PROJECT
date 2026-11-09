@@ -112,6 +112,17 @@
     document.querySelectorAll('a.logout, .nav-item.logout').forEach((link) => {
       link.addEventListener('click', logout);
     });
+    // Botões de cabeçalho sem fluxo local levam às páginas existentes.
+    if (!window.location.pathname.endsWith('/dashboard.html')) {
+      document.querySelectorAll('.notification-button').forEach((button) => {
+        button.addEventListener('click', () => window.location.assign('/dashboard.html#notificacoes'));
+      });
+    }
+    if (!['/dashboard.html', '/conta.html', '/perfil.html'].includes(window.location.pathname)) {
+      document.querySelectorAll('.profile-button').forEach((button) => {
+        button.addEventListener('click', () => window.location.assign('/perfil.html'));
+      });
+    }
   });
 
   window.CJBank = Object.freeze({ api, logout });
