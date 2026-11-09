@@ -63,18 +63,9 @@ button {
 ========================================================= */
 
 :root {
-    --blue-950: #041d3d;
-    --blue-900: #062b5c;
-    --blue-800: #073b7a;
-    --blue-700: #0756a6;
-    --blue-600: #0866c2;
-    --blue-500: #0878d1;
     --blue-400: #2994e3;
 
-    --blue-100: #eaf4ff;
-    --blue-50: #f4f9ff;
 
-    --white: #ffffff;
 
     --gray-900: #1c2733;
     --gray-800: #293644;
@@ -86,11 +77,9 @@ button {
     --gray-200: #e7ecf1;
     --gray-100: #f4f6f8;
 
-    --red: #c62828;
     --red-light: #fff0f0;
     --red-border: #f1c4c4;
 
-    --green: #16864b;
     --green-light: #eaf8f1;
 
     --shadow:
