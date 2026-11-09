@@ -14,7 +14,15 @@ assert.match(landing, /<title>CJ Bank/);
 assert.match(landing, /href="\/app\.html"/);
 assert.match(landing, /href="\/cadastro\.html"/);
 assert.match(landing, /CJ-PROJECT/);
-console.log('OK: landing CJ Bank and access links.');
+assert.match(landing, /data-landing-version="cjbank-2026-11-v2"/);
+assert.match(landing, /Um banco digital para explorar/);
+assert.match(landing, /id="experiencia"/);
+assert.match(landing, /id="seguranca"/);
+assert.match(landing, /id="tecnologia"/);
+assert.match(landing, /class="cards"/);
+assert.match(landing, /data:image\/jpeg;base64,/);
+assert.doesNotMatch(landing, /href=["']#["']/);
+console.log('OK: landing CJ Bank redesenhada, branding e acessos reais.');
 
 const cssBase = read(publicDir + '/assets/css/base.css');
 const core = read(publicDir + '/assets/js/core.js');
