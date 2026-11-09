@@ -453,10 +453,14 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
     const disableMfa = addSecurityButton('Desativar MFA', async () => {
-      const code = window.prompt('Digite o código TOTP atual para desativar o MFA:');
-      if (!code) return;
+      const code = mfaCode.value.trim();
+      if (!/^\d{6}$/.test(code)) {
+        report('Informe o código TOTP de 6 dígitos no campo acima antes de desativar.', 'error');
+        mfaCode.focus();
+        return;
+      }
       try {
-        await api('/accounts/security/mfa', { method: 'DELETE', body: JSON.stringify({ code: code.trim() }) });
+        await api('/accounts/security/mfa', { method: 'DELETE', body: JSON.stringify({ code }) });
         report('MFA desativado.', 'success');
         await loadSecuritySettings();
       } catch (error) {
