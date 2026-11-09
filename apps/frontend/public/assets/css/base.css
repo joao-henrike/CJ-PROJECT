@@ -1,0 +1,20 @@
+/* Tokens compartilhados CJ Bank: as telas mantêm apenas as variantes locais. */
+:root {
+  --blue-950: #041d3d;
+  --blue-900: #062b5c;
+  --blue-800: #073b7a;
+  --blue-700: #0756a6;
+  --blue-600: #0866c2;
+  --blue-500: #0878d1;
+  --blue-100: #eaf4ff;
+  --blue-50: #f4f9ff;
+  --white: #ffffff;
+  --green: #16864b;
+  --red: #c62828;
+}
+/* Uma única regra para conteúdo oculto e foco por teclado. */
+[hidden] { display: none !important; }
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid rgba(8, 120, 209, .55);
+  outline-offset: 2px;
+}
