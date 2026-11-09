@@ -126,7 +126,7 @@
   function fillConfirmation(recipient) {
     const nodes = $$('.confirmation-details strong', confirmModal);
     if (nodes[0]) nodes[0].textContent = recipient.holderName || 'Destinatário';
-    if (nodes[1]) nodes[1].textContent = 'Banco Aurora (ambiente simulado)';
+    if (nodes[1]) nodes[1].textContent = 'CJ Bank (ambiente simulado)';
     if (nodes[2]) nodes[2].textContent = recipient.accountNumber || '—';
     if (nodes[3]) nodes[3].textContent = money(state.amountCents);
     const title = $('#confirmationTitle', confirmModal);
