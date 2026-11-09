@@ -50,6 +50,27 @@ function metricsMiddleware(req, res, next) {
 const app = express();
 app.use(metricsMiddleware);
 
+// Proteções simples contra scripts de terceiros e cache de páginas de conta.
+app.use((req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('X-Frame-Options', 'DENY');
+  res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.set('Content-Security-Policy', [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'"
+  ].join('; '));
+  if (req.path === '/' || req.path.endsWith('.html')) res.set('Cache-Control', 'no-store');
+  next();
+});
+
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', service: SERVICE_NAME });
 });
