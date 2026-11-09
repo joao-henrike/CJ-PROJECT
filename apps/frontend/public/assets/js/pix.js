@@ -22,14 +22,6 @@
     closeReceiptButton: $('closeReceiptButton')
   };
 
-  // Add support for verified E.164 phone keys at runtime without editing original HTML/CSS.
-  if (elements.pixKeyType && !Array.from(elements.pixKeyType.options).some((option) => option.value === 'telefone' || option.value === 'phone')) {
-    const phoneOption = document.createElement('option');
-    phoneOption.value = 'telefone';
-    phoneOption.textContent = 'Telefone (verificado)';
-    elements.pixKeyType.appendChild(phoneOption);
-  }
-
   const api = window.CJBank.api;
 
   function parseMoneyCents(value) {
