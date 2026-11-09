@@ -32,7 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderProfile(profile) {
-    const name = profile.fullName || sessionStorage.getItem('bankCustomerName') || 'Cliente Aurora';
+    const name = profile.fullName || sessionStorage.getItem('bankCustomerName') || 'Cliente CJ Bank';
     const accountNumber = profile.account && profile.account.accountNumber ? profile.account.accountNumber : '—';
     setText('topProfileName', name);
     setText('profileName', name);
