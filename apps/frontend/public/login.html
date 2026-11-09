@@ -275,91 +275,9 @@
 
     </main>
 
-    <div
-        class="modal-overlay"
-        id="mfaModal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="mfaTitle"
-        aria-describedby="mfaDescription"
-        hidden
-    >
+    <!-- O MFA configurável protege transações; não há desafio MFA no login local. -->
 
-        <div class="modal">
-
-            <button
-                type="button"
-                class="modal-close"
-                id="closeMfa"
-                aria-label="Fechar autenticação adicional"
-            >
-                ×
-            </button>
-
-            <div
-                class="modal-icon"
-                aria-hidden="true"
-            >
-                🔐
-            </div>
-
-            <h2 id="mfaTitle">
-                Autenticação adicional
-            </h2>
-
-            <p id="mfaDescription">
-                Para continuar, informe o código de autenticação
-                gerado pelo seu aplicativo.
-            </p>
-
-            <form id="mfaForm">
-
-                <div class="form-group">
-
-                    <label for="mfaCode">
-                        Código de autenticação
-                    </label>
-
-                    <input
-                        type="text"
-                        id="mfaCode"
-                        name="mfaCode"
-                        inputmode="numeric"
-                        pattern="[0-9]{6}"
-                        maxlength="6"
-                        placeholder="000000"
-                        autocomplete="one-time-code"
-                        aria-describedby="mfaError"
-                        aria-invalid="false"
-                    >
-
-                    <small
-                        class="field-error"
-                        id="mfaError"
-                        role="alert"
-                    ></small>
-
-                </div>
-
-                <button
-                    type="submit"
-                    class="login-button"
-                    id="mfaButton"
-                >
-                    Confirmar código
-                </button>
-
-            </form>
-
-            <p class="modal-help">
-                O código possui 6 dígitos e é válido por tempo limitado.
-            </p>
-
-        </div>
-
-    </div>
-
-    <div
+<div
         class="modal-overlay"
         id="messageModal"
         role="dialog"
