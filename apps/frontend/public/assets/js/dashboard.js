@@ -133,7 +133,7 @@ async function consultarBackend() {
     if (!profile || !profile.account) throw new Error('O backend não retornou os dados da conta.');
 
     return {
-        usuario: { nome: profile.fullName || sessionStorage.getItem('bankCustomerName') || 'Cliente Aurora' },
+        usuario: { nome: profile.fullName || sessionStorage.getItem('bankCustomerName') || 'Cliente CJ Bank' },
         conta: {
             tipo: 'Conta corrente',
             agencia: 'Não informada pelo backend',
