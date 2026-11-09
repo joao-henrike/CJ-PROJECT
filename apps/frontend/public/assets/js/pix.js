@@ -93,7 +93,7 @@
       state.key = normalizedKey;
       state.recipient = recipient;
       if (elements.recipientName) elements.recipientName.textContent = recipient.holderName || 'Destinatário';
-      if (elements.recipientInstitution) elements.recipientInstitution.textContent = 'Banco Aurora · ambiente simulado';
+      if (elements.recipientInstitution) elements.recipientInstitution.textContent = 'CJ Bank · ambiente simulado';
       if (elements.recipientDocument) elements.recipientDocument.textContent = 'Documento não fornecido pela API';
       if (elements.recipientCard) elements.recipientCard.hidden = false;
     } catch (error) {
@@ -120,7 +120,7 @@
     if (state.amountCents !== cents) state.idempotencyKey = null;
     state.amountCents = cents;
     if (elements.confirmationRecipient) elements.confirmationRecipient.textContent = state.recipient.holderName || 'Destinatário';
-    if (elements.confirmationInstitution) elements.confirmationInstitution.textContent = 'Banco Aurora · ambiente simulado';
+    if (elements.confirmationInstitution) elements.confirmationInstitution.textContent = 'CJ Bank · ambiente simulado';
     if (elements.confirmationKey) elements.confirmationKey.textContent = state.key;
     if (elements.confirmationAmount) elements.confirmationAmount.textContent = money(cents);
     setStep(2);
@@ -177,7 +177,7 @@
     if (values.status) values.status.textContent = 'Concluído';
     if (values.amount) values.amount.textContent = money(state.amountCents);
     if (values.recipient) values.recipient.textContent = state.recipient?.holderName || '—';
-    if (values.institution) values.institution.textContent = 'Banco Aurora';
+    if (values.institution) values.institution.textContent = 'CJ Bank';
     if (values.key) values.key.textContent = state.key;
     if (values.id) values.id.textContent = String(state.transaction?.transactionId || '—');
     if (values.date) values.date.textContent = new Date(state.transaction?.createdAt || Date.now()).toLocaleString('pt-BR');
