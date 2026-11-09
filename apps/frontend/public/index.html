@@ -1,194 +1,275 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<meta name="theme-color" content="#0a0d18" />
-<title>Banco Aurora</title>
-<meta name="description" content="Banco Aurora — ambiente bancário simulado do Projeto Integrador IV em Segurança Cibernética." />
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230b0e1a%27/%3E%3Ccircle cx=%2722%27 cy=%278%27 r=%2711%27 fill=%27url(%23g)%27/%3E%3Cdefs%3E%3ClinearGradient id=%27g%27 x1=%270%27 y1=%270%27 x2=%271%27 y2=%271%27%3E%3Cstop offset=%270%27 stop-color=%27%23ffd37a%27/%3E%3Cstop offset=%271%27 stop-color=%27%23ff8a65%27/%3E%3C/linearGradient%3E%3C/defs%3E%3C/svg%3E" />
-<link rel="stylesheet" href="styles.css">
-<style>
-  .page { max-width: 1080px; margin: 0 auto; padding: 0 22px; position: relative; z-index: 1; }
-
-  /* -------- nav -------- */
-  .nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
-  .nav .wordmark { font-size: 18px; }
-  .nav .btn { padding: 11px 20px; font-size: 13.5px; }
-
-  /* -------- hero -------- */
-  .hero { padding: 54px 0 56px; }
-  .eyebrow {
-    display: inline-flex; align-items: center; gap: 9px;
-    color: var(--muted); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase;
-    margin: 0 0 22px;
-  }
-  .eyebrow::before {
-    content: ''; width: 6px; height: 6px; border-radius: 50%;
-    background: var(--mint); box-shadow: 0 0 10px var(--mint);
-  }
-  .hero h1 { font-size: 36px; line-height: 1.1; margin: 0 0 20px; max-width: 13ch; }
-  .hero .lede { color: var(--muted); font-size: 16px; line-height: 1.65; margin: 0 0 30px; max-width: 46ch; }
-  .hero-actions { display: flex; gap: 11px; flex-wrap: wrap; }
-
-  /* -------- números -------- */
-  .strip {
-    display: grid; grid-template-columns: 1fr; gap: 1px;
-    background: var(--hairline); border: 1px solid var(--hairline);
-    border-radius: 13px; overflow: hidden; margin-bottom: 64px;
-  }
-  .strip > div { background: var(--ink-2); padding: 22px 22px; }
-  .strip .v { font-family: 'Fraunces', Georgia, serif; font-weight: 500; font-size: 27px; margin: 0 0 5px; letter-spacing: -0.01em; }
-  .strip .k { color: var(--muted-2); font-size: 12.5px; margin: 0; line-height: 1.5; }
-
-  /* -------- blocos -------- */
-  section.block { padding-bottom: 64px; }
-  .block > h2 { font-size: 25px; margin: 0 0 9px; }
-  .block > .sub { color: var(--muted); font-size: 14.5px; margin: 0 0 30px; max-width: 48ch; line-height: 1.6; }
-
-  .grid { display: grid; grid-template-columns: 1fr; gap: 1px; background: var(--hairline); border: 1px solid var(--hairline); border-radius: 13px; overflow: hidden; }
-  .cell { background: var(--ink-2); padding: 26px 24px; }
-  .cell .mark { width: 24px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--dawn-1), var(--dawn-2)); margin-bottom: 16px; }
-  .cell h3 { font-size: 15.5px; font-weight: 600; margin: 0 0 8px; }
-  .cell p { color: var(--muted); font-size: 13.5px; line-height: 1.65; margin: 0; }
-
-  .split { display: grid; grid-template-columns: 1fr; gap: 26px; align-items: start; }
-  .split p { color: var(--muted); font-size: 14.5px; line-height: 1.75; margin: 0 0 15px; }
-  .split p strong { color: var(--ivory); font-weight: 600; }
-  .checks { list-style: none; margin: 0; padding: 0; }
-  .checks li { color: var(--muted); font-size: 14px; line-height: 1.6; padding: 13px 0; border-top: 1px solid var(--hairline); display: flex; gap: 12px; align-items: baseline; }
-  .checks li:first-child { border-top: none; }
-  .checks li::before { content: ''; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--dawn-2); }
-
-  /* -------- CTA -------- */
-  .cta { border: 1px solid var(--hairline); border-radius: 13px; background: var(--ink-2); padding: 40px 26px; text-align: center; margin-bottom: 64px; }
-  .cta h2 { font-size: 25px; margin: 0 0 11px; }
-  .cta p { color: var(--muted); font-size: 14.5px; margin: 0 0 24px; }
-
-  /* -------- rodapé -------- */
-  footer { padding: 30px 0 48px; border-top: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 22px; }
-  footer .wordmark { font-size: 16px; margin-bottom: 8px; }
-  .fnote { color: var(--muted-2); font-size: 12px; line-height: 1.65; max-width: 46ch; margin: 0; }
-  .fmeta { color: var(--muted-2); font-size: 12px; line-height: 1.85; }
-
-  /* ===================== DESKTOP ===================== */
-  @media (min-width: 760px) {
-    .page { padding: 0 30px; }
-    .nav { padding: 30px 0; }
-    .hero { padding: 90px 0 76px; }
-    .hero h1 { font-size: 54px; }
-    .hero .lede { font-size: 17px; }
-    .strip { grid-template-columns: repeat(3, 1fr); margin-bottom: 84px; }
-    .strip > div { padding: 27px 26px; }
-    .strip .v { font-size: 31px; }
-    section.block { padding-bottom: 84px; }
-    .block > h2 { font-size: 31px; }
-    .grid { grid-template-columns: repeat(2, 1fr); }
-    .cell { padding: 31px 29px; }
-    .split { grid-template-columns: 1fr 1fr; gap: 56px; }
-    .cta { padding: 50px 40px; margin-bottom: 84px; }
-    .cta h2 { font-size: 31px; }
-    footer { flex-direction: row; justify-content: space-between; gap: 30px; }
-    .fmeta { text-align: right; }
-  }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#061730">
+  <meta name="description" content="CJ Bank: experiência bancária fictícia do CJ-PROJECT, com conta digital, Pix, transferências e observabilidade em segurança cibernética.">
+  <title>CJ Bank | Experiência bancária simulada</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='17' fill='%23061730'/%3E%3Cpath d='M35 14a18 18 0 1 0 0 36h6V40h-6a8 8 0 1 1 0-16h6V14zM45 14h9v27L45 50z' fill='%2368cdff'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #061730;
+      --bg-deep: #031024;
+      --surface: #0b2342;
+      --surface-2: #0e2a4e;
+      --line: rgba(137, 196, 244, .17);
+      --white: #f5f9ff;
+      --muted: #a4bad4;
+      --cyan: #69d1ff;
+      --blue: #208be7;
+      --radius: 22px;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      background:
+        radial-gradient(ellipse 62% 25% at 89% 0%, rgba(22, 112, 208, .24), transparent 80%),
+        radial-gradient(ellipse 55% 30% at 4% 55%, rgba(20, 80, 166, .16), transparent 80%),
+        linear-gradient(150deg, var(--bg-deep), var(--bg) 55%, #071a34);
+      color: var(--white);
+      font-family: 'Manrope', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    a { color: inherit; }
+    a:focus-visible { outline: 3px solid var(--cyan); outline-offset: 4px; }
+    .skip-link { position: absolute; top: -70px; left: 14px; z-index: 20; padding: 12px; background: white; color: var(--bg); border-radius: 9px; }
+    .skip-link:focus { top: 12px; }
+    .container { width: min(1160px, calc(100% - 44px)); margin-inline: auto; }
+    .site-header { border-bottom: 1px solid rgba(137, 196, 244, .09); }
+    .nav { min-height: 90px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+    .brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; white-space: nowrap; }
+    .brand-mark {
+      width: 46px; height: 46px; border: 1px solid rgba(139, 215, 255, .22);
+      display: grid; place-items: center; border-radius: 14px;
+      background: linear-gradient(145deg, #123d72, #0a244a);
+      color: #98e3ff; font-weight: 800; letter-spacing: -.11em; font-size: 21px; padding-right: 3px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+    }
+    .brand-name { font-size: 22px; font-weight: 800; letter-spacing: .14em; }
+    .brand-name span { font-weight: 500; color: #b3d9f7; }
+    .nav-links { display: flex; align-items: center; gap: 26px; }
+    .nav-links a:not(.button) { text-decoration: none; color: #bfd0e6; font-size: 13px; font-weight: 700; }
+    .nav-links a:not(.button):hover { color: var(--cyan); }
+    .button {
+      display: inline-flex; align-items: center; justify-content: center; min-height: 49px;
+      padding: 13px 21px; border: 1px solid transparent; border-radius: 12px;
+      background: linear-gradient(112deg, #8ae2ff 0%, #39b9fb 48%, #258fef 100%);
+      color: #041a35; text-decoration: none; font-weight: 800; font-size: 13px;
+      transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
+    }
+    .button:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(41,151,239,.2); }
+    .button-outline { background: rgba(13,39,73,.45); border-color: rgba(129,190,237,.35); color: var(--white); }
+    .button-outline:hover { background: rgba(36,91,145,.3); }
+    .button-small { min-height: 42px; padding: 10px 18px; }
+    .hero { display: grid; grid-template-columns: 1.04fr .96fr; align-items: center; gap: 45px; padding-top: 88px; padding-bottom: 76px; }
+    .eyebrow { display: flex; align-items: center; gap: 10px; color: #85d9ff; text-transform: uppercase; font-size: 11px; font-weight: 800; letter-spacing: .18em; margin: 0 0 22px; }
+    .eyebrow::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 16px rgba(105,209,255,.8); flex: none; }
+    h1, h2, h3, p { overflow-wrap: break-word; }
+    h1 { font-size: clamp(39px, 4.7vw, 65px); letter-spacing: -.06em; line-height: 1.12; margin: 0 0 25px; font-weight: 800; }
+    h1 span { color: var(--cyan); }
+    .lead { color: var(--muted); font-size: 16px; line-height: 1.85; max-width: 52ch; margin: 0 0 31px; }
+    .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+    .hero-caption { margin-top: 26px; font-size: 11px; color: #8caac9; display: flex; gap: 9px; align-items: center; }
+    .hero-caption::before { content: '●'; font-size: 8px; color: #7bd7ff; }
+    .hero-visual { position: relative; isolation: isolate; }
+    .hero-visual::before { content: ''; position: absolute; inset: 14% -8% -9%; background: #188bd9; opacity: .13; filter: blur(65px); z-index: -1; }
+    .brand-poster {
+      display: block; width: 100%; height: auto; aspect-ratio: 600 / 338; object-fit: cover;
+      border: 1px solid rgba(108, 181, 247, .28); border-radius: 24px;
+      box-shadow: 0 25px 70px rgba(0, 5, 17, .45), inset 0 1px 0 rgba(255,255,255,.1);
+      background: #07172d;
+    }
+    .visual-note {
+      position: absolute; right: 20px; bottom: -22px; max-width: calc(100% - 40px);
+      padding: 13px 17px; border: 1px solid rgba(133,213,255,.3); border-radius: 13px;
+      background: rgba(8, 30, 60, .94); backdrop-filter: blur(12px); box-shadow: 0 15px 25px rgba(0,0,0,.23);
+      color: #c4dbf4; font-size: 11px; font-weight: 700; letter-spacing: .035em;
+    }
+    .visual-note strong { color: #7bd6ff; }
+    .pillars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 110px; }
+    .pillar { display: flex; align-items: center; gap: 13px; padding: 19px 20px; border: 1px solid var(--line); border-radius: 15px; background: rgba(13,44,82,.5); }
+    .pillar-symbol { display: grid; place-items: center; flex: none; width: 39px; height: 39px; border-radius: 12px; background: rgba(53,158,231,.15); color: var(--cyan); font-size: 19px; font-weight: 800; }
+    .pillar p { margin: 0; font-weight: 700; font-size: 12px; color: #d0e3f7; line-height: 1.5; }
+    section { scroll-margin-top: 30px; }
+    .section-head { margin-bottom: 28px; max-width: 680px; }
+    .kicker { display: block; font-size: 11px; color: var(--cyan); font-weight: 800; text-transform: uppercase; letter-spacing: .2em; margin-bottom: 15px; }
+    h2 { font-size: clamp(30px, 3.3vw, 43px); letter-spacing: -.045em; line-height: 1.2; margin: 0 0 15px; }
+    .section-head p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.8; }
+    .features { padding-bottom: 115px; }
+    .feature-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+    .feature { padding: 31px; border-radius: var(--radius); border: 1px solid var(--line); background: linear-gradient(155deg, rgba(16,50,91,.93), rgba(8,29,58,.87)); }
+    .feature-number { display: inline-flex; justify-content: center; align-items: center; font-size: 11px; letter-spacing: .1em; color: #85d9ff; background: rgba(45,139,228,.14); width: 41px; height: 41px; border: 1px solid rgba(105,209,255,.16); border-radius: 12px; margin-bottom: 21px; font-weight: 800; }
+    h3 { font-size: 17px; margin: 0 0 10px; letter-spacing: -.02em; }
+    .feature p { font-size: 13px; color: var(--muted); line-height: 1.85; margin: 0; }
+    .observability {
+      display: grid; grid-template-columns: 1.15fr .85fr; align-items: center; gap: 45px;
+      padding: 42px; border: 1px solid rgba(105,209,255,.22); border-radius: 27px;
+      background: linear-gradient(112deg, #0c2c54 0%, #0b2141 56%, #071a34 100%);
+      margin-bottom: 100px; overflow: hidden; position: relative;
+    }
+    .observability::after { content: ''; pointer-events: none; position: absolute; width: 420px; height: 420px; top: -240px; right: -100px; border-radius: 50%; background: rgba(25,130,218,.13); filter: blur(45px); }
+    .observability h2 { max-width: 570px; }
+    .observability p { color: #b4c9e0; line-height: 1.8; font-size: 14px; margin: 0; }
+    .stack { position: relative; z-index: 1; display: grid; gap: 10px; }
+    .stack-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 1px solid rgba(123,192,245,.2); padding: 17px 20px; border-radius: 13px; background: rgba(8,29,57,.8); font-size: 13px; font-weight: 700; }
+    .stack-item span { color: #89d9ff; font-size: 10px; letter-spacing: .07em; text-transform: uppercase; }
+    .cta { text-align: center; padding: 0 0 105px; }
+    .cta h2 { max-width: 650px; margin: 0 auto 16px; }
+    .cta p { color: var(--muted); font-size: 14px; line-height: 1.85; max-width: 56ch; margin: 0 auto 25px; }
+    .cta-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+    .site-footer { border-top: 1px solid rgba(137,196,244,.16); padding: 30px 0 44px; }
+    .footer-inner { display: flex; justify-content: space-between; align-items: start; gap: 30px; }
+    .site-footer .brand-name { font-size: 18px; }
+    .site-footer .brand-mark { width: 36px; height: 36px; font-size: 16px; border-radius: 10px; }
+    .fineprint { color: #8faaca; font-size: 12px; line-height: 1.75; margin: 15px 0 0; max-width: 570px; }
+    .footer-meta { color: #9db5d2; font-size: 12px; line-height: 1.8; text-align: right; }
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; gap: 40px; padding-top: 65px; }
+      .hero-visual { max-width: 670px; }
+      .pillars { margin-top: 5px; margin-bottom: 85px; }
+      .observability { gap: 24px; padding: 34px; }
+    }
+    @media (max-width: 680px) {
+      .container { width: min(100% - 32px, 1160px); }
+      .nav { min-height: 76px; }
+      .brand-mark { width: 40px; height: 40px; }
+      .brand-name { font-size: 18px; }
+      .nav-links { gap: 12px; }
+      .nav-links a:not(.button) { display: none; }
+      .button-small { padding: 10px 14px; }
+      .hero { padding-top: 53px; padding-bottom: 68px; }
+      h1 { font-size: clamp(35px, 9vw, 48px); }
+      .lead { font-size: 14px; }
+      .visual-note { right: 12px; bottom: -18px; padding: 11px 12px; font-size: 10px; }
+      .pillars { grid-template-columns: 1fr; gap: 10px; margin-bottom: 74px; }
+      .pillar { padding: 15px; }
+      .feature-grid, .observability { grid-template-columns: 1fr; }
+      .features { padding-bottom: 75px; }
+      .feature { padding: 25px; }
+      .observability { padding: 27px 22px; margin-bottom: 75px; }
+      .cta { padding-bottom: 76px; }
+      .footer-inner { flex-direction: column; }
+      .footer-meta { text-align: left; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .button { transition: none; }
+      .button:hover { transform: none; }
+    }
+  </style>
 </head>
 <body>
-  <div class="page">
-    <header class="nav">
-      <a href="/" class="wordmark-link"><span class="wordmark">Banco Aurora</span></a>
-      <a href="/app.html" class="btn">Entrar</a>
-    </header>
+  <a class="skip-link" href="#main">Ir para o conteúdo principal</a>
+  <header class="site-header">
+    <nav class="container nav" aria-label="Navegação principal">
+      <a class="brand" href="/" aria-label="CJ Bank, página inicial">
+        <span class="brand-mark" aria-hidden="true">CJ</span>
+        <span class="brand-name">CJ <span>BANK</span></span>
+      </a>
+      <div class="nav-links">
+        <a href="#recursos">Recursos</a>
+        <a href="#projeto">O projeto</a>
+        <a class="button button-small" href="/app.html">Entrar na conta</a>
+      </div>
+    </nav>
+  </header>
 
-    <section class="hero">
-      <p class="eyebrow">Ambiente simulado · Projeto Integrador IV</p>
-      <h1 class="serif">Um banco que <span class="gold">mostra</span> o que acontece por dentro.</h1>
-      <p class="lede">Transferências, pagamentos e extrato em tempo real — e, por trás de cada movimento, uma camada de governança que observa, mede e responde.</p>
-      <div class="hero-actions">
-        <a href="/app.html" class="btn">Acessar minha conta</a>
-        <a href="#seguranca" class="btn ghost">Como protegemos</a>
+  <main id="main" class="container">
+    <section class="hero" aria-labelledby="hero-title">
+      <div>
+        <p class="eyebrow">CJ-PROJECT · Projeto Integrador IV</p>
+        <h1 id="hero-title">Seu banco digital. <span>Segurança em cada detalhe.</span></h1>
+        <p class="lead">Conheça o CJ Bank, uma experiência bancária simulada que une operações do dia a dia, autenticação e observabilidade em uma plataforma criada para estudar segurança cibernética.</p>
+        <div class="hero-actions">
+          <a class="button" href="/app.html">Acessar o CJ Bank</a>
+          <a class="button button-outline" href="/cadastro.html">Criar conta de teste</a>
+        </div>
+        <p class="hero-caption">Ambiente acadêmico e demonstrativo · Sem dinheiro real</p>
+      </div>
+      <div class="hero-visual">
+        <img class="brand-poster" src="data:image/jpeg;base64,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3bfpnf/EACkQAQABAQUIAgMBAAAAAAAAAAERACExUWChECBAQVBhgbFxkTDw8XD/2gAIAQEAAT8h/MEsFLBB5ckhLBSwR5OSQlgpYI8nHJISwUsEeTjkkJYKWCPJxySEsFLB9jj1aODCWClsjyceqRwoS0tkfbHJISxS2cjHHJIS0tkXPfVDen84S0tkF3vqhwoS0tkF3vI8sGpYP1UudnzS2QXZGdkuNS49BuZ1+lr9LX6Wk79XBHAvQoB5OFXAS4u4gJWCkUFnvsVdjgDcfyvQXMXtG9g3FptZr1sMDY3YoYDoLv3cVb+E2Mam8VzyqLOgu9dxdnz2OV772nrl0F3bvnjLpg1NSHe3e0tN3QXc1cbYzdsQO/KkcO7pabnoLt1cfF/oppJvrsq7KrsCaSAvrtAVIHI6C7NXroLFlqpeddpQhalq1YtCO9XCuxebki9N+xAS/L/hb/gRoG5imyJxMU8lGydkFOK/gtOwxbaJz2DW58bEArQmkhhq2akxJiCaRgJWrmFzjrJSuUtYrkFc/Q5bNCr1Nl18Ndt9qEAtEsxUxi9pJOQ+tOjypxFUyDsce9aF90FAx0tVFwXWhK+KdrefTCFEU1kJpi0pJXTlsBKghr+Y1PKAytGJ7sCu4oW3BQRrfApRvCuWgmzCjcotFNMW4mNG2Urlhmi61+slXWuSrr8lXfOSrvnJWrJWrJWrJWrJWr1krV6yVq9ZK1eslavWStXrJV/xwH//2gAMAwEAAgADAAAAENvvvqghugfPgggt/fffffffffcwglvvQQRXffQQgsoghugVfKgggn/fffffffffYwgnvvQQQYUQQf7zghugTfPggghv/wD33333339MIILb70k0kEE0FHH36IEXz6oIIIJ/33333333+IIIILKk7744a320kEoF3z64IIIJL/3333333384IIIJEIJU013zzLnX3z77YIIIIb/333333333/wDCCCW9tia2y6+yMRW862uCCCCC/wDfffduvNffffbzzmccQklglfQrwlsQggggghn/AH32mW5Mav33332/+kGoIIIL/wBC9qgCCCCCCG/9999pmBBChV999/8A/wBb2oIIIL30L3b+8IoIIJ/33332xUkEaNX333//AP698KCCCRV/m999/wDz/wD/AN9999pR9RQ4l9999/8A940vfPrjiQPwVffffffffffQUQQQQUcAfdffewoggkssgnPYvwAdffffffffaQUmkqvAYNIKff6wggggghndeggggQdfffffffZQQcsoMQUFRLffawgggggsusggjQggQVfffffaReYQQQTSffffff6wgggjnvvPPHQqgggAcfdffTWSZTSVZXfXfffewggjvvvPcca7DLigggQUdfffSfVfeVfXfffffwggjvvMQQTUgcffvigggQQQUYQQQZaXfffffe8ggnvOYQXf+Pv/AM/774oIIEEEEEEEFGX3333+sIIb7yEU3/JEIIIIL7774IIAAEEEEEEH333/ADCCCe85hN9yCFO+8+++++++uCCACABBBBV99/zCCGe8hBd/iGN+8xBR8+++++++iCCCBBBBd9//AAwgnvvQXf8A4IHz6IEF33z/xAAgEQACAgICAgMAAAAAAAAAAAABEQAxQFAQITBBUWBw/9oACAEDAQE/EPxB6hRRatYDET5gINeE8DIbUBoDfc6COHAGCSgGeaz2w78wOGOaz3wrwPYIghrMrCIHeAMQGFAgvRngQRx9Z7j4UUXC6X3+9LelvS3pb0prw//EACARAAICAgMAAwEAAAAAAAAAAAERADFAUBAhMCBBYHD/2gAIAQIBAT8Q/iC1Djj0A83gIxGLxHByBCCLOynQ0IMzqObYivY0Ywc3wZ4rA+gxlBUIgQmdIQBcZoe+BpFF8HhLS1pa0taWtLX4qtKL8f/EACsQAQABAgMHBAIDAQAAAAAAAAERADEhQVEQIEBgYXHwMFCBkcHxodHhsf/aAAgBAQABPxD1kIJWgZ5n5OnbklCCVo0aZ+T/ADklCCVo0aR8HTkliCWjRpHwdOSUiJaOSkfB05JaIlo0seDt7rDsRUFRUFRUVFRTHpNnFGSsPB290JXoA9JfSSIvRmSz8Le6BHpr6TRL/wDKM+Q8Le6BG/JrUmtSa1JrS6ek0R+qM+UfFvdBG6sUrL12iP1Rnyz4t7oN1Y4Boj9UZ8s+Le6mBuLB6iRs/TNftlF6J1/pQ3ZmW77qX3Vl9IJoI2uo+66j79hJl5qkH815hXmFeAUEogYqjhjb0g19RbiYvQFy1BB6HY/GlLNNLSoQYq5UynDLPu2I5kvP44CziSxj9cSW8pBQlYF3V1paaAleGA+acr7Gv2DUGRDsTsjFjdqIsAW4A3HhFkt8illl4klJb/SpoSaFJZppvSKEsqQLs8AbjwbAy3bFKrLfihC6ppaVzWbwrJi7PAHDIDL2H5aVWVl4uRZl/mmj6FQ+d40xj7PsrASk5DTq0qsuLxhyEYHzlS0UcwLqjjD/AN3r/hPAm9HqrJe0070ssuLx0IkDx80qIQBNGn/C2RG65dKJHKojsgoLQR4I34qNpvNT2ni9XxePmLUHDHXOjR+5FP8AuVCgTMyoAgKP3WMYXd/FfwqCTSXAzdO3BzvrtNxvsv7IY0GMJ/xSEufdZrogsuhws7rtDkWamp2huvHAqAStgozLLYj81O79L7mxCkEpOUtSHsJBGxSA0WU0J2eAVQJCQamxSYDHWkxOw0Bgjn0pEBEYRypHwhUNIYpDhLxmlNURAGdFGIusHSc+FDdXj4DzAO4YUPphSbAUsWjSTwHZ5zUqz4YuwTjx/Q1G1gWYpM3Y9u1GviwUJBZ01sX7xrNYQOpk0i0iSE7lBYRgZNH5qFOJyVEKmdmcx6Dp14UN1fYIH5ZJz6U8OJg1/DS0yZV5jWBmIi8OsZ0VALMQ/U1h/YA3A2CWjFcpNlxHKSSJXQqLIGBZt34r9If1RwUCUXMmoNT3xmlqhPhNKM8IS6zMVBJJHq2oyQEhbDRo+FiRX6XhJqampqeUABBOmrkoAwStj8tKrKyvJIBkS5H5aVWVleSQDKTkNOrSqysryTEZToNO9KrLi8kxCXsNKcWXkmISnSaVfF5J1PaaU435J1PaaVfknq+Pi/JXX5fnkrz8X5K8/F+SvPxfkrx8X5KuOiT64D//2Q==" alt="Identidade visual oficial CJ BANK: logotipo azul sobre fundo azul-marinho" width="600" height="338" fetchpriority="high">
+        <div class="visual-note"><strong>CJ BANK</strong> &nbsp; / &nbsp; Tecnologia e proteção digital</div>
       </div>
     </section>
 
-    <div class="strip">
-      <div>
-        <p class="v num">24/7</p>
-        <p class="k">Canais digitais sob monitoramento contínuo</p>
-      </div>
-      <div>
-        <p class="v num">100%</p>
-        <p class="k">Das transações registradas e auditáveis</p>
-      </div>
-      <div>
-        <p class="v num">0</p>
-        <p class="k">Dados reais — ambiente totalmente fictício</p>
-      </div>
+    <div class="pillars" aria-label="Características do ambiente">
+      <div class="pillar"><span class="pillar-symbol" aria-hidden="true">◇</span><p>Operações bancárias simuladas</p></div>
+      <div class="pillar"><span class="pillar-symbol" aria-hidden="true">✓</span><p>Confirmação e autenticação</p></div>
+      <div class="pillar"><span class="pillar-symbol" aria-hidden="true">◎</span><p>Monitoramento e observabilidade</p></div>
     </div>
 
-    <section class="block">
-      <h2 class="serif">O essencial, sem atrito</h2>
-      <p class="sub">Tudo o que uma conta precisa fazer no dia a dia, em uma interface que não esconde nada de você.</p>
-      <div class="grid">
-        <div class="cell">
-          <div class="mark"></div>
-          <h3>Transferências com confirmação</h3>
-          <p>Antes de concluir, você vê para quem está enviando. Saldo e extrato são atualizados na mesma operação — nunca há um intervalo em que o dinheiro "sumiu".</p>
-        </div>
-        <div class="cell">
-          <div class="mark"></div>
-          <h3>Pagamento de contas</h3>
-          <p>Boletos e concessionárias direto da sua conta, com o mesmo registro e a mesma rastreabilidade de uma transferência.</p>
-        </div>
-        <div class="cell">
-          <div class="mark"></div>
-          <h3>Extrato e comprovantes</h3>
-          <p>Todo movimento fica registrado — inclusive as tentativas que falharam e o motivo. Cada um deles tem comprovante próprio.</p>
-        </div>
-        <div class="cell">
-          <div class="mark"></div>
-          <h3>No computador e no celular</h3>
-          <p>A mesma conta, adaptada a cada tela: navegação lateral no desktop, barra inferior no celular.</p>
-        </div>
+    <section class="features" id="recursos" aria-labelledby="features-title">
+      <div class="section-head">
+        <span class="kicker">Experiência CJ Bank</span>
+        <h2 id="features-title">Tudo o que importa, em um só lugar.</h2>
+        <p>Explore os recursos do ambiente bancário fictício, com informações organizadas e etapas claras para cada operação.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature">
+          <span class="feature-number" aria-hidden="true">01</span>
+          <h3>Dashboard, conta e extrato</h3>
+          <p>Consulte informações da conta, acompanhe movimentações fictícias e visualize os comprovantes disponíveis.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-number" aria-hidden="true">02</span>
+          <h3>Pix e transferências</h3>
+          <p>Experimente fluxos simulados com identificação do destinatário, revisão de valores e confirmação da operação.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-number" aria-hidden="true">03</span>
+          <h3>Pagamentos demonstrativos</h3>
+          <p>Registre pagamentos fictícios para entender a jornada de confirmação e o histórico de transações.</p>
+        </article>
+        <article class="feature">
+          <span class="feature-number" aria-hidden="true">04</span>
+          <h3>Perfil e segurança</h3>
+          <p>Gerencie dados da conta e conheça recursos de proteção, sessões e autenticação multifator quando habilitados.</p>
+        </article>
       </div>
     </section>
 
-    <section class="block" id="seguranca">
-      <div class="split">
-        <div>
-          <h2 class="serif" style="margin:0 0 16px;">Segurança que dá pra auditar</h2>
-          <p>Em vez de prometer segurança, este ambiente foi construído para <strong>demonstrá-la</strong>: disponibilidade, desempenho e comportamento fora do padrão são medidos continuamente e alimentam um painel de governança.</p>
-          <p>É a mesma estrutura que permite responder, com evidência, quanto tempo levamos para detectar e resolver um incidente.</p>
-        </div>
-        <ul class="checks">
-          <li>A conta de origem de toda operação vem da sua sessão autenticada, nunca de um dado que o navegador possa alterar</li>
-          <li>Transferências são atômicas: ou debitam e creditam por completo, ou não acontecem</li>
-          <li>Comprovantes de terceiros retornam "não encontrado" — o sistema não confirma sequer que existem</li>
-          <li>Tentativas de acesso malsucedidas são contabilizadas e disparam alerta em caso de pico</li>
-          <li>Disponibilidade de cada serviço é verificada a cada 15 segundos</li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="cta">
-      <h2 class="serif">Pronto para entrar?</h2>
-      <p>Use qualquer um dos titulares de teste para explorar a conta.</p>
-      <a href="/app.html" class="btn">Acessar minha conta</a>
-    </section>
-
-    <footer>
+    <section class="observability" id="projeto" aria-labelledby="project-title">
       <div>
-        <p class="wordmark">Banco Aurora</p>
-        <p class="fnote">Instituição fictícia criada para o Projeto Integrador IV — Tecnologia em Segurança Cibernética, Faculdade SENAI. Nenhum dado, valor ou titular aqui é real.</p>
+        <span class="kicker">Tecnologia por trás da experiência</span>
+        <h2 id="project-title">Um laboratório bancário com foco em cibersegurança.</h2>
+        <p>O CJ-PROJECT combina uma interface bancária demonstrativa com serviços de autenticação, operações simuladas e uma infraestrutura observável. Tudo foi pensado para aprendizado, testes e demonstração técnica.</p>
       </div>
-      <div class="fmeta">
-        Painel de Governança em Cibersegurança<br>
-        Cenário 1 — Banco<br>
-        2026.2
+      <div class="stack" aria-label="Ferramentas de observabilidade presentes no projeto">
+        <div class="stack-item">Prometheus <span>Métricas</span></div>
+        <div class="stack-item">Grafana <span>Visualização</span></div>
+        <div class="stack-item">Zabbix <span>Monitoramento</span></div>
       </div>
-    </footer>
-  </div>
+    </section>
+
+    <section class="cta" aria-labelledby="cta-title">
+      <span class="kicker">Explore o CJ Bank</span>
+      <h2 id="cta-title">Pronto para conhecer a experiência por dentro?</h2>
+      <p>Entre com uma conta de demonstração ou faça seu cadastro de teste para navegar pelas funcionalidades do projeto.</p>
+      <div class="cta-actions">
+        <a class="button" href="/app.html">Entrar na plataforma</a>
+        <a class="button button-outline" href="/cadastro.html">Criar conta de teste</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <a class="brand" href="/" aria-label="CJ Bank, início">
+          <span class="brand-mark" aria-hidden="true">CJ</span><span class="brand-name">CJ <span>BANK</span></span>
+        </a>
+        <p class="fineprint">CJ-PROJECT · Projeto Integrador IV em Segurança Cibernética. Plataforma acadêmica fictícia: não é uma instituição financeira e não movimenta dinheiro real.</p>
+      </div>
+      <div class="footer-meta">CJ Bank · Projeto acadêmico<br>2026</div>
+    </div>
+  </footer>
 </body>
 </html>
