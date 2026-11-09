@@ -1,6 +1,6 @@
 # CJ Bank — referências WEB e MOBILE para futura reformulação do frontend
 
-> **Registro inicial: 03/11/2026; pesquisa mobile complementar: 03/11/2026.** Este documento reúne, **no mesmo lugar**, os **8 sites web enviados pelo usuário** e **14 aplicativos bancários/financeiros mobile pesquisados em fontes oficiais**. São inspirações de UX e linguagem visual, não dependências nem funcionalidades implementadas. **Status: PLANEJADO — nenhuma alteração do frontend autorizada agora.**
+> **Registro inicial: 03/11/2026; pesquisa mobile complementar: 03/11/2026.** Este documento reúne, **no mesmo lugar**, os **8 sites web enviados pelo usuário** e **14 aplicativos bancários/financeiros mobile pesquisados em fontes oficiais**. São inspirações de UX e linguagem visual, não dependências nem funcionalidades implementadas. **Status atualizado em 09/11/2026: a landing e as correções funcionais do frontend foram autorizadas. A reformulação visual ampla e o app mobile continuam como fases distintas.**
 
 ## Visão geral: distinguir a plataforma
 
@@ -83,7 +83,7 @@
 - Runtime: `apps/frontend/server.js`, Node.js/Express.
 - Telas HTML atuais: `login.html`, `cadastro.html`, `dashboard.html`, `conta.html`, `transferencias.html`, `pagamentos.html`, `pix.html`, `perfil.html`.
 - Código e estilos: `apps/frontend/public/assets/js` e `apps/frontend/public/assets/css`; a aplicação usa o gateway em origem única e mantém lógica de autenticação, conta, Pix, pagamentos, MFA e sessões.
-- **Ponto importante para futura migração:** `scripts/test-frontend-integration.cjs` e partes da CI verificam que telas e estilos antigos foram preservados em relação à branch `Tiago`. Uma reformulação **intencionalmente altera** esses arquivos; será preciso atualizar os testes de preservação visual para novos snapshots/critérios de aceitação, **sem remover** testes de contratos, autenticação, navegação e integração.
+- **Validação após auditoria:** `scripts/test-frontend-integration.cjs` deixou de congelar os hashes visuais da branch `Tiago`; agora verifica integração, navegação, identidade visual e assets. O redesenho futuro deve preservar os testes de comportamento.
 
 ## Proposta de roteiro para quando o usuário autorizar
 
