@@ -7,36 +7,7 @@
   const pageSize = 4;
   const state = { account: null, profile: null, transactions: [], filtered: [], page: 1, current: null };
 
-  function requireSession() {
-    const token = sessionStorage.getItem(tokenKey);
-    if (!token) {
-      window.location.replace('/login.html');
-      throw new Error('Sua sessão expirou. Entre novamente.');
-    }
-    return token;
-  }
-
-  async function api(path, options) {
-    const token = requireSession();
-    const opts = options || {};
-    const headers = Object.assign({ Accept: 'application/json', Authorization: 'Bearer ' + token }, opts.headers || {});
-    if (opts.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
-    let response;
-    try {
-      response = await fetch('/api' + path, Object.assign({}, opts, { headers: headers, cache: 'no-store' }));
-    } catch {
-      throw new Error('Não foi possível conectar ao servidor.');
-    }
-    const data = response.status === 204 ? {} : await response.json().catch(() => ({}));
-    if (response.status === 401) {
-      sessionStorage.removeItem(tokenKey);
-      sessionStorage.removeItem('bankCustomerName');
-      window.location.replace('/login.html');
-      throw new Error('Sua sessão expirou. Entre novamente.');
-    }
-    if (!response.ok) throw new Error(data.error || data.detail || data.message || ('Erro HTTP ' + response.status));
-    return data;
-  }
+  const api = window.CJBank.api;
 
   const money = (cents) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(cents || 0) / 100);
   const dateOnly = (iso) => iso ? new Date(iso).toLocaleDateString('pt-BR') : '—';
@@ -317,11 +288,3 @@
 })();
 
 
-/* Ação única de logout para as páginas originais, sem modificar o HTML. */
-document.querySelectorAll('a.logout, .nav-item.logout').forEach((link) => {
-  link.addEventListener('click', () => {
-    sessionStorage.removeItem('bankToken');
-    sessionStorage.removeItem('bankCustomerName');
-    sessionStorage.removeItem('bankAuthMessage');
-  });
-});
