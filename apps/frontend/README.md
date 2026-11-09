@@ -6,7 +6,7 @@ O frontend principal é servido pelo Express em `apps/frontend`. A aplicação a
 
 ## Evolução do frontend (KISS)
 
-Em 03/11/2026 foram catalogadas 22 referências (8 web e 14 mobile) em `docs/FRONTEND_REDESIGN_REFERENCES.md`. Em 09/11/2026, o usuário autorizou corrigir as pendências da auditoria #42: identidade CJ Bank, rotas, navegação, MFA transacional, CSS e API compartilhados, estado vazio e testes sem hashes visuais. Uma reformulação visual completa pode ser feita depois com validação no navegador.
+Em 03/11/2026 foram catalogadas 22 referências (8 web e 14 mobile) em `docs/FRONTEND_REDESIGN_REFERENCES.md`. Em 09/11/2026, o usuário autorizou corrigir as pendências da auditoria #42: identidade CJ Bank, rotas, navegação, MFA transacional, CSS e API compartilhados, estado vazio e testes sem hashes visuais. A landing page foi redesenhada em 09/11/2026 no arquivo `apps/frontend/public/index.html`: hero central, apresentação visual da marca, cards de funcionalidades, seções de segurança e observabilidade e acesso por `/app.html`/`/cadastro.html`. O layout foi alterado de uma página inteiramente escura e dividida em colunas para uma apresentação editorial centralizada com blocos claros, mantendo o banner CJ BANK de referência. A reformulação visual das oito telas bancárias internas não foi incluída nesta etapa e continua dependendo de validação no navegador.
 
 ## Telas originais e endereços
 
