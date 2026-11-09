@@ -55,49 +55,6 @@ document.addEventListener('DOMContentLoaded', () => {
     return crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(16).slice(2);
   }
 
-  // O backend atual não consulta boletos externos. Estes campos runtime permitem
-  // informar os dados do boleto SIMULADO sem alterar o HTML/CSS versionado.
-  function addSimulationFields() {
-    if (!form || $('simulatedBillerName')) return;
-    const button = $('consultPaymentButton');
-    const nameGroup = document.createElement('div');
-    nameGroup.className = 'form-group';
-    const nameLabel = document.createElement('label');
-    nameLabel.htmlFor = 'simulatedBillerName';
-    nameLabel.textContent = 'Beneficiário (simulado)';
-    const nameInput = document.createElement('input');
-    nameInput.id = 'simulatedBillerName';
-    nameInput.name = 'simulatedBillerName';
-    nameInput.type = 'text';
-    nameInput.maxLength = 120;
-    nameInput.required = true;
-    nameInput.placeholder = 'Ex.: Companhia de Energia';
-    nameGroup.append(nameLabel, nameInput);
-
-    const amountGroup = document.createElement('div');
-    amountGroup.className = 'form-group';
-    const amountLabel = document.createElement('label');
-    amountLabel.htmlFor = 'simulatedPaymentAmount';
-    amountLabel.textContent = 'Valor do pagamento (R$)';
-    const amountInput = document.createElement('input');
-    amountInput.id = 'simulatedPaymentAmount';
-    amountInput.name = 'simulatedPaymentAmount';
-    amountInput.type = 'text';
-    amountInput.inputMode = 'decimal';
-    amountInput.required = true;
-    amountInput.placeholder = '0,00';
-    amountGroup.append(amountLabel, amountInput);
-
-    const note = document.createElement('small');
-    note.className = 'input-help';
-    note.textContent = 'Ambiente acadêmico simulado: o código não consulta boletos reais. Informe o beneficiário e o valor para registrar um pagamento fictício.';
-    if (button) {
-      button.before(nameGroup, amountGroup, note);
-    } else {
-      form.append(nameGroup, amountGroup, note);
-    }
-  }
-
   async function loadSourceAccount() {
     try {
       const me = await api('/accounts/me');
@@ -186,7 +143,6 @@ document.addEventListener('DOMContentLoaded', () => {
   $$('.modal-overlay').forEach((modal) => modal.addEventListener('click', (event) => { if (event.target === modal) modal.hidden = true; }));
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') $$('.modal-overlay').forEach((modal) => { modal.hidden = true; }); });
 
-  addSimulationFields();
   setStep(1);
   loadSourceAccount();
 });
