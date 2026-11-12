@@ -19,6 +19,57 @@ groups:
           summary: "Servidor monitorado indisponivel"
           description: "O Node Exporter nao responde ao Prometheus ha pelo menos 30 segundos."
 
+  - name: capacidade-de-replicas
+    rules:
+      - alert: ServicoComReplicasDegradadas
+        expr: count by (job) (up{job=~"frontend|auth-service|accounts-api|payments-service"} == 1) < 2
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Serviço {{ $labels.job }} está com menos de duas réplicas saudáveis"
+          description: "O Prometheus detectou capacidade reduzida em {{ $labels.job }}. Verifique réplicas, DNS-SD e estado dos containers."
+
+      - alert: AlvosFrontendAusentes
+        expr: absent_over_time(up{job="frontend"}[1m])
+        for: 30s
+        labels:
+          severity: critical
+          service: frontend
+        annotations:
+          summary: "Prometheus não possui alvos para frontend"
+          description: "Nenhuma série up foi observada para frontend por mais de um minuto. Verifique DNS-SD e containers."
+
+      - alert: AlvosAuthServiceAusentes
+        expr: absent_over_time(up{job="auth-service"}[1m])
+        for: 30s
+        labels:
+          severity: critical
+          service: auth-service
+        annotations:
+          summary: "Prometheus não possui alvos para auth-service"
+          description: "Nenhuma série up foi observada para auth-service por mais de um minuto. Verifique DNS-SD e containers."
+
+      - alert: AlvosAccountsApiAusentes
+        expr: absent_over_time(up{job="accounts-api"}[1m])
+        for: 30s
+        labels:
+          severity: critical
+          service: accounts-api
+        annotations:
+          summary: "Prometheus não possui alvos para accounts-api"
+          description: "Nenhuma série up foi observada para accounts-api por mais de um minuto. Verifique DNS-SD e containers."
+
+      - alert: AlvosPaymentsServiceAusentes
+        expr: absent_over_time(up{job="payments-service"}[1m])
+        for: 30s
+        labels:
+          severity: critical
+          service: payments-service
+        annotations:
+          summary: "Prometheus não possui alvos para payments-service"
+          description: "Nenhuma série up foi observada para payments-service por mais de um minuto. Verifique DNS-SD e containers."
+
   - name: transacional
     rules:
       - alert: TaxaDeErroAltaTransferencias
