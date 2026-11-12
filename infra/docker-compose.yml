@@ -64,19 +64,6 @@ volumes:
   zabbix_db_data:
   mobile_node_modules:
 
-# Keep Docker stdout/stderr bounded per container; Alloy still reads the Docker log API.
-x-default-logging: &default-logging
-  driver: json-file
-  options:
-    max-size: "10m"
-    max-file: "3"
-    compress: "true"
-
-# Apply no-new-privileges and a conservative PID ceiling to every service.
-x-default-hardening: &default-hardening
-  security_opt:
-    - no-new-privileges:true
-
 services:
 
   # ==========================================================================
@@ -84,17 +71,6 @@ services:
   # tamanho de corpo, conexões e taxa por IP antes de chegar ao gateway.
   # ==========================================================================
   firewall:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.25
-    mem_limit: 128m
-    pids_limit: 64
-    read_only: true
-    tmpfs:
-      - /var/cache/nginx:rw,noexec,nosuid,size=16m
-      - /var/run:rw,noexec,nosuid,size=4m
-      - /etc/nginx/conf.d:rw,noexec,nosuid,size=4m
-      - /tmp:rw,noexec,nosuid,size=16m
     image: nginx:1.30.6-alpine3.24-slim
     depends_on:
       gateway:
@@ -121,17 +97,6 @@ services:
   # GATEWAY — interno, faz load balancing dinamico entre replicas
   # ==========================================================================
   gateway:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.25
-    mem_limit: 128m
-    pids_limit: 64
-    read_only: true
-    tmpfs:
-      - /var/cache/nginx:rw,noexec,nosuid,size=16m
-      - /var/run:rw,noexec,nosuid,size=4m
-      - /etc/nginx/conf.d:rw,noexec,nosuid,size=4m
-      - /tmp:rw,noexec,nosuid,size=16m
     image: nginx:1.30.6-alpine3.24-slim
     depends_on:
       frontend:
@@ -158,17 +123,6 @@ services:
   # Segunda instância interna: o firewall expõe a via alternativa na porta 8090.
   # Isto continua sendo failover manual, não alta disponibilidade automática.
   gateway-standby:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.25
-    mem_limit: 128m
-    pids_limit: 64
-    read_only: true
-    tmpfs:
-      - /var/cache/nginx:rw,noexec,nosuid,size=16m
-      - /var/run:rw,noexec,nosuid,size=4m
-      - /etc/nginx/conf.d:rw,noexec,nosuid,size=4m
-      - /tmp:rw,noexec,nosuid,size=16m
     image: nginx:1.30.6-alpine3.24-slim
     depends_on:
       frontend:
@@ -197,15 +151,6 @@ services:
   # ==========================================================================
 
   frontend:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.50
-    mem_limit: 192m
-    pids_limit: 128
-    cap_drop: [ALL]
-    read_only: true
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=32m
     build: ../apps/frontend
     # sem container_name: replicas precisam de nomes gerados pelo Compose
     environment:
@@ -229,15 +174,6 @@ services:
   # ==========================================================================
 
   auth-service:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.50
-    mem_limit: 256m
-    pids_limit: 128
-    cap_drop: [ALL]
-    read_only: true
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=32m
     build:
       context: ../apps/backend
       dockerfile: auth-service/Dockerfile
@@ -273,15 +209,6 @@ services:
       start_period: 10s
 
   accounts-api:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.75
-    mem_limit: 384m
-    pids_limit: 128
-    cap_drop: [ALL]
-    read_only: true
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=32m
     build:
       context: ../apps/backend
       dockerfile: accounts-api/Dockerfile
@@ -294,9 +221,6 @@ services:
       DB_USER: "bank_app"
       DB_PASSWORD: "${DB_APP_PASSWORD:?Defina DB_APP_PASSWORD em infra/.env}"
       DB_NAME: "${MARIADB_DATABASE}"
-      MFA_ENCRYPTION_KEY: "${MFA_ENCRYPTION_KEY:-}"
-      SMS_PROVIDER_URL: "${SMS_PROVIDER_URL:-}"
-      SMS_PROVIDER_TOKEN: "${SMS_PROVIDER_TOKEN:-}"
     depends_on:
       db:
         condition: service_healthy
@@ -316,15 +240,6 @@ services:
       start_period: 10s
 
   payments-service:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.50
-    mem_limit: 192m
-    pids_limit: 128
-    cap_drop: [ALL]
-    read_only: true
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=32m
     build:
       context: ../apps/backend
       dockerfile: payments-service/Dockerfile
@@ -356,11 +271,6 @@ services:
   # ==========================================================================
 
   autoscaler:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.25
-    mem_limit: 128m
-    pids_limit: 64
     # O socket Docker equivale a acesso root ao host: habilite conscientemente.
     profiles: ["autoscaling"]
     build: ../apps/autoscaler
@@ -383,15 +293,6 @@ services:
     restart: unless-stopped
 
   load-generator:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.25
-    mem_limit: 128m
-    pids_limit: 64
-    cap_drop: [ALL]
-    read_only: true
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=32m
     build: ../apps/load-generator
     environment:
       GATEWAY_URL: "http://firewall"
@@ -404,11 +305,6 @@ services:
     restart: unless-stopped
 
   db:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 1.00
-    mem_limit: 768m
-    pids_limit: 256
     image: mariadb:11.4
     command: ["--default-time-zone=+00:00"]
     environment:
@@ -440,11 +336,6 @@ services:
   # ==========================================================================
 
   zabbix-db:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.50
-    mem_limit: 384m
-    pids_limit: 128
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: zabbix
@@ -463,11 +354,6 @@ services:
       start_period: 15s
 
   zabbix-server:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.50
-    mem_limit: 384m
-    pids_limit: 256
     image: zabbix/zabbix-server-pgsql:alpine-7.4.16
     environment:
       DB_SERVER_HOST: zabbix-db
@@ -483,14 +369,10 @@ services:
         condition: service_healthy
     networks:
       - zabbix_net
+      - observability_net
     restart: unless-stopped
 
   zabbix-web:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.50
-    mem_limit: 192m
-    pids_limit: 128
     image: zabbix/zabbix-web-nginx-pgsql:alpine-7.4.16
     environment:
       ZBX_SERVER_HOST: zabbix-server
@@ -520,11 +402,6 @@ services:
 
   # Usuário read-only do MariaDB é criado pelo script de init do volume novo.
   zabbix-agent2:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.25
-    mem_limit: 96m
-    pids_limit: 128
     image: zabbix/zabbix-agent2:alpine-7.4.16
     environment:
       ZBX_SERVER_HOST: zabbix-server
@@ -544,19 +421,8 @@ services:
   # Provisionamento idempotente: template MariaDB/MySQL, host e usuário
   # somente-leitura para o datasource Grafana, sem dashboard predefinido.
   zabbix-bootstrap:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.25
-    mem_limit: 128m
-    pids_limit: 64
-    cap_drop: [ALL]
-    read_only: true
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=32m
     image: python:3.12-alpine
     environment:
-      PYTHONDONTWRITEBYTECODE: "1"
-      PYTHONUNBUFFERED: "1"
       ZABBIX_API_URL: http://zabbix-web:8080/api_jsonrpc.php
       ZABBIX_ADMIN_PASSWORD: "${ZABBIX_ADMIN_PASSWORD:?Defina ZABBIX_ADMIN_PASSWORD em infra/.env}"
       ZABBIX_GRAFANA_PASSWORD: "${ZABBIX_GRAFANA_PASSWORD:?Defina ZABBIX_GRAFANA_PASSWORD em infra/.env}"
@@ -583,15 +449,6 @@ services:
   # ==========================================================================
 
   prometheus:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.75
-    mem_limit: 512m
-    pids_limit: 256
-    cap_drop: [ALL]
-    read_only: true
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=32m
     image: prom/prometheus:v3.13.5
     volumes:
       - ../monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -601,6 +458,7 @@ services:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
       - "--storage.tsdb.retention.time=15d"
+      - "--web.enable-lifecycle"
     ports:
       - "127.0.0.1:9090:9090"
     networks:
@@ -609,11 +467,6 @@ services:
     restart: unless-stopped
 
   alertmanager:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.25
-    mem_limit: 96m
-    pids_limit: 64
     image: prom/alertmanager:v0.34.1
     volumes:
       - ../monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
@@ -624,15 +477,6 @@ services:
     restart: unless-stopped
 
   node-exporter:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.25
-    mem_limit: 64m
-    pids_limit: 64
-    cap_drop: [ALL]
-    read_only: true
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=32m
     image: prom/node-exporter:v1.12.1
     pid: host
     volumes:
@@ -651,11 +495,6 @@ services:
     restart: unless-stopped
 
   cadvisor:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.35
-    mem_limit: 192m
-    pids_limit: 128
     image: ghcr.io/google/cadvisor:v0.60.6
     volumes:
       - /:/rootfs:ro
@@ -670,15 +509,6 @@ services:
     restart: unless-stopped
 
   grafana:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.50
-    mem_limit: 384m
-    pids_limit: 128
-    cap_drop: [ALL]
-    read_only: true
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=32m
     image: grafana/grafana:13.2.4
     environment:
       GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER}"
@@ -703,15 +533,6 @@ services:
     restart: unless-stopped
 
   loki:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.50
-    mem_limit: 384m
-    pids_limit: 256
-    cap_drop: [ALL]
-    read_only: true
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=32m
     image: grafana/loki:3.7.8
     volumes:
       - ../logging/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
@@ -725,16 +546,7 @@ services:
 
   # Alloy substitui o Promtail, que chegou ao fim de suporte em março de 2026.
   alloy:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.25
-    mem_limit: 96m
-    pids_limit: 128
-    cap_drop: [ALL]
-    read_only: true
-    tmpfs:
-      - /tmp:rw,noexec,nosuid,size=32m
-    image: grafana/alloy:v1.21.3
+    image: grafana/alloy:v1.21.2
     command:
       - run
       - --server.http.listen-addr=0.0.0.0:12345
@@ -754,11 +566,6 @@ services:
   # Expo / Metro em container separado. Ative com --profile mobile.
   # NFC requer um development build nativo instalado no telefone; Expo Go não inclui esse módulo.
   mobile:
-    logging: *default-logging
-    <<: *default-hardening
-    cpus: 0.75
-    mem_limit: 768m
-    pids_limit: 256
     profiles: ["mobile"]
     build:
       context: ../apps/mobile

@@ -1,7 +1,5 @@
 # Monitoramento e observabilidade — Banco Aurora
 
-> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
-
 Este documento é a referência operacional central para **métricas, dashboards, alertas, logs, coleta de MariaDB, diagnóstico e autoscaling** do CJ-PROJECT. Ele descreve a configuração presente no repositório, sem tratar componentes planejados como se já estivessem implementados.
 
 > **Escopo:** ambiente de laboratório acadêmico em Docker Compose. Os serviços de observabilidade são publicados apenas em loopback por padrão. Não exponha essas portas diretamente à LAN ou à Internet sem autenticação, TLS, firewall e revisão de configuração.
@@ -116,46 +114,13 @@ As versões abaixo são as tags configuradas atualmente em **infra/docker-compos
 | cAdvisor | ghcr.io/google/cadvisor:v0.60.6 |
 | node-exporter | prom/node-exporter:v1.12.1 |
 | Loki | grafana/loki:3.7.8 |
-| Alloy | grafana/alloy:v1.21.3 |
+| Alloy | grafana/alloy:v1.21.2 |
 | Zabbix Server | zabbix/zabbix-server-pgsql:alpine-7.4.16 |
 | Zabbix Web | zabbix/zabbix-web-nginx-pgsql:alpine-7.4.16 |
 | Zabbix Agent 2 | zabbix/zabbix-agent2:alpine-7.4.16 |
 | Plugin Zabbix para Grafana | alexanderzobnin-zabbix-app@6.10.1 |
 | MariaDB da aplicação | mariadb:11.4 |
 | PostgreSQL dedicado ao Zabbix | postgres:16-alpine |
-
-### Limites de recursos e hardening dos containers
-
-Os valores são **limites máximos por container**, não reservas garantidas. Quando um serviço tem réplicas, cada réplica recebe seu próprio limite; o autoscaler pode elevar a quantidade até os máximos declarados anteriormente. Eles são valores iniciais conservadores para o laboratório, não resultados de benchmark. Ajuste após observar o consumo real com `docker stats`. Somando os limites de memória com as quantidades máximas do autoscaler e o perfil mobile ativo, o teto teórico da stack fica em aproximadamente **9,53 GiB** (9.760 MiB). Esse cálculo soma limites por réplica; não inclui o sistema operacional, o daemon Docker, outros processos do host nem margem de segurança. O consumo real pode ser menor, mas a máquina precisa ter folga para esses componentes.
-
-| Serviço | CPU máxima | Memória máxima | PIDs |
-|---|---:|---:|---:|
-| firewall, gateway e gateway-standby | 0,25 | 128 MiB | 64 |
-| frontend (2 iniciais; até 4) | 0,50 | 192 MiB | 128 |
-| auth-service (2 iniciais; até 4) | 0,50 | 256 MiB | 128 |
-| accounts-api (2 iniciais; até 6) | 0,75 | 384 MiB | 128 |
-| payments-service (2 iniciais; até 3) | 0,50 | 192 MiB | 128 |
-| autoscaler | 0,25 | 128 MiB | 64 |
-| load-generator | 0,25 | 128 MiB | 64 |
-| MariaDB da aplicação | 1,00 | 768 MiB | 256 |
-| Zabbix DB / Server | 0,50 | 384 MiB cada | 128 / 256 |
-| Zabbix Web | 0,50 | 192 MiB | 128 |
-| Zabbix Agent 2 | 0,25 | 96 MiB | 128 |
-| Zabbix bootstrap | 0,25 | 128 MiB | 64 |
-| Prometheus | 0,75 | 512 MiB | 256 |
-| Alertmanager | 0,25 | 96 MiB | 64 |
-| node-exporter | 0,25 | 64 MiB | 64 |
-| cAdvisor | 0,35 | 192 MiB | 128 |
-| Grafana | 0,50 | 384 MiB | 128 |
-| Loki | 0,50 | 384 MiB | 256 |
-| Alloy | 0,25 | 96 MiB | 128 |
-| Mobile/Expo (perfil opcional) | 0,75 | 768 MiB | 256 |
-
-O Compose aplica `no-new-privileges` e um limite de PIDs a todos os serviços. Os containers do frontend, APIs, gerador de carga, bootstrap e componentes de observabilidade selecionados também usam filesystem raiz somente-leitura; os diretórios temporários necessários ficam em `tmpfs`, e os diretórios de dados continuam em volumes graváveis. Os serviços listados com hardening adicional descartam todas as capabilities Linux. Nginx mantém as capabilities padrão necessárias para iniciar nas portas 80/8081.
-
-**Limites importantes:** MariaDB e os serviços Zabbix não receberam `cap_drop: ALL` nem filesystem somente-leitura porque suas imagens de runtime inicializam usuários, permissões e diretórios de dados. cAdvisor e node-exporter mantêm leitura de recursos do host para cumprir a função de monitoramento, sem `privileged: true`.
-
-**Socket Docker:** Alloy ainda precisa consultar o Docker socket para descobrir containers; a montagem `:ro` não transforma a API Docker em uma API de leitura restrita. O autoscaler, quando ativado pelo perfil `autoscaling`, recebe o socket com escrita e pode controlar o daemon/host. Mantenha esse perfil desligado quando não estiver testando autoscaling.
 
 ## Métricas Prometheus
 
@@ -237,26 +202,15 @@ A ausência de dados pode significar: alvo DOWN, intervalo ainda sem amostras, m
 
 O provisionamento está em **monitoring/grafana/provisioning**. O provider lê arquivos de **monitoring/grafana/provisioning/dashboards/json**, em uma pasta do Grafana chamada **Banco Aurora**.
 
-Dashboards provisionados automaticamente no início do container (pasta **Banco Aurora**, sem upload manual):
+Dashboard provisionado atualmente:
 
-- **Banco Aurora — Visão Geral (v0.1)**: `monitoring/grafana/provisioning/dashboards/json/overview.json` — 9 painéis (existente).
-- **Banco Aurora — Disponibilidade dos Serviços**: `monitoring/grafana/provisioning/dashboards/json/disponibilidade-servicos.json` — 10 painéis, obtidos de `Alisson/Monitoramento/Disponibilidade-dos-Servicos`.
-- **Banco Aurora — Transações Bancárias**: `monitoring/grafana/provisioning/dashboards/json/transacoes-bancarias.json` — 8 painéis, obtidos de `Alisson/Monitoramento/Transacoes-Bancarias`.
-
-Os dois novos dashboards são **Grafana v13 Dashboard V2 resources**. Foram preservados os layouts, títulos, painéis e configurações originais; removidos metadados do servidor de origem; e normalizados os nomes de datasource `Prometheus`/`Loki` para corresponder a `datasources.yml`. O painel de Transações foi configurado para atualizar a cada 15 segundos. **Não** há dependência de um Grafana Operator, importação manual ou de um serviço extra. Os dashboards são arquivos versionados, carregados pelo provider em `dashboards.yml` automaticamente.
-
-**Primeiro start (após copiar/configurar infra/.env)**: `docker compose --env-file infra/.env -f infra/docker-compose.yml up -d --build`. Grafana já monta todo o diretório `monitoring/grafana/provisioning` em `/etc/grafana/provisioning:ro`. A cada 30 segundos o provider também relê os arquivos. Navegue até `http://127.0.0.1:3001` → Dashboards → pasta Banco Aurora.
-
-**Comprovação do import automático**: `python3 scripts/validate-grafana-provisioning.py` verifica arquivos, 27 painéis, UIDs e dependências sem iniciar Docker. Com a stack ativa, `GRAFANA_ADMIN_PASSWORD=... python3 scripts/check-grafana-dashboards.py` consulta a API do Grafana para confirmar a importação dos três dashboards. A CI executa as duas verificações (estática e com container iniciado). A senha real deve vir do seu ambiente `infra/.env`, nunca de um commit.
-
-**Atenção sobre dados:** o carregamento dos dashboards não cria métricas históricas. Contadores de transações e pagamentos podem não possuir séries até que operações de laboratório sejam realizadas. A coleta atual por alvo estático do Prometheus não garante visibilidade de todas as réplicas. Ainda não há dashboard Zabbix dedicado, mas a fonte Zabbix continua provisionada.
-
-- Datasource principal dos dashboards: Prometheus.
+- **Banco Aurora — Visão Geral (v0.1)**, definido em **monitoring/grafana/provisioning/dashboards/json/overview.json**.
+- Datasource principal do dashboard: Prometheus.
 - Painéis de logs usam Loki.
 - Os painéis mostram disponibilidade, serviços monitorados, taxa de transferências com sucesso, logins malsucedidos, requisições por serviço, duração média das requisições de accounts-api, CPU/memória de containers e logs recentes.
 - O datasource Zabbix é provisionado, mas não há painel Zabbix dedicado incluído neste dashboard.
 
-O dashboard é carregado por provisionamento a partir de arquivo; suas consultas estão versionadas no Git. Se você editar o dashboard na interface do Grafana, a alteração pode ser substituída pelo JSON do repositório. Para persistir uma mudança, atualize o JSON correspondente no diretório de provisionamento e deixe a CI validar o arquivo.
+O dashboard é carregado por provisionamento a partir de arquivo; suas consultas estão versionadas no Git. Se você editar o dashboard na interface do Grafana, a alteração pode ser substituída pelo JSON do repositório. Para persistir uma mudança, atualize o arquivo **overview.json**.
 
 ### Datasources provisionados
 
@@ -307,7 +261,7 @@ Arquivos:
 3. Alloy envia lotes para **http://loki:3100/loki/api/v1/push**.
 4. Grafana consulta Loki por meio do datasource de UID **loki**.
 
-A configuração atual não transforma todos os logs em métricas e não substitui uma política de auditoria durável. O Compose limita os logs locais do Docker a **10 MB × 3 arquivos por container**, com compressão, mantendo o driver `json-file` para compatibilidade com a API consumida pelo Alloy. No Loki, o Compactor aplica retenção global de **7 dias (`168h`)**, com `delete_request_store: filesystem`; os índices TSDB usam período de 24 horas e o volume persistente `loki_data` também guarda os marcadores de exclusão. A exclusão é assíncrona e não é imediata: o intervalo de compactação é 10 minutos e há atraso de exclusão de 2 horas. Essa retenção limita o histórico de logs de operação; não deve ser usada como trilha de auditoria legal ou financeira. A política é aplicada pelo Compactor aos dados gerenciados após a configuração e não recupera logs já eliminados.
+A configuração atual não transforma todos os logs em métricas e não substitui uma política de auditoria durável. O conteúdo disponível depende dos logs produzidos pelos containers e da disponibilidade do armazenamento local.
 
 ### Consultas LogQL úteis
 
@@ -453,7 +407,7 @@ bash scripts/test-network.sh
 ~~~
 
 - **scripts/test-firewall.sh** verifica o health do firewall, o frontend, bloqueio de /metrics, bloqueio de métricas de autenticação, acesso a /.env e rejeição de TRACE.
-- **scripts/test-network.sh** verifica redes, sub-redes/gateways, redes internas, associação de serviços e rotas HTTP por meio de containers de teste efêmeros. Também emite um marcador em um container de prova e exige encontrá-lo na API do Loki, validando a entrega real Alloy → Loki. Pode baixar a imagem de teste curlimages/curl:8.10.1 se ela não estiver local.
+- **scripts/test-network.sh** verifica redes, sub-redes/gateways, redes internas, associação de serviços e rotas HTTP por meio de containers de teste efêmeros. Pode baixar a imagem de teste curlimages/curl:8.10.1 se ela não estiver local.
 - O workflow de GitHub Actions valida Compose, sintaxe do Nginx/Alloy, backend com MariaDB temporário, sintaxe estática, configuração YAML e smoke tests da stack, incluindo o health do datasource Zabbix no Grafana.
 - Para uma checagem extensa local, use também **scripts/validate-extreme.sh** se essa versão do script estiver presente no seu clone. Ela é um diagnóstico local, não substitui a CI nem garante a ausência de todos os riscos de segurança.
 
@@ -503,13 +457,13 @@ Confira o host **Banco Aurora - MariaDB**, o template, estado do Agent 2, conect
 - **Loopback:** Prometheus, Grafana, Alertmanager, cAdvisor, node-exporter, Loki, Zabbix Web e a porta de desenvolvimento do MariaDB são publicados em 127.0.0.1.
 - **Segredos:** infra/.env não deve ser versionado. Use senhas fortes, independentes e não inclua credenciais em logs, screenshots, issues ou documentação.
 - **Docker socket:** Alloy monta o socket Docker para descobrir logs. Mesmo quando o bind mount está marcado como read-only, isso não equivale a uma API Docker com permissões read-only. Trate o acesso ao socket como acesso privilegiado. O autoscaler, quando ativado, também tem controle amplo sobre o daemon.
-- **Loki:** auth_enabled está como false, com armazenamento em filesystem, replicação 1 e ring em memória. A retenção global de 7 dias é aplicada pelo Compactor. Adequado à configuração local deste MVP, não a uma implantação multi-tenant ou distribuída exposta à rede.
+- **Loki:** auth_enabled está como false, com armazenamento em filesystem, replicação 1 e ring em memória. Adequado à configuração local deste MVP, não a uma implantação multi-tenant ou distribuída exposta à rede.
 - **Alertas:** não há email, Slack, PagerDuty ou webhook externo configurado.
 - **Nginx:** métricas de firewall/gateway não têm exporter Prometheus neste MVP.
 - **Banco:** MariaDB da aplicação é instância única; Zabbix não fornece replicação, backup automático nem failover do banco.
 - **Zabbix:** o papel zbx_monitor deve permanecer de leitura/monitoramento; o Server fica separado de data_net.
 - **Grafana:** a configuração do plugin e datasources é provisionada em arquivos; não existe dashboard Zabbix dedicado. O dashboard geral existente consome Prometheus e Loki.
-- **Retenção:** Prometheus declara retenção de 15 dias; Loki declara retenção de 7 dias (`168h`) pelo Compactor. O volume `loki_data` continua sujeito à capacidade de disco disponível; monitore seu crescimento e mantenha espaço livre para a janela de atraso e compactação.
+- **Retenção:** Prometheus declara retenção de 15 dias. Loki usa armazenamento local, mas a configuração não declara uma política de retenção temporal explícita neste arquivo; monitore o uso de disco e defina uma política deliberadamente antes de acumular logs em uma máquina de longa duração.
 - **Sem garantia de produção:** este conjunto é um MVP de laboratório; não oferece por si só HA do monitoramento, alertas externos, armazenamento remoto, gestão central de segredos, SLOs completos ou controle de acesso de nível produção.
 
 ## Mapa dos arquivos

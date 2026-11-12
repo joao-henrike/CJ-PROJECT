@@ -6,7 +6,6 @@ providers:
     folder: "Banco Aurora"
     type: file
     disableDeletion: false
-    allowUiUpdates: false
     updateIntervalSeconds: 30
     options:
       path: /etc/grafana/provisioning/dashboards/json

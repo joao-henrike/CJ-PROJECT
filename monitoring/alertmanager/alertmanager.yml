@@ -4,24 +4,27 @@ route:
   group_wait: 10s
   group_interval: 30s
   repeat_interval: 1h
+  routes:
+    - receiver: "mitre-correlator"
+      matchers:
+        - 'alertname=~".+"'
+      continue: true
 
 receivers:
-  # MVP: nenhum canal externo configurado (e-mail/Slack/webhook exigiriam
-  # credenciais reais, que nao podem entrar no repositorio). Os alertas
-  # ficam visiveis na UI do Alertmanager (porta 9093) e no Grafana.
-  #
-  # Para Sprint 2/3, trocar por um receiver real, por exemplo:
-  #
-  # receivers:
-  #   - name: "default-log"
-  #     slack_configs:
-  #       - api_url: "${SLACK_WEBHOOK_URL}"   # via variavel de ambiente
-  #         channel: "#seguranca-banco-aurora"
+  # Receiver original: mantido sem notificacoes externas.
   - name: "default-log"
 
+  # Encaminhamento interno para enriquecimento MITRE ATT&CK.
+  - name: "mitre-correlator"
+    webhook_configs:
+      - url: "http://mitre-receiver:8000/webhook/alertmanager"
+        send_resolved: true
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: /etc/alertmanager/secrets/mitre-token
+
 inhibit_rules:
-  # Se o servico inteiro esta fora do ar, nao precisa tambem alertar sobre
-  # taxa de erro alta do mesmo servico (o alerta de indisponibilidade ja basta).
   - source_matchers:
       - severity = "critical"
     target_matchers:
