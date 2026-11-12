@@ -7,37 +7,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const tokenKey = 'bankToken';
   const state = { profile: null };
 
-  function requireSession() {
-    const token = sessionStorage.getItem(tokenKey);
-    if (!token) {
-      window.location.replace('/login.html');
-      throw new Error('Sua sessão expirou. Entre novamente.');
-    }
-    return token;
-  }
-
-  async function api(path, options) {
-    const token = requireSession();
-    const opts = options || {};
-    const headers = Object.assign({ Accept: 'application/json', Authorization: 'Bearer ' + token }, opts.headers || {});
-    if (opts.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
-    let response;
-    try { response = await fetch('/api' + path, Object.assign({}, opts, { headers: headers, cache: 'no-store' })); }
-    catch { throw new Error('Não foi possível conectar ao servidor.'); }
-    const data = response.status === 204 ? {} : await response.json().catch(() => ({}));
-    if (response.status === 401) {
-      sessionStorage.removeItem(tokenKey);
-      sessionStorage.removeItem('bankCustomerName');
-      window.location.replace('/login.html');
-      throw new Error('Sua sessão expirou. Entre novamente.');
-    }
-    if (!response.ok) {
-      const error = new Error(data.error || data.detail || data.message || ('Erro HTTP ' + response.status));
-      error.status = response.status;
-      throw error;
-    }
-    return data;
-  }
+  const api = window.CJBank.api;
 
   function setText(id, value) {
     const node = $(id);
@@ -62,7 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderProfile(profile) {
-    const name = profile.fullName || sessionStorage.getItem('bankCustomerName') || 'Cliente Aurora';
+    const name = profile.fullName || sessionStorage.getItem('bankCustomerName') || 'Cliente CJ Bank';
     const accountNumber = profile.account && profile.account.accountNumber ? profile.account.accountNumber : '—';
     setText('topProfileName', name);
     setText('profileName', name);
@@ -483,10 +453,14 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
     const disableMfa = addSecurityButton('Desativar MFA', async () => {
-      const code = window.prompt('Digite o código TOTP atual para desativar o MFA:');
-      if (!code) return;
+      const code = mfaCode.value.trim();
+      if (!/^\d{6}$/.test(code)) {
+        report('Informe o código TOTP de 6 dígitos no campo acima antes de desativar.', 'error');
+        mfaCode.focus();
+        return;
+      }
       try {
-        await api('/accounts/security/mfa', { method: 'DELETE', body: JSON.stringify({ code: code.trim() }) });
+        await api('/accounts/security/mfa', { method: 'DELETE', body: JSON.stringify({ code }) });
         report('MFA desativado.', 'success');
         await loadSecuritySettings();
       } catch (error) {
@@ -692,11 +666,3 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 
-/* Ação única de logout para as páginas originais, sem modificar o HTML. */
-document.querySelectorAll('a.logout, .nav-item.logout').forEach((link) => {
-  link.addEventListener('click', () => {
-    sessionStorage.removeItem('bankToken');
-    sessionStorage.removeItem('bankCustomerName');
-    sessionStorage.removeItem('bankAuthMessage');
-  });
-});

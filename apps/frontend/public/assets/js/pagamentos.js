@@ -20,38 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const state = { billerName: '', amountCents: 0, code: '', idempotencyKey: null, result: null, busy: false };
 
-  function requireSession() {
-    const token = sessionStorage.getItem(tokenKey);
-    if (!token) {
-      window.location.replace('/login.html');
-      throw new Error('Sua sessão expirou. Entre novamente.');
-    }
-    return token;
-  }
-
-  async function api(path, options) {
-    const token = requireSession();
-    const opts = options || {};
-    const headers = Object.assign({ Accept: 'application/json', Authorization: 'Bearer ' + token }, opts.headers || {});
-    if (opts.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
-    let response;
-    try { response = await fetch('/api' + path, Object.assign({}, opts, { headers: headers, cache: 'no-store' })); }
-    catch { throw new Error('Não foi possível conectar ao servidor.'); }
-    const data = await response.json().catch(() => ({}));
-    if (response.status === 428 && data.error === 'MFA_REQUIRED' && !(opts.headers && (opts.headers['X-Transaction-TOTP'] || opts.headers['x-transaction-totp']))) {
-      const code = window.prompt('Confirme a operação com o código de 6 dígitos do seu aplicativo autenticador.');
-      if (!code || !/^\d{6}$/.test(code.trim())) throw new Error('Código MFA obrigatório.');
-      return api(path, Object.assign({}, opts, { headers: Object.assign({}, opts.headers || {}, { 'X-Transaction-TOTP': code.trim() }) }));
-    }
-    if (response.status === 401) {
-      sessionStorage.removeItem(tokenKey);
-      sessionStorage.removeItem('bankCustomerName');
-      window.location.replace('/login.html');
-      throw new Error('Sua sessão expirou. Entre novamente.');
-    }
-    if (!response.ok) throw new Error(data.error || data.detail || data.message || ('Erro HTTP ' + response.status));
-    return data;
-  }
+  const api = window.CJBank.api;
 
   function amountToCents(value) {
     let s = String(value || '').trim().replace(/\s/g, '').replace(/R\$/i, '');
@@ -84,49 +53,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   function randomKey() {
     return crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(16).slice(2);
-  }
-
-  // O backend atual não consulta boletos externos. Estes campos runtime permitem
-  // informar os dados do boleto SIMULADO sem alterar o HTML/CSS versionado.
-  function addSimulationFields() {
-    if (!form || $('simulatedBillerName')) return;
-    const button = $('consultPaymentButton');
-    const nameGroup = document.createElement('div');
-    nameGroup.className = 'form-group';
-    const nameLabel = document.createElement('label');
-    nameLabel.htmlFor = 'simulatedBillerName';
-    nameLabel.textContent = 'Beneficiário (simulado)';
-    const nameInput = document.createElement('input');
-    nameInput.id = 'simulatedBillerName';
-    nameInput.name = 'simulatedBillerName';
-    nameInput.type = 'text';
-    nameInput.maxLength = 120;
-    nameInput.required = true;
-    nameInput.placeholder = 'Ex.: Companhia de Energia';
-    nameGroup.append(nameLabel, nameInput);
-
-    const amountGroup = document.createElement('div');
-    amountGroup.className = 'form-group';
-    const amountLabel = document.createElement('label');
-    amountLabel.htmlFor = 'simulatedPaymentAmount';
-    amountLabel.textContent = 'Valor do pagamento (R$)';
-    const amountInput = document.createElement('input');
-    amountInput.id = 'simulatedPaymentAmount';
-    amountInput.name = 'simulatedPaymentAmount';
-    amountInput.type = 'text';
-    amountInput.inputMode = 'decimal';
-    amountInput.required = true;
-    amountInput.placeholder = '0,00';
-    amountGroup.append(amountLabel, amountInput);
-
-    const note = document.createElement('small');
-    note.className = 'input-help';
-    note.textContent = 'Ambiente acadêmico simulado: o código não consulta boletos reais. Informe o beneficiário e o valor para registrar um pagamento fictício.';
-    if (button) {
-      button.before(nameGroup, amountGroup, note);
-    } else {
-      form.append(nameGroup, amountGroup, note);
-    }
   }
 
   async function loadSourceAccount() {
@@ -217,17 +143,8 @@ document.addEventListener('DOMContentLoaded', () => {
   $$('.modal-overlay').forEach((modal) => modal.addEventListener('click', (event) => { if (event.target === modal) modal.hidden = true; }));
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') $$('.modal-overlay').forEach((modal) => { modal.hidden = true; }); });
 
-  addSimulationFields();
   setStep(1);
   loadSourceAccount();
 });
 
 
-/* Ação única de logout para as páginas originais, sem modificar o HTML. */
-document.querySelectorAll('a.logout, .nav-item.logout').forEach((link) => {
-  link.addEventListener('click', () => {
-    sessionStorage.removeItem('bankToken');
-    sessionStorage.removeItem('bankCustomerName');
-    sessionStorage.removeItem('bankAuthMessage');
-  });
-});

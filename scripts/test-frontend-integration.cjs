@@ -1,73 +1,86 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { createHash } = require('node:crypto');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 
 const root = process.cwd();
+const read = (file) => readFileSync(path.join(root, file), 'utf8');
+const publicDir = 'apps/frontend/public';
+const pages = ['login', 'cadastro', 'dashboard', 'conta', 'transferencias', 'pagamentos', 'pix', 'perfil'];
 
-// Git blob hashes from the source files in branch Tiago. This test makes
-// accidental visual edits to the original HTML, CSS, or logo fail CI.
-const preservedFiles = {
-  'login.html': 'f2921e1aa54b2782ccc85d1ff2064fbd6b1bbf1a',
-  'cadastro.html': '0b38a7743dc61e91bf87724eaabadb82c335e858',
-  'dashboard.html': 'fa8d775b35240c26b6ea6d80e3134908bf55c6a3',
-  'conta.html': 'd76736bf8a5600702864046ea19b4d75d862e724',
-  'transferencias.html': '0af1eff93e0b33bc7b9c216bc06a875458b83727',
-  'pagamentos.html': 'f8b80ab338121bff64848cfe08908319388caebf',
-  'pix.html': '5bdb6fed01a7e52cd10142c2e1dad698fecfef58',
-  'perfil.html': '08084f342c2df7240e34057d31017a8d50e4a67e',
-  'assets/css/login.css': '8c5899d1b400bf6323eeca9094684602b4e29ac2',
-  'assets/css/cadastro.css': '77d0e6d71780acdc60554395155098a207694174',
-  'assets/css/dashboard.css': 'd0006d2c12b3eb97dcc2cc80a80ea1a0c7c0fc74',
-  'assets/css/conta.css': '65cffc01c7cec260d31665ff261d0102366c6cf4',
-  'assets/css/transferencias.css': '9e3e1a9659fad3ae3e0066c1cd4ad41a9c1c2cd3',
-  'assets/css/pagamentos.css': '71c9b35996451ec07935bb3f2ace9bedf399217d',
-  'assets/css/pix.css': '343b7d269e8e61635065d55b86ff2c6bbf811722',
-  'assets/css/perfil.css': '62eeadb8782a3ffc5e1807e05365129dfe195038',
-  'assets/images/logo.png': 'b03a7a5355c47d4e344fbda9345c4f78076bd4b8',
-};
+const landing = read(publicDir + '/index.html');
+assert.match(landing, /<title>CJ Bank/);
+assert.match(landing, /href="\/app\.html"/);
+assert.match(landing, /href="\/cadastro\.html"/);
+assert.match(landing, /CJ-PROJECT/);
+assert.match(landing, /data-landing-version="cjbank-2026-11-v2"/);
+assert.match(landing, /Um banco digital para explorar/);
+assert.match(landing, /id="experiencia"/);
+assert.match(landing, /id="seguranca"/);
+assert.match(landing, /id="tecnologia"/);
+assert.match(landing, /class="cards"/);
+assert.match(landing, /data:image\/jpeg;base64,/);
+assert.doesNotMatch(landing, /href=["']#["']/);
+console.log('OK: landing CJ Bank redesenhada, branding e acessos reais.');
 
-function gitBlobSha(bytes) {
-  const header = Buffer.from(`blob ${bytes.length}\0`, 'utf8');
-  return createHash('sha1').update(header).update(bytes).digest('hex');
+const cssBase = read(publicDir + '/assets/css/base.css');
+const core = read(publicDir + '/assets/js/core.js');
+assert.match(cssBase, /--blue-900:/);
+assert.match(cssBase, /\[hidden\]/);
+assert.match(core, /Authorization: 'Bearer '/);
+assert.match(core, /X-Transaction-TOTP/);
+assert.match(core, /askTransactionMfa/);
+assert.match(core, /window\.CJBank = Object\.freeze/);
+
+for (const screen of pages) {
+  const html = read(publicDir + '/' + screen + '.html');
+  const js = read(publicDir + '/assets/js/' + screen + '.js');
+  const css = read(publicDir + '/assets/css/' + screen + '.css');
+
+  assert.match(html, /<title>CJ Bank/);
+  assert.ok(html.includes('assets/css/base.css'), screen + ': shared tokens stylesheet missing');
+  assert.ok(html.includes('assets/css/' + screen + '.css'), screen + ': page stylesheet missing');
+  assert.ok(html.includes('assets/js/core.js'), screen + ': shared API script missing');
+  assert.ok(html.includes('assets/js/' + screen + '.js'), screen + ': page script missing');
+  assert.ok(html.includes('assets/images/logo.png'), screen + ': logo missing');
+  assert.ok(html.indexOf('assets/js/core.js') < html.indexOf('assets/js/' + screen + '.js'),
+    screen + ': shared API must load before page script');
+  assert.doesNotMatch(html, /href=["']\/?dashboard["']/i, screen + ': dashboard route must use .html');
+  assert.doesNotMatch(html, /href=["']#["']/i, screen + ': dead placeholder link');
+  assert.doesNotMatch(html, /Banco Exemplo|Banco Aurora/i, screen + ': stale identity');
+  assert.ok(css.length > 100, screen + ': stylesheet unexpectedly empty');
+  assert.ok(js.length > 100, screen + ': script unexpectedly empty');
 }
+console.log('OK: eight pages keep correct CSS, JS, branding, logo and navigation.');
 
-for (const [relativePath, expectedSha] of Object.entries(preservedFiles)) {
-  const bytes = readFileSync(path.join(root, 'apps/frontend/public', relativePath));
-  assert.equal(
-    gitBlobSha(bytes),
-    expectedSha,
-    `Original Tiago source changed: apps/frontend/public/${relativePath}`,
-  );
-}
-console.log(`OK: ${Object.keys(preservedFiles).length} original Tiago HTML/CSS/image files remain byte-identical.`);
-
-const screens = ['login', 'cadastro', 'dashboard', 'conta', 'transferencias', 'pagamentos', 'pix', 'perfil'];
-for (const screen of screens) {
-  const html = readFileSync(path.join(root, `apps/frontend/public/${screen}.html`), 'utf8');
-  assert.ok(html.includes(`assets/css/${screen}.css`), `${screen}.html must keep its original stylesheet`);
-  assert.ok(html.includes(`assets/js/${screen}.js`), `${screen}.html must load its screen JavaScript`);
-  assert.ok(html.includes('assets/images/logo.png'), `${screen}.html must load the original logo`);
-}
-console.log('OK: all eight screens reference their matching CSS and JavaScript assets.');
+assert.match(read(publicDir + '/cadastro.html'), /id="fullName"/);
+assert.match(read(publicDir + '/pagamentos.html'), /id="simulatedBillerName"/);
+assert.match(read(publicDir + '/pagamentos.html'), /id="simulatedPaymentAmount"/);
+assert.doesNotMatch(read(publicDir + '/assets/js/pagamentos.js'), /addSimulationFields/);
+console.log('OK: essential fields exist in semantic HTML.');
 
 const contracts = {
   'login.js': ['/api/auth/login', '/api/auth/health'],
   'cadastro.js': ['/api/auth/signup'],
-  'dashboard.js': ['/api/accounts/me', '/api/accounts/transactions?limit=10'],
+  'dashboard.js': ["window.CJBank.api('/accounts/me')", 'transactions?limit=10'],
   'conta.js': ["api('/accounts/me')", "api('/accounts/transactions?limit=100')", "$$('.receipt-row', modal)"],
   'transferencias.js': ["api('/accounts/lookup/'", "api('/accounts/transfers'"],
   'pagamentos.js': ["api('/payments/create',", 'Pagamento fictício'],
   'pix.js': ["api('/accounts/lookup/'", "api('/accounts/pix/transfers'"],
-  'perfil.js': ["api('/accounts/me')", "api('/accounts/pix/keys')", "api('/auth/password',"],
+  'perfil.js': ["api('/accounts/me')", "api('/accounts/pix/keys')", "api('/auth/password',"]
 };
-
-for (const [script, expectedTokens] of Object.entries(contracts)) {
-  const contents = readFileSync(path.join(root, 'apps/frontend/public/assets/js', script), 'utf8');
-  for (const token of expectedTokens) {
-    assert.ok(contents.includes(token), `${script} is missing integration contract: ${token}`);
+for (const [script, tokens] of Object.entries(contracts)) {
+  const js = read(publicDir + '/assets/js/' + script);
+  for (const token of tokens) {
+    assert.ok(js.includes(token), script + ': lost integration contract: ' + token);
   }
 }
-console.log('OK: all eight screen scripts retain their backend integration contracts.');
+for (const page of ['transferencias', 'pagamentos', 'pix']) {
+  const html = read(publicDir + '/' + page + '.html');
+  const js = read(publicDir + '/assets/js/' + page + '.js');
+  assert.ok(html.includes('id="mfaModal"') && html.includes('id="mfaCode"'), page + ': MFA input missing');
+  assert.doesNotMatch(js, /window\.prompt\(/, page + ': use the existing MFA dialog');
+  assert.match(js, /window\.CJBank\.api/, page + ': use shared API');
+}
+console.log('OK: backend integration and transaction MFA contracts retained.');

@@ -22,46 +22,7 @@
     closeReceiptButton: $('closeReceiptButton')
   };
 
-  // Add support for verified E.164 phone keys at runtime without editing original HTML/CSS.
-  if (elements.pixKeyType && !Array.from(elements.pixKeyType.options).some((option) => option.value === 'telefone' || option.value === 'phone')) {
-    const phoneOption = document.createElement('option');
-    phoneOption.value = 'telefone';
-    phoneOption.textContent = 'Telefone (verificado)';
-    elements.pixKeyType.appendChild(phoneOption);
-  }
-
-  function requireSession() {
-    const token = sessionStorage.getItem(tokenKey);
-    if (!token) {
-      window.location.replace('/login.html');
-      throw new Error('Sua sessão expirou. Entre novamente.');
-    }
-    return token;
-  }
-
-  async function api(path, options) {
-    const token = requireSession();
-    const opts = options || {};
-    const headers = Object.assign({ Accept: 'application/json', Authorization: 'Bearer ' + token }, opts.headers || {});
-    if (opts.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
-    let response;
-    try { response = await fetch('/api' + path, Object.assign({}, opts, { headers: headers, cache: 'no-store' })); }
-    catch { throw new Error('Não foi possível conectar ao servidor.'); }
-    const data = response.status === 204 ? {} : await response.json().catch(() => ({}));
-    if (response.status === 428 && data.error === 'MFA_REQUIRED' && !(opts.headers && (opts.headers['X-Transaction-TOTP'] || opts.headers['x-transaction-totp']))) {
-      const code = window.prompt('Confirme a operação com o código de 6 dígitos do seu aplicativo autenticador.');
-      if (!code || !/^\d{6}$/.test(code.trim())) throw new Error('Código MFA obrigatório.');
-      return api(path, Object.assign({}, opts, { headers: Object.assign({}, opts.headers || {}, { 'X-Transaction-TOTP': code.trim() }) }));
-    }
-    if (response.status === 401) {
-      sessionStorage.removeItem(tokenKey);
-      sessionStorage.removeItem('bankCustomerName');
-      window.location.replace('/login.html');
-      throw new Error('Sua sessão expirou. Entre novamente.');
-    }
-    if (!response.ok) throw new Error(data.error || data.detail || data.message || ('Erro HTTP ' + response.status));
-    return data;
-  }
+  const api = window.CJBank.api;
 
   function parseMoneyCents(value) {
     let s = String(value || '').trim().replace(/\s/g, '').replace(/R\$/i, '');
@@ -132,7 +93,7 @@
       state.key = normalizedKey;
       state.recipient = recipient;
       if (elements.recipientName) elements.recipientName.textContent = recipient.holderName || 'Destinatário';
-      if (elements.recipientInstitution) elements.recipientInstitution.textContent = 'Banco Aurora · ambiente simulado';
+      if (elements.recipientInstitution) elements.recipientInstitution.textContent = 'CJ Bank · ambiente simulado';
       if (elements.recipientDocument) elements.recipientDocument.textContent = 'Documento não fornecido pela API';
       if (elements.recipientCard) elements.recipientCard.hidden = false;
     } catch (error) {
@@ -159,7 +120,7 @@
     if (state.amountCents !== cents) state.idempotencyKey = null;
     state.amountCents = cents;
     if (elements.confirmationRecipient) elements.confirmationRecipient.textContent = state.recipient.holderName || 'Destinatário';
-    if (elements.confirmationInstitution) elements.confirmationInstitution.textContent = 'Banco Aurora · ambiente simulado';
+    if (elements.confirmationInstitution) elements.confirmationInstitution.textContent = 'CJ Bank · ambiente simulado';
     if (elements.confirmationKey) elements.confirmationKey.textContent = state.key;
     if (elements.confirmationAmount) elements.confirmationAmount.textContent = money(cents);
     setStep(2);
@@ -216,7 +177,7 @@
     if (values.status) values.status.textContent = 'Concluído';
     if (values.amount) values.amount.textContent = money(state.amountCents);
     if (values.recipient) values.recipient.textContent = state.recipient?.holderName || '—';
-    if (values.institution) values.institution.textContent = 'Banco Aurora';
+    if (values.institution) values.institution.textContent = 'CJ Bank';
     if (values.key) values.key.textContent = state.key;
     if (values.id) values.id.textContent = String(state.transaction?.transactionId || '—');
     if (values.date) values.date.textContent = new Date(state.transaction?.createdAt || Date.now()).toLocaleString('pt-BR');
@@ -257,11 +218,3 @@
 })();
 
 
-/* Ação única de logout para as páginas originais, sem modificar o HTML. */
-document.querySelectorAll('a.logout, .nav-item.logout').forEach((link) => {
-  link.addEventListener('click', () => {
-    sessionStorage.removeItem('bankToken');
-    sessionStorage.removeItem('bankCustomerName');
-    sessionStorage.removeItem('bankAuthMessage');
-  });
-});

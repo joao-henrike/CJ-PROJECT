@@ -1,12 +1,12 @@
-# Frontend — Banco Aurora
+# Frontend — CJ Bank
 
 > **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
 
-O frontend é servido pelo Express em `apps/frontend`. As oito telas originais da branch `Tiago` foram copiadas para `apps/frontend/public`; **todos os arquivos HTML, CSS e a imagem original foram preservados byte a byte**. A integração com as APIs é feita nos JavaScripts de cada tela, mais um endpoint de backend para troca de senha autenticada.
+O frontend principal é servido pelo Express em `apps/frontend`. A aplicação ativa fica em `apps/frontend/public` (não em `apps/portal`, que é legado e não integra o Compose principal). São oito telas bancárias e uma landing page. HTML e CSS foram atualizados mantendo os contratos de API e o logo.
 
-## Próxima fase planejada: modernização visual
+## Evolução do frontend (KISS)
 
-Em 03/11/2026 foram registradas **8 referências WEB originais e 14 referências MOBILE de apps bancários/financeiros (22 no total)** para uma modernização posterior das interfaces web e do aplicativo Expo/React Native. A lista integral, a separação por plataforma, o roteiro de UX e os cuidados com a CI estão em [`docs/FRONTEND_REDESIGN_REFERENCES.md`](../../docs/FRONTEND_REDESIGN_REFERENCES.md). **Ainda não há autorização de implementação**; as telas e os contratos existentes devem permanecer intactos até a decisão de iniciar essa fase. Ao redesenhar, rever os testes que congelam os hashes do visual original, mantendo cobertura de comportamento e integrações.
+Em 03/11/2026 foram catalogadas 22 referências (8 web e 14 mobile) em `docs/FRONTEND_REDESIGN_REFERENCES.md`. Em 09/11/2026, o usuário autorizou corrigir as pendências da auditoria #42: identidade CJ Bank, rotas, navegação, MFA transacional, CSS e API compartilhados, estado vazio e testes sem hashes visuais. A landing page foi redesenhada em 09/11/2026 no arquivo `apps/frontend/public/index.html`: hero central, apresentação visual da marca, cards de funcionalidades, seções de segurança e observabilidade e acesso por `/app.html`/`/cadastro.html`. O layout foi alterado de uma página inteiramente escura e dividida em colunas para uma apresentação editorial centralizada com blocos claros, mantendo o banner CJ BANK de referência. A reformulação visual das oito telas bancárias internas não foi incluída nesta etapa e continua dependendo de validação no navegador.
 
 ## Telas originais e endereços
 
@@ -39,7 +39,7 @@ As transferências, pagamentos e Pix geram uma chave `Idempotency-Key` quando a 
 
 ## Funcionalidades integradas e limites explícitos
 
-O frontend mantém as oito telas originais e integra os JavaScripts com os contratos disponíveis no backend atual. As operações financeiras permanecem no backend; o navegador não é fonte de verdade de saldo nem de ledger.
+O frontend mantém as oito telas bancárias e integra os JavaScripts com os contratos disponíveis no backend atual. As operações financeiras permanecem no backend; o navegador não é fonte de verdade de saldo nem de ledger.
 
 - **Autenticação:** login e cadastro local, sessão JWT e troca autenticada de senha para contas locais. Google OAuth é iniciado pelo backend quando as credenciais estão configuradas.
 - **Conta e movimentações:** consulta de perfil, saldo, extrato, destinatário e comprovante; transferência imediata autenticada com confirmação do destinatário.
@@ -49,14 +49,14 @@ O frontend mantém as oito telas originais e integra os JavaScripts com os contr
 - **Telefone/SMS:** a verificação depende de `SMS_PROVIDER_URL` e `SMS_PROVIDER_TOKEN` em `infra/.env`. Sem provedor configurado, o backend não simula envio de SMS.
 - **Limite financeiro:** contas, saldos, chaves e pagamentos são fictícios. Não existe integração com SPI/DICT, boleto real ou movimentação de dinheiro.
 
-O perfil injeta dinamicamente alguns controles no DOM para integrar recursos sem alterar o HTML/CSS original preservado. A funcionalidade efetiva depende das rotas e configurações descritas em [apps/backend/README.md](../backend/README.md) e [docs/pix-api.md](../../docs/pix-api.md).
+O perfil ainda monta dinamicamente seções complexas de segurança, evitando uma migração de framework desnecessária. A funcionalidade efetiva depende das rotas e configurações descritas em [apps/backend/README.md](../backend/README.md) e [docs/pix-api.md](../../docs/pix-api.md).
 
-## Validação e preservação visual
+## Validação de comportamento e contratos
 
 A CI executa `scripts/test-frontend-integration.cjs`, que:
-- compara os Git blob hashes das oito páginas HTML, oito folhas CSS e logo com a versão original da branch `Tiago`;
-- confere que cada tela continua referenciando sua folha CSS, seu JavaScript e o logo;
-- verifica contratos importantes das chamadas ao backend, incluindo o comprovante, o pagamento simulado, Pix e troca de senha.
+- verifica identidade CJ Bank, rotas reais, links sem placeholder e campos essenciais no HTML;
+- confere CSS comum e específico, JavaScript compartilhado e específico, ordem de carregamento e logo;
+- verifica contratos de APIs, incluindo comprovantes, pagamentos simulados, Pix, troca de senha e MFA transacional com modal.
 
 Execute localmente, sem subir Docker:
 
@@ -64,7 +64,7 @@ Execute localmente, sem subir Docker:
 node scripts/test-frontend-integration.cjs
 ```
 
-Esse teste é complementar: valida preservação dos arquivos e contratos estáticos, enquanto o smoke test da CI verifica se páginas/assets são servidos pelo gateway e os testes do backend verificam seus serviços.
+Esse teste é complementar: valida contratos estáticos e navegação, enquanto o smoke test da CI verifica se páginas/assets são servidos pelo gateway e os testes do backend verificam seus serviços.
 
 ## Executar
 

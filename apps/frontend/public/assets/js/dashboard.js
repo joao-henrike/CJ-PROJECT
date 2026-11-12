@@ -124,39 +124,16 @@ function mapearElementos() {
 ========================================================= */
 
 async function consultarBackend() {
-    const token = sessionStorage.getItem('bankToken');
-    if (!token) {
-        window.location.replace('/login.html');
-        throw new Error('Sua sessão expirou. Entre novamente.');
-    }
-
-    async function getJson(url) {
-        const response = await fetch(url, {
-            method: 'GET',
-            headers: { Accept: 'application/json', Authorization: 'Bearer ' + token },
-            cache: 'no-store'
-        });
-        const data = await response.json().catch(() => ({}));
-        if (response.status === 401) {
-            sessionStorage.removeItem('bankToken');
-            sessionStorage.removeItem('bankCustomerName');
-            window.location.replace('/login.html');
-            throw new Error('Sua sessão expirou. Entre novamente.');
-        }
-        if (!response.ok) throw new Error(data.error || data.detail || data.message || ('Erro HTTP ' + response.status));
-        return data;
-    }
-
     const values = await Promise.all([
-        getJson('/api/accounts/me'),
-        getJson('/api/accounts/transactions?limit=10')
+        window.CJBank.api('/accounts/me'),
+        window.CJBank.api('/accounts/transactions?limit=10')
     ]);
     const profile = values[0];
     const statement = values[1];
     if (!profile || !profile.account) throw new Error('O backend não retornou os dados da conta.');
 
     return {
-        usuario: { nome: profile.fullName || sessionStorage.getItem('bankCustomerName') || 'Cliente Aurora' },
+        usuario: { nome: profile.fullName || sessionStorage.getItem('bankCustomerName') || 'Cliente CJ Bank' },
         conta: {
             tipo: 'Conta corrente',
             agencia: 'Não informada pelo backend',
@@ -677,7 +654,7 @@ function renderizarAlertas(alertas) {
 
         lista.appendChild(
             criarEstadoVazio(
-                'Nenhum alerta de segurança.'
+                'Alertas automáticos ainda não estão conectados a este painel.'
             )
         );
 
@@ -766,7 +743,7 @@ function renderizarNotificacoes(notificacoes) {
 
         lista.appendChild(
             criarEstadoVazio(
-                'Nenhuma notificação nova.'
+                'Notificações automáticas ainda não estão conectadas a este painel.'
             )
         );
 
@@ -875,8 +852,6 @@ function configurarEventos() {
 
     configurarBotaoPerfil();
 
-    configurarSeletorConta();
-
     configurarDetalhesConta();
 
     configurarLinksSemDestino();
@@ -974,26 +949,6 @@ function configurarDetalhesConta() {
    LINKS SEM DESTINO
 ========================================================= */
 
-function configurarLinksSemDestino() {
-
-    const links =
-        document.querySelectorAll('a[href="#"]');
-
-
-    links.forEach(link => {
-
-        link.addEventListener('click', event => {
-
-            event.preventDefault();
-
-            console.info(
-                'Este link ainda não possui uma rota definida.'
-            );
-        });
-    });
-}
-
-
 /* =========================================================
    ESTADO DE CARREGAMENTO
 ========================================================= */
@@ -1066,11 +1021,3 @@ function finalizarDashboard() {
 }
 
 
-/* Ação única de logout para as páginas originais, sem modificar o HTML. */
-document.querySelectorAll('a.logout, .nav-item.logout').forEach((link) => {
-  link.addEventListener('click', () => {
-    sessionStorage.removeItem('bankToken');
-    sessionStorage.removeItem('bankCustomerName');
-    sessionStorage.removeItem('bankAuthMessage');
-  });
-});
