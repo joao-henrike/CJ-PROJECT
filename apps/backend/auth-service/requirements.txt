@@ -6,7 +6,7 @@ starlette==1.10.0           # servidor ASGI interno; fixado em versão com corre
 uvicorn==0.54.0             # servidor ASGI
 pydantic==2.14.2            # validacao de dados
 pydantic-settings==2.16.2  # configuracao por variaveis de ambiente
-asyncmy==0.2.17            # driver MariaDB; atualiza correção de SQL injection no escape_dict
+asyncmy==0.2.18            # driver MariaDB; atualiza correção de SQL injection no escape_dict
 PyJWT[crypto]==2.15.1       # JWT (HS256 do sistema) e ID token do Google (RS256, exige `cryptography`)
 cryptography==50.0.2      # JWT/Google token verification, version pinned for reproducible builds
 bcrypt==4.2.1               # hash de senhas
