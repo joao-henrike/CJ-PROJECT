@@ -33,7 +33,7 @@ Zabbix Server <---------------- zabbix_net -----------------'      zabbix-db (Po
 
 Targets Prometheus: `prometheus:9090`, `node-exporter:9100`, `cadvisor:8080`, `frontend:3000/metrics`, `auth-service:3000/metrics`, `accounts-api:3000/metrics`, `payments-service:3000/metrics`. O collector de HTTP emite `bank_http_requests_total` e histograma de duração; auth e transferência possuem contadores de negócio.
 
-**Lacuna de réplica:** o job atual declara um hostname por serviço em `static_configs`; mesmo quando DNS lista vários IPs, isso não demonstra scraping individual por instância. Não apresentar painel com `up=1` como confirmação de saúde de todas as réplicas. Existe PR para descoberta de réplicas, não assumido como já presente na `main`.
+**Coleta por réplica:** os quatro serviços de aplicação usam `dns_sd_configs` (A records no DNS do Compose, atualização a cada 15s), com um alvo `instance` por IP descoberto. As regras `ServicoComReplicasDegradadas` e `Alvos*Ausentes` detectam capacidade abaixo de duas réplicas e ausência de discovery. Verifique os alvos em `/targets`; isso ainda não comprova failover de host/banco.
 
 **Lacuna de gateway:** `apps/gateway/nginx.conf` não exporta métricas Prometheus via exporter nativo. Dashboards e alertas representam somente o que é coletado.
 
@@ -45,7 +45,7 @@ Targets Prometheus: `prometheus:9090`, `node-exporter:9100`, `cadvisor:8080`, `f
 - `PicoDeAutenticacoesMalsucedidas`: `rate(bank_login_attempts_total{result="failure"}[5m]) > 0.5`.
 - `ContainerAltoUsoCPU`: CPU de containers selecionados acima de 0.9 núcleo por 5 minutos.
 
-**Atenção:** divisão por zero em taxa de transferência sem tráfego pode não gerar alerta; e targets não descobertos não são avaliados. `Alertmanager` usa um receiver de demonstração sem envio externo de e-mail/webhook.
+**Atenção:** divisão por zero em taxa de transferência sem tráfego pode não gerar alerta. A ausência total de séries da aplicação é coberta por alertas `Alvos*Ausentes`. `Alertmanager` usa um receiver de demonstração sem envio externo por padrão; o webhook MITRE exige o overlay e um token local.
 
 ## Logs e dashboard
 
