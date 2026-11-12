@@ -1,21 +1,7 @@
 {
   "apiVersion": "dashboard.grafana.app/v2",
   "kind": "Dashboard",
-  "metadata": {
-    "name": "adrvtvk",
-    "namespace": "default",
-    "uid": "e7c02464-c29b-440b-b8ff-1cd02acb2da5",
-    "resourceVersion": "1793630004194010",
-    "generation": 1,
-    "creationTimestamp": "2026-11-02T14:33:24Z",
-    "labels": {
-      "grafana.app/deprecatedInternalID": "571986658988032"
-    },
-    "annotations": {
-      "grafana.app/createdBy": "user:ag2sk1mv2ornke",
-      "grafana.app/saved-from-ui": "Grafana v13.2.4 (0e79aef9d9)"
-    }
-  },
+  "metadata": {"name":"adrvtvk"},
   "spec": {
     "annotations": [
       {
