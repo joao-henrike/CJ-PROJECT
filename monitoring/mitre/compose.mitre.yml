@@ -18,10 +18,10 @@ services:
       - observability_net
 
   alertmanager:
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.mitre.yml
+      - --storage.path=/alertmanager
     volumes:
+      - ../monitoring/alertmanager/alertmanager.mitre.yml:/etc/alertmanager/alertmanager.mitre.yml:ro
       - ../monitoring/mitre/secrets/alertmanager-token:/etc/alertmanager/secrets/mitre-token:ro
 
-networks:
-  observability_net:
-    external: true
-    name: cj-project-joaoh-local_observability_net

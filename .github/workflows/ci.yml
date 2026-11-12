@@ -53,6 +53,17 @@ jobs:
       - name: Validate Grafana provisioning and dashboard JSON
         run: python3 scripts/validate-grafana-provisioning.py
 
+      - name: Validate Prometheus scrape config and alert behavior
+        run: |
+          docker run --rm --entrypoint=/bin/promtool -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" prom/prometheus:v3.13.5 check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint=/bin/promtool -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" prom/prometheus:v3.13.5 test rules /etc/prometheus/alert-tests.yml
+
+      - name: Validate base Alertmanager configuration
+        run: docker run --rm --entrypoint=/bin/amtool -v "$PWD/monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro" prom/alertmanager:v0.34.1 check-config /etc/alertmanager/alertmanager.yml
+
+      - name: Test idempotent Zabbix bootstrap
+        run: python3 -m unittest discover -s monitoring/zabbix -p 'test_*.py'
+
       - name: Validate Grafana Alloy log pipeline
         run: |
           docker run --rm -v "$PWD/logging/alloy/config.alloy:/etc/alloy/config.alloy:ro" grafana/alloy:v1.21.3 validate /etc/alloy/config.alloy
@@ -454,3 +465,4 @@ jobs:
           test ! -e db/init/005_mobile_cards.sql
           test "$(grep -Ec '^[[:space:]]*image:[[:space:]]*postgres:' infra/docker-compose.yml)" -eq 1
           echo "PASS: MariaDB owns the application ledger; PostgreSQL remains isolated to Zabbix."
+

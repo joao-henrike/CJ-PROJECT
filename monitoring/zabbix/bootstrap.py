@@ -276,11 +276,13 @@ def ensure_monitored_host(
                 "name": HOST_VISIBLE_NAME,
                 "status": 0,
                 "groups": [{"groupid": host_group_id}],
-                "interfaces": interfaces,
+                # Preserve interface IDs already linked to Zabbix template items.
                 "templates": [{"templateid": template_id}],
                 "macros": macros,
             },
         )
+        if not existing.get("interfaces"):
+            api.call("hostinterface.create", {"hostid": existing["hostid"], **interfaces[0]})
         print(f"Updated monitored host: {HOST_NAME}", flush=True)
     else:
         api.call(
