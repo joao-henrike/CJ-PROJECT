@@ -5,7 +5,7 @@
 fastapi==0.162.0            # framework HTTP
 starlette==1.10.0           # servidor ASGI interno; fixado em versão com correções de segurança
 uvicorn==0.54.0             # servidor ASGI
-pydantic==2.14.2            # validacao de dados
+pydantic==2.14.3            # validacao de dados
 pydantic-settings==2.16.2  # configuracao por variaveis de ambiente
 httpx==0.28.1               # cliente HTTP para o accounts-api
 prometheus-client==0.26.0   # metricas
