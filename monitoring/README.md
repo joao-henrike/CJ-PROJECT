@@ -92,7 +92,7 @@ Com a stack em execução na mesma máquina, os endereços padrão são:
 | Targets do Prometheus | http://127.0.0.1:9090/targets | Estado dos alvos de scrape. |
 | Alertas do Prometheus | http://127.0.0.1:9090/alerts | Regras e alertas ativos. |
 | Alertmanager | http://127.0.0.1:9093 | Alertas recebidos e estado de agrupamento/roteamento. |
-| cAdvisor | http://127.0.0.1:8081 | Métricas de containers. |
+| cAdvisor | http://127.0.0.1:18080 | Métricas de containers. |
 | node-exporter | http://127.0.0.1:9100/metrics | Métricas expostas pelo exporter. |
 | Loki | http://127.0.0.1:3100 | API HTTP do Loki; consulta humana preferencialmente pelo Grafana. |
 | Zabbix | http://127.0.0.1:8082 | Interface e API JSON-RPC. |
@@ -127,6 +127,8 @@ As versões abaixo são as tags configuradas atualmente em **infra/docker-compos
 ### Configuração da coleta
 
 Arquivo principal: **monitoring/prometheus/prometheus.yml**.
+
+**Réplicas:** os jobs `frontend`, `auth-service`, `accounts-api` e `payments-service` usam DNS-SD (`type: A`, atualização de 15s) para coletar cada IP de container descoberto, em vez de um único scrape estático. O Prometheus ainda depende do DNS do Docker Compose e das redes locais.
 
 - Intervalo global de coleta: **15 segundos**.
 - Intervalo global de avaliação de regras: **15 segundos**.
@@ -239,12 +241,14 @@ Os nomes, seletores e limiares devem continuar alinhados com os jobs e labels re
 
 Configuração do Alertmanager: **monitoring/alertmanager/alertmanager.yml**.
 
+O receiver base não envia notificações externas; o correlator MITRE requer um overlay explícito e token local. Consulte `monitoring/mitre/README.md` para ativar sem bloquear o perfil padrão.
+
 - Agrupa por nome do alerta e severidade.
 - Espera 10 s para formar o primeiro grupo; intervalo entre grupos de 30 s; repetição configurada em 1 h.
 - Possui regra de inibição para evitar alertas warning com o mesmo alertname quando existe um alerta critical correspondente.
 - **Não há integração de notificação externa configurada** (SMTP, Slack, webhook, PagerDuty etc.). Portanto, não espere e-mail ou mensagem externa. Consulte o estado dos alertas no Prometheus e no Alertmanager.
 
-A condição up=0 só existe quando o Prometheus mantém a série do alvo e detecta falha de scrape; se um job ou alvo foi removido da configuração, a série pode simplesmente deixar de existir. Use também a página **/targets** para diferenciar alvos desaparecidos de alvos DOWN.
+A condição `up=0` indica falha de coleta de um alvo conhecido; os alertas `Alvos*Ausentes` detectam ausência completa de descoberta por DNS-SD. `ServicoComReplicasDegradadas` detecta menos de duas réplicas saudáveis. Confirme a quantidade de targets individuais em **/targets** e não confunda saúde por réplica com alta disponibilidade do banco/firewall.
 
 ## Logs com Alloy e Loki
 
