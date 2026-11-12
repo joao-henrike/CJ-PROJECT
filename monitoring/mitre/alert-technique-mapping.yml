@@ -1,0 +1,172 @@
+schema_version: "1.0"
+
+metadata:
+  purpose: "Mapeamento inicial de sinais de monitoramento para MITRE ATT&CK Enterprise"
+  status: "provisional"
+  rule: "Sinal operacional não comprova atividade adversária"
+  matching_note: "Preencher os nomes reais de alertas e triggers após conferir as configurações"
+
+mappings:
+
+  - mapping_id: "MAP-001"
+    signal: "Falhas repetidas de autenticação"
+    source:
+      type: "prometheus_metric"
+      metric: "bank_login_attempts_total"
+      prometheus_alertname: "PicoDeAutenticacoesMalsucedidas"
+      zabbix_trigger: null
+    technique_id: "T1110"
+    technique_name: "Brute Force"
+    tactic: "Credential Access"
+    confidence: "medium"
+    justification: "Um aumento de falhas de autenticação pode indicar tentativas repetidas de adivinhar credenciais."
+    limitations:
+      - "Não identifica a origem das tentativas."
+      - "Não diferencia força bruta, erro legítimo ou automação defeituosa."
+      - "Os labels reais da métrica precisam ser conferidos."
+
+  - mapping_id: "MAP-002"
+    signal: "API indisponível"
+    source:
+      type: "zabbix_http_check"
+      metric: null
+      prometheus_alertname: null
+      zabbix_trigger: null
+    technique_id: "T1499"
+    technique_name: "Endpoint Denial of Service"
+    tactic: "Impact"
+    confidence: "indirect"
+    justification: "A indisponibilidade pode ser consequência de esgotamento de recursos ou serviço."
+    limitations:
+      - "Falha de aplicação, rede ou infraestrutura produz o mesmo sintoma."
+      - "A verificação HTTP não identifica a causa da indisponibilidade."
+
+  - mapping_id: "MAP-003"
+    signal: "Aumento de erros HTTP"
+    source:
+      type: "prometheus_metric"
+      metric: "bank_http_requests_total"
+      prometheus_alertname: null
+      zabbix_trigger: null
+    technique_id: "T1499"
+    technique_name: "Endpoint Denial of Service"
+    tactic: "Impact"
+    confidence: "low"
+    justification: "Um aumento de erros pode acompanhar a degradação de um serviço sob sobrecarga."
+    limitations:
+      - "A presença de labels de status HTTP não foi confirmada."
+      - "Erros HTTP também podem decorrer de defeitos de software ou dependências indisponíveis."
+
+  - mapping_id: "MAP-004"
+    signal: "Alta latência HTTP"
+    source:
+      type: "prometheus_metric"
+      metric: "bank_http_request_duration_seconds"
+      prometheus_alertname: null
+      zabbix_trigger: null
+    technique_id: "T1499"
+    technique_name: "Endpoint Denial of Service"
+    tactic: "Impact"
+    confidence: "low"
+    justification: "A latência elevada pode ser um efeito de exaustão de recursos ou serviço."
+    limitations:
+      - "Não identifica tráfego malicioso."
+      - "Pode decorrer de consultas lentas, dependências externas ou carga legítima."
+
+  - mapping_id: "MAP-005"
+    signal: "Servidor indisponível"
+    source:
+      type: "zabbix_host_availability"
+      metric: null
+      prometheus_alertname: null
+      zabbix_trigger: null
+    technique_id: "T1489"
+    technique_name: "Service Stop"
+    tactic: "Impact"
+    confidence: "indirect"
+    justification: "A parada de um serviço pode causar indisponibilidade do servidor ou aplicação monitorada."
+    limitations:
+      - "Não confirma que um serviço foi interrompido intencionalmente."
+      - "Falhas de host, rede, agente ou manutenção podem gerar o mesmo evento."
+
+  - mapping_id: "MAP-006"
+    signal: "Uso anormal de CPU em contêiner"
+    source:
+      type: "cadvisor_metric"
+      metric: "container_cpu_usage_seconds_total"
+      prometheus_alertname: null
+      zabbix_trigger: null
+    technique_id: "T1496"
+    technique_name: "Resource Hijacking"
+    tactic: "Impact"
+    confidence: "low"
+    justification: "Consumo persistente e anormal de CPU pode indicar uso indevido de recursos computacionais."
+    limitations:
+      - "Não identifica processo ou comando responsável."
+      - "Carga legítima e defeitos de aplicação também elevam o consumo."
+
+  - mapping_id: "MAP-007"
+    signal: "Uso anormal de memória em contêiner"
+    source:
+      type: "cadvisor_metric"
+      metric: "container_memory_usage_bytes"
+      prometheus_alertname: null
+      zabbix_trigger: null
+    technique_id: "T1496"
+    technique_name: "Resource Hijacking"
+    tactic: "Impact"
+    confidence: "low"
+    justification: "Consumo persistente e anormal de memória pode indicar abuso de recursos."
+    limitations:
+      - "Não identifica a origem do consumo."
+      - "Vazamentos de memória e aumento legítimo de carga são explicações alternativas."
+
+  - mapping_id: "MAP-008"
+    signal: "Falhas em aplicação pública"
+    source:
+      type: "prometheus_metric"
+      metric: "bank_http_requests_total"
+      prometheus_alertname: null
+      zabbix_trigger: null
+    technique_id: "T1190"
+    technique_name: "Exploit Public-Facing Application"
+    tactic: "Initial Access"
+    confidence: "indirect"
+    justification: "Falhas em aplicações expostas podem ocorrer durante tentativas de exploração."
+    limitations:
+      - "Métricas HTTP não identificam payload ou vulnerabilidade explorada."
+      - "Não confirma exploração bem-sucedida."
+      - "Labels de status e rota precisam ser verificados."
+
+  - mapping_id: "MAP-009"
+    signal: "Perda de disponibilidade de componente de monitoramento"
+    source:
+      type: "zabbix_service_availability"
+      metric: null
+      prometheus_alertname: null
+      zabbix_trigger: null
+    technique_id: "T1562.001"
+    technique_name: "Impair Defenses: Disable or Modify Tools"
+    tactic: "Defense Evasion"
+    confidence: "indirect"
+    justification: "A perda de disponibilidade de uma ferramenta defensiva pode ser compatível com tentativa de reduzir a visibilidade."
+    limitations:
+      - "Falha operacional ou manutenção também pode interromper o componente."
+      - "Não há evidência de alteração maliciosa da ferramenta."
+
+  - mapping_id: "MAP-010"
+    signal: "Indisponibilidade acompanhada de degradação de recursos"
+    source:
+      type: "correlated_operational_signals"
+      metric: null
+      prometheus_alertname: null
+      zabbix_trigger: null
+    technique_id: "T1499"
+    technique_name: "Endpoint Denial of Service"
+    tactic: "Impact"
+    confidence: "low"
+    justification: "A combinação de indisponibilidade e degradação de recursos é compatível com esgotamento de serviço."
+    limitations:
+      - "A correlação ainda precisa ser implementada."
+      - "Não diferencia ataque de falha operacional."
+      - "A janela de correlação e os limites precisam ser calibrados."

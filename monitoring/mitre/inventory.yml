@@ -1,0 +1,291 @@
+# ============================================================
+# CJ-PROJECT - MITRE ATT&CK
+# Inventario de ativos e fontes de telemetria
+#
+# Fase 1 - Preparacao
+# Arquivo declarativo. Nao altera a stack de monitoramento.
+# ============================================================
+
+project:
+  name: "CJ-PROJECT"
+  environment: "laboratorio"
+  infrastructure: "docker-compose"
+  operating_system: "linux"
+  database: "mariadb"
+
+  attack_framework:
+    matrix: "enterprise"
+    url: "https://attack.mitre.org/matrices/enterprise/"
+    platforms:
+      - "Linux"
+      - "Containers"
+      - "Network Devices"
+
+  correlation:
+    language: "python"
+    configuration_format: "yaml"
+    timezone: "America/Sao_Paulo"
+
+# ============================================================
+# ATIVOS
+#
+# criticality:
+# C1 = Critica
+# C2 = Alta
+# C3 = Media
+# C4 = Baixa
+#
+# Os niveis sao propostas iniciais.
+# ============================================================
+
+assets:
+
+  - id: "docker-host"
+    name: "Docker Host Linux"
+    type: "host"
+    platform: "Linux"
+    criticality: "C1"
+    description: "Host que executa a infraestrutura Docker"
+    telemetry:
+      - "node-exporter"
+      - "docker"
+
+  - id: "firewall"
+    name: "Firewall"
+    type: "container"
+    platform: "Containers"
+    criticality: "C2"
+    telemetry:
+      - "docker"
+      - "loki"
+
+  - id: "gateway"
+    name: "Gateway Nginx"
+    type: "container"
+    platform: "Containers"
+    criticality: "C2"
+    telemetry:
+      - "docker"
+      - "loki"
+
+  - id: "frontend"
+    name: "Frontend"
+    type: "application"
+    platform: "Containers"
+    criticality: "C2"
+    telemetry:
+      - "prometheus"
+      - "docker"
+      - "loki"
+
+  - id: "auth-service"
+    name: "Servico de autenticacao"
+    type: "application"
+    platform: "Containers"
+    criticality: "C1"
+    telemetry:
+      - "prometheus"
+      - "docker"
+      - "loki"
+
+  - id: "accounts-api"
+    name: "API de contas"
+    type: "application"
+    platform: "Containers"
+    criticality: "C1"
+    telemetry:
+      - "prometheus"
+      - "docker"
+      - "loki"
+
+  - id: "payments-service"
+    name: "Servico de pagamentos"
+    type: "application"
+    platform: "Containers"
+    criticality: "C1"
+    telemetry:
+      - "prometheus"
+      - "docker"
+      - "loki"
+
+  - id: "mariadb"
+    name: "MariaDB Banco Aurora"
+    type: "database"
+    platform: "Containers"
+    criticality: "C1"
+    telemetry:
+      - "zabbix"
+      - "docker"
+      - "loki"
+
+  - id: "postgres-zabbix"
+    name: "PostgreSQL do Zabbix"
+    type: "database"
+    platform: "Containers"
+    criticality: "C3"
+    telemetry:
+      - "docker"
+      - "loki"
+
+  - id: "zabbix-server"
+    name: "Zabbix Server"
+    type: "monitoring"
+    platform: "Containers"
+    criticality: "C2"
+    telemetry:
+      - "docker"
+      - "loki"
+
+  - id: "prometheus"
+    name: "Prometheus"
+    type: "monitoring"
+    platform: "Containers"
+    criticality: "C2"
+    telemetry:
+      - "prometheus"
+      - "docker"
+      - "loki"
+
+  - id: "alertmanager"
+    name: "Alertmanager"
+    type: "monitoring"
+    platform: "Containers"
+    criticality: "C3"
+    telemetry:
+      - "docker"
+      - "loki"
+
+  - id: "grafana"
+    name: "Grafana"
+    type: "monitoring"
+    platform: "Containers"
+    criticality: "C2"
+    telemetry:
+      - "docker"
+      - "loki"
+
+  - id: "node-exporter"
+    name: "Node Exporter"
+    type: "exporter"
+    platform: "Containers"
+    criticality: "C3"
+    telemetry:
+      - "prometheus"
+
+  - id: "cadvisor"
+    name: "cAdvisor"
+    type: "exporter"
+    platform: "Containers"
+    criticality: "C3"
+    telemetry:
+      - "prometheus"
+
+  - id: "alloy"
+    name: "Grafana Alloy"
+    type: "log-collector"
+    platform: "Containers"
+    criticality: "C3"
+    telemetry:
+      - "docker"
+      - "loki"
+
+  - id: "loki"
+    name: "Loki"
+    type: "log-storage"
+    platform: "Containers"
+    criticality: "C2"
+    telemetry:
+      - "docker"
+
+# ============================================================
+# FONTES DE TELEMETRIA
+#
+# enabled indica que a fonte esta declarada no projeto.
+# Nao significa que todos os eventos estejam disponiveis.
+# ============================================================
+
+telemetry_sources:
+
+  - id: "prometheus"
+    type: "metrics"
+    enabled: true
+    endpoint: "prometheus:9090"
+    configuration: "monitoring/prometheus/prometheus.yml"
+    sources:
+      - "frontend"
+      - "auth-service"
+      - "accounts-api"
+      - "payments-service"
+      - "node-exporter"
+      - "cadvisor"
+    capabilities:
+      - "application_metrics"
+      - "http_requests"
+      - "http_latency"
+      - "authentication_counters"
+      - "host_metrics"
+      - "container_metrics"
+
+  - id: "zabbix"
+    type: "infrastructure_metrics"
+    enabled: true
+    endpoint: "zabbix-server"
+    configuration: "monitoring/zabbix"
+    sources:
+      - "zabbix-agent2"
+      - "mariadb"
+    capabilities:
+      - "database_monitoring"
+
+  - id: "node-exporter"
+    type: "host_metrics"
+    enabled: true
+    endpoint: "node-exporter:9100"
+    capabilities:
+      - "linux_host_metrics"
+
+  - id: "cadvisor"
+    type: "container_metrics"
+    enabled: true
+    endpoint: "cadvisor:8080"
+    capabilities:
+      - "container_cpu"
+      - "container_memory"
+
+  - id: "alloy"
+    type: "log_collection"
+    enabled: true
+    configuration: "logging/alloy/config.alloy"
+    capabilities:
+      - "docker_container_logs"
+
+  - id: "loki"
+    type: "log_storage"
+    enabled: true
+    endpoint: "loki:3100"
+    capabilities:
+      - "centralized_log_query"
+
+# ============================================================
+# LIMITACOES CONHECIDAS
+# ============================================================
+
+limitations:
+
+  - "Nao ha Windows Exporter configurado."
+  - "Nao ha Blackbox Exporter configurado."
+  - "Nao ha exporter dedicado de MariaDB."
+  - "Nao ha fonte NetFlow ou equivalente identificada."
+  - "Metricas de aplicacao nao comprovam exploracao de vulnerabilidade."
+  - "Logs coletados nao significam que todos os eventos estejam estruturados."
+  - "Nao ha notificacao externa configurada no Alertmanager."
+
+# ============================================================
+# CRITICIDADE
+# ============================================================
+
+criticality_levels:
+  C1: "Critica"
+  C2: "Alta"
+  C3: "Media"
+  C4: "Baixa"

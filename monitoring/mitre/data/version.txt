@@ -1,0 +1,7 @@
+Framework: MITRE ATT&CK
+Domain: Enterprise
+Format: STIX 2.1
+Version: 19.2
+Source: https://github.com/mitre-attack/attack-stix-data
+File: enterprise-attack-19.2.json
+Release date: 2026-08-05
