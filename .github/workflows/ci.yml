@@ -482,7 +482,7 @@ jobs:
           const fs = require('node:fs');
           const p = JSON.parse(fs.readFileSync('package.json', 'utf8'));
           p.overrides = { ...(p.overrides || {}), '@expo/fingerprint': { minimatch: '11.0.1' } };
-          fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + '\\n');
+          fs.writeFileSync('package.json', JSON.stringify(p, null, 2) + String.fromCharCode(10));
           NODE
           npm audit fix --package-lock-only --ignore-scripts --no-fund || true
           npm audit --json > "$RUNNER_TEMP/mobile-fixed-audit.json" || true
