@@ -55,18 +55,11 @@ jobs:
 
       - name: Validate Prometheus scrape config and alert behavior
         run: |
-          docker run --rm --entrypoint=/bin/promtool \\
-            -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" \\
-            prom/prometheus:v3.13.5 check config /etc/prometheus/prometheus.yml
-          docker run --rm --entrypoint=/bin/promtool \\
-            -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" \\
-            prom/prometheus:v3.13.5 test rules /etc/prometheus/alert-tests.yml
+          docker run --rm --entrypoint=/bin/promtool -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" prom/prometheus:v3.13.5 check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint=/bin/promtool -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" prom/prometheus:v3.13.5 test rules /etc/prometheus/alert-tests.yml
 
       - name: Validate base Alertmanager configuration
-        run: |
-          docker run --rm --entrypoint=/bin/amtool \\
-            -v "$PWD/monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro" \\
-            prom/alertmanager:v0.34.1 check-config /etc/alertmanager/alertmanager.yml
+        run: docker run --rm --entrypoint=/bin/amtool -v "$PWD/monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro" prom/alertmanager:v0.34.1 check-config /etc/alertmanager/alertmanager.yml
 
       - name: Test idempotent Zabbix bootstrap
         run: python3 -m unittest discover -s monitoring/zabbix -p 'test_*.py'
