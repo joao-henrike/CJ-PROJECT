@@ -2,19 +2,7 @@
   "apiVersion": "dashboard.grafana.app/v2",
   "kind": "Dashboard",
   "metadata": {
-    "name": "banco-aurora-disponibilidade",
-    "namespace": "default",
-    "uid": "24c74670-197f-4a60-af49-b2b9fa7d45a9",
-    "resourceVersion": "1793399975622989",
-    "generation": 1,
-    "creationTimestamp": "2026-10-30T22:39:35Z",
-    "labels": {
-      "grafana.app/deprecatedInternalID": "4110776561364992"
-    },
-    "annotations": {
-      "grafana.app/createdBy": "user:ag2sk1mv2ornke",
-      "grafana.app/saved-from-ui": "Grafana v13.2.4 (0e79aef9d9)"
-    }
+    "name": "banco-aurora-disponibilidade"
   },
   "spec": {
     "annotations": [
