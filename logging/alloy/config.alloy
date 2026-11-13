@@ -19,8 +19,18 @@ discovery.docker "containers" {
   }
 }
 
-discovery.relabel "container_logs" {
-  targets = []
+// Docker discovery supplies IDs and human-readable names. Logs are tailed
+// from Docker's JSON files to avoid losing later lines when Docker API log
+// follow streams terminate or stall under container churn.
+discovery.relabel "container_files" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_id"]
+    regex         = "(.+)"
+    replacement   = "/var/lib/docker/containers/$1/$1-json.log"
+    target_label  = "__path__"
+  }
 
   rule {
     source_labels = ["__meta_docker_container_name"]
@@ -29,17 +39,27 @@ discovery.relabel "container_logs" {
   }
 
   rule {
-    source_labels = ["__meta_docker_container_log_stream"]
-    target_label  = "stream"
+    target_label = "job"
+    replacement  = "containers"
+  }
+
+  // Avoid leaking internal Docker metadata as Loki labels.
+  rule {
+    action = "labelkeep"
+    regex  = "__path__|container|job"
   }
 }
 
-loki.source.docker "containers" {
-  host          = "unix:///var/run/docker.sock"
-  targets       = discovery.docker.containers.targets
-  labels        = { job = "containers" }
-  relabel_rules = discovery.relabel.container_logs.rules
-  forward_to    = [loki.write.default.receiver]
+loki.source.file "docker_files" {
+  targets    = discovery.relabel.container_files.output
+  forward_to = [loki.process.docker_json.receiver]
+}
+
+loki.process "docker_json" {
+  // Docker json-file driver: parse log, stream and time fields.
+  stage.docker {}
+
+  forward_to = [loki.write.default.receiver]
 }
 
 loki.write "default" {
