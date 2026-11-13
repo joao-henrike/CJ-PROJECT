@@ -1,0 +1,248 @@
+/*
+ * CJ-PROJECT | Motion system
+ * Complemento progressivo: só é ativado pelo motion.js.
+ * O conteúdo permanece visível se JavaScript/IntersectionObserver falhar.
+ */
+:root {
+  --cj-motion-ease: cubic-bezier(.22, 1, .36, 1);
+  --cj-motion-accent: #69d1ff;
+}
+html.motion-enabled .motion-reveal {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  transition:
+    opacity .78s var(--cj-motion-ease),
+    transform .78s var(--cj-motion-ease);
+  transition-delay: var(--cj-delay, 0ms);
+}
+html.motion-enabled .motion-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Landing: preserve a paleta, a hierarquia e o layout original. */
+html[data-motion-page="landing"] .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(3, 16, 36, .84);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border-bottom-color: rgba(129, 190, 237, .13);
+}
+html[data-motion-page="landing"] section {
+  scroll-margin-top: 112px;
+}
+html[data-motion-page="landing"] .brand-mark {
+  transition: border-color .35s ease, box-shadow .35s ease, transform .35s var(--cj-motion-ease);
+}
+html[data-motion-page="landing"] .brand:hover .brand-mark {
+  border-color: rgba(138, 226, 255, .65);
+  box-shadow: 0 0 28px rgba(80, 176, 255, .17), inset 0 1px rgba(255,255,255,.12);
+  transform: translateY(-2px) rotate(-3deg);
+}
+html[data-motion-page="landing"] .nav-links a:not(.button) {
+  position: relative;
+  transition: color .25s ease;
+}
+html[data-motion-page="landing"] .nav-links a:not(.button)::after {
+  content: "";
+  position: absolute;
+  height: 2px;
+  inset: auto 0 -7px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #69d1ff, #208be7);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform .34s var(--cj-motion-ease);
+}
+html[data-motion-page="landing"] .nav-links a:not(.button):hover::after,
+html[data-motion-page="landing"] .nav-links a:not(.button):focus-visible::after {
+  transform: scaleX(1);
+}
+html[data-motion-page="landing"] .hero h1 span {
+  background: linear-gradient(115deg, #a4ebff 8%, #69d1ff 55%, #4aa5fc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+html[data-motion-page="landing"] .hero-visual {
+  --cj-parallax-x: 0px;
+  --cj-parallax-y: 0px;
+}
+html.motion-enabled[data-motion-page="landing"] .hero-visual.is-visible {
+  transform: translate3d(var(--cj-parallax-x), var(--cj-parallax-y), 0);
+  transition: transform .5s var(--cj-motion-ease), opacity .78s var(--cj-motion-ease);
+}
+html.motion-enabled[data-motion-page="landing"] .hero-visual.is-visible .brand-poster {
+  animation: cj-poster-float 9s ease-in-out infinite;
+}
+html.motion-enabled[data-motion-page="landing"] .hero-visual::before {
+  animation: cj-ambient-glow 9s ease-in-out infinite;
+}
+html[data-motion-page="landing"] .hero-visual::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 25px;
+  border: 1px solid rgba(133, 213, 255, .12);
+  pointer-events: none;
+}
+html.motion-enabled[data-motion-page="landing"] .visual-note {
+  animation: cj-note-float 7s ease-in-out infinite;
+}
+html[data-motion-page="landing"] .button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+html[data-motion-page="landing"] .button::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0;
+  background: linear-gradient(108deg, transparent 20%, rgba(255,255,255,.28) 48%, transparent 72%);
+  transform: translateX(-125%);
+  transition: transform .8s var(--cj-motion-ease);
+}
+html[data-motion-page="landing"] .button:hover::after,
+html[data-motion-page="landing"] .button:focus-visible::after {
+  transform: translateX(125%);
+}
+html[data-motion-page="landing"] :is(.pillar, .feature, .stack-item) {
+  transition:
+    border-color .32s ease, background-color .32s ease,
+    box-shadow .42s var(--cj-motion-ease), transform .42s var(--cj-motion-ease);
+}
+html[data-motion-page="landing"] .feature {
+  position: relative;
+  overflow: hidden;
+}
+html[data-motion-page="landing"] .feature::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 95% 5%, rgba(78,177,245,.11), transparent 55%);
+  opacity: 0;
+  transition: opacity .45s ease;
+}
+html[data-motion-page="landing"] .feature:hover::before { opacity: 1; }
+html[data-motion-page="landing"] .feature > * { position: relative; }
+html[data-motion-page="landing"] .observability {
+  box-shadow: 0 28px 85px rgba(0, 8, 24, .12);
+}
+html[data-motion-page="landing"] .stack-item span {
+  transition: letter-spacing .32s ease, color .32s ease;
+}
+html[data-motion-page="landing"] .stack-item:hover span {
+  letter-spacing: .11em;
+  color: #c7eeff;
+}
+html.motion-enabled[data-motion-page="landing"] .eyebrow::before {
+  animation: cj-led-pulse 3.4s ease-in-out infinite;
+}
+.cj-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 100;
+  pointer-events: none;
+  background: linear-gradient(90deg, #208be7, #69d1ff, #baf3ff);
+  transform-origin: left center;
+  transform: scaleX(var(--cj-scroll-progress, 0));
+  will-change: transform;
+}
+
+/* Interior: movimento discreto, sem interferir em inputs, validacoes ou rotas. */
+html[data-motion-page="banking"] :is(.main-navigation .nav-item, .sidebar a, .tabbar a) {
+  transition: background-color .25s ease, border-color .25s ease,
+    color .25s ease, transform .25s var(--cj-motion-ease);
+}
+html[data-motion-page="banking"] :is(.main-content, .login-page, .first-access-page) :is(input, select, textarea):focus-visible {
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px rgba(105, 209, 255, .12);
+  transition: box-shadow .22s ease, border-color .22s ease;
+}
+html[data-motion-page="banking"] :is(.main-content, .login-page, .first-access-page) :is(button, .btn, .login-button, .primary-button, .action-button) {
+  transition: background-color .2s ease, border-color .2s ease,
+    box-shadow .25s ease, filter .25s ease;
+}
+html[data-motion-page="banking"] :is(.main-content, .login-page, .first-access-page) :is(button, .btn, .login-button, .primary-button, .action-button):not(:disabled):hover {
+  filter: brightness(1.08);
+}
+html.motion-enabled[data-motion-page="banking"] :is([role="dialog"]:not([hidden]), dialog[open]) {
+  animation: cj-dialog-enter .32s var(--cj-motion-ease) both;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-motion-page="landing"] :is(.pillar, .feature, .stack-item):hover {
+    transform: translateY(-5px);
+    border-color: rgba(129, 210, 255, .45);
+    box-shadow: 0 22px 46px rgba(0, 7, 20, .26);
+  }
+  html[data-motion-page="banking"] .main-navigation .nav-item:hover {
+    transform: translateX(3px);
+  }
+  html[data-motion-page="banking"] :is(.main-content, .login-page, .first-access-page)
+    :is(.account-card, .profile-card, .payment-panel, .transfer-panel, .panel):hover {
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .13);
+  }
+}
+@keyframes cj-poster-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -8px, 0); }
+}
+@keyframes cj-note-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -5px, 0); }
+}
+@keyframes cj-ambient-glow {
+  0%, 100% { opacity: .13; }
+  50% { opacity: .23; }
+}
+@keyframes cj-led-pulse {
+  0%, 100% { box-shadow: 0 0 10px rgba(105,209,255,.4); }
+  50% { box-shadow: 0 0 19px rgba(105,209,255,.9); }
+}
+@keyframes cj-dialog-enter {
+  from { opacity: 0; transform: translate3d(0, 9px, 0) scale(.99); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@media (max-width: 680px) {
+  html[data-motion-page="landing"] .site-header {
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  html.motion-enabled .motion-reveal {
+    transform: translate3d(0, 14px, 0);
+    transition-duration: .55s;
+  }
+  html[data-motion-page="landing"] .hero-visual::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  html.motion-enabled .motion-reveal,
+  html.motion-enabled .motion-reveal.is-visible {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  html[data-motion-page="landing"] .hero-visual,
+  html[data-motion-page="landing"] .brand-poster,
+  html[data-motion-page="landing"] .visual-note,
+  html[data-motion-page="landing"] .hero-visual::before,
+  html[data-motion-page="landing"] .eyebrow::before,
+  html[data-motion-page="banking"] [role="dialog"] {
+    animation: none !important;
+    transform: none !important;
+  }
+  html[data-motion-page="landing"] :is(.pillar, .feature, .stack-item):hover,
+  html[data-motion-page="banking"] .main-navigation .nav-item:hover {
+    transform: none !important;
+  }
+  .cj-scroll-progress { display: none; }
+}
