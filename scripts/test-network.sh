@@ -27,14 +27,31 @@ network_for() {
   printf '%s' "$network"
 }
 
+# Detect strict IPAM when configured; allow Docker-assigned CIDRs when the
+# user's local Compose deliberately omits subnets to avoid overlapping clones.
+network_cidrs=()
 assert_network_addressing() {
-  local label="$1" network="$2" expected_subnet="$3" expected_gateway="$4" actual internal
+  local label="$1" network="$2" expected_subnet="$3" expected_gateway="$4"
+  local actual configured subnet gateway
   actual="$(docker network inspect --format '{{(index .IPAM.Config 0).Subnet}} {{(index .IPAM.Config 0).Gateway}}' "$network")"
-  if [[ "$actual" != "$expected_subnet $expected_gateway" ]]; then
-    echo "FAIL: $label has '$actual'; expected '$expected_subnet $expected_gateway'" >&2
+  read -r subnet gateway <<< "$actual"
+  if [[ -z "$subnet" || -z "$gateway" || "$subnet" == "<no" ]]; then
+    echo "FAIL: $label has no valid Docker IPAM subnet/gateway: $actual" >&2
     exit 1
   fi
-  echo "OK: $label subnet=$expected_subnet gateway=$expected_gateway"
+  configured="$(compose config --format json | python3 -c '
+import json, sys
+entry = json.load(sys.stdin)["networks"][sys.argv[1]]
+configs = (entry.get("ipam") or {}).get("config") or []
+if configs and configs[0].get("subnet") and configs[0].get("gateway"):
+    print(configs[0]["subnet"] + " " + configs[0]["gateway"])
+' "$label")"
+  if [[ -n "$configured" && "$actual" != "$configured" ]]; then
+    echo "FAIL: $label has '$actual'; Compose explicitly requires '$configured'" >&2
+    exit 1
+  fi
+  network_cidrs+=("$label:$subnet")
+  echo "OK: $label subnet=$subnet gateway=$gateway (Compose IPAM policy respected)"
 }
 
 probe_group() {
@@ -70,13 +87,28 @@ data_net="$(network_for db data_net)"
 observability_net="$(network_for prometheus observability_net)"
 zabbix_net="$(network_for zabbix-server zabbix_net)"
 
-# Endereçamento IPAM é fixo; IPs de containers são dinâmicos e acessados por DNS.
+# Preserve strict configured IPAM, but support Docker-assigned nonoverlapping subnets.
 assert_network_addressing "edge_net" "$edge_net" "172.30.10.0/24" "172.30.10.1"
 assert_network_addressing "client_net" "$client_net" "172.30.20.0/24" "172.30.20.1"
 assert_network_addressing "bank_net" "$bank_net" "172.30.30.0/24" "172.30.30.1"
 assert_network_addressing "data_net" "$data_net" "172.30.50.0/24" "172.30.50.1"
 assert_network_addressing "observability_net" "$observability_net" "172.30.40.0/24" "172.30.40.1"
 assert_network_addressing "zabbix_net" "$zabbix_net" "172.30.60.0/24" "172.30.60.1"
+
+# CIDRs may change between local Compose deployments, but must never overlap.
+python3 - "${network_cidrs[@]}" <<'PY'
+import ipaddress
+import sys
+nets = []
+for item in sys.argv[1:]:
+    label, raw = item.split(":", 1)
+    net = ipaddress.ip_network(raw, strict=False)
+    for previous_label, previous in nets:
+        if net.overlaps(previous):
+            raise SystemExit(f"FAIL: Docker network overlap: {label}={net} and {previous_label}={previous}")
+    nets.append((label, net))
+print("OK: all six actual Docker subnets are distinct and nonoverlapping")
+PY
 
 assert_internal_network() {
   local name="$1" network="$2" actual
