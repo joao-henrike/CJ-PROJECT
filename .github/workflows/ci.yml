@@ -375,6 +375,16 @@ jobs:
           # Verify the dashboards actually appeared in Grafana after container startup.
           python3 scripts/check-grafana-dashboards.py
 
+          # Exercise actual TLS termination (not just nginx -t) against the
+          # running auth, accounts and frontend containers with a disposable CA.
+          bash scripts/dev-ca.sh 127.0.0.1
+          docker compose --profile https \
+            -f infra/docker-compose.yml -f infra/docker-compose.https.yml \
+            -f infra/docker-compose.security.yml \
+            up -d --no-deps tls-edge
+          bash scripts/test-https.sh localhost
+          echo "PASS: HTTPS at the real edge, verified root CA and APIs"
+
       - name: Clean up application stack
         if: always()
         env:
@@ -388,7 +398,7 @@ jobs:
           ZABBIX_ADMIN_PASSWORD: 7b1e9c4d6a203f85d7c2a9e4b6031f8d
           ZABBIX_GRAFANA_PASSWORD: 5c8f2a1e7d4b9036a2f5c8e1d7b40963
           ZABBIX_MARIADB_MONITOR_PASSWORD: 8d2f5a7c1e904b63d7a2c5e8f1b4096c
-        run: docker compose -f infra/docker-compose.yml -f infra/docker-compose.security.yml down -v
+        run: docker compose --profile https -f infra/docker-compose.yml -f infra/docker-compose.https.yml -f infra/docker-compose.security.yml down -v
 
       - name: Clean up test containers
         if: always()
