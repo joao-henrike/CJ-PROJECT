@@ -8,7 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { withAndroidManifest, withDangerousMod, AndroidConfig } = require("expo/config-plugins");
 
-const XML = \`<?xml version="1.0" encoding="utf-8"?>
+const XML = `<?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
   <base-config cleartextTrafficPermitted="false">
     <trust-anchors><certificates src="system"/></trust-anchors>
@@ -17,7 +17,7 @@ const XML = \`<?xml version="1.0" encoding="utf-8"?>
     <trust-anchors><certificates src="user"/></trust-anchors>
   </debug-overrides>
 </network-security-config>
-\`;
+`;
 
 module.exports = function withCjNetworkSecurity(config) {
   config = withAndroidManifest(config, (config) => {
