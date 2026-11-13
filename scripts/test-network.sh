@@ -240,28 +240,24 @@ wait_http "Loki readiness" "$observability_net" "http://loki:3100/ready" 60
 wait_http "Alloy readiness" "$observability_net" "http://alloy:12345/-/ready" 30
 wait_http "Zabbix web readiness" "$observability_net" "http://zabbix-web:8080/" 120
 
-# Prova o fluxo real: um container efêmero emite um marcador depois que Alloy
-# tem tempo de descobri-lo; a validação só passa quando Loki retorna esse log.
-probe_suffix="$(date -u +%s)-$RANDOM"
-probe_container="cj-alloy-log-probe-$probe_suffix"
-probe_marker="cj_alloy_ingestion_$probe_suffix"
-cleanup_loki_probe() {
-  docker rm -f "$probe_container" >/dev/null 2>&1 || true
-}
-trap cleanup_loki_probe EXIT
-
-# Keep emitting the same unique marker to survive late discovery when the
-# CI runner is still pulling containers or Loki finishes WAL replay.
-docker run -d --name "$probe_container" --network "$observability_net" \
-  --pull=missing --entrypoint sh curlimages/curl:8.10.1 \
-  -c "i=0; while [ \$i -lt 48 ]; do printf '%s\\n' '$probe_marker'; i=\$((i+1)); sleep 3; done" >/dev/null
-sleep 8
-
+# End-to-end test of Alloy => Loki using a stable, already-discovered service.
+# The short-lived curl probes above disappear before a Docker discovery cycle;
+# emit a unique marker through the existing frontend PID 1 stdout instead.
+probe_container_id="$(compose ps -q frontend | head -n 1)"
+if [[ -z "$probe_container_id" ]]; then
+  echo "FAIL: no frontend container for Alloy logging test" >&2
+  exit 1
+fi
+probe_marker="cj_alloy_ingestion_$(date -u +%s)-$RANDOM"
+docker exec "$probe_container_id" sh -c \
+  'printf "%s\n" "$1" > /proc/1/fd/1' sh "$probe_marker"
+if ! docker logs --tail=100 "$probe_container_id" 2>&1 | grep -Fqx "$probe_marker"; then
+  echo "FAIL: frontend did not emit the logging probe through PID 1 stdout" >&2
+  exit 1
+fi
 loki_ingestion_ok=0
 query_response=""
-for attempt in $(seq 1 60); do
-  # Query by job and unique marker instead of assuming that Docker discovery
-  # always populates the container label before the first log line.
+for attempt in $(seq 1 45); do
   query="{job=\"containers\"} |= \"$probe_marker\""
   query_response="$(curl --silent --show-error --fail --get \
     --data-urlencode "query=$query" \
@@ -292,9 +288,7 @@ raise SystemExit(1)
 done
 
 if [[ "$loki_ingestion_ok" != "1" ]]; then
-  echo "FAIL: Alloy did not deliver the probe log to Loki within 120 seconds" >&2
-  echo "Probe logs (last 12 lines):" >&2
-  docker logs --tail 12 "$probe_container" >&2 || true
+  echo "FAIL: Alloy did not deliver the stable frontend log marker to Loki within 90 seconds" >&2
   echo "Loki last query response (first 1500 chars):" >&2
   printf '%s' "$query_response" | head -c 1500 >&2 || true
   echo >&2
@@ -302,9 +296,7 @@ if [[ "$loki_ingestion_ok" != "1" ]]; then
   compose logs --no-color --tail=75 alloy >&2 || true
   exit 1
 fi
-echo "OK: Alloy delivered a real container log to Loki"
-cleanup_loki_probe
-trap - EXIT
+echo "OK: Alloy delivered a real frontend container log to Loki"
 # Public paths must route through firewall -> gateway -> correct API.
 assert_status "/api/auth/health" "200"
 assert_status "/api/accounts/health" "200"
