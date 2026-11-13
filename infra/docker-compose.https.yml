@@ -22,6 +22,23 @@ services:
     networks:
       - client_net
       - edge_net
+    # Same hardening contract as the rest of the CJ Bank Compose services.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+    cpus: 1
+    mem_limit: 256m
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+      - /var/cache/nginx:rw,nosuid,nodev,size=64m
+      - /var/run:rw,nosuid,nodev,size=16m
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "nginx", "-t"]

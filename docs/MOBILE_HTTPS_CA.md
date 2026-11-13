@@ -41,3 +41,7 @@ Web: confie na CA explicitamente no perfil do navegador e visite https://localho
 ## Limites de produção
 
 Este desenho protege o tráfego cliente -> borda. Não acrescenta mTLS entre serviços, autenticação separada para o TLS edge, logs imutáveis, rotação automática de certificados ou uma PKI empresarial. Nenhum certificado/chave foi versionado. Nunca exponha o laboratório diretamente à Internet nem utilize documentos, senhas bancárias ou transações reais.
+
+## Política de recursos e logs
+
+O script de inicialização HTTPS também usa `infra/docker-compose.security.yml` como último overlay. Ele impõe rotação dos logs JSON (`10m × 3`), limites máximos de CPU/memória/PIDs, `no-new-privileges`, capacidades reduzidas nos serviços apropriados e filesystem read-only onde o runtime suporta volumes persistentes e `tmpfs`. Não substitui suas alterações locais no Compose principal; apenas complementa a configuração. Confirme os consumos de memória em um ambiente de desenvolvimento antes de usar esses limites em carga elevada. O TLS-edge recebe as mesmas garantias no próprio overlay HTTPS.

@@ -7,8 +7,8 @@ if [[ ! -s infra/.local-ca/server.crt || ! -s infra/.local-ca/server.key ]]; the
 fi
 docker compose version >/dev/null
 sudo docker compose --profile https --env-file infra/.env \
-  -f infra/docker-compose.yml -f infra/docker-compose.https.yml config --quiet
+  -f infra/docker-compose.yml -f infra/docker-compose.https.yml -f infra/docker-compose.security.yml config --quiet
 sudo docker compose --profile https --env-file infra/.env \
-  -f infra/docker-compose.yml -f infra/docker-compose.https.yml up -d --build
+  -f infra/docker-compose.yml -f infra/docker-compose.https.yml -f infra/docker-compose.security.yml up -d --build
 echo "HTTPS ativo. HTTP publico removido da configuracao pelo override."
 echo "Execute: bash scripts/test-https.sh localhost"
