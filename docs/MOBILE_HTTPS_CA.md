@@ -1,0 +1,43 @@
+# CJ-PROJECT: Autoridade Certificadora local e HTTPS de borda
+
+## Visão geral
+
+Navegador ou mobile com CA confiável -> HTTPS/8443 -> tls-edge Nginx -> firewall:8082 -> gateway -> frontend/auth/accounts/payments.
+
+O TLS termina no serviço tls-edge; as chamadas entre containers seguem HTTP em redes privadas do Docker, não mTLS. Os serviços Grafana, Zabbix e Prometheus continuam isolados e não são publicados pelo endpoint HTTPS.
+
+O overlay de Compose despublica as portas HTTP/8080 e 8090 do host e mantém a comunicação interna do load-generator. Exige Docker Compose 2.24 ou superior, que entende o operador YAML !override.
+
+## Preparação sem apagar volumes
+
+Não sobrescreva infra/.env nem suas alterações locais de sub-redes Docker. Se o arquivo não existir, copie o exemplo.
+
+Em infra/.env, ajuste:
+  HTTPS_BIND_ADDRESS=127.0.0.1
+  HTTPS_PORT=8443
+  EXPO_PUBLIC_API_URL=https://127.0.0.1:8443
+  GOOGLE_CALLBACK_URL=https://localhost:8443/api/auth/google/callback
+  PORTAL_BASE_URL=https://localhost:8443
+
+Para celular na LAN, altere EXPO_PUBLIC_API_URL para https://IP_LAN:8443; use HTTPS_BIND_ADDRESS=0.0.0.0 ou o IP LAN, limitando o acesso no firewall do SO à rede de teste.
+
+A partir da raiz do repositório:
+  bash scripts/dev-ca.sh IP_LAN_REAL
+  bash scripts/up-https.sh
+  bash scripts/test-https.sh localhost
+
+A CA gera em infra/.local-ca: ca.crt (público), ca.key (PRIVADO), server.crt e server.key. O certificado de servidor possui SAN para localhost, 127.0.0.1 e o IPv4 LAN informado. Apenas server.crt e server.key são montados no tls-edge. A chave ca.key jamais deve sair do host. Assegure backup privado; perder a CA exigirá reinstalar confiança nos dispositivos de teste. Reexecute o script para renovar o certificado do servidor (60 dias) e recrie o tls-edge para carregá-lo.
+
+Não use curl -k nem desative validação de certificado. Para testar sem instalar a CA no host, o script test-https.sh utiliza curl com --cacert.
+
+## Confiar na CA em dispositivos de desenvolvimento
+
+Android: copie somente infra/.local-ca/ca.crt para um APARELHO DE TESTE, instale como CA de usuário e compile um development build. O plugin Expo withCjNetworkSecurity impede HTTP e adiciona a CA de usuário como trust anchor SOMENTE quando android:debuggable=true. Builds release aceitam apenas as CAs de sistema. Para NFC, utilize npx expo run:android --device (após npm ci) ou EAS profile development. Expo Go não serve.
+
+iOS: instale o certificado da CA como perfil e habilite confiança completa nas configurações de certificado. Não adicionamos exceções ATS inseguras. Não instale CA de laboratório em aparelho pessoal com contas reais.
+
+Web: confie na CA explicitamente no perfil do navegador e visite https://localhost:8443. Para OAuth externo, cadastre callback HTTPS no provedor para o host/porta correspondentes. CAs privadas podem não ser aceitas por provedores públicos; utilize domínio e CA pública em produção.
+
+## Limites de produção
+
+Este desenho protege o tráfego cliente -> borda. Não acrescenta mTLS entre serviços, autenticação separada para o TLS edge, logs imutáveis, rotação automática de certificados ou uma PKI empresarial. Nenhum certificado/chave foi versionado. Nunca exponha o laboratório diretamente à Internet nem utilize documentos, senhas bancárias ou transações reais.
