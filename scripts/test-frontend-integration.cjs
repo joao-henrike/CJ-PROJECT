@@ -38,10 +38,12 @@ for (const [relativePath, expectedSha] of Object.entries(preservedFiles)) {
   const bytes = readFileSync(path.join(root, 'apps/frontend/public', relativePath));
   // Permit only the two documented, additive motion includes in HTML files.
   // All other content must remain byte-identical to the original Tiago screen.
+  const originalText = bytes.toString('utf8');
+  const originalEol = originalText.includes('\r\n') ? '\r\n' : '\n';
   const originalBytes = relativePath.endsWith('.html')
-    ? Buffer.from(bytes.toString('utf8')
-        .replace(/<link rel="stylesheet" href="assets\\/css\\/motion\\.css">\\r?\\n/g, '')
-        .replace(/<script src="assets\\/js\\/motion\\.js" defer><\\/script>\\r?\\n/g, ''), 'utf8')
+    ? Buffer.from(originalText
+        .replace('<link rel="stylesheet" href="assets/css/motion.css">' + originalEol, '')
+        .replace('<script src="assets/js/motion.js" defer></script>' + originalEol, ''), 'utf8')
     : bytes;
   assert.equal(
     gitBlobSha(originalBytes),
