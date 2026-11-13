@@ -18,13 +18,15 @@
         {
           "nfcPermission": "Permita ao CJ Bank ler e gravar etiquetas NFC de pagamento demonstrativo."
         }
-      ]
+      ],
+      "./plugins/withCjNetworkSecurity"
     ],
     "android": {
       "package": "br.com.cjbank.mobile",
       "permissions": [
         "android.permission.NFC"
-      ]
+      ],
+      "usesCleartextTraffic": false
     },
     "ios": {
       "bundleIdentifier": "br.com.cjbank.mobile",

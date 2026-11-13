@@ -17,6 +17,7 @@ services:
       - ./.local-ca/server.key:/etc/nginx/tls/server.key:ro
     networks:
       - client_net
+      - edge_net
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "nginx", "-t"]
