@@ -221,6 +221,10 @@ services:
     cap_drop:
       - ALL
   alloy:
+    # The image runs as UID 0 by default but /var/lib/alloy is 473:473
+    # with mode 0770. With cap_drop: ALL, root needs group 473 for access.
+    # Keep UID 0 for the existing root-owned Docker discovery socket.
+    user: "0:473"
     logging: *cj-log
     cpus: 1
     mem_limit: 512m
