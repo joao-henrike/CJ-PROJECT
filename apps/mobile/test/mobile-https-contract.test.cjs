@@ -52,6 +52,9 @@ test("Android only trusts user-installed CA in debug builds", () => {
   assert.ok(src.includes("<debug-overrides>"));
   assert.ok(src.includes('src="user"'));
   assert.ok(src.includes('cleartextTrafficPermitted="false"'));
+  assert.ok(src.includes('cleartextTrafficPermitted="true"'));
+  assert.ok(src.includes('app", "src", "debug", "res", "xml"'));
+  assert.ok(src.includes('app", "src", "main", "res", "xml"'));
   assert.ok(src.includes('usesCleartextTraffic"] = "false"'));
 });
 
