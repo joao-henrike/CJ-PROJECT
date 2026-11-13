@@ -126,8 +126,8 @@ def test_token_legado_com_iat_no_futuro_por_desvio_de_relogio_e_aceito(client):
     assert client.get("/balance/me", headers=auth(token)).status_code == 200
 
 
-def test_esquema_do_authorization_nao_e_conferido_como_sempre_foi_no_node(client):
-    assert client.get("/balance/me", headers={"Authorization": f"Token {T1}"}).status_code == 200
+def test_esquema_authorization_exige_bearer_para_impedir_esquemas_inesperados(client):
+    assert client.get("/balance/me", headers={"Authorization": f"Token {T1}"}).status_code == 401
     assert client.get("/balance/me", headers={"Authorization": T1}).json() == {"error": "token ausente"}
     assert client.get("/balance/me", headers={"Authorization": "Bearer"}).json() == {"error": "token ausente"}
 
