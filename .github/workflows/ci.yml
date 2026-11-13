@@ -422,31 +422,6 @@ jobs:
           console.log("PASS: no host HTTP ports, TLS edge port 443 configured");
           NODE
 
-  mobile-lock-repair-report:
-    name: Prepare mobile npm lock repair report (temporary)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Regenerate safe lockfile locally without executing package scripts
-        working-directory: apps/mobile
-        run: |
-          npm audit fix --package-lock-only --ignore-scripts --no-fund || true
-          node - <<'NODE'
-          const fs=require("node:fs");
-          const s=fs.readFileSync("package-lock.json","utf8");
-          JSON.parse(s);
-          const pkg=fs.readFileSync("package.json","utf8");
-          console.log("CJ_LOCK_REPAIR_BEGIN");
-          for(let i=0;i<s.length;i+=3000){
-            console.log("CJ_LOCK_CHUNK:"+s.slice(i,i+3000).replaceAll("\n",""));
-          }
-          console.log("CJ_LOCK_REPAIR_END");
-          console.log("CJ_LOCK_REPORT_PACKAGE_JSON:"+JSON.stringify(JSON.parse(pkg)));
-          NODE
-
   grafana-dashboard-import:
     name: Validate Grafana dashboard auto-import
     runs-on: ubuntu-24.04
