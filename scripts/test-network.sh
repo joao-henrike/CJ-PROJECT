@@ -298,6 +298,29 @@ if [[ "$loki_ingestion_ok" != "1" ]]; then
   echo "Loki last query response (first 1500 chars):" >&2
   printf '%s' "$query_response" | head -c 1500 >&2 || true
   echo >&2
+  echo "Latest firewall stream entries in Loki (timestamps and marker presence):" >&2
+  curl --silent --show-error --fail --get \
+    --data-urlencode 'query={job="containers",container="firewall"}' \
+    --data-urlencode "start=$(date -u -d '10 minutes ago' +%s%N)" \
+    --data-urlencode "end=$(date -u +%s%N)" \
+    --data-urlencode "limit=30" \
+    --data-urlencode "direction=backward" \
+    "http://127.0.0.1:3100/loki/api/v1/query_range" | python3 -c '
+import json,sys,datetime
+needle=sys.argv[1]
+try:
+    data=json.load(sys.stdin)
+    rows=[(int(ts),line) for group in data.get("data",{}).get("result",[]) for ts,line in group.get("values",[])]
+    for ts,line in sorted(rows,reverse=True)[:15]:
+        stamp=datetime.datetime.fromtimestamp(ts/1e9,datetime.timezone.utc).isoformat()
+        print(stamp,"marker=",needle in line,"size=",len(line))
+    print("count_recent=",len(rows))
+except Exception as err:
+    print("Loki firewall diagnostic unavailable:",err)
+' "$probe_marker" >&2 || true
+  echo "Docker firewall log recent timestamps (newest 8):" >&2
+  docker logs --timestamps --tail 8 "$firewall_container_id" 2>&1 |
+    sed -E 's/(.{45}).*/\\1 [line redacted]/' >&2 || true
   echo "Alloy Docker source recent logs:" >&2
   compose logs --no-color --tail=75 alloy >&2 || true
   echo "Alloy file-reader and relabel metrics:" >&2
