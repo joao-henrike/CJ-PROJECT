@@ -1,16 +1,26 @@
 "use strict";
 /**
  * Expo config plugin: no cleartext in Android builds.
- * Only DEBUG builds trust user-installed CAs; RELEASE continues to trust
- * Android system roots and never disables certificate verification.
+ * Only DEBUG builds trust user-installed CAs and permit local Metro HTTP.
+ * RELEASE uses system roots and prohibits cleartext. Banking API stays HTTPS.
  */
 const fs = require("node:fs");
 const path = require("node:path");
 const { withAndroidManifest, withDangerousMod, AndroidConfig } = require("expo/config-plugins");
 
-const XML = `<?xml version="1.0" encoding="utf-8"?>
+const RELEASE_XML = `<?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
   <base-config cleartextTrafficPermitted="false">
+    <trust-anchors><certificates src="system"/></trust-anchors>
+  </base-config>
+</network-security-config>
+`;
+
+// Debug ONLY: Expo Metro/Dev Client needs HTTP for live reload. Banking API
+// URL validation remains HTTPS-only, even in development builds.
+const DEBUG_XML = `<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+  <base-config cleartextTrafficPermitted="true">
     <trust-anchors><certificates src="system"/></trust-anchors>
   </base-config>
   <debug-overrides>
@@ -30,7 +40,11 @@ module.exports = function withCjNetworkSecurity(config) {
     const directory = path.join(config.modRequest.platformProjectRoot,
       "app", "src", "main", "res", "xml");
     fs.mkdirSync(directory, { recursive: true });
-    fs.writeFileSync(path.join(directory, "cj_network_security_config.xml"), XML);
+    fs.writeFileSync(path.join(directory, "cj_network_security_config.xml"), RELEASE_XML);
+    const debugDirectory = path.join(config.modRequest.platformProjectRoot,
+      "app", "src", "debug", "res", "xml");
+    fs.mkdirSync(debugDirectory, { recursive: true });
+    fs.writeFileSync(path.join(debugDirectory, "cj_network_security_config.xml"), DEBUG_XML);
     return config;
   }]);
 };
