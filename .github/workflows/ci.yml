@@ -88,6 +88,9 @@ jobs:
       - name: Test mobile amount and NFC logic
         run: node --test apps/mobile/test/*.test.cjs
 
+      - name: Verify accessible motion contract
+        run: node scripts/test-frontend-motion.cjs
+
       - name: Verify preserved frontend and backend contracts
         run: node scripts/test-frontend-integration.cjs
 
