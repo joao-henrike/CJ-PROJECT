@@ -240,19 +240,21 @@ wait_http "Loki readiness" "$observability_net" "http://loki:3100/ready" 60
 wait_http "Alloy readiness" "$observability_net" "http://alloy:12345/-/ready" 30
 wait_http "Zabbix web readiness" "$observability_net" "http://zabbix-web:8080/" 120
 
-# End-to-end test of Alloy => Loki using a stable, already-discovered service.
-# The short-lived curl probes above disappear before a Docker discovery cycle;
-# emit a unique marker through the existing frontend PID 1 stdout instead.
-probe_container_id="$(compose ps -q frontend | head -n 1)"
-if [[ -z "$probe_container_id" ]]; then
-  echo "FAIL: no frontend container for Alloy logging test" >&2
+# End-to-end test of Alloy => Loki using the long-running firewall.
+# Nginx logs the sanitized URL path, so generate a unique non-sensitive path
+# and verify that it reaches Docker logs before checking Loki ingestion.
+firewall_container_id="$(compose ps -q firewall)"
+if [[ -z "$firewall_container_id" ]]; then
+  echo "FAIL: no firewall container for Alloy logging test" >&2
   exit 1
 fi
 probe_marker="cj_alloy_ingestion_$(date -u +%s)-$RANDOM"
-docker exec "$probe_container_id" sh -c \
-  'printf "%s\n" "$1" > /proc/1/fd/1' sh "$probe_marker"
-if ! docker logs --tail=100 "$probe_container_id" 2>&1 | grep -Fqx "$probe_marker"; then
-  echo "FAIL: frontend did not emit the logging probe through PID 1 stdout" >&2
+curl --silent --show-error --output /dev/null \
+  "http://127.0.0.1:8080/__ci-alloy/$probe_marker"
+firewall_log_output="$(docker logs --tail 75 "$firewall_container_id" 2>&1)"
+if [[ "$firewall_log_output" != *"$probe_marker"* ]]; then
+  echo "FAIL: Nginx did not emit its request marker into Docker logs" >&2
+  printf '%s\n' "$firewall_log_output" | tail -n 15 >&2
   exit 1
 fi
 loki_ingestion_ok=0
