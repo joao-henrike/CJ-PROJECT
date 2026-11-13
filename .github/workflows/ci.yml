@@ -189,7 +189,7 @@ jobs:
               compose["services"][name].update(additional)
           expected_logging = {
               "driver": "json-file",
-              "options": {"max-size": "10m", "max-file": "3", "compress": "true"},
+              "options": {"max-size": "10m", "max-file": "3", "compress": "true", "labels": "com.docker.compose.project,com.docker.compose.service"},
           }
           services = compose.get("services", {})
           missing_logging = [

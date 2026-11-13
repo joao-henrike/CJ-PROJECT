@@ -3,63 +3,51 @@ logging {
   format = "logfmt"
 }
 
-discovery.docker "containers" {
-  host             = "unix:///var/run/docker.sock"
-  refresh_interval = "5s"
-
-  // Ignore short-lived troubleshooting probes. Track only managed Compose
-  // services, independent of COMPOSE_PROJECT_NAME and local subnet changes.
-  filter {
-    name   = "label"
-    values = ["com.docker.compose.service"]
-  }
-  filter {
-    name   = "status"
-    values = ["running"]
-  }
-}
-
-// Docker discovery supplies IDs and human-readable names. Logs are tailed
-// from Docker's JSON files to avoid losing later lines when Docker API log
-// follow streams terminate or stall under container churn.
-discovery.relabel "container_files" {
-  targets = discovery.docker.containers.targets
-
-  rule {
-    source_labels = ["__meta_docker_container_id"]
-    regex         = "(.+)"
-    replacement   = "/var/lib/docker/containers/$1/$1-json.log"
-    target_label  = "__path__"
-  }
-
-  rule {
-    source_labels = ["__meta_docker_container_name"]
-    regex         = "/(.*)"
-    target_label  = "container"
-  }
-
-  rule {
-    target_label = "job"
-    replacement  = "containers"
-  }
-
-  // Avoid leaking internal Docker metadata as Loki labels.
-  rule {
-    action = "labelkeep"
-    regex  = "__path__|container|job"
-  }
-}
-
+// Follow new and rotated log files by name, independently of Docker API
+// container-list refresh and ephemeral test-container churn.
 loki.source.file "docker_files" {
-  targets    = discovery.relabel.container_files.output
+  targets = [
+    {__path__ = "/var/lib/docker/containers/*/*-json.log", job = "containers"},
+  ]
+  file_match {
+    enabled     = true
+    sync_period = "5s"
+  }
   forward_to = [loki.process.docker_json.receiver]
 }
 
 loki.process "docker_json" {
-  // Docker json-file driver: parse log, stream and time fields.
+  // The json-file driver emits Docker labels inside attrs for each entry.
+  stage.json {
+    expressions = { attrs = "attrs" }
+  }
   stage.docker {}
 
+  stage.json {
+    source = "attrs"
+    expressions = {
+      project = "\"com.docker.compose.project\"",
+      service = "\"com.docker.compose.service\"",
+    }
+  }
+  stage.labels {
+    values = {
+      compose_project = "project",
+      container = "service",
+    }
+  }
+  forward_to = [loki.relabel.compose_only.receiver]
+}
+
+// Never ingest unrelated Docker workload logs on a shared workstation.
+// Absence of a Compose project label means the record is discarded.
+loki.relabel "compose_only" {
   forward_to = [loki.write.default.receiver]
+  rule {
+    action        = "keep"
+    source_labels = ["compose_project"]
+    regex         = ".+"
+  }
 }
 
 loki.write "default" {

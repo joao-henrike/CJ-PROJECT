@@ -296,9 +296,9 @@ if [[ "$loki_ingestion_ok" != "1" ]]; then
   echo >&2
   echo "Alloy Docker source recent logs:" >&2
   compose logs --no-color --tail=75 alloy >&2 || true
-  echo "Docker collector metrics (entry counts and parse failures):" >&2
+  echo "Alloy file-reader and relabel metrics:" >&2
   docker run --rm --network "$observability_net" --pull=missing --entrypoint sh curlimages/curl:8.10.1 -ec '
-    curl --silent http://alloy:12345/metrics | grep -E "loki_source_docker_target_(entries|parsing_errors)_total" | head -n 35 || true
+    curl --silent http://alloy:12345/metrics | grep -E "loki_source_file_|loki_relabel_|loki_process_dropped_lines" | head -n 35 || true
   ' >&2 || true
   echo "Loki known streams (job=containers, labels only):" >&2
   curl --silent --show-error --get \
