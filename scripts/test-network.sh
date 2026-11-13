@@ -296,6 +296,24 @@ if [[ "$loki_ingestion_ok" != "1" ]]; then
   echo >&2
   echo "Alloy Docker source recent logs:" >&2
   compose logs --no-color --tail=75 alloy >&2 || true
+  echo "Docker collector metrics (entry counts and parse failures):" >&2
+  docker run --rm --network "$observability_net" --pull=missing --entrypoint sh curlimages/curl:8.10.1 -ec '
+    curl --silent http://alloy:12345/metrics | grep -E "loki_source_docker_target_(entries|parsing_errors)_total" | head -n 35 || true
+  ' >&2 || true
+  echo "Loki known streams (job=containers, labels only):" >&2
+  curl --silent --show-error --get \
+    --data-urlencode 'match[]={job="containers"}' \
+    --data-urlencode "start=$(date -u -d '10 minutes ago' +%s%N)" \
+    --data-urlencode "end=$(date -u +%s%N)" \
+    "http://127.0.0.1:3100/loki/api/v1/series" | python3 -c '
+import json,sys
+try:
+    d=json.load(sys.stdin)
+    for item in d.get("data",[])[:25]:
+        print({k: str(v)[:75] for k,v in item.items()})
+except Exception as exc:
+    print("Diagnostic unavailable:",exc)
+' >&2 || true
   exit 1
 fi
 echo "OK: Alloy delivered a real frontend container log to Loki"
