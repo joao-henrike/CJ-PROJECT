@@ -6,6 +6,17 @@ logging {
 discovery.docker "containers" {
   host             = "unix:///var/run/docker.sock"
   refresh_interval = "5s"
+
+  // Ignore short-lived troubleshooting probes. Track only managed Compose
+  // services, independent of COMPOSE_PROJECT_NAME and local subnet changes.
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.service"]
+  }
+  filter {
+    name   = "status"
+    values = ["running"]
+  }
 }
 
 discovery.relabel "container_logs" {
