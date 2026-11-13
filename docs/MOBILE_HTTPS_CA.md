@@ -45,3 +45,7 @@ Este desenho protege o tráfego cliente -> borda. Não acrescenta mTLS entre ser
 ## Política de recursos e logs
 
 O script de inicialização HTTPS também usa `infra/docker-compose.security.yml` como último overlay. Ele impõe rotação dos logs JSON (`10m × 3`), limites máximos de CPU/memória/PIDs, `no-new-privileges`, capacidades reduzidas nos serviços apropriados e filesystem read-only onde o runtime suporta volumes persistentes e `tmpfs`. Não substitui suas alterações locais no Compose principal; apenas complementa a configuração. Confirme os consumos de memória em um ambiente de desenvolvimento antes de usar esses limites em carga elevada. O TLS-edge recebe as mesmas garantias no próprio overlay HTTPS.
+
+### Desenvolvimento Expo e política de transporte Android
+
+O Android **release** proíbe HTTP (XML em `android/app/src/main/res/xml` criado pelo plugin) e aceita apenas autoridades do sistema. O Android **debug** utiliza uma versão sobreposta da configuração de rede em `android/app/src/debug/res/xml`, que permite HTTP **somente para a ferramenta de desenvolvimento Metro/Expo**, a qual precisa de comunicação local para o hot reload. Mesmo em debug, o arquivo `api-endpoint.js` **rejeita qualquer URL bancária HTTP** e mantém o tráfego de APIs obrigatoriamente em HTTPS. Em debug, a CA local de testes instalada pelo usuário pode ser confiável. Para uma build de produção, use um certificado emitido por uma CA pública; não adicione exceções HTTP ao app de release.
