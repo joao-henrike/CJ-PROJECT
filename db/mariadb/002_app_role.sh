@@ -1,7 +1,9 @@
 #!/bin/sh
 # MariaDB entrypoint script; runs after 001_schema.sql on a fresh volume.
 # Use a hex secret (openssl rand -hex 32) so SQL quoting is unambiguous.
-set -eu
+# Sourced by mariadb docker-entrypoint: do not leak nounset into the parent.
+# Every required secret is still validated explicitly below.
+set -e
 
 : "${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD is required}"
 : "${MARIADB_DATABASE:?MARIADB_DATABASE is required}"
