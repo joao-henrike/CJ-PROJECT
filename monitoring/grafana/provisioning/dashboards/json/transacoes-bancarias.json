@@ -49,7 +49,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "Prometheus"
                       },
                       "spec": {
                         "editorMode": "code",
@@ -134,7 +134,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "Prometheus"
                       },
                       "spec": {
                         "editorMode": "code",
@@ -218,7 +218,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "Prometheus"
                       },
                       "spec": {
                         "editorMode": "code",
@@ -302,7 +302,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "Prometheus"
                       },
                       "spec": {
                         "editorMode": "code",
@@ -387,7 +387,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "Prometheus"
                       },
                       "spec": {
                         "editorMode": "code",
@@ -471,7 +471,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "Prometheus"
                       },
                       "spec": {
                         "editorMode": "code",
@@ -492,7 +492,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "Prometheus"
                       },
                       "spec": {
                         "editorMode": "code",
@@ -607,7 +607,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "Prometheus"
                       },
                       "spec": {
                         "editorMode": "code",
@@ -729,7 +729,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "Prometheus"
                       },
                       "spec": {
                         "editorMode": "code",
