@@ -260,7 +260,11 @@ fi
 loki_ingestion_ok=0
 query_response=""
 for attempt in $(seq 1 45); do
-  query="{job=\"containers\"} |= \"$probe_marker\""
+  # Emit the same safe request throughout the readiness window so collection
+  # is proven even when Alloy's tailers discover the firewall asynchronously.
+  curl --silent --show-error --output /dev/null \
+    "http://127.0.0.1:8080/__ci-alloy/$probe_marker" || true
+  query="{job=\"containers\",container=\"firewall\"} |= \"$probe_marker\""
   query_response="$(curl --silent --show-error --fail --get \
     --data-urlencode "query=$query" \
     --data-urlencode "start=$(date -u -d '5 minutes ago' +%s%N)" \
@@ -316,7 +320,7 @@ except Exception as exc:
 ' >&2 || true
   exit 1
 fi
-echo "OK: Alloy delivered a real frontend container log to Loki"
+echo "OK: Alloy delivered repeated firewall request logs to Loki"
 # Public paths must route through firewall -> gateway -> correct API.
 assert_status "/api/auth/health" "200"
 assert_status "/api/accounts/health" "200"
