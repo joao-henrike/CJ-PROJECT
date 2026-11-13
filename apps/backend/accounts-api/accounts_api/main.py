@@ -25,6 +25,7 @@ from accounts_api.metrics import PrometheusTransferMetrics
 from accounts_api.repositories import MariaDBAccountsDatabase
 from accounts_api.pix import PixService
 from accounts_api.routes import router
+from accounts_api.admin import router as admin_router
 from accounts_api.services import AccountsService
 from accounts_api.settings import AccountsSettings
 from accounts_api.banking_extras import scheduled_transfer_worker
@@ -74,4 +75,5 @@ def create_app(settings: AccountsSettings) -> FastAPI:
     app.state.tokens = TokenService(secret)
     app.include_router(metrics_router(registry))
     app.include_router(router)
+    app.include_router(admin_router)
     return app
