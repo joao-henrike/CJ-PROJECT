@@ -250,14 +250,19 @@ cleanup_loki_probe() {
 }
 trap cleanup_loki_probe EXIT
 
+# Keep emitting the same unique marker to survive late discovery when the
+# CI runner is still pulling containers or Loki finishes WAL replay.
 docker run -d --name "$probe_container" --network "$observability_net" \
   --pull=missing --entrypoint sh curlimages/curl:8.10.1 \
-  -c "sleep 8; printf '%s\\n' '$probe_marker'; sleep 90" >/dev/null
-sleep 10
+  -c "i=0; while [ \$i -lt 48 ]; do printf '%s\\n' '$probe_marker'; i=\$((i+1)); sleep 3; done" >/dev/null
+sleep 8
 
 loki_ingestion_ok=0
-for attempt in $(seq 1 30); do
-  query="{job=\"containers\",container=\"$probe_container\"} |= \"$probe_marker\""
+query_response=""
+for attempt in $(seq 1 60); do
+  # Query by job and unique marker instead of assuming that Docker discovery
+  # always populates the container label before the first log line.
+  query="{job=\"containers\"} |= \"$probe_marker\""
   query_response="$(curl --silent --show-error --fail --get \
     --data-urlencode "query=$query" \
     --data-urlencode "start=$(date -u -d '5 minutes ago' +%s%N)" \
@@ -287,8 +292,14 @@ raise SystemExit(1)
 done
 
 if [[ "$loki_ingestion_ok" != "1" ]]; then
-  echo "FAIL: Alloy did not deliver the probe log to Loki within 60 seconds" >&2
-  docker logs "$probe_container" >&2 || true
+  echo "FAIL: Alloy did not deliver the probe log to Loki within 120 seconds" >&2
+  echo "Probe logs (last 12 lines):" >&2
+  docker logs --tail 12 "$probe_container" >&2 || true
+  echo "Loki last query response (first 1500 chars):" >&2
+  printf '%s' "$query_response" | head -c 1500 >&2 || true
+  echo >&2
+  echo "Alloy Docker source recent logs:" >&2
+  compose logs --no-color --tail=75 alloy >&2 || true
   exit 1
 fi
 echo "OK: Alloy delivered a real container log to Loki"
