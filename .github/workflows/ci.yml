@@ -317,9 +317,18 @@ jobs:
           bash scripts/test-firewall.sh
 
           # Verify all original Tiago screens and their static assets are served through the public firewall.
+          # Do not pipe curl into grep -q under pipefail: grep may exit as
+          # soon as DOCTYPE arrives, causing curl to report SIGPIPE on a valid page.
+          page_tmp="$(mktemp)"
+          trap 'rm -f "$page_tmp"' EXIT
           for page in login.html cadastro.html dashboard.html conta.html transferencias.html pagamentos.html pix.html perfil.html; do
-            if ! curl --fail --silent --show-error "http://127.0.0.1:8080/$page" | grep -qi '<!DOCTYPE html>'; then
-              echo "FAIL: frontend page was not served correctly: $page"
+            if ! curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 1 \
+                 "http://127.0.0.1:8080/$page" -o "$page_tmp"; then
+              echo "FAIL: frontend request failed: $page"
+              exit 1
+            fi
+            if ! grep -qi '<!DOCTYPE html>' "$page_tmp"; then
+              echo "FAIL: frontend page did not contain HTML: $page"
               exit 1
             fi
             echo "OK: frontend page /$page"
