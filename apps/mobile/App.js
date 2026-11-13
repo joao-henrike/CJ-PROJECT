@@ -1,23 +1,22 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable,
-  ScrollView, StatusBar, StyleSheet, Text, TextInput, View
+  ActivityIndicator, AccessibilityInfo, Alert, Animated, Image, KeyboardAvoidingView, Platform, Pressable,
+  ScrollView, Text, TextInput, View
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import * as SecureStore from "./session-store";
 import NfcManager, { Ndef, NfcTech } from "./nfc-api";
 import CJ_BANK_LOGO from "./assets/cj-bank-banner.base64.json";
+import styles from "./styles";
+const { COLORS } = require("./design-system");
+const { resolveApiBaseUrl } = require("./api-endpoint");
 const { centsOf, keyForRequest, parsePaymentTag, nfcPaymentFingerprint, buildPaymentTag, createIdempotencyKeyStore, shouldKeepIdempotencyKey } = require("./banking-logic");
 
-const API_BASE = String(process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:8080").replace(/\/+$/, "");
+const API_BASE = resolveApiBaseUrl(process.env.EXPO_PUBLIC_API_URL || "https://127.0.0.1:8443");
 
 const TOKEN_KEY = "cjbank.mobile.jwt";
-const COLORS = {
-  ink: "#071A32", inkSoft: "#183A5A", lime: "#43C9F5", bg: "#F3F7FC",
-  white: "#FFFFFF", muted: "#71839A", line: "#DCE7F2", red: "#D94D61",
-  green: "#087FB8", pale: "#E2F5FD", paleBlue: "#EAF1F8"
-};
+
 
 function money(cents) {
   return (Number(cents || 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -108,8 +107,8 @@ function BankApp() {
   const [screen, setScreen] = useState("home");
   const [busy, setBusy] = useState(false);
   const [authMode, setAuthMode] = useState("login");
-  const [username, setUsername] = useState("cliente1");
-  const [password, setPassword] = useState("teste123");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [cpf, setCpf] = useState("");
   const [transferMode, setTransferMode] = useState("transfer");
@@ -122,6 +121,23 @@ function BankApp() {
   const [mfaRequired, setMfaRequired] = useState(false);
   const [mfaCode, setMfaCode] = useState("");
   const [pendingMfaAction, setPendingMfaAction] = useState(null);
+  const screenOpacity = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled().then(reduce => {
+      if (!mounted) return;
+      screenOpacity.stopAnimation();
+      if (reduce) {
+        screenOpacity.setValue(1);
+      } else {
+        screenOpacity.setValue(0.68);
+        Animated.timing(screenOpacity, {
+          toValue: 1, duration: 260, useNativeDriver: Platform.OS !== "web"
+        }).start();
+      }
+    }).catch(() => screenOpacity.setValue(1));
+    return () => { mounted = false; screenOpacity.stopAnimation(); };
+  }, [screen, screenOpacity]);
 
   async function request(path, options, authToken) {
     const opts = options || {};
@@ -423,6 +439,10 @@ function BankApp() {
     setNfcBusy(true);
     let requested = false;
     try {
+      const supported = await NfcManager.isSupported();
+      if (!supported) throw new Error("Este aparelho não possui NFC compatível.");
+      const enabled = await NfcManager.isEnabled();
+      if (!enabled) throw new Error("Ative o NFC nas configurações do aparelho.");
       await NfcManager.start();
       await NfcManager.requestTechnology(NfcTech.Ndef);
       requested = true;
@@ -657,7 +677,7 @@ function BankApp() {
             <Pressable style={styles.switchAuth} onPress={() => setAuthMode(authMode === "login" ? "signup" : "login")}>
               <Text style={styles.actionText}>{authMode === "login" ? "Ainda não tem conta? Cadastre-se" : "Já tem uma conta? Entrar"}</Text>
             </Pressable>
-            {authMode === "login" ? <Text style={styles.demoHint}>Acesso de teste: cliente1 / teste123</Text> : null}
+            {authMode === "login" ? <Text style={styles.demoHint}>Ambiente de demonstração • utilize somente credenciais de teste próprias.</Text> : null}
             <Text style={styles.disclaimer}>Demonstração acadêmica. Não use dinheiro, cartões ou credenciais reais.</Text>
             </ScrollView>
           </KeyboardAvoidingView>
@@ -887,6 +907,7 @@ function BankApp() {
           <View style={styles.topRight}><View style={styles.secureBadge}><View style={styles.liveDot}/><Text style={styles.secureBadgeText}>DEMO SEGURO</Text></View><Pressable onPress={() => setScreen("profile")}><Text style={styles.topProfile}>Perfil</Text></Pressable></View>
         </View>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Animated.View style={{ opacity: screenOpacity }}>
           {mfaRequired && pendingMfaAction ? (
             <View style={styles.formCard}>
               <SectionTitle title="Confirmação adicional de segurança" />
@@ -907,6 +928,7 @@ function BankApp() {
           {screen === "nfc" ? renderNfc() : null}
           {screen === "history" ? renderHistory() : null}
           {screen === "profile" ? renderProfile() : null}
+          </Animated.View>
         </ScrollView>
         <View style={styles.bottomBar}>
           <Tab title="Início" glyph="⌂" active={screen === "home"} onPress={() => navigate("home")} />
@@ -921,10 +943,10 @@ function BankApp() {
 }
 
 function QuickAction({ glyph, title, onPress }) {
-  return <Pressable style={styles.quickAction} onPress={onPress}><View style={styles.quickIcon}><Text style={styles.quickGlyph}>{glyph}</Text></View><Text style={styles.quickTitle}>{title}</Text></Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={title} style={styles.quickAction} onPress={onPress}><View style={styles.quickIcon}><Text style={styles.quickGlyph}>{glyph}</Text></View><Text style={styles.quickTitle}>{title}</Text></Pressable>;
 }
 function Tab({ title, glyph, active, onPress }) {
-  return <Pressable style={styles.tab} onPress={onPress}><Text style={[styles.tabGlyph, active && styles.tabActive]}>{glyph}</Text><Text style={[styles.tabText, active && styles.tabTextActive]}>{title}</Text></Pressable>;
+  return <Pressable accessibilityRole="tab" accessibilityState={{ selected: active }} style={styles.tab} onPress={onPress}><Text style={[styles.tabGlyph, active && styles.tabActive]}>{glyph}</Text><Text style={[styles.tabText, active && styles.tabTextActive]}>{title}</Text></Pressable>;
 }
 function Empty({ text }) {
   return <View style={styles.emptyState}><Text style={styles.emptyGlyph}>○</Text><Text style={styles.bodyMuted}>{text}</Text></View>;
@@ -933,151 +955,3 @@ function Empty({ text }) {
 export default function App() {
   return <BankApp />;
 }
-
-const styles = StyleSheet.create({
-  appScreen: { flex: 1, backgroundColor: COLORS.bg },
-  centerScreen: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: COLORS.bg, gap: 12 },
-  authScreen: { flex: 1, backgroundColor: COLORS.ink },
-  authHero: { minHeight: 265, paddingHorizontal: 26, paddingTop: 24, paddingBottom: 26, overflow: "hidden" },
-  brandMark: { width: 38, height: 38, borderRadius: 13, backgroundColor: COLORS.lime, justifyContent: "center", alignItems: "center" },
-  brandMarkText: { color: COLORS.ink, fontSize: 22, fontWeight: "900" },
-  brandTitle: { color: COLORS.white, fontWeight: "900", letterSpacing: 3, fontSize: 15, marginTop: 12 },
-  brandSub: { color: "#B3C4C2", letterSpacing: 1.6, fontSize: 9, marginTop: 3 },
-  heroOrb: { position: "absolute", right: -70, top: 40, width: 240, height: 240, borderRadius: 120, backgroundColor: "#0D3155", borderWidth: 1, borderColor: "#1A6A97" },
-  heroHeadline: { color: COLORS.white, fontSize: 29, fontWeight: "800", lineHeight: 35, marginTop: 28, zIndex: 1 },
-  heroCopy: { color: "#B4C3C3", fontSize: 12, lineHeight: 18, marginTop: 8, maxWidth: 300, zIndex: 1 },
-  authPanel: { flex: 1, backgroundColor: COLORS.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26 },
-  authPanelContent: { flexGrow: 1, padding: 24, paddingBottom: 32 },
-  screenTitle: { color: COLORS.ink, fontSize: 26, fontWeight: "800", letterSpacing: -0.8, marginBottom: 5 },
-  bodyMuted: { color: COLORS.muted, fontSize: 12, lineHeight: 18 },
-  field: { marginTop: 15, width: "100%" },
-  fieldLabel: { fontSize: 11, color: COLORS.inkSoft, fontWeight: "700", marginBottom: 7 },
-  input: { backgroundColor: COLORS.white, height: 48, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: COLORS.line, color: COLORS.ink, fontSize: 14 },
-  helper: { color: COLORS.muted, fontSize: 10, marginTop: 6, lineHeight: 15 },
-  button: { backgroundColor: COLORS.ink, borderRadius: 13, minHeight: 48, alignItems: "center", justifyContent: "center", paddingHorizontal: 18, marginTop: 18 },
-  buttonSecondary: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line },
-  buttonDanger: { backgroundColor: COLORS.red },
-  buttonCompact: { minHeight: 36, paddingHorizontal: 12, marginTop: 0, borderRadius: 10 },
-  buttonText: { color: COLORS.white, fontWeight: "800", fontSize: 13 },
-  buttonTextSecondary: { color: COLORS.ink },
-  buttonTextDanger: { color: COLORS.white },
-  disabled: { opacity: 0.5 },
-  switchAuth: { alignItems: "center", paddingTop: 17, paddingBottom: 4 },
-  actionText: { fontSize: 12, fontWeight: "800", color: COLORS.green },
-  demoHint: { color: COLORS.muted, textAlign: "center", fontSize: 11, marginTop: 12 },
-  disclaimer: { color: "#7F8D8D", textAlign: "center", fontSize: 10, lineHeight: 15, marginTop: 15 },
-  topBar: { height: 60, backgroundColor: COLORS.white, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: COLORS.line },
-  topBrand: { flexDirection: "row", alignItems: "center", gap: 8 },
-  brandMini: { height: 30, width: 30, borderRadius: 10, backgroundColor: COLORS.lime, alignItems: "center", justifyContent: "center" },
-  brandMiniText: { fontSize: 17, fontWeight: "900", color: COLORS.ink },
-  topBrandName: { color: COLORS.ink, fontWeight: "900", letterSpacing: 2, fontSize: 13 },
-  topRight: { flexDirection: "row", alignItems: "center", gap: 12 },
-  secureBadge: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: COLORS.pale, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 20 },
-  secureBadgeText: { fontSize: 8, fontWeight: "900", color: COLORS.inkSoft, letterSpacing: 0.5 },
-  liveDot: { backgroundColor: COLORS.green, width: 5, height: 5, borderRadius: 4 },
-  topProfile: { color: COLORS.ink, fontWeight: "800", fontSize: 11 },
-  content: { padding: 18, paddingBottom: 34 },
-  greetingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 18 },
-  eyebrow: { color: COLORS.muted, fontSize: 9, letterSpacing: 1.5, fontWeight: "900", marginBottom: 7 },
-  avatar: { width: 39, height: 39, borderRadius: 20, backgroundColor: COLORS.pale, alignItems: "center", justifyContent: "center" },
-  avatarText: { fontSize: 12, fontWeight: "900", color: COLORS.ink },
-  balanceCard: { backgroundColor: COLORS.ink, borderRadius: 21, padding: 20, overflow: "hidden" },
-  balanceTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  balanceLabel: { fontSize: 9, letterSpacing: 1.5, color: "#C3DDF1", fontWeight: "800" },
-  liveTag: { backgroundColor: "#102D4F", borderRadius: 20, paddingVertical: 5, paddingHorizontal: 8, flexDirection: "row", alignItems: "center", gap: 5 },
-  liveText: { fontSize: 8, color: COLORS.lime, fontWeight: "900" },
-  balanceValue: { fontSize: 31, fontWeight: "900", color: COLORS.white, marginTop: 17, letterSpacing: -1 },
-  balanceValueSmall: { fontSize: 25, color: COLORS.ink, fontWeight: "900", marginTop: 10, marginBottom: 8 },
-  accountNumber: { color: "#B6C4C4", fontSize: 11, marginTop: 7 },
-  balanceBottom: { marginTop: 21, paddingTop: 12, borderTopColor: "#24496B", borderTopWidth: 1, flexDirection: "row", justifyContent: "space-between" },
-  balanceFoot: { color: "#D4E9F7", fontSize: 10, fontWeight: "700" },
-  sectionTitleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 25, marginBottom: 12 },
-  sectionTitle: { fontSize: 15, fontWeight: "800", color: COLORS.ink },
-  quickGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 },
-  quickAction: { width: "31.5%", backgroundColor: COLORS.white, borderRadius: 15, paddingVertical: 13, alignItems: "center", borderWidth: 1, borderColor: COLORS.line },
-  quickIcon: { width: 37, height: 37, borderRadius: 12, backgroundColor: COLORS.pale, justifyContent: "center", alignItems: "center" },
-  quickGlyph: { color: COLORS.ink, fontSize: 18, fontWeight: "900" },
-  quickTitle: { color: COLORS.inkSoft, fontSize: 9, fontWeight: "800", textAlign: "center", marginTop: 8 },
-  listCard: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line, borderRadius: 16, paddingHorizontal: 12, marginTop: 1 },
-  transactionRow: { flexDirection: "row", alignItems: "center", paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: "#EEF2F0", gap: 9 },
-  transactionIcon: { width: 35, height: 35, borderRadius: 12, backgroundColor: COLORS.pale, justifyContent: "center", alignItems: "center" },
-  transactionOut: { backgroundColor: "#E5F2FC" },
-  transactionBad: { backgroundColor: "#F7E2E3" },
-  transactionIconText: { fontSize: 16, fontWeight: "900", color: COLORS.ink },
-  transactionInfo: { flex: 1 },
-  transactionName: { fontSize: 12, color: COLORS.ink, fontWeight: "800" },
-  transactionMeta: { fontSize: 9, color: COLORS.muted, marginTop: 5 },
-  transactionAmount: { fontSize: 11, color: COLORS.green, fontWeight: "900" },
-  outAmount: { color: COLORS.ink },
-  badAmount: { color: COLORS.red },
-  demoNote: { backgroundColor: COLORS.paleBlue, borderRadius: 13, padding: 14, marginTop: 20 },
-  demoNoteTitle: { color: COLORS.inkSoft, fontSize: 11, fontWeight: "900", marginBottom: 5 },
-  demoNoteText: { color: COLORS.inkSoft, fontSize: 10, lineHeight: 16 },
-  cardStack: { marginTop: 16, gap: 16, marginBottom: 18 },
-  cardItem: { backgroundColor: COLORS.white, borderRadius: 18, padding: 10, borderWidth: 1, borderColor: COLORS.line },
-  cardFace: { backgroundColor: "#08274A", height: 205, borderRadius: 15, padding: 17, overflow: "hidden" },
-  cardFrozen: { backgroundColor: "#3D5369" },
-  cardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  cardBrand: { color: COLORS.white, fontSize: 15, fontWeight: "900", letterSpacing: 2 },
-  cardKind: { color: "#B7C7C5", fontSize: 8, letterSpacing: 1.7, marginTop: 4 },
-  contactless: { color: COLORS.lime, fontSize: 20, fontWeight: "900" },
-  cardChip: { width: 36, height: 27, borderRadius: 6, backgroundColor: "#8CE4FF", marginTop: 18, overflow: "hidden", justifyContent: "center" },
-  chipLine: { height: 1, backgroundColor: "#27799E", marginVertical: 6 },
-  cardNumber: { color: COLORS.white, fontWeight: "700", letterSpacing: 2, fontSize: 15, marginTop: 16 },
-  cardBottom: { flexDirection: "row", alignItems: "flex-end", gap: 20, marginTop: 13 },
-  cardCaption: { color: "#A9C8DD", fontSize: 7, letterSpacing: 1.2, fontWeight: "800" },
-  cardHolder: { color: COLORS.white, fontSize: 9, fontWeight: "800", marginTop: 4, maxWidth: 160 },
-  cardCircleA: { position: "absolute", right: -37, top: -100, width: 145, height: 145, borderRadius: 80, borderWidth: 1, borderColor: "#28618A" },
-  cardCircleB: { position: "absolute", right: -57, top: -80, width: 145, height: 145, borderRadius: 80, borderWidth: 1, borderColor: "#426164" },
-  cardActions: { flexDirection: "row", alignItems: "center", paddingHorizontal: 5, paddingTop: 13, paddingBottom: 5, gap: 8 },
-  cardMeta: { color: COLORS.ink, fontSize: 11, fontWeight: "800" },
-  cardExpiry: { color: COLORS.muted, fontSize: 9, marginTop: 4 },
-  emptyCard: { borderWidth: 1, borderColor: COLORS.line, borderStyle: "dashed", borderRadius: 18, backgroundColor: COLORS.white, padding: 25, alignItems: "center", gap: 8 },
-  emptyGlyph: { color: "#91A3A0", fontSize: 28, fontWeight: "300", textAlign: "center", paddingVertical: 4 },
-  segment: { flexDirection: "row", backgroundColor: "#E5EBE7", padding: 4, borderRadius: 13, marginTop: 21 },
-  segmentItem: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 11, borderRadius: 10 },
-  segmentActive: { backgroundColor: COLORS.white },
-  segmentText: { color: COLORS.muted, fontSize: 11, fontWeight: "800" },
-  segmentTextActive: { color: COLORS.ink },
-  formCard: { backgroundColor: COLORS.white, padding: 16, borderWidth: 1, borderColor: COLORS.line, borderRadius: 18, marginTop: 16 },
-  securityRow: { flexDirection: "row", gap: 9, marginTop: 18, alignItems: "flex-start" },
-  securityIcon: { color: COLORS.green, fontWeight: "900", fontSize: 15 },
-  nfcHero: { backgroundColor: COLORS.ink, borderRadius: 20, padding: 26, marginVertical: 20, alignItems: "center" },
-  nfcGlyph: { color: COLORS.lime, fontSize: 40, fontWeight: "900", letterSpacing: -5 },
-  nfcHeroTitle: { color: COLORS.white, fontSize: 18, fontWeight: "900", marginTop: 15 },
-  nfcHeroCopy: { color: "#B8C7C6", fontSize: 11, marginTop: 7, textAlign: "center", lineHeight: 17 },
-  tagPreview: { backgroundColor: COLORS.pale, padding: 16, borderRadius: 15, marginTop: 15 },
-  warningNote: { backgroundColor: "#FFF0D8", borderRadius: 13, padding: 14, marginTop: 18 },
-  emptyState: { padding: 20, alignItems: "center", gap: 8 },
-  bottomBar: { minHeight: 64, paddingBottom: Platform.OS === "ios" ? 2 : 2, backgroundColor: COLORS.white, borderTopWidth: 1, borderTopColor: COLORS.line, flexDirection: "row", alignItems: "center", justifyContent: "space-around" },
-  tab: { flex: 1, minHeight: 58, alignItems: "center", justifyContent: "center", gap: 4 },
-  tabGlyph: { color: "#8C9B99", fontSize: 19, fontWeight: "700" },
-  tabActive: { color: COLORS.green },
-  tabText: { color: "#8C9B99", fontSize: 8, fontWeight: "800" },
-  tabTextActive: { color: COLORS.green },
-  profileCard: { backgroundColor: COLORS.white, borderRadius: 18, borderWidth: 1, borderColor: COLORS.line, padding: 18, marginTop: 20, alignItems: "center" },
-  avatarLarge: { width: 68, height: 68, borderRadius: 34, backgroundColor: COLORS.pale, alignItems: "center", justifyContent: "center" },
-  avatarLargeText: { color: COLORS.ink, fontWeight: "900", fontSize: 20 },
-  profileName: { color: COLORS.ink, fontSize: 16, fontWeight: "900", marginTop: 12 },
-  profileLine: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderTopWidth: 1, borderTopColor: COLORS.line, paddingVertical: 13, marginTop: 10, width: "100%" },
-  profileLabel: { color: COLORS.muted, fontSize: 11 },
-  profileValue: { color: COLORS.ink, fontSize: 11, fontWeight: "800" },
-  authLogo: { width: 270, height: 135, alignSelf: "flex-start", marginLeft: -10, marginBottom: 8 },
-  balanceVisibility: { color: "#A9CBE3", fontSize: 10, fontWeight: "700", marginTop: 5 },
-  pixKeyOptions: { flexDirection: "row", gap: 8, marginTop: 10 },
-  pixKeyOption: { flex: 1, borderWidth: 1, borderColor: COLORS.line, borderRadius: 12, backgroundColor: COLORS.white, paddingVertical: 12, alignItems: "center" },
-  pixKeyOptionActive: { borderColor: COLORS.lime, backgroundColor: COLORS.pale },
-  pixKeyOptionText: { color: COLORS.muted, fontSize: 11, fontWeight: "800" },
-  pixKeyOptionTextActive: { color: COLORS.ink },
-  pixKeyRow: { flexDirection: "row", alignItems: "center", paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: COLORS.line, gap: 10 },
-  pixKeyType: { color: COLORS.inkSoft, fontSize: 9, fontWeight: "900", letterSpacing: 1.2, marginBottom: 5 },
-  pixKeyValue: { color: COLORS.ink, fontSize: 12, fontWeight: "800" },
-  pixKeyCreated: { color: COLORS.muted, fontSize: 9, marginTop: 5 },
-  pixKeyDeleteButton: { paddingVertical: 9, paddingHorizontal: 11, borderRadius: 10, backgroundColor: "#FFF0F2" },
-  pixKeyDelete: { color: COLORS.red, fontSize: 10, fontWeight: "900" },
-  paymentHero: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: COLORS.ink, borderRadius: 18, padding: 18, marginTop: 20 },
-  paymentHeroGlyph: { color: COLORS.lime, fontSize: 28, fontWeight: "900" },
-  paymentHeroTitle: { color: COLORS.white, fontSize: 14, fontWeight: "900" },
-  paymentHeroCopy: { color: "#C3DDF1", fontSize: 10, lineHeight: 15, marginTop: 5 }
-
-});
