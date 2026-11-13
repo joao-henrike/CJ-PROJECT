@@ -25,7 +25,8 @@
     "react-native-web": "^0.21.2"
   },
   "devDependencies": {
-    "@expo/cli": "^58.1.17"
+    "@expo/cli": "^58.1.17",
+    "deepmerge": "file:vendor/deepmerge"
   },
   "overrides": {
     "zod": "4.6.7",
