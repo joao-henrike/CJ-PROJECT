@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#061730">
+<meta name="robots" content="noindex,nofollow">
+<title>CJ Bank | Gerência de contas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/admin.css">
+<link rel="stylesheet" href="/assets/css/motion.css">
+<script src="/assets/js/admin.js" defer></script>
+<script src="/assets/js/motion.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Pular para o conteúdo</a>
+<header class="topbar">
+  <a href="/" class="brand" aria-label="CJ Bank, página inicial"><span class="mark">CJ</span><span>CJ <em>BANK</em></span></a>
+  <div class="topbar-right"><span class="environment">AMBIENTE DE SIMULAÇÃO</span><a class="subtle" href="/dashboard.html">Voltar ao banco</a></div>
+</header>
+<main id="main" class="wrap">
+  <div class="page-title">
+    <div><p class="eyebrow">CJ-PROJECT / OPERAÇÕES INTERNAS</p><h1>Central de <span>gerência</span></h1>
+      <p>Atendimento e proteção de contas com rastreabilidade, menor privilégio e aprovação independente.</p></div>
+    <span class="security" id="roleLabel" aria-live="polite">Verificando acesso…</span>
+  </div>
+  <div class="banner" role="note"><span class="banner-icon" aria-hidden="true">i</span>
+    <p><strong>Laboratório acadêmico.</strong> Não é um banco real. Nenhuma consulta a saldos, extratos, documentos, senhas ou movimentações é disponibilizada ao gerente.</p>
+  </div>
+  <p class="message" id="message" role="status" aria-live="polite"></p>
+
+  <section id="accessGate" class="panel gate" aria-labelledby="gateTitle">
+    <div class="gate-icon" aria-hidden="true">◇</div>
+    <h2 id="gateTitle">Verificando sua autorização</h2>
+    <p id="gateText">O painel confirma sua sessão e permissões diretamente no servidor.</p>
+    <div class="actions"><a class="button ghost" href="/login.html">Entrar com conta autorizada</a><a class="button ghost" href="/perfil.html">Configurar autenticação MFA</a></div>
+  </section>
+
+  <section id="stepupPanel" class="panel stepup" hidden aria-labelledby="stepupTitle">
+    <span class="section-label">ETAPA DE SEGURANÇA</span><h2 id="stepupTitle">Confirme sua identidade</h2>
+    <p>Informe um código de 6 dígitos do autenticador configurado no seu perfil. O acesso elevado expira após 10 minutos.</p>
+    <form id="stepupForm" autocomplete="off">
+      <label for="totp">Código de verificação</label>
+      <div class="input-row"><input id="totp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000">
+      <button type="submit" class="button primary">Validar acesso</button></div>
+    </form>
+    <p class="hint">Ainda não configurou MFA? <a href="/perfil.html">Abra Perfil e Segurança</a>.</p>
+  </section>
+
+  <div id="workspace" hidden>
+    <div class="workspace-header">
+      <div class="session-meta"><span class="pulse-dot" aria-hidden="true"></span><span>Sessão administrativa verificada</span><span id="sessionExpiry" class="muted"></span></div>
+      <button type="button" class="button ghost small" id="leaveAdmin">Encerrar acesso administrativo</button>
+    </div>
+    <div class="cards">
+      <div class="stat"><span class="stat-icon" aria-hidden="true">⌕</span><h2>Consulta mínima</h2><p>Conta exata, protocolo e motivo. Nenhuma pesquisa geral por dados pessoais.</p></div>
+      <div class="stat"><span class="stat-icon" aria-hidden="true">⬡</span><h2>Proteção imediata</h2><p>Bloqueio preventivo condicionado a atendimento identificado.</p></div>
+      <div class="stat"><span class="stat-icon" aria-hidden="true">✓</span><h2>Duplo controle</h2><p>Desbloqueios dependem de aprovação por um segundo responsável.</p></div>
+    </div>
+
+    <section class="panel" aria-labelledby="lookupTitle">
+      <div class="panel-head"><div><span class="section-label">01 / ATENDIMENTO</span><h2 id="lookupTitle">Localizar uma conta</h2><p>Registre o protocolo e selecione uma finalidade legítima antes de qualquer consulta.</p></div><span class="section-chip">Consulta auditada</span></div>
+      <form id="lookupForm" class="lookup-grid">
+        <div class="field"><label for="accountNumber">Número exato da conta</label>
+          <input id="accountNumber" name="accountNumber" maxlength="20" autocomplete="off" spellcheck="false" required placeholder="00001-1"></div>
+        <div class="field"><label for="caseRef">Protocolo de atendimento</label>
+          <input id="caseRef" name="caseRef" maxlength="32" autocomplete="off" spellcheck="false" required placeholder="CASO-2026-001"></div>
+        <div class="field"><label for="reasonCode">Finalidade</label><select id="reasonCode" name="reasonCode" required>
+          <option value="">Selecione o motivo</option>
+          <option value="suspected_fraud">Suspeita de fraude</option>
+          <option value="customer_request">Solicitação do titular</option>
+          <option value="security_incident">Incidente de segurança</option>
+          <option value="compliance_review">Análise de conformidade</option>
+          <option value="review_completed">Revisão concluída (desbloqueio)</option>
+          <option value="error_correction">Correção de bloqueio indevido</option>
+        </select></div>
+        <button type="submit" class="button primary lookup-action">Consultar conta</button>
+      </form>
+    </section>
+
+    <section class="panel account-card" id="accountPanel" hidden aria-labelledby="accountTitle">
+      <div class="panel-head"><div><span class="section-label">02 / CONTA LOCALIZADA</span><h2 id="accountTitle">Dados mínimos de atendimento</h2></div><span class="status" id="accountStatus"></span></div>
+      <dl class="account-details">
+        <div><dt>Conta</dt><dd id="resultNumber">—</dd></div>
+        <div><dt>Titular (mascarado)</dt><dd id="resultHolder">—</dd></div>
+        <div><dt>Data de abertura</dt><dd id="resultCreated">—</dd></div>
+        <div><dt>Protocolo</dt><dd id="resultCase">—</dd></div>
+      </dl>
+      <div class="account-actions">
+        <button type="button" class="button danger" id="freezeButton" hidden>Bloquear preventivamente</button>
+        <button type="button" class="button primary" id="releaseButton" hidden>Solicitar desbloqueio</button>
+        <span class="muted" id="actionHint">Ações dependem da finalidade e do estado atual da conta.</span>
+      </div>
+    </section>
+
+    <section class="panel" id="supervisorPanel" hidden aria-labelledby="reviewTitle">
+      <div class="panel-head"><div><span class="section-label">03 / QUATRO OLHOS</span><h2 id="reviewTitle">Fila de aprovação</h2><p>Somente outro colaborador com papel de supervisor pode autorizar a liberação.</p></div>
+        <button id="refreshQueue" class="button ghost small" type="button">Atualizar fila</button></div>
+      <div id="pendingList" class="case-list" aria-live="polite"></div>
+    </section>
+
+    <section class="panel" id="auditPanel" hidden aria-labelledby="auditTitle">
+      <div class="panel-head"><div><span class="section-label">04 / RESPONSABILIZAÇÃO</span><h2 id="auditTitle">Eventos de auditoria</h2><p>Somente metadados operacionais, sem informações financeiras dos clientes.</p></div>
+        <button id="refreshAudit" class="button ghost small" type="button">Atualizar registros</button></div>
+      <div id="auditList" class="audit-list" aria-live="polite"></div>
+    </section>
+  </div>
+</main>
+<footer class="footer"><div class="wrap footer-content"><span>© 2026 CJ-PROJECT · Laboratório de Segurança Cibernética</span><span>Controle de acesso · Necessidade de saber · Auditoria</span></div></footer>
+</body>
+</html>
