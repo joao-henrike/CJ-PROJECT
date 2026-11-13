@@ -3,6 +3,10 @@
 services:
   firewall:
     ports: !override []
+  mobile:
+    environment:
+      EXPO_PUBLIC_API_URL: "${EXPO_PUBLIC_API_URL:-https://127.0.0.1:8443}"
+
   tls-edge:
     image: nginx:1.30.6-alpine3.24-slim
     profiles: ["https"]
