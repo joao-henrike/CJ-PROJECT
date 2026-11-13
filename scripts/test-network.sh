@@ -290,7 +290,7 @@ raise SystemExit(1)
 done
 
 if [[ "$loki_ingestion_ok" != "1" ]]; then
-  echo "FAIL: Alloy did not deliver the stable frontend log marker to Loki within 90 seconds" >&2
+  echo "FAIL: Alloy did not deliver the firewall request marker to Loki within 90 seconds" >&2
   echo "Loki last query response (first 1500 chars):" >&2
   printf '%s' "$query_response" | head -c 1500 >&2 || true
   echo >&2
