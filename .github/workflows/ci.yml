@@ -39,7 +39,9 @@ jobs:
           ZABBIX_ADMIN_PASSWORD: 7b1e9c4d6a203f85d7c2a9e4b6031f8d
           ZABBIX_GRAFANA_PASSWORD: 5c8f2a1e7d4b9036a2f5c8e1d7b40963
           ZABBIX_MARIADB_MONITOR_PASSWORD: 8d2f5a7c1e904b63d7a2c5e8f1b4096c
-        run: docker compose -f infra/docker-compose.yml config --quiet
+        run: |
+          docker compose -f infra/docker-compose.yml config --quiet
+          docker compose -f infra/docker-compose.yml -f infra/docker-compose.security.yml config --quiet
 
       - name: Validate Nginx firewall and gateway configurations
         run: |
@@ -87,6 +89,9 @@ jobs:
 
       - name: Test mobile amount and NFC logic
         run: node --test apps/mobile/test/*.test.cjs
+
+      - name: Verify accessible motion contract
+        run: node scripts/test-frontend-motion.cjs
 
       - name: Verify preserved frontend and backend contracts
         run: node scripts/test-frontend-integration.cjs
@@ -173,9 +178,18 @@ jobs:
           compose_path = Path("infra/docker-compose.yml")
           with compose_path.open(encoding="utf-8") as stream:
               compose = yaml.safe_load(stream)
+          # The production/dev HTTPS deployment always layers on security.yml.
+          # Validate the effective overlay, preserving the user's local base networks.
+          hardening_path = Path("infra/docker-compose.security.yml")
+          with hardening_path.open(encoding="utf-8") as stream:
+              hardening = yaml.safe_load(stream)
+          if set(hardening["services"]) != set(compose["services"]):
+              raise SystemExit("Security overlay must cover every base Compose service")
+          for name, additional in hardening["services"].items():
+              compose["services"][name].update(additional)
           expected_logging = {
               "driver": "json-file",
-              "options": {"max-size": "10m", "max-file": "3", "compress": "true"},
+              "options": {"max-size": "10m", "max-file": "3", "compress": "true", "labels": "com.docker.compose.project,com.docker.compose.service"},
           }
           services = compose.get("services", {})
           missing_logging = [
@@ -291,7 +305,7 @@ jobs:
           ZABBIX_GRAFANA_PASSWORD: 5c8f2a1e7d4b9036a2f5c8e1d7b40963
           ZABBIX_MARIADB_MONITOR_PASSWORD: 8d2f5a7c1e904b63d7a2c5e8f1b4096c
         run: |
-          if ! docker compose -f infra/docker-compose.yml up --build -d; then
+          if ! docker compose -f infra/docker-compose.yml -f infra/docker-compose.security.yml up --build -d; then
             docker compose -f infra/docker-compose.yml logs --no-color --tail=200 \
               zabbix-db zabbix-server zabbix-web zabbix-agent2 zabbix-bootstrap grafana
             exit 1
@@ -303,9 +317,18 @@ jobs:
           bash scripts/test-firewall.sh
 
           # Verify all original Tiago screens and their static assets are served through the public firewall.
+          # Do not pipe curl into grep -q under pipefail: grep may exit as
+          # soon as DOCTYPE arrives, causing curl to report SIGPIPE on a valid page.
+          page_tmp="$(mktemp)"
+          trap 'rm -f "$page_tmp"' EXIT
           for page in login.html cadastro.html dashboard.html conta.html transferencias.html pagamentos.html pix.html perfil.html; do
-            if ! curl --fail --silent --show-error "http://127.0.0.1:8080/$page" | grep -qi '<!DOCTYPE html>'; then
-              echo "FAIL: frontend page was not served correctly: $page"
+            if ! curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 1 \
+                 "http://127.0.0.1:8080/$page" -o "$page_tmp"; then
+              echo "FAIL: frontend request failed: $page"
+              exit 1
+            fi
+            if ! grep -qi '<!DOCTYPE html>' "$page_tmp"; then
+              echo "FAIL: frontend page did not contain HTML: $page"
               exit 1
             fi
             echo "OK: frontend page /$page"
@@ -352,6 +375,16 @@ jobs:
           # Verify the dashboards actually appeared in Grafana after container startup.
           python3 scripts/check-grafana-dashboards.py
 
+          # Exercise actual TLS termination (not just nginx -t) against the
+          # running auth, accounts and frontend containers with a disposable CA.
+          bash scripts/dev-ca.sh 127.0.0.1
+          docker compose --profile https \
+            -f infra/docker-compose.yml -f infra/docker-compose.https.yml \
+            -f infra/docker-compose.security.yml \
+            up -d --no-deps tls-edge
+          bash scripts/test-https.sh localhost
+          echo "PASS: HTTPS at the real edge, verified root CA and APIs"
+
       - name: Clean up application stack
         if: always()
         env:
@@ -365,11 +398,59 @@ jobs:
           ZABBIX_ADMIN_PASSWORD: 7b1e9c4d6a203f85d7c2a9e4b6031f8d
           ZABBIX_GRAFANA_PASSWORD: 5c8f2a1e7d4b9036a2f5c8e1d7b40963
           ZABBIX_MARIADB_MONITOR_PASSWORD: 8d2f5a7c1e904b63d7a2c5e8f1b4096c
-        run: docker compose -f infra/docker-compose.yml down -v
+        run: docker compose --profile https -f infra/docker-compose.yml -f infra/docker-compose.https.yml -f infra/docker-compose.security.yml down -v
 
       - name: Clean up test containers
         if: always()
         run: docker compose -f infra/docker-compose.test.yml down -v
+
+  mobile-https-contracts:
+    name: Validate mobile NFC and TLS edge contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      MARIADB_ROOT_PASSWORD: ci-temporary-root-password
+      MARIADB_DATABASE: banco_aurora
+      DB_APP_PASSWORD: 0123456789abcdef0123456789abcdef
+      JWT_SECRET: ci-jwt-secret-with-at-least-32-characters
+      GRAFANA_ADMIN_USER: admin
+      GRAFANA_ADMIN_PASSWORD: ci-grafana-secret
+      ZABBIX_DB_PASSWORD: 0e7a91c4b6d82f350e1a78c49d2f6b03
+      ZABBIX_ADMIN_PASSWORD: 7b1e9c4d6a203f85d7c2a9e4b6031f8d
+      ZABBIX_GRAFANA_PASSWORD: 5c8f2a1e7d4b9036a2f5c8e1d7b40963
+      ZABBIX_MARIADB_MONITOR_PASSWORD: 8d2f5a7c1e904b63d7a2c5e8f1b4096c
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test NFC, HTTPS URL and Android trust configuration
+        run: |
+          node --test apps/mobile/test/*.test.cjs
+          node --check apps/mobile/api-endpoint.js
+          node --check apps/mobile/plugins/withCjNetworkSecurity.js
+          bash -n scripts/dev-ca.sh scripts/up-https.sh scripts/test-https.sh
+      - name: Issue throwaway CA and validate TLS edge Nginx
+        run: |
+          bash scripts/dev-ca.sh 127.0.0.1
+          docker run --rm \
+            -v "$PWD/apps/tls-edge/nginx.conf:/etc/nginx/nginx.conf:ro" \
+            -v "$PWD/infra/.local-ca/server.crt:/etc/nginx/tls/server.crt:ro" \
+            -v "$PWD/infra/.local-ca/server.key:/etc/nginx/tls/server.key:ro" \
+            nginx:1.30.6-alpine3.24-slim nginx -t
+      - name: Validate HTTPS-only Compose overlay
+        run: |
+          docker compose --profile https --env-file infra/.env.example \
+            -f infra/docker-compose.yml -f infra/docker-compose.https.yml -f infra/docker-compose.security.yml config --format json > /tmp/cj-https-compose.json
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const assert = require("node:assert/strict");
+          const config = JSON.parse(fs.readFileSync("/tmp/cj-https-compose.json", "utf8"));
+          assert.ok(config.services["tls-edge"], "TLS edge service missing");
+          assert.equal((config.services.firewall.ports || []).length, 0, "HTTP must not be published");
+          assert.equal(config.services["tls-edge"].ports.length, 1, "HTTPS edge must publish exactly one port");
+          assert.equal(config.services["tls-edge"].ports[0].target, 443);
+          console.log("PASS: no host HTTP ports, TLS edge port 443 configured");
+          NODE
 
   grafana-dashboard-import:
     name: Validate Grafana dashboard auto-import

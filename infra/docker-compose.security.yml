@@ -1,0 +1,244 @@
+# CJ-PROJECT security overlay: applied after base and HTTPS overlay.
+# Does not redefine IPAM, application volumes, listeners or service dependencies.
+# Compose overlays preserve the user's local dynamic-network corrections.
+x-cj-log: &cj-log
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+    compress: "true"
+    labels: "com.docker.compose.project,com.docker.compose.service"
+services:
+  firewall:
+    logging: *cj-log
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+      - /var/cache/nginx:rw,nosuid,nodev,size=64m
+      - /var/run:rw,nosuid,nodev,size=16m
+  gateway:
+    logging: *cj-log
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+      - /var/cache/nginx:rw,nosuid,nodev,size=64m
+      - /var/run:rw,nosuid,nodev,size=16m
+  gateway-standby:
+    logging: *cj-log
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+      - /var/cache/nginx:rw,nosuid,nodev,size=64m
+      - /var/run:rw,nosuid,nodev,size=16m
+  frontend:
+    logging: *cj-log
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+  auth-service:
+    logging: *cj-log
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+  accounts-api:
+    logging: *cj-log
+    cpus: 1
+    mem_limit: 768m
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+  payments-service:
+    logging: *cj-log
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+  autoscaler:
+    logging: *cj-log
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+  load-generator:
+    logging: *cj-log
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+  db:
+    logging: *cj-log
+    cpus: 2
+    mem_limit: 2g
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+  zabbix-db:
+    logging: *cj-log
+    cpus: 2
+    mem_limit: 1g
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+  zabbix-server:
+    logging: *cj-log
+    cpus: 2
+    mem_limit: 1g
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+  zabbix-web:
+    logging: *cj-log
+    cpus: 1
+    mem_limit: 1g
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+  zabbix-agent2:
+    logging: *cj-log
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+  zabbix-bootstrap:
+    logging: *cj-log
+    cpus: 1
+    mem_limit: 256m
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+  prometheus:
+    logging: *cj-log
+    cpus: 2
+    mem_limit: 1g
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+  alertmanager:
+    logging: *cj-log
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+  node-exporter:
+    logging: *cj-log
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+  cadvisor:
+    logging: *cj-log
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+  grafana:
+    logging: *cj-log
+    cpus: 2
+    mem_limit: 1g
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+  loki:
+    logging: *cj-log
+    cpus: 1
+    mem_limit: 1g
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+  alloy:
+    # Keep Alloy storage group 473 and access to root-owned Docker JSON log files.
+    user: "0:473"
+    logging: *cj-log
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+  mobile:
+    logging: *cj-log
+    cpus: 2
+    mem_limit: 2g
+    pids_limit: 512
+    security_opt:
+      - no-new-privileges:true

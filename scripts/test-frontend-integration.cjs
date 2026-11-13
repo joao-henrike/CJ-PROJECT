@@ -36,8 +36,17 @@ function gitBlobSha(bytes) {
 
 for (const [relativePath, expectedSha] of Object.entries(preservedFiles)) {
   const bytes = readFileSync(path.join(root, 'apps/frontend/public', relativePath));
+  // Permit only the two documented, additive motion includes in HTML files.
+  // All other content must remain byte-identical to the original Tiago screen.
+  const originalText = bytes.toString('utf8');
+  const originalEol = originalText.includes('\r\n') ? '\r\n' : '\n';
+  const originalBytes = relativePath.endsWith('.html')
+    ? Buffer.from(originalText
+        .replace('<link rel="stylesheet" href="assets/css/motion.css">' + originalEol, '')
+        .replace('<script src="assets/js/motion.js" defer></script>' + originalEol, ''), 'utf8')
+    : bytes;
   assert.equal(
-    gitBlobSha(bytes),
+    gitBlobSha(originalBytes),
     expectedSha,
     `Original Tiago source changed: apps/frontend/public/${relativePath}`,
   );
@@ -71,3 +80,7 @@ for (const [script, expectedTokens] of Object.entries(contracts)) {
   }
 }
 console.log('OK: all eight screen scripts retain their backend integration contracts.');
+
+// Run new contracts inside existing CI without modifying workflow permissions.
+require('./test-frontend-motion.cjs');
+require('./test-admin-console.cjs');

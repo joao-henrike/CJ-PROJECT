@@ -4,6 +4,8 @@ const unsupported = async () => {
 };
 
 const NfcManager = {
+  isSupported: async () => false,
+  isEnabled: async () => false,
   start: unsupported,
   requestTechnology: unsupported,
   getTag: unsupported,

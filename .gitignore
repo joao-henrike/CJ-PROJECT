@@ -24,3 +24,6 @@ evidence/*
 .DS_Store
 *.swp
 monitoring/mitre/secrets/
+
+# CA local e certificados/chaves de TLS: segredos NUNCA versionados
+infra/.local-ca/

@@ -2,19 +2,7 @@
   "apiVersion": "dashboard.grafana.app/v2",
   "kind": "Dashboard",
   "metadata": {
-    "name": "banco-aurora-disponibilidade",
-    "namespace": "default",
-    "uid": "24c74670-197f-4a60-af49-b2b9fa7d45a9",
-    "resourceVersion": "1793399975622989",
-    "generation": 1,
-    "creationTimestamp": "2026-10-30T22:39:35Z",
-    "labels": {
-      "grafana.app/deprecatedInternalID": "4110776561364992"
-    },
-    "annotations": {
-      "grafana.app/createdBy": "user:ag2sk1mv2ornke",
-      "grafana.app/saved-from-ui": "Grafana v13.2.4 (0e79aef9d9)"
-    }
+    "name": "banco-aurora-disponibilidade"
   },
   "spec": {
     "annotations": [
@@ -60,7 +48,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "Prometheus"
                       },
                       "spec": {
                         "expr": "avg(up{job=~\"frontend|auth-service|accounts-api|payments-service\"}) * 100"
@@ -145,7 +133,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "Prometheus"
                       },
                       "spec": {
                         "editorMode": "code",
@@ -259,7 +247,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "Prometheus"
                       },
                       "spec": {
                         "expr": "sum(up{job=~\"frontend|auth-service|accounts-api|payments-service\"})"
@@ -342,7 +330,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "Prometheus"
                       },
                       "spec": {
                         "expr": "100 * (sum(rate(bank_transfers_total{status=\"success\"}[15m])) or vector(0)) / sum(rate(bank_transfers_total[15m]))"
@@ -428,7 +416,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "Prometheus"
                       },
                       "spec": {
                         "expr": "sum(rate(bank_login_attempts_total{result=\"failure\"}[5m]))"
@@ -511,7 +499,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "Prometheus"
                       },
                       "spec": {
                         "expr": "sum by (servico) (rate(bank_http_requests_total[1m]))",
@@ -624,7 +612,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "Prometheus"
                       },
                       "spec": {
                         "expr": "sum(rate(bank_http_request_duration_seconds_sum{servico=\"accounts-api\"}[5m])) / sum(rate(bank_http_request_duration_seconds_count{servico=\"accounts-api\"}[5m]))",
@@ -737,7 +725,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "Prometheus"
                       },
                       "spec": {
                         "expr": "100 * sum by (name) (rate(container_cpu_usage_seconds_total{name=~\".*-(firewall|gateway|gateway-standby|frontend|auth-service|accounts-api|payments-service|load-generator|db|zabbix-db|zabbix-server|zabbix-web|zabbix-agent2|zabbix-bootstrap|zabbix-db-monitor-setup|prometheus|alertmanager|node-exporter|cadvisor|grafana|loki|alloy|autoscaler)-[0-9]+\"}[5m]))",
@@ -851,7 +839,7 @@
                       "group": "prometheus",
                       "version": "v0",
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "Prometheus"
                       },
                       "spec": {
                         "expr": "container_memory_usage_bytes{name=~\".*-(firewall|gateway|gateway-standby|frontend|auth-service|accounts-api|payments-service|load-generator|db|zabbix-db|zabbix-server|zabbix-web|zabbix-agent2|zabbix-bootstrap|zabbix-db-monitor-setup|prometheus|alertmanager|node-exporter|cadvisor|grafana|loki|alloy|autoscaler)-[0-9]+\"}",
@@ -964,7 +952,7 @@
                       "group": "loki",
                       "version": "v0",
                       "datasource": {
-                        "name": "loki"
+                        "name": "Loki"
                       },
                       "spec": {
                         "expr": "{job=\"containers\"}"

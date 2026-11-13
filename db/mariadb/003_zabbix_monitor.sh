@@ -1,7 +1,9 @@
 #!/bin/sh
 # Loaded by the official MariaDB entrypoint on first initialization only.
 # Store the monitoring password as hex (openssl rand -hex 32) so SQL quoting is safe.
-set -eu
+# Sourced by mariadb docker-entrypoint: do not leak nounset into the parent.
+# Every required secret is still validated explicitly below.
+set -e
 
 : "${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD is required}"
 : "${ZABBIX_MARIADB_MONITOR_PASSWORD:?ZABBIX_MARIADB_MONITOR_PASSWORD is required}"

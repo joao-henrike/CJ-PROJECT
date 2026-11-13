@@ -27,14 +27,31 @@ network_for() {
   printf '%s' "$network"
 }
 
+# Detect strict IPAM when configured; allow Docker-assigned CIDRs when the
+# user's local Compose deliberately omits subnets to avoid overlapping clones.
+network_cidrs=()
 assert_network_addressing() {
-  local label="$1" network="$2" expected_subnet="$3" expected_gateway="$4" actual internal
+  local label="$1" network="$2" expected_subnet="$3" expected_gateway="$4"
+  local actual configured subnet gateway
   actual="$(docker network inspect --format '{{(index .IPAM.Config 0).Subnet}} {{(index .IPAM.Config 0).Gateway}}' "$network")"
-  if [[ "$actual" != "$expected_subnet $expected_gateway" ]]; then
-    echo "FAIL: $label has '$actual'; expected '$expected_subnet $expected_gateway'" >&2
+  read -r subnet gateway <<< "$actual"
+  if [[ -z "$subnet" || -z "$gateway" || "$subnet" == "<no" ]]; then
+    echo "FAIL: $label has no valid Docker IPAM subnet/gateway: $actual" >&2
     exit 1
   fi
-  echo "OK: $label subnet=$expected_subnet gateway=$expected_gateway"
+  configured="$(compose config --format json | python3 -c '
+import json, sys
+entry = json.load(sys.stdin)["networks"][sys.argv[1]]
+configs = (entry.get("ipam") or {}).get("config") or []
+if configs and configs[0].get("subnet") and configs[0].get("gateway"):
+    print(configs[0]["subnet"] + " " + configs[0]["gateway"])
+' "$label")"
+  if [[ -n "$configured" && "$actual" != "$configured" ]]; then
+    echo "FAIL: $label has '$actual'; Compose explicitly requires '$configured'" >&2
+    exit 1
+  fi
+  network_cidrs+=("$label:$subnet")
+  echo "OK: $label subnet=$subnet gateway=$gateway (Compose IPAM policy respected)"
 }
 
 probe_group() {
@@ -70,13 +87,28 @@ data_net="$(network_for db data_net)"
 observability_net="$(network_for prometheus observability_net)"
 zabbix_net="$(network_for zabbix-server zabbix_net)"
 
-# Endereçamento IPAM é fixo; IPs de containers são dinâmicos e acessados por DNS.
+# Preserve strict configured IPAM, but support Docker-assigned nonoverlapping subnets.
 assert_network_addressing "edge_net" "$edge_net" "172.30.10.0/24" "172.30.10.1"
 assert_network_addressing "client_net" "$client_net" "172.30.20.0/24" "172.30.20.1"
 assert_network_addressing "bank_net" "$bank_net" "172.30.30.0/24" "172.30.30.1"
 assert_network_addressing "data_net" "$data_net" "172.30.50.0/24" "172.30.50.1"
 assert_network_addressing "observability_net" "$observability_net" "172.30.40.0/24" "172.30.40.1"
 assert_network_addressing "zabbix_net" "$zabbix_net" "172.30.60.0/24" "172.30.60.1"
+
+# CIDRs may change between local Compose deployments, but must never overlap.
+python3 - "${network_cidrs[@]}" <<'PY'
+import ipaddress
+import sys
+nets = []
+for item in sys.argv[1:]:
+    label, raw = item.split(":", 1)
+    net = ipaddress.ip_network(raw, strict=False)
+    for previous_label, previous in nets:
+        if net.overlaps(previous):
+            raise SystemExit(f"FAIL: Docker network overlap: {label}={net} and {previous_label}={previous}")
+    nets.append((label, net))
+print("OK: all six actual Docker subnets are distinct and nonoverlapping")
+PY
 
 assert_internal_network() {
   local name="$1" network="$2" actual
@@ -208,24 +240,31 @@ wait_http "Loki readiness" "$observability_net" "http://loki:3100/ready" 60
 wait_http "Alloy readiness" "$observability_net" "http://alloy:12345/-/ready" 30
 wait_http "Zabbix web readiness" "$observability_net" "http://zabbix-web:8080/" 120
 
-# Prova o fluxo real: um container efêmero emite um marcador depois que Alloy
-# tem tempo de descobri-lo; a validação só passa quando Loki retorna esse log.
-probe_suffix="$(date -u +%s)-$RANDOM"
-probe_container="cj-alloy-log-probe-$probe_suffix"
-probe_marker="cj_alloy_ingestion_$probe_suffix"
-cleanup_loki_probe() {
-  docker rm -f "$probe_container" >/dev/null 2>&1 || true
-}
-trap cleanup_loki_probe EXIT
-
-docker run -d --name "$probe_container" --network "$observability_net" \
-  --pull=missing --entrypoint sh curlimages/curl:8.10.1 \
-  -c "sleep 8; printf '%s\\n' '$probe_marker'; sleep 90" >/dev/null
-sleep 10
-
+# End-to-end test of Alloy => Loki using the long-running firewall.
+# Nginx logs the sanitized URL path, so generate a unique non-sensitive path
+# and verify that it reaches Docker logs before checking Loki ingestion.
+firewall_container_id="$(compose ps -q firewall)"
+if [[ -z "$firewall_container_id" ]]; then
+  echo "FAIL: no firewall container for Alloy logging test" >&2
+  exit 1
+fi
+probe_marker="cj_alloy_ingestion_$(date -u +%s)-$RANDOM"
+curl --silent --show-error --output /dev/null \
+  "http://127.0.0.1:8080/__ci-alloy/$probe_marker"
+firewall_log_output="$(docker logs --tail 75 "$firewall_container_id" 2>&1)"
+if [[ "$firewall_log_output" != *"$probe_marker"* ]]; then
+  echo "FAIL: Nginx did not emit its request marker into Docker logs" >&2
+  printf '%s\n' "$firewall_log_output" | tail -n 15 >&2
+  exit 1
+fi
 loki_ingestion_ok=0
-for attempt in $(seq 1 30); do
-  query="{job=\"containers\",container=\"$probe_container\"} |= \"$probe_marker\""
+query_response=""
+for attempt in $(seq 1 45); do
+  # Emit the same safe request throughout the readiness window so collection
+  # is proven even when Alloy's tailers discover the firewall asynchronously.
+  curl --silent --show-error --output /dev/null \
+    "http://127.0.0.1:8080/__ci-alloy/$probe_marker" || true
+  query="{job=\"containers\",container=\"firewall\"} |= \"$probe_marker\""
   query_response="$(curl --silent --show-error --fail --get \
     --data-urlencode "query=$query" \
     --data-urlencode "start=$(date -u -d '5 minutes ago' +%s%N)" \
@@ -255,13 +294,56 @@ raise SystemExit(1)
 done
 
 if [[ "$loki_ingestion_ok" != "1" ]]; then
-  echo "FAIL: Alloy did not deliver the probe log to Loki within 60 seconds" >&2
-  docker logs "$probe_container" >&2 || true
+  echo "FAIL: Alloy did not deliver the firewall request marker to Loki within 90 seconds" >&2
+  echo "Loki last query response (first 1500 chars):" >&2
+  printf '%s' "$query_response" | head -c 1500 >&2 || true
+  echo >&2
+  echo "Latest firewall stream entries in Loki (timestamps and marker presence):" >&2
+  curl --silent --show-error --fail --get \
+    --data-urlencode 'query={job="containers",container="firewall"}' \
+    --data-urlencode "start=$(date -u -d '10 minutes ago' +%s%N)" \
+    --data-urlencode "end=$(date -u +%s%N)" \
+    --data-urlencode "limit=30" \
+    --data-urlencode "direction=backward" \
+    "http://127.0.0.1:3100/loki/api/v1/query_range" | python3 -c '
+import json,sys,datetime
+needle=sys.argv[1]
+try:
+    data=json.load(sys.stdin)
+    rows=[(int(ts),line) for group in data.get("data",{}).get("result",[]) for ts,line in group.get("values",[])]
+    for ts,line in sorted(rows,reverse=True)[:15]:
+        stamp=datetime.datetime.fromtimestamp(ts/1e9,datetime.timezone.utc).isoformat()
+        print(stamp,"marker=",needle in line,"size=",len(line))
+    print("count_recent=",len(rows))
+except Exception as err:
+    print("Loki firewall diagnostic unavailable:",err)
+' "$probe_marker" >&2 || true
+  echo "Docker firewall log recent timestamps (newest 8):" >&2
+  docker logs --timestamps --tail 8 "$firewall_container_id" 2>&1 |
+    sed -E 's/(.{45}).*/\\1 [line redacted]/' >&2 || true
+  echo "Alloy Docker source recent logs:" >&2
+  compose logs --no-color --tail=75 alloy >&2 || true
+  echo "Alloy file-reader and relabel metrics:" >&2
+  docker run --rm --network "$observability_net" --pull=missing --entrypoint sh curlimages/curl:8.10.1 -ec '
+    curl --silent http://alloy:12345/metrics | grep -E "loki_source_file_|loki_relabel_|loki_process_dropped_lines" | head -n 35 || true
+  ' >&2 || true
+  echo "Loki known streams (job=containers, labels only):" >&2
+  curl --silent --show-error --get \
+    --data-urlencode 'match[]={job="containers"}' \
+    --data-urlencode "start=$(date -u -d '10 minutes ago' +%s%N)" \
+    --data-urlencode "end=$(date -u +%s%N)" \
+    "http://127.0.0.1:3100/loki/api/v1/series" | python3 -c '
+import json,sys
+try:
+    d=json.load(sys.stdin)
+    for item in d.get("data",[])[:25]:
+        print({k: str(v)[:75] for k,v in item.items()})
+except Exception as exc:
+    print("Diagnostic unavailable:",exc)
+' >&2 || true
   exit 1
 fi
-echo "OK: Alloy delivered a real container log to Loki"
-cleanup_loki_probe
-trap - EXIT
+echo "OK: Alloy delivered repeated firewall request logs to Loki"
 # Public paths must route through firewall -> gateway -> correct API.
 assert_status "/api/auth/health" "200"
 assert_status "/api/accounts/health" "200"

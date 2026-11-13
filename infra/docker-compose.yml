@@ -546,7 +546,7 @@ services:
 
   # Alloy substitui o Promtail, que chegou ao fim de suporte em março de 2026.
   alloy:
-    image: grafana/alloy:v1.21.2
+    image: grafana/alloy:v1.21.3
     command:
       - run
       - --server.http.listen-addr=0.0.0.0:12345
@@ -556,7 +556,7 @@ services:
     volumes:
       - ../logging/alloy/config.alloy:/etc/alloy/config.alloy:ro
       - alloy_data:/var/lib/alloy/data
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ${DOCKER_CONTAINER_LOGS_DIR:-/var/lib/docker/containers}:/var/lib/docker/containers:ro
     depends_on:
       - loki
     networks:
