@@ -8,6 +8,12 @@ O TLS termina no serviço tls-edge; as chamadas entre containers seguem HTTP em 
 
 O overlay de Compose despublica as portas HTTP/8080 e 8090 do host e mantém a comunicação interna do load-generator. Exige Docker Compose 2.24 ou superior, que entende o operador YAML !override.
 
+## Inicialização web local sem importação manual
+
+Execute `bash scripts/up-https.sh` como usuário normal (não com `sudo`). Esse comando gera a CA/certificado se não existirem, chama `scripts/trust-dev-ca.sh` para instalar a confiança no sistema Debian e nos perfis Firefox/NSS existentes, inicia o Compose HTTPS e verifica as rotas do frontend e das APIs usando a confiança do próprio host. O script pode instalar `libnss3-tools` automaticamente. Depois de reiniciar o Firefox, acesse `https://localhost:8443` sem aceitar exceções de certificado.
+
+Isso é exclusivo do **computador de desenvolvimento**: uma CA local não é automaticamente confiável em outros aparelhos. Para outros computadores ou acesso público sem configuração local de confiança, configure um domínio e um certificado de CA pública. Execute o script apenas em uma máquina de testes controlada: confiar em uma CA local concede a ela autoridade sobre sites HTTPS naquele host. A chave `infra/.local-ca/ca.key` nunca deve ser compartilhada.
+
 ## Preparação sem apagar volumes
 
 Não sobrescreva infra/.env nem suas alterações locais de sub-redes Docker. Se o arquivo não existir, copie o exemplo.
