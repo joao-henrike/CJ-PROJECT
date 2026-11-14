@@ -31,8 +31,19 @@ sudo docker compose --profile https --env-file infra/.env \
 # Validate TLS and real HTTP routing without disabling certificate validation.
 https_port="$(sed -n 's/^HTTPS_PORT=//p' infra/.env | tail -n 1)"
 https_port="${https_port:-8443}"
-curl --fail --silent --show-error --max-time 10 \
-  "https://localhost:${https_port}/tls-health" | grep -Fx 'tls-ok'
+ready=0
+for attempt in {1..15}; do
+  if curl --fail --silent --max-time 3 \
+      "https://localhost:${https_port}/tls-health" | grep -Fxq 'tls-ok'; then
+    ready=1
+    break
+  fi
+  sleep 1
+done
+if (( ready != 1 )); then
+  echo "ERRO: TLS-edge nao ficou pronto; verifique docker compose logs tls-edge." >&2
+  exit 1
+fi
 for route in / /login.html /api/auth/health /api/accounts/health /api/payments/health; do
   curl --fail --silent --show-error --max-time 10 \
     "https://localhost:${https_port}${route}" >/dev/null
