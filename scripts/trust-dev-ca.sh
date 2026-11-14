@@ -33,24 +33,40 @@ if ! command -v certutil >/dev/null 2>&1; then
   fi
 fi
 
-# Trust the locally generated CA in the OS so curl/Chromium also work without -k.
+# Debian installs update-ca-certificates in /usr/sbin, which may be absent
+# from an unprivileged user's PATH. Never silently skip the OS trust update.
 system_cert="/usr/local/share/ca-certificates/cj-project-local-development.crt"
-if command -v update-ca-certificates >/dev/null 2>&1; then
-  if [[ ! -f "$system_cert" ]] || ! cmp -s "$ca" "$system_cert"; then
-    echo "Confiando na CA LOCAL do CJ-PROJECT no sistema (requer sudo)..."
-    sudo install -m 0644 "$ca" "$system_cert"
-  fi
-  # Rebuild trust even when the source file is unchanged: a previous run might
-  # have copied the CA without updating the machine's certificate bundle.
-  sudo update-ca-certificates
-  if [[ -f /etc/ssl/certs/ca-certificates.crt ]] && \
-      ! openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt infra/.local-ca/server.crt >/dev/null 2>&1; then
-    echo "ERRO: certificado HTTPS nao e confiavel pelo bundle de CA do Debian." >&2
-    echo "Verifique a correspondencia entre ca.crt e server.crt." >&2
-    exit 1
-  fi
+os_bundle="/etc/ssl/certs/ca-certificates.crt"
+if [[ -x /usr/sbin/update-ca-certificates ]]; then
+  update_ca="/usr/sbin/update-ca-certificates"
+elif command -v update-ca-certificates >/dev/null 2>&1; then
+  update_ca="$(command -v update-ca-certificates)"
 else
-  echo "AVISO: nao foi encontrado update-ca-certificates; apenas perfis Firefox/NSS serao preparados." >&2
+  echo "ERRO: update-ca-certificates nao encontrado. Instale ca-certificates no Debian." >&2
+  exit 1
+fi
+
+# Check that the generated CA really signed the current server certificate.
+openssl verify -CAfile "$ca" infra/.local-ca/server.crt >/dev/null || {
+  echo "ERRO: server.crt nao foi assinado pela CA local atual." >&2
+  exit 1
+}
+if [[ ! -f "$system_cert" ]] || ! cmp -s "$ca" "$system_cert"; then
+  echo "Instalando a CA LOCAL do CJ-PROJECT no Debian (requer sudo)..."
+  sudo install -m 0644 "$ca" "$system_cert"
+fi
+
+# Always rebuild: an earlier script version skipped this command when /usr/sbin
+# was missing from PATH; the CA file can exist but the bundle be outdated.
+sudo "$update_ca" --fresh
+if [[ ! -s "$os_bundle" ]]; then
+  echo "ERRO: o bundle de certificados do Debian nao existe ou esta vazio." >&2
+  exit 1
+fi
+if ! openssl verify -CAfile "$os_bundle" infra/.local-ca/server.crt; then
+  echo "ERRO: a CA local nao entrou no bundle de confianca do Debian." >&2
+  echo "Verifique a saida de: sudo /usr/sbin/update-ca-certificates --fresh" >&2
+  exit 1
 fi
 
 # Firefox typically uses a separate NSS certificate store, even when the OS
