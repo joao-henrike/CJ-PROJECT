@@ -238,6 +238,19 @@ Clientes de demonstração: cliente1 a cliente5, senha teste123. Troque/rotacion
 
 ## Instalação e primeiro start
 
+### HTTPS automático no ambiente local (Debian/Firefox)
+
+Para abrir o frontend web já em HTTPS **sem importar certificados manualmente**, depois de configurar `infra/.env` execute:
+
+```bash
+bash scripts/up-https.sh
+```
+
+Este é o fluxo recomendado para o navegador local: o script reutiliza (ou cria) a CA local do projeto, configura confiança no sistema Debian e nos perfis Firefox/NSS já existentes, inicia o TLS-edge e valida as páginas e as APIs em `https://localhost:8443`. Execute **sem sudo**; ele solicita sudo apenas para modificar a confiança do sistema e operar o Docker. Feche e reabra o Firefox se já estiver aberto. A instalação de `libnss3-tools` pode ser feita automaticamente via apt.
+
+A CA é específica deste computador e **não é uma CA pública**. Não distribua `infra/.local-ca/ca.key`, não instale essa CA em dispositivos não controlados e não exponha esse laboratório na Internet. Para HTTPS público e sem configuração por dispositivo, use um domínio com certificado de uma autoridade pública (por exemplo, Let's Encrypt). O comando Docker Compose puro não consegue instalar confiança no navegador do host; use o script acima como ponto de entrada.
+
+
 ### Pré-requisitos
 
 - Kali Linux ou outra distribuição Linux com acesso à Internet.
