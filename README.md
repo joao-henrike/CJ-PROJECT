@@ -1,6 +1,6 @@
 # Projeto Integrador — Banco de Dados (MariaDB)
 
-Este repositório contém **somente o banco de dados** do sistema bancário simulado. Cada pasta em `telas/` corresponde a uma tela do frontend. Não contém HTML, API ou backend.
+Esta branch reúne a documentação do banco de dados do sistema bancário simulado e os dashboards de monitoramento desenvolvidos para o Banco Aurora. As pastas em `telas/` documentam as tabelas e consultas relacionadas às telas do frontend.
 
 ## 1. Encontre a tela e suas tabelas
 
@@ -119,3 +119,13 @@ O frontend possui telas de cadastro, login, dashboard, conta, perfil, transferê
 7. Segurança, Docker, testes automatizados e integração com frontend.
 
 **Status de execução:** os scripts de estrutura e dados fictícios foram executados e conferidos no ambiente de testes durante o desenvolvimento, mas o estado atual do container deve ser verificado localmente. No container de teste, `sp_transferir` e `sp_transferir_pix` foram instaladas e tiveram cenários básicos validados. O banco local não é sincronizado automaticamente com o GitHub; consulte a documentação de testes para evidências e limitações.
+
+## 7. Monitoramento — Banco Aurora
+
+Foram organizados três dashboards JSON para importação no **Grafana**, utilizando as métricas do **Prometheus** e, na Central de Incidentes, os logs do **Loki**:
+
+- [Transações Bancárias](Monitoramento/Transacoes-Bancarias/transacoes-bancarias.json): acompanhamento de transferências, pagamentos, falhas e taxa de sucesso.
+- [Disponibilidade dos Serviços](Monitoramento/Disponibilidade-dos-Servicos/disponibilidade-servicos.json): disponibilidade, desempenho e indicadores dos serviços.
+- [Central de Segurança e Incidentes](Monitoramento/Central-de-Seguranca-e-Incidentes/central-seguranca-incidentes.json): alertas ativos, falhas de autenticação, indisponibilidades, erros críticos, eventos suspeitos e linha temporal.
+
+**Uso:** importe os arquivos `.json` em **Grafana → Dashboards → New → Import**. Os painéis dependem de métricas e logs coletados no ambiente; a exibição de incidentes simulados precisa ser validada após os testes. Uma proposta visual **SOC v2** foi preparada separadamente para avaliação e ainda não substitui o dashboard versionado.
