@@ -31,9 +31,12 @@ sudo docker compose --profile https --env-file infra/.env \
 # Validate TLS and real HTTP routing without disabling certificate validation.
 https_port="$(sed -n 's/^HTTPS_PORT=//p' infra/.env | tail -n 1)"
 https_port="${https_port:-8443}"
+# First test service readiness using the project CA explicitly. This distinguishes a
+# TLS connection failure from a browser/system trust-store configuration problem.
 ready=0
 for attempt in {1..15}; do
-  if curl --fail --silent --max-time 3 \
+  if curl --noproxy '*' --fail --silent --max-time 3 \
+      --cacert infra/.local-ca/ca.crt \
       "https://localhost:${https_port}/tls-health" | grep -Fxq 'tls-ok'; then
     ready=1
     break
@@ -41,11 +44,28 @@ for attempt in {1..15}; do
   sleep 1
 done
 if (( ready != 1 )); then
-  echo "ERRO: TLS-edge nao ficou pronto; verifique docker compose logs tls-edge." >&2
+  echo "ERRO: HTTPS da borda nao respondeu, mesmo com a CA local explicita." >&2
+  sudo docker compose --profile https --env-file infra/.env \
+    -f infra/docker-compose.yml -f infra/docker-compose.https.yml \
+    -f infra/docker-compose.security.yml logs --tail=60 tls-edge firewall >&2 || true
   exit 1
 fi
+
+# Then test the OS trust store without --cacert or -k, as a normal browser would.
+if ! trust_result="$(curl --noproxy '*' --fail --silent --show-error --max-time 10 \
+    "https://localhost:${https_port}/tls-health" 2>&1)"; then
+  echo "ERRO: TLS-edge esta funcionando, mas a confianca HTTPS do host falhou:" >&2
+  echo "$trust_result" >&2
+  echo "Verifique CA do Debian e variaveis CURL_CA_BUNDLE/SSL_CERT_FILE." >&2
+  exit 1
+fi
+if [[ "$trust_result" != "tls-ok" ]]; then
+  echo "ERRO: resposta inesperada do TLS-edge: $trust_result" >&2
+  exit 1
+fi
+
 for route in / /login.html /api/auth/health /api/accounts/health /api/payments/health; do
-  curl --fail --silent --show-error --max-time 10 \
+  curl --noproxy '*' --fail --silent --show-error --max-time 10 \
     "https://localhost:${https_port}${route}" >/dev/null
 done
 echo "PASS: frontend e APIs disponiveis via HTTPS confiavel no host em https://localhost:${https_port}"

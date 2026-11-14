@@ -39,7 +39,15 @@ if command -v update-ca-certificates >/dev/null 2>&1; then
   if [[ ! -f "$system_cert" ]] || ! cmp -s "$ca" "$system_cert"; then
     echo "Confiando na CA LOCAL do CJ-PROJECT no sistema (requer sudo)..."
     sudo install -m 0644 "$ca" "$system_cert"
-    sudo update-ca-certificates
+  fi
+  # Rebuild trust even when the source file is unchanged: a previous run might
+  # have copied the CA without updating the machine's certificate bundle.
+  sudo update-ca-certificates
+  if [[ -f /etc/ssl/certs/ca-certificates.crt ]] && \
+      ! openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt infra/.local-ca/server.crt >/dev/null 2>&1; then
+    echo "ERRO: certificado HTTPS nao e confiavel pelo bundle de CA do Debian." >&2
+    echo "Verifique a correspondencia entre ca.crt e server.crt." >&2
+    exit 1
   fi
 else
   echo "AVISO: nao foi encontrado update-ca-certificates; apenas perfis Firefox/NSS serao preparados." >&2
