@@ -77,8 +77,7 @@ fi
 # validate the requested hostname or expires within seven days.
 renew=1
 if [[ -s "$ca" && -s "$leaf" ]] \
-  && openssl verify -CAfile "$ca" "$leaf" >/dev/null 2>&1 \
-  && openssl x509 -in "$leaf" -noout -checkhost "$domain" >/dev/null 2>&1 \
+  && openssl verify -CAfile "$ca" -verify_hostname "$domain" "$leaf" >/dev/null 2>&1 \
   && openssl x509 -in "$leaf" -noout -checkend 604800 >/dev/null 2>&1; then
   renew=0
 fi
@@ -101,7 +100,11 @@ if (( renew == 1 )); then export HTTPS_RECREATE_TLS_EDGE=1; fi
 bash scripts/up-https.sh
 
 echo "Validando HTTPS e rotas com o nome local escolhido..."
-openssl x509 -in "$leaf" -noout -checkhost "$domain"
+# Check the CA chain AND DNS SAN, with a nonzero exit code on mismatch.
+openssl verify -CAfile "$ca" -verify_hostname "$domain" "$leaf"
+# Also check the certificate actually served by Nginx over localhost.
+curl --noproxy '*' --fail --silent --show-error --max-time 10 \
+  -o /dev/null "$url/tls-health"
 for route in / /login.html /api/auth/health /api/accounts/health /api/payments/health; do
   http_code="$(curl --noproxy '*' --fail --silent --show-error --max-time 10 \
     -o /dev/null -w '%{http_code}' "$url$route")"

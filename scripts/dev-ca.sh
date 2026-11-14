@@ -53,7 +53,9 @@ openssl x509 -req -in "$folder/server.csr" \
 openssl verify -CAfile "$folder/ca.crt" "$folder/server.crt"
 openssl x509 -in "$folder/server.crt" -noout -checkip 127.0.0.1
 if [[ -n "$ip" ]]; then openssl x509 -in "$folder/server.crt" -noout -checkip "$ip"; fi
-if [[ -n "$dns" ]]; then openssl x509 -in "$folder/server.crt" -noout -checkhost "$dns"; fi
+if [[ -n "$dns" ]]; then
+  openssl verify -CAfile "$folder/ca.crt" -verify_hostname "$dns" "$folder/server.crt"
+fi
 chmod 600 "$folder/ca.key" "$folder/server.key"
 chmod 644 "$folder/ca.crt" "$folder/server.crt"
 echo "CA PUBLICA (instalar so em ambiente dev): $folder/ca.crt"
