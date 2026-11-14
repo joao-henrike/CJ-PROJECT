@@ -14,6 +14,14 @@ Execute `bash scripts/up-https.sh` como usuário normal (não com `sudo`). Esse 
 
 Isso é exclusivo do **computador de desenvolvimento**: uma CA local não é automaticamente confiável em outros aparelhos. Para outros computadores ou acesso público sem configuração local de confiança, configure um domínio e um certificado de CA pública. Execute o script apenas em uma máquina de testes controlada: confiar em uma CA local concede a ela autoridade sobre sites HTTPS naquele host. A chave `infra/.local-ca/ca.key` nunca deve ser compartilhada.
 
+## URL personalizada local: https://cjbank.com
+
+Rode `bash scripts/up-cjbank-local.sh` como usuário normal. O comando faz tudo: aponta `cjbank.com` para `127.0.0.1` apenas no `/etc/hosts` local; configura porta HTTPS padrão 443 vinculada ao loopback; preserva segredos/volumes; reaproveita a CA do projeto e adiciona `DNS:cjbank.com` ao certificado do servidor; inicia a stack e verifica o frontend e APIs pela URL nova. Ele faz backup privado de `infra/.env` antes de alterar apenas quatro configurações. Reinicie o Firefox se já estava aberto.
+
+Depois de configurado, use `https://cjbank.com` sem `:8443`. O comando `bash scripts/up-https.sh` também continua funcionando com as novas variáveis em `infra/.env`. Se precisar renovar o certificado, execute novamente o script específico do domínio.
+
+**Atenção:** isto cria uma substituição local de um nome que poderia existir na Internet. O domínio público não é comprado ou controlado, usuários externos não verão este servidor e seu Debian deixará de acessar a versão pública desse nome enquanto a entrada de hosts existir. O certificado é de CA privada, não será automaticamente confiável fora do computador. Não use dados bancários reais neste laboratório.
+
 ## Preparação sem apagar volumes
 
 Não sobrescreva infra/.env nem suas alterações locais de sub-redes Docker. Se o arquivo não existir, copie o exemplo.

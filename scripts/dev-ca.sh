@@ -26,8 +26,18 @@ if [[ ! -e "$folder/ca.crt" ]]; then
 fi
 openssl x509 -in "$folder/ca.crt" -noout >/dev/null
 openssl pkey -in "$folder/ca.key" -noout >/dev/null
+# Optionally add a locally resolved hostname (e.g. cjbank.com) to the leaf.
+# This never registers a public domain and does not affect CA trust.
+dns="${HTTPS_CERT_DNS:-}"
+if [[ -n "$dns" ]]; then
+  if [[ ! "$dns" =~ ^[a-z0-9][a-z0-9.-]*[a-z0-9]$ || "$dns" != *.* || "$dns" == *..* || ${#dns} -gt 253 ]]; then
+    echo "DNS invalido em HTTPS_CERT_DNS: $dns" >&2
+    exit 2
+  fi
+fi
 SAN='DNS:localhost,IP:127.0.0.1'
 if [[ -n "$ip" && "$ip" != '127.0.0.1' ]]; then SAN="$SAN,IP:$ip"; fi
+if [[ -n "$dns" ]]; then SAN="$SAN,DNS:$dns"; fi
 cat > "$folder/leaf.ext" <<EOF
 [server]
 subjectAltName=$SAN
@@ -43,6 +53,7 @@ openssl x509 -req -in "$folder/server.csr" \
 openssl verify -CAfile "$folder/ca.crt" "$folder/server.crt"
 openssl x509 -in "$folder/server.crt" -noout -checkip 127.0.0.1
 if [[ -n "$ip" ]]; then openssl x509 -in "$folder/server.crt" -noout -checkip "$ip"; fi
+if [[ -n "$dns" ]]; then openssl x509 -in "$folder/server.crt" -noout -checkhost "$dns"; fi
 chmod 600 "$folder/ca.key" "$folder/server.key"
 chmod 644 "$folder/ca.crt" "$folder/server.crt"
 echo "CA PUBLICA (instalar so em ambiente dev): $folder/ca.crt"
