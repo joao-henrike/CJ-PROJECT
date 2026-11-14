@@ -28,6 +28,14 @@ sudo docker compose --profile https --env-file infra/.env \
 sudo docker compose --profile https --env-file infra/.env \
   -f infra/docker-compose.yml -f infra/docker-compose.https.yml -f infra/docker-compose.security.yml up -d --build
 
+# The local custom-domain bootstrap may renew the leaf without changing the
+# Compose config. Force the TLS edge to reload the new certificate in that case.
+if [[ "${HTTPS_RECREATE_TLS_EDGE:-0}" == "1" ]]; then
+  sudo docker compose --profile https --env-file infra/.env \
+    -f infra/docker-compose.yml -f infra/docker-compose.https.yml \
+    -f infra/docker-compose.security.yml up -d --no-deps --force-recreate tls-edge
+fi
+
 # Validate TLS and real HTTP routing without disabling certificate validation.
 https_port="$(sed -n 's/^HTTPS_PORT=//p' infra/.env | tail -n 1)"
 https_port="${https_port:-8443}"
