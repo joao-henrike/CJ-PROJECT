@@ -238,6 +238,19 @@ Clientes de demonstração: cliente1 a cliente5, senha teste123. Troque/rotacion
 
 ## Instalação e primeiro start
 
+### Domínio local `https://cjbank.com` (Debian)
+
+Para usar a URL limpa `https://cjbank.com` **somente neste computador**, execute `bash scripts/up-cjbank-local.sh` na raiz do repositório, sem `sudo`. O script:
+
+- adiciona, se necessário, `127.0.0.1 cjbank.com` ao `/etc/hosts` com sudo, sem alterar mapeamentos conflitantes;
+- faz backup privado de `infra/.env` em `infra/.local-ca/env-before-local-cjbank.bak` e ajusta somente HTTPS para `127.0.0.1:443`, `PORTAL_BASE_URL` e `GOOGLE_CALLBACK_URL`;
+- reaproveita a CA local, emitindo um novo certificado de servidor somente quando necessário, com SAN `DNS:cjbank.com` (e `DNS:localhost`);
+- inicia a stack Docker e testa `https://cjbank.com` sem `curl -k`, mantendo os volumes.
+
+Depois, feche e abra o Firefox e acesse **`https://cjbank.com`** sem porta. As próximas inicializações podem continuar usando `bash scripts/up-https.sh`, pois a configuração fica em `infra/.env`; execute novamente `up-cjbank-local.sh` para renovar o certificado com o SAN do domínio.
+
+**Importante:** `cjbank.com` é um nome de domínio público em potencial. Essa configuração local oculta qualquer site público de mesmo nome **neste computador**. Ela não registra o domínio, não altera DNS público e não permite acesso de outros dispositivos. Não abra a porta 443 para a Internet. Login com Google exige cadastrar o novo callback no provedor, se estiver habilitado. Em produção, utilize um domínio realmente sob seu controle e certificado de CA pública.
+
 ### HTTPS automático no ambiente local (Debian/Firefox)
 
 Para abrir o frontend web já em HTTPS **sem importar certificados manualmente**, depois de configurar `infra/.env` execute:
