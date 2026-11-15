@@ -24,7 +24,7 @@ curl --noproxy '*' -I https://cjbank.com
 
 **Resultado comprovado pelo operador em 14/11/2026:** `openssl verify -verify_hostname cjbank.com` retornou OK; `curl` sem desativar validação TLS retornou **HTTP 200** para o frontend, login e health checks Auth, Accounts e Payments. **Ainda não comprovado neste ciclo:** login e dashboard interativos em Firefox no domínio novo, OAuth, mobile/NFC, produção. Firefox pode precisar ser reiniciado após instalar confiança na CA. O script preserva os volumes e a CA existentes. Veja o [guia completo](docs/HTTPS_LOCAL_CJBANK.md).
 
-${anchor}
+## Índice
 - [Visão geral](#visão-geral)
 - [Estado atual da implementação](#estado-atual-da-implementação)
 - [Estado de validação registrado](#estado-de-validação-registrado-29102026)
