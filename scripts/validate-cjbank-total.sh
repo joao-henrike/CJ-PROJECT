@@ -180,20 +180,20 @@ fi
 
 section "03/12 - Docker Compose e hardening do HTTPS"
 run "Configuracao Compose: base+HTTPS+security" compose config --quiet
-run "Portas declaradas: 443 loopback e firewall nao exposto" bash -c '
-set -o pipefail
-docker_cmd() { if (( DOCKER_SUDO )); then sudo docker "$@"; else command docker "$@"; fi; }
-compose() { docker_cmd compose -p "$PROJECT" --profile https --env-file infra/.env -f infra/docker-compose.yml -f infra/docker-compose.https.yml -f infra/docker-compose.security.yml "$@"; }
-compose config --format json | python3 -c '"'"'
+compose_port_policy() {
+  # Redigir somente os campos publicos; nunca imprimir o JSON do Compose:
+  # ele contem variaveis e segredos interpolados.
+  compose config --format json | python3 -c '
 import json,sys
 d=json.load(sys.stdin)["services"]
-f=d["firewall"].get("ports") or []
-t=d["tls-edge"].get("ports") or []
-ok=not f and any(str(p.get("host_ip"))=="127.0.0.1" and str(p.get("published"))=="443" for p in t)
-print("firewall portas:",len(f),"tls-edge:",[(p.get("host_ip"),p.get("published")) for p in t])
+fw=d["firewall"].get("ports") or []
+tls=d["tls-edge"].get("ports") or []
+ok=not fw and any(str(p.get("host_ip"))=="127.0.0.1" and str(p.get("published"))=="443" for p in tls)
+print("firewall portas:",len(fw),"tls-edge:",[(p.get("host_ip"),p.get("published")) for p in tls])
 sys.exit(not ok)
-'"'"'
 '
+}
+run "Portas declaradas: 443 loopback e firewall nao exposto" compose_port_policy
 run "Nginx TLS-edge: sintaxe" compose exec -T tls-edge nginx -t
 run "Nginx firewall: sintaxe" compose exec -T firewall nginx -t
 run "Nginx gateway: sintaxe" compose exec -T gateway nginx -t
