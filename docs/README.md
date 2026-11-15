@@ -12,7 +12,7 @@ A entrada web personalizada de laboratório é **`https://cjbank.com`**, resolvi
 
 | Documento | O que cobre | Fonte técnica primária |
 | --- | --- | --- |
-| [HTTPS local cjbank.com — operação e evidências](HTTPS_LOCAL_CJBANK.md) | Script de entrada, topologia TLS, renovação, resolução local, validações OpenSSL/curl/Firefox, Zabbix e troubleshooting | `scripts/up-cjbank-local.sh`, `scripts/up-https.sh`, `scripts/trust-dev-ca.sh` |
+| [HTTPS local cjbank.com — operação e evidências](HTTPS_LOCAL_CJBANK.md) | Script de entrada, teste automático `scripts/test-cjbank-local.sh`, topologia TLS, renovação, resolução local, validações OpenSSL/curl/Firefox, Zabbix e troubleshooting | `scripts/up-cjbank-local.sh`, `scripts/up-https.sh`, `scripts/trust-dev-ca.sh` |
 | [HTTPS e CA para web/mobile](MOBILE_HTTPS_CA.md) | Modos de TLS, CA local versus pública, dispositivos móveis e segurança da borda | `infra/docker-compose.https.yml`, `scripts/dev-ca.sh` |
 | [Instalação e testes — guia consolidado](INSTALLATION_AND_TEST_HISTORY.md) | Clone, segredos locais, Compose, Grafana, rede, backend, E2E e auditoria extrema | `infra/`, `scripts/`, `monitoring/` |
 | [Modernização WEB e MOBILE — 22 referências](FRONTEND_REDESIGN_REFERENCES.md) | 8 sites web originais + 14 apps mobile, fontes oficiais, comparação de UX e plano futuro | `apps/frontend/`, sites indicados |
