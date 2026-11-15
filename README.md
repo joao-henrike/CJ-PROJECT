@@ -19,6 +19,7 @@ cd ~/Projects/CJ-PROJECT
 git status -sb
 git pull --ff-only origin main
 bash scripts/up-cjbank-local.sh
+bash scripts/test-cjbank-local.sh
 curl --noproxy '*' -I https://cjbank.com
 ```
 
