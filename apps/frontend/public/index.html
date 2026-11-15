@@ -346,6 +346,97 @@
       .preview-top { flex-wrap: wrap; }
     }
 
+  
+    /*
+     * Hero first-fold fix (desktop + mobile):
+     * keep the brand poster and the demo-card, but prevent the floating note
+     * from touching the card and reduce the combined visual height.
+     */
+    .visual-note {
+      top: 14px;
+      right: 14px;
+      bottom: auto;
+      max-width: calc(100% - 28px);
+      padding: 10px 13px;
+      font-size: 10px;
+      border-radius: 11px;
+      line-height: 1.4;
+    }
+    .preview-card {
+      width: 89%;
+      margin: -17px 7px 0 auto;
+      padding: 15px 18px;
+      border-radius: 16px;
+    }
+    .preview-title { font-size: 12px; margin-top: 4px; }
+    .preview-tag { padding: 6px 9px; font-size: 9px; }
+    .preview-balance { margin-top: 12px; padding-bottom: 11px; }
+    .preview-balance strong { font-size: clamp(23px, 2.65vw, 29px); }
+    .preview-actions { margin-top: 10px; gap: 7px; }
+    .preview-action { padding: 6px 3px; }
+    .preview-action b { font-size: 17px; line-height: 1.2; }
+    .preview-foot { margin-top: 8px; font-size: 9px; }
+    .hero-visual { padding-bottom: 0; }
+    @media (min-width: 951px) {
+      .hero {
+        align-items: start;
+        gap: 48px;
+        padding-top: 51px;
+        padding-bottom: 43px;
+      }
+      .hero-copy { padding-top: 38px; }
+      .hero h1 { font-size: clamp(40px, 4.12vw, 57px); margin-bottom: 20px; }
+      .hero .lead { line-height: 1.72; margin-bottom: 25px; }
+      .hero-caption { margin-top: 17px; }
+    }
+    @media (min-width: 951px) and (max-height: 850px) {
+      .hero { padding-top: 40px; padding-bottom: 34px; }
+      .hero-copy { padding-top: 25px; }
+      .hero h1 { font-size: clamp(39px, 4vw, 55px); margin-bottom: 17px; }
+      .hero .lead { line-height: 1.68; margin-bottom: 19px; }
+      .preview-card { padding: 13px 18px; }
+      .preview-balance { margin-top: 9px; padding-bottom: 9px; }
+      .preview-actions { margin-top: 8px; }
+      .preview-foot { margin-top: 6px; }
+    }
+    @media (min-width: 761px) and (max-width: 950px) {
+      .hero { grid-template-columns: 1fr; gap: 28px; padding-top: 49px; padding-bottom: 54px; }
+      .hero-copy { max-width: 720px; }
+      .hero-visual { width: 100%; max-width: 620px; margin-inline: auto; }
+      .hero .lead { max-width: 67ch; }
+    }
+    @media (max-width: 760px) {
+      .hero { gap: 29px; padding-bottom: 43px; }
+      .preview-card { width: 95%; margin: -12px auto 0; }
+      .visual-note { top: 13px; right: 13px; bottom: auto; max-width: calc(100% - 26px); }
+    }
+    @media (max-width: 600px) {
+      .hero { padding-top: 36px; padding-bottom: 40px; }
+      .hero h1 { font-size: clamp(35px, 9.6vw, 45px); }
+      .hero .lead { line-height: 1.7; margin-bottom: 24px; }
+      .hero-visual { padding-bottom: 0; }
+      .visual-note {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        bottom: auto;
+        left: auto;
+        margin: 0;
+        padding: 8px 10px;
+        max-width: calc(100% - 24px);
+        font-size: 9px;
+      }
+      .preview-card { width: 100%; margin: -12px 0 0; padding: 14px; }
+      .preview-balance strong { font-size: 25px; }
+      .preview-actions { gap: 6px; }
+      .preview-foot { line-height: 1.5; }
+    }
+    @media (max-width: 360px) {
+      .visual-note { font-size: 8px; }
+      .preview-tag { font-size: 8px; }
+      .preview-action { font-size: 9px; }
+    }
+
   </style>
 <link rel="stylesheet" href="assets/css/motion.css">
 </head>
