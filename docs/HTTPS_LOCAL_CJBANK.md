@@ -24,7 +24,7 @@ bash scripts/up-cjbank-local.sh
 
 **Não execute esses scripts com `sudo bash`.** Eles solicitam privilégios apenas nas operações necessárias (incluindo Docker e atualização de certificados). Não rode `docker compose down -v`, não remova `infra/.local-ca` e não gere novos segredos para um banco persistente.
 
-Depois, reinicie o Firefox se já estiver aberto e entre em **`https://cjbank.com`**. A resolução personalizada é exclusiva deste Debian, via `/etc/hosts`. Não existe registro ou controle de domínio público.
+Para repetir o conjunto de verificações sem modificar o sistema, rode **`bash scripts/test-cjbank-local.sh`**. Esse script foi adicionado depois da execução relatada e precisa de confirmação própria no host. Depois, reinicie o Firefox se já estiver aberto e entre em **`https://cjbank.com`**. A resolução personalizada é exclusiva deste Debian, via `/etc/hosts`. Não existe registro ou controle de domínio público.
 
 ## 2. Arquitetura HTTPS efetiva
 
@@ -55,6 +55,7 @@ A porta 443 fica restrita a `127.0.0.1` no modo de domínio local. O overlay HTT
 | `scripts/dev-ca.sh` | Cria CA privada se ainda não existir; assina certificado de servidor, com SAN para `localhost`, `127.0.0.1`, IP LAN opcional e `HTTPS_CERT_DNS` opcional (no modo local: `cjbank.com`). Certificado leaf de 60 dias; a CA existente é reutilizada. |
 | `scripts/trust-dev-ca.sh` | Confia na CA **apenas no host de desenvolvimento**, no Debian e em perfis Firefox/NSS existentes. Resolve o caminho explícito `/usr/sbin/update-ca-certificates`, executa atualização do bundle e verifica a cadeia. |
 | `scripts/up-https.sh` | Inicia o Compose com overlays HTTPS + segurança; verifica prontidão por CA explícita, depois confiança normal do host, páginas e APIs; pode recriar o TLS-edge quando a variável `HTTPS_RECREATE_TLS_EDGE=1` está configurada. |
+| `scripts/test-cjbank-local.sh` | Validação automática **de leitura apenas**: resolução local, cadeia+SAN com CA do projeto e bundle do Debian, servidor TLS, páginas HTML/JS e health checks Auth/Accounts/Payments. Não valida login no Firefox. |
 | `scripts/test-https.sh` | Teste básico de certificado e endpoints com CA explícita; por padrão espera porta 8443, a menos que `HTTPS_PORT` esteja exportada para a sessão. |
 
 **Atenção à validade:** iniciar somente `up-https.sh` não implica renovar um leaf já existente. Para o domínio local, reutilize `up-cjbank-local.sh`, que reemite quando faltar SAN/cadeia ou estiver a até sete dias do vencimento, e recarrega o TLS-edge.
@@ -84,7 +85,7 @@ Para sistemas reais ou outros dispositivos sem confiança pré-configurada, **pr
 
 ## 5. Validações novas — sequência de ponta a ponta
 
-Execute após `bash scripts/up-cjbank-local.sh`.
+Execute após `bash scripts/up-cjbank-local.sh`. **Atalho de verificação técnica:** `bash scripts/test-cjbank-local.sh`, sem `sudo` e sem alterar o ambiente; cada teste detalhado também está documentado individualmente abaixo.
 
 ### 5.1 Resolução local e porta
 
@@ -216,6 +217,7 @@ O relatório do operador confirma o resultado local depois dessas alterações. 
 
 - **Iniciar/reiniciar mantendo dados:** `bash scripts/up-cjbank-local.sh` (recomendado) ou `bash scripts/up-https.sh` após o domínio já configurado.
 - **Atualizar código:** `git status -sb && git pull --ff-only origin main`; se houver alterações locais, resolva antes de modificar branch ou descartar arquivos.
+- **Verificação automática somente leitura:** `bash scripts/test-cjbank-local.sh`; não testou credenciais, OAuth ou Firefox interativo. 
 - **Verificar vencimento:** `openssl x509 -in infra/.local-ca/server.crt -noout -dates`. Rode o script do domínio antes do vencimento; não há agendador de renovação comprovado.
 - **Voltar ao modo original `localhost:8443`:** revise manualmente, com backup, somente `HTTPS_PORT=8443`, `PORTAL_BASE_URL` e `GOOGLE_CALLBACK_URL` em `infra/.env`; reinicie com `bash scripts/up-https.sh`. A entrada `/etc/hosts` permanece até ser retirada de forma controlada; evite restaurar o backup inteiro sem verificar segredos alterados após a criação.
 - **Reverter a substituição de nome público:** retire somente a linha com comentário `# CJ-PROJECT local only` de `/etc/hosts` usando editor com sudo e verifique `getent ahostsv4 cjbank.com`. Não apague entradas de outros projetos.
