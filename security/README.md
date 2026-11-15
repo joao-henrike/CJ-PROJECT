@@ -1,13 +1,29 @@
 # Segurança — Banco Aurora (laboratório fictício)
 
-> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+> **Atualização 14/11/2026:** HTTPS web **local** `https://cjbank.com` confirmado no Debian com CA privada e hostname validado; [guia de HTTPS](../docs/HTTPS_LOCAL_CJBANK.md), [limites de segurança](../docs/SECURITY_BOUNDARIES.md). Os controles históricos do modo HTTP base permanecem documentados.
+
+## Superfície HTTPS web no modo local validado
+
+A entrada atual do navegador no laboratório Debian é `https://cjbank.com` → `127.0.0.1:443` → `tls-edge` (terminação TLS) → `firewall:8082` (HTTP interno) → `gateway`. O domínio foi configurado **somente em `/etc/hosts`** e não é público nem registrado pelo projeto. O overlay HTTPS remove as portas HTTP de host 8080/8090 do firewall, mas não implementa mTLS nas redes Docker.
+
+A CA local `infra/.local-ca/ca.crt` foi confiada pelo Debian/Firefox; as chaves privadas `ca.key` e `server.key`, o `infra/.env` e o backup `infra/.local-ca/env-before-local-cjbank.bak` não devem ser comitados ou compartilhados. O aviso `SEC_ERROR_UNKNOWN_ISSUER` e o `curl: (60)` foram diagnosticados e corrigidos pela atualização do trust store; **não use `curl -k`** para esconder falha de confiança. O leaf tem validade de 60 dias; `scripts/up-cjbank-local.sh` faz a renovação **ao executar**, mas não existe cron de renovação comprovado.
+
+Os testes efetivos comprovaram TLS/hostname e HTTP 200 na landing/login e health APIs. Não comprovam login web completo, segurança de produção, CSP/HSTS, domínio público, OAuth ou mobile. Há cabeçalhos básicos duplicados vindos do TLS-edge e firewall; consolidação pendente.
+
+```bash
+cd ~/Projects/CJ-PROJECT
+bash scripts/test-cjbank-local.sh
+openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt \
+  -verify_hostname cjbank.com infra/.local-ca/server.crt
+curl --noproxy '*' -I https://cjbank.com
+```
 
 ## Controles implementados
 
 - Dados e contas de teste são sintéticos; nunca use dados ou credenciais reais.
 - Os segredos de execução ficam em `infra/.env` (ignorado pelo Git). O Compose recusa senhas vazias e a aplicação recusa `JWT_SECRET` curto ou com valor de exemplo. Gere segredos novos e distintos com `openssl rand -hex 32`; `DB_APP_PASSWORD` deve ser hexadecimal para que o script de bootstrap gere o SQL sem ambiguidades.
 - O MariaDB inicializa o usuário de execução `bank_app`, separado da conta administrativa `root`; o usuário recebe somente SELECT, INSERT, UPDATE e DELETE no banco da aplicação. As APIs usam apenas o usuário de execução.
-- O firewall HTTP é o único serviço de aplicação publicado no host e fica vinculado a `127.0.0.1`; gateways não publicam portas. Veja `apps/firewall/README.md` para regras, limites e topologia das redes.
+- No **modo HTTP base**, o firewall é a porta de aplicação publicada no host. Com o **overlay HTTPS** atual, somente o `tls-edge` publica a porta da aplicação no host (`127.0.0.1:443`); gateways não publicam portas. Veja `apps/firewall/README.md` para regras, limites e topologia das redes.
 - O gateway remove os prefixos das APIs. O firewall limita métodos, conexões, tamanho do corpo e taxa por IP; não registra query strings e bloqueia as rotas `/metrics` publicamente.
 - OAuth Google exige state assinado, expiração curta e correspondência com cookie `HttpOnly; SameSite=Lax` do navegador. O cookie é removido após o callback.
 - Transferências derivam a conta de origem do JWT, travam origem/destino em ordem determinística e atualizam saldo/ledger na mesma transação. Contas bloqueadas não podem enviar ou receber. `Idempotency-Key` evita débitos duplicados em repetição da mesma operação.
