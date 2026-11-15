@@ -322,10 +322,32 @@ run "PostgreSQL Zabbix: pg_isready" compose exec -T zabbix-db sh -ec \
  'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 
 section "09/12 - Observabilidade: 8 servicos HTTP"
+# Loki /ready pode responder 503 durante inicializacao; a causa esta no corpo
+# da resposta (ingester/ring/servicos). Retry curto evita falso negativo transitorio.
+loki_ready() {
+  local code body attempt
+  for attempt in 1 2 3; do
+    body="$(curl --noproxy '*' --silent --show-error --max-time 10 \
+      -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/ready)" || body="000"
+    code="$body"
+    if [[ "$code" == "200" ]]; then return 0; fi
+    if [[ "$attempt" != "3" ]]; then sleep 2; fi
+  done
+  echo "Loki nao ficou pronto apos 3 consultas: HTTP $code"
+  echo "Resposta do /ready (diagnostico, ate 25 linhas):"
+  curl --noproxy '*' --silent --show-error --max-time 10 \
+    http://127.0.0.1:3100/ready | head -n 25 || true
+  echo "Investigue: docker compose logs --tail=100 loki; docker inspect e /ring."
+  return 1
+}
 for endpoint in "9090 /-/healthy" "9090 /-/ready" "9093 /-/healthy" \
  "3100 /ready" "3001 /api/health" "8082 /" "9100 /metrics" "18080 /metrics"; do
   read -r port route <<<"$endpoint"
-  run "Observabilidade $port$route (200)" local_status "$port" "$route"
+  if [[ "$port" == "3100" ]]; then
+    run "Observabilidade $port$route (200, com diagnostico)" loki_ready
+  else
+    run "Observabilidade $port$route (200)" local_status "$port" "$route"
+  fi
 done
 run "Prometheus: targets obrigatorios UP" python3 -c '
 import json,urllib.request,sys
