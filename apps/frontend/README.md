@@ -1,6 +1,6 @@
 # Frontend — Banco Aurora
 
-> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+> **Atualizado em 14/11/2026:** operação web local HTTPS validada em `https://cjbank.com`, sem porta na URL; [guia de validações, certificados e histórico](../../docs/HTTPS_LOCAL_CJBANK.md). As telas originais seguem preservadas, sem redesign nesta mudança.
 
 O frontend é servido pelo Express em `apps/frontend`. As oito telas originais da branch `Tiago` foram copiadas para `apps/frontend/public`; **todos os arquivos HTML, CSS e a imagem original foram preservados byte a byte**. A integração com as APIs é feita nos JavaScripts de cada tela, mais um endpoint de backend para troca de senha autenticada.
 
@@ -66,7 +66,21 @@ node scripts/test-frontend-integration.cjs
 
 Esse teste é complementar: valida preservação dos arquivos e contratos estáticos, enquanto o smoke test da CI verifica se páginas/assets são servidos pelo gateway e os testes do backend verificam seus serviços.
 
-## Executar
+## Executar frontend com HTTPS local (recomendado no Debian)
+
+```bash
+cd ~/Projects/CJ-PROJECT
+git status -sb
+git pull --ff-only origin main
+bash scripts/up-cjbank-local.sh
+bash scripts/test-cjbank-local.sh
+```
+
+A página inicial é `https://cjbank.com/`, com encaminhamento do `/app.html` a `/login.html` ou `/dashboard.html` dependendo da sessão. A URL personalizada usa `/etc/hosts` e certificado da CA local, portanto **só funciona no host Debian configurado**. O TLS termina em `tls-edge`, que encaminha para firewall/gateway; requisições JavaScript `fetch('/api/...')` preservam a mesma origem HTTPS. Os endpoints de login, dashboard e APIs responderam **HTTP 200** pelo domínio local nos testes do operador; a **interação de login + saldo + extrato no Firefox nessa origem permanece pendente**.
+
+Para teste manual, abra `https://cjbank.com` no Firefox após reiniciá-lo e use `F12 → Rede` para verificar que as requisições `/api/auth/login` e `/api/accounts/me` não tentam usar HTTP ou `localhost:8080`. Nunca compartilhe JWT, senha nem sessões nos relatórios.
+
+## Executar (modo HTTP base histórico)
 
 Na raiz do projeto, configure `infra/.env` de acordo com `infra/.env.example` e suba a stack:
 
