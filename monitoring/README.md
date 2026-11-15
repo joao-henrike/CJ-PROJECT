@@ -2,7 +2,7 @@
 
 Este documento é a referência operacional central para **métricas, dashboards, alertas, logs, coleta de MariaDB, diagnóstico e autoscaling** do CJ-PROJECT. Ele descreve a configuração presente no repositório, sem tratar componentes planejados como se já estivessem implementados.
 
-> **Escopo:** ambiente de laboratório acadêmico em Docker Compose. Os serviços de observabilidade são publicados apenas em loopback por padrão. Não exponha essas portas diretamente à LAN ou à Internet sem autenticação, TLS, firewall e revisão de configuração.
+> **Escopo:** ambiente de laboratório acadêmico em Docker Compose. O frontend web passou a usar `https://cjbank.com` **somente no Debian**, mas os serviços de observabilidade continuam com suas próprias URLs locais, não proxyados pela porta 443 do TLS-edge. Não exponha essas portas à LAN ou à Internet sem autenticação, TLS, firewall e revisão de configuração. [HTTPS local e validações](../docs/HTTPS_LOCAL_CJBANK.md).
 
 ## Índice
 
@@ -21,6 +21,24 @@ Este documento é a referência operacional central para **métricas, dashboards
 - [Diagnóstico de falhas](#diagnóstico-de-falhas)
 - [Segurança, retenção e limites conhecidos](#segurança-retenção-e-limites-conhecidos)
 - [Mapa dos arquivos](#mapa-dos-arquivos)
+
+## Atualização operacional: HTTPS web e Zabbix (14/11/2026)
+
+No novo modo local, **somente o frontend web e APIs** utilizam `https://cjbank.com` na porta 443. Grafana `127.0.0.1:3001`, Zabbix Web `127.0.0.1:8082`, Prometheus e outras UIs continuam locais e independentes. O `tls-edge` encaminha para `firewall:8082` (porta **interna** do container), que não é a mesma publicação host de Zabbix `:8082`.
+
+Logs observados no Debian: `zabbix-bootstrap` finalizou com `Updated monitored host: bank-db-mariadb`, `Provisioned the least-privilege grafana_reader account` e `Zabbix bootstrap completed`; o Grafana foi iniciado. O erro de atualização de interface do Zabbix foi removido **localmente** no `host.update`, mas o código da `main` consultado em 14/11 ainda tem a chave `interfaces` nesse payload. **Não** tratar a correção como integrada nem inferir que todos os painéis do Grafana estejam atualizados sem novo teste da API.
+
+Para logs da borda HTTPS e observabilidade:
+
+```bash
+cd ~/Projects/CJ-PROJECT
+sudo docker compose --profile https --env-file infra/.env \
+  -f infra/docker-compose.yml -f infra/docker-compose.https.yml \
+  -f infra/docker-compose.security.yml \
+  logs -f --tail=50 tls-edge firewall gateway frontend auth-service zabbix-bootstrap grafana
+```
+
+Para validar somente frontend/TLS/healths das APIs, use `bash scripts/test-cjbank-local.sh`. Isso não é teste de coleta de métricas Zabbix/Prometheus ou painéis Grafana. Veja [matriz](../docs/VALIDATION_MATRIX.md).
 
 ## Visão geral
 
