@@ -1,6 +1,24 @@
 # CJ Bank — observabilidade implementada
 
-> Componentes efetivamente **declarados** em `infra/docker-compose.yml`; disponibilidade de cada UI/target exige execução local.
+> Componentes efetivamente **declarados** em `infra/docker-compose.yml`; disponibilidade de cada UI/target exige execução local. **Atualização 14/11/2026:** a borda web HTTPS local usa `https://cjbank.com` na porta 443; observabilidade mantém portas próprias, locais, não publicadas pelo `tls-edge`. Veja [guia HTTPS](HTTPS_LOCAL_CJBANK.md).
+
+## Estado observado no laboratório durante a configuração HTTPS
+
+O operador relatou `grafana` em `Started/Running` e `zabbix-bootstrap` com `Zabbix bootstrap completed: MariaDB template/host and Grafana read-only user are ready`. Isso comprova aquele bootstrap local, **não** a saúde de cada datasource/painel em uma sessão nova.
+
+Houve falha anterior `host.update ... Interface is linked to item "Size of database banco_aurora"`. A correção **aplicada localmente** retirou `interfaces` somente de `host.update` e preservou `host.create`; a `main` consultada em 14/11 ainda possuía `"interfaces": interfaces` no `host.update`. A diferença exige reconciliação no código antes de declarar esse bug corrigido no repositório.
+
+Com o perfil HTTPS, use logs da mesma composição, sem reiniciar banco/volumes:
+
+```bash
+cd ~/Projects/CJ-PROJECT
+sudo docker compose --profile https --env-file infra/.env \
+  -f infra/docker-compose.yml -f infra/docker-compose.https.yml \
+  -f infra/docker-compose.security.yml \
+  logs -f --tail=50 tls-edge firewall gateway frontend auth-service zabbix-bootstrap grafana
+```
+
+A URL principal `https://cjbank.com` é só a entrada do **frontend** no Debian; não significa que Grafana/Prometheus/Zabbix tenham migrado para esse hostname/HTTPS. Para validá-los, use seus próprios healthchecks e endpoints locais definidos abaixo. Ver [validação central](VALIDATION_MATRIX.md).
 
 ## Pipelines e responsabilidades
 
