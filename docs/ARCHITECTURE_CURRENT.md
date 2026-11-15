@@ -1,12 +1,28 @@
 # CJ Bank — arquitetura operacional atual
 
-> **Escopo:** topologia declarada no repositório (03/11/2026). Somente o Compose e seus arquivos adjacentes fundamentam o runtime aqui. Referência visual: [desenho multipágina](diagrams/CJ-Bank-Arquitetura-Atual.drawio).
+> **Escopo:** topologia Compose base documentada em 03/11/2026, ampliada em 14/11/2026 com o overlay HTTPS realmente executado no Debian. A referência [draw.io multipágina](diagrams/CJ-Bank-Arquitetura-Atual.drawio) foi desenhada para o modo base e ainda não representa integralmente o TLS-edge local. A topologia atual HTTPS está detalhada no [guia de validações](HTTPS_LOCAL_CJBANK.md).
+
+## Modo HTTPS local observado em 14/11/2026
+
+```text
+Firefox Debian -> /etc/hosts (cjbank.com = 127.0.0.1)
+    -> HTTPS 127.0.0.1:443 -> tls-edge Nginx (SAN cjbank.com, CA privada)
+    -> HTTP firewall:8082 -> gateway:80
+        |-- / -> frontend:3000
+        |-- /api/auth/* -> auth-service:3000 -> MariaDB
+        |-- /api/accounts/* e /api/pix/* -> accounts-api:3000 -> MariaDB
+        '-- /api/payments/* -> payments-service:3000 -> accounts-api
+```
+
+**Arquivos efetivos:** `infra/docker-compose.yml` + `infra/docker-compose.https.yml` + `infra/docker-compose.security.yml`, `apps/tls-edge/nginx.conf` e `infra/.env` não versionado. `scripts/up-cjbank-local.sh` ajusta a URL, cria mapeamento `/etc/hosts`, confia na CA do projeto no host e inicia os serviços, sem expor 443 fora de `127.0.0.1`. As portas de entrada HTTP 8080 e 8090 são removidas do host no overlay (continuam documentadas abaixo como **modo Compose base**). O HTTPS do navegador termina em `tls-edge`; o tráfego entre containers não usa mTLS.
+
+**Evidência local:** rotas web e healths API retornaram 200 em `https://cjbank.com` com cadeia TLS e hostname confirmados pelo OpenSSL. Não houve teste completo de login Firefox nessa origem, nem de HA/load test. Para comandos e distinção entre evidências e testes pendentes: [HTTPS local CJ Bank](HTTPS_LOCAL_CJBANK.md).
 
 ## Visão da implantação
 
 O host Docker executa o firewall Nginx (`firewall`) como entrada principal da aplicação, dois gateways Nginx internos (`gateway` e `gateway-standby`), o `frontend` Express, APIs FastAPI (`auth-service`, `accounts-api`, `payments-service`), MariaDB 11.4 e a stack de observabilidade. O `load-generator` faz requisições sintéticas pela própria borda. `autoscaler` e `mobile` exigem perfis Compose explícitos; o diretório `apps/portal` não integra a definição principal.
 
-A porta 8080 do host é a entrada normal do navegador, via firewall para `gateway`; a 8090 expõe uma **via manual** para `gateway-standby`. Ambas têm bind em loopback por padrão. O frontend e as APIs escutam em 3000 **somente dentro do Docker**; os gateways em 80. A aplicação usa HTTP dentro das bridges e não inclui TLS de produção.
+**No Compose base (sem overlay HTTPS)**, a porta 8080 do host é a entrada normal do navegador, via firewall para `gateway`; a 8090 expõe uma **via manual** para `gateway-standby`. Ambas têm bind em loopback por padrão. O frontend e as APIs escutam em 3000 **somente dentro do Docker**; os gateways em 80. A aplicação usa HTTP dentro das bridges e não inclui TLS de produção.
 
 ```text
 Navegador --localhost:8080--> firewall:80 --edge_net--> gateway:80
@@ -35,6 +51,8 @@ Host --localhost:8090--> firewall:8081 --> gateway-standby:80 (manual)
 Os CIDRs são **redes Docker locais**, não CIDRs AWS nem IPs fixos dos containers. O DNS embutido do Docker em `127.0.0.11` é usado pelo gateway com `valid=10s` e destinos variáveis. A participação em duas redes é deliberada; não infira que `internal: true` bloqueie todo fluxo para containers dual-homed.
 
 ## Publicação de portas do host
+
+**Com overlay HTTPS de domínio local:** entrada `127.0.0.1:443` → `tls-edge:443` → `firewall:8082`; sem publicação host `8080/8090`. A tabela seguinte lista as portas do **modo base** e dos serviços auxiliares, que não devem ser confundidos com o bind atual do frontend HTTPS.
 
 | Destino | Host (padrão) | Porta interna | Notas |
 | --- | --- | --- | --- |
@@ -82,4 +100,4 @@ Portas e interfaces efetivas dependem do arquivo `infra/.env`; nunca confundir l
 
 ## Arquivos-fonte
 
-`infra/docker-compose.yml`; `infra/.env.example`; `apps/firewall/nginx.conf`; `apps/gateway/nginx.conf`; `apps/backend/*`; `db/mariadb/001_schema.sql`; `monitoring/**`; `logging/**`; `apps/mobile/README.md`.
+`infra/docker-compose.yml`; `infra/docker-compose.https.yml`; `infra/docker-compose.security.yml`; `infra/.env.example`; `scripts/up-cjbank-local.sh`; `scripts/dev-ca.sh`; `scripts/trust-dev-ca.sh`; `scripts/up-https.sh`; `apps/tls-edge/nginx.conf`; `apps/firewall/nginx.conf`; `apps/gateway/nginx.conf`; `apps/backend/*`; `db/mariadb/001_schema.sql`; `monitoring/**`; `logging/**`; `apps/mobile/README.md`.

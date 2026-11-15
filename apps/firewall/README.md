@@ -1,6 +1,18 @@
 # Firewall HTTP do Banco Aurora
 
-> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+> **Atualização de borda em 14/11/2026:** o HTTPS local `https://cjbank.com` termina no `tls-edge`, não neste contêiner; detalhes e evidências em [guia HTTPS](../../docs/HTTPS_LOCAL_CJBANK.md). O modo HTTP base abaixo é mantido para referência histórica.
+
+## Entrada externa efetiva com overlay HTTPS
+
+```text
+Firefox -> https://cjbank.com (127.0.0.1:443)
+    -> tls-edge [TLS] -> firewall:8082 [HTTP interno]
+    -> gateway:80 -> frontend / APIs
+```
+
+`infra/docker-compose.https.yml` aplica `ports: !override []` ao firewall, retirando as portas 8080/8090 do host. O `firewall` mantém os controles de método, taxa, corpo, cabeçalhos e rotas, mas **não** serve diretamente o TLS. O script `up-cjbank-local.sh` preserva `HTTPS_BIND_ADDRESS=127.0.0.1`, `HTTPS_PORT=443`. `curl --noproxy '*' -I https://cjbank.com` retornou 200 no host; use o [teste completo](../../docs/HTTPS_LOCAL_CJBANK.md).
+
+A tabela da seção seguinte descreve regras de firewall atuais, mas a linha de publicações 8080/8090 corresponde **somente ao Compose base**, sem overlay HTTPS.
 
 ## Papel e limites
 
@@ -17,7 +29,7 @@ O firewall participa de edge_net e client_net. Os gateways participam de edge_ne
 
 | Regra | Comportamento | Motivo |
 |---|---|---|
-| Portas de entrada | Host só publica 127.0.0.1:8080 (gateway principal) e 127.0.0.1:8090 (standby manual) | Não expor o ambiente de laboratório automaticamente à LAN/Internet |
+| Portas de entrada | Com overlay HTTPS: firewall sem portas no host, TLS-edge em `127.0.0.1:443` → `firewall:8082`; no modo base: `127.0.0.1:8080/8090` | Evitar exposição HTTP; HTTPS permanece local |
 | Métodos HTTP | GET, HEAD, POST, PUT, DELETE e OPTIONS; demais métodos retornam 405 | PUT atende atualizações autenticadas de preferências; DELETE atende revogação de sessão e remoção de chave Pix |
 | Tamanho do corpo | Máximo 100 KiB; requisição grande é rejeitada antes da API | Igual ao limite das APIs |
 | Autenticação | 5 requisições por segundo por IP, burst 10 | Reduz força bruta e picos contra login/cadastro/OAuth |
@@ -41,6 +53,6 @@ O gateway repete o bloqueio de métricas como defesa em profundidade. A regra de
 
 ## Limitações importantes
 
-O firewall escuta HTTP sem TLS porque o Compose é um laboratório local com portas presas a loopback. Para uso remoto, publique somente essa borda atrás de TLS e firewall de rede, configure explicitamente os proxies confiáveis e permita somente os IPs necessários no host. Não publique gateways, APIs, banco, Prometheus, Grafana ou Loki. O rate limit depende do IP que chega ao contêiner; se houver reverse proxy, configure como confiar apenas no endereço desse proxy, nunca num cabeçalho X-Forwarded-For arbitrário.
+O firewall continua escutando HTTP **somente entre containers quando o overlay HTTPS está ativo**; o `tls-edge` oferece HTTPS apenas no loopback. Isso **não** é certificado público nem ambiente para acesso pela Internet. Para uso remoto hipotético, seria necessária outra implantação com domínio próprio, CA pública e revisão de firewall, configure explicitamente os proxies confiáveis e permita somente os IPs necessários no host. Não publique gateways, APIs, banco, Prometheus, Grafana ou Loki. O rate limit depende do IP que chega ao contêiner; se houver reverse proxy, configure como confiar apenas no endereço desse proxy, nunca num cabeçalho X-Forwarded-For arbitrário.
 
 Este contêiner é um filtro HTTP, não substitui regras nftables/iptables do host nem políticas de rede Kubernetes.

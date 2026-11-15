@@ -1,6 +1,27 @@
 # CJ Bank — matriz de validação e rastreabilidade
 
-> **Estado da análise:** leitura estática de fontes versionadas em 03/11/2026. Nenhum container foi iniciado nesta atualização documental. **Não confundir** evidência histórica de 29/10 com resultado atual da `main`.
+> **Base histórica:** análise estática de 03/11/2026 e resultados de 29/10. **Atualização 14/11/2026:** os logs de execução do operador no Debian comprovam TLS/cadeia/hostname e HTTP 200 para o domínio local `cjbank.com`; a documentação foi atualizada com essas evidências, sem alegar que toda a CI ou a UI interativa foi testada.
+
+## Nova matriz: validações do HTTPS local (14/11/2026)
+
+| Verificação | Como reproduzir | Evidência/estado |
+| --- | --- | --- |
+| `cjbank.com` é local | `getent ahostsv4 cjbank.com`, `/etc/hosts` | Script usa `127.0.0.1`; mapeamento foi suficiente para requisições locais confirmadas |
+| Certificado assinado e SAN correto | `openssl verify -CAfile infra/.local-ca/ca.crt -verify_hostname cjbank.com infra/.local-ca/server.crt` | **PASS** reportado pelo operador (`infra/.local-ca/server.crt: OK`) |
+| CA do Debian | `openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt -verify_hostname cjbank.com infra/.local-ca/server.crt` | CA do host **confirmada** após instalação/rebuild; hostname também validado localmente |
+| TLS servido realmente pelo Nginx | `curl --noproxy '*' -I https://cjbank.com` | **HTTP 200, sem `--cacert` nem `-k`** |
+| Landing page | `curl --noproxy '*' -f https://cjbank.com/` | **HTTP 200** |
+| Login HTML | `curl --noproxy '*' -f https://cjbank.com/login.html` | **HTTP 200**; POST de login ainda não testado nesta URL |
+| Auth health | `curl --noproxy '*' -f https://cjbank.com/api/auth/health` | **HTTP 200** |
+| Accounts health | `curl --noproxy '*' -f https://cjbank.com/api/accounts/health` | **HTTP 200** |
+| Payments health | `curl --noproxy '*' -f https://cjbank.com/api/payments/health` | **HTTP 200** |
+| Perfil Firefox / login / dashboard real | Abrir `https://cjbank.com` no Firefox, `F12 → Rede`, usar conta fictícia | **PENDENTE** (comprovação de `curl` não equivale à UI) |
+| Borda somente loopback | `docker compose --profile https ... config --format json` e `ss -ltnp` | Definido nos scripts/overlays para `127.0.0.1:443`; conferir continuamente no host |
+| Zabbix bootstrap (host) | `docker logs cj-project-main-local-zabbix-bootstrap-1` | **PASS local** (host e usuário de leitura preparados); correção `host.update` ainda não integrada ao `main` consultado |
+| Cabeçalhos X-Content-Type/Frame/Referrer | `curl -sSI https://cjbank.com/` | **PRESENTES, COM DUPLICAÇÃO**; correção pendente |
+| Renovação agendada, mobile/NFC, HA/restore, pentest | Roteiros específicos | **NÃO COMPROVADOS** |
+
+**Sequência reproduzível sem desabilitar TLS:** `bash scripts/up-cjbank-local.sh` e os testes completos descritos em [HTTPS_LOCAL_CJBANK.md](HTTPS_LOCAL_CJBANK.md). **Não** substituir esse roteiro por `curl -k`, `openssl x509 -checkhost` isolado ou apenas health do TLS-edge.
 
 ## Matriz por fonte e objetivo
 
@@ -30,7 +51,9 @@ No relatório histórico de **29/10/2026**, commit `9c98c6ad8d6e8c1d7290dcdcd26d
 
 Esses números são registros daquela execução, **não** uma execução nossa ou garantia para novos commits/hosts. Fonte: `docs/validation-2026-10-29.md`.
 
-## Situação recente do GitHub Actions
+## Situação do GitHub Actions — histórico 03/11/2026
+
+Este parágrafo foi escrito em 03/11/2026 e **não** é uma afirmação sobre o último workflow da `main` em 14/11. Consulte [Actions](https://github.com/joao-henrike/CJ-PROJECT/actions) para o estado do commit usado.
 
 Na consulta de 03/11/2026, a execução da `main` iniciada em **31/10/2026** para o commit `c011180d9d60ab47da0670c5c74f0d82356f9532`, [run 41249817177](https://github.com/joao-henrike/CJ-PROJECT/actions/runs/41249817177), concluiu **failure**. Os três jobs falharam: `Audit backend dependencies`, `test`, `Build backend runtime images`. Os logs específicos dos steps não foram obtidos nesta inspeção; a causa **não está diagnosticada**. A PR de descoberta de réplicas [#31](https://github.com/joao-henrike/CJ-PROJECT/pull/31) estava aberta na consulta, portanto não faz parte da topologia vigente da `main`.
 

@@ -1,11 +1,19 @@
 # CJ Bank — Centro de documentação técnica
 
-> **Revisão documental:** 03/11/2026 (índice ampliado) · **Fonte de verdade:** arquivos versionados na `main` do CJ-PROJECT; histórico anterior analisado a partir do commit `c011180d9d60`. A imagem CloudStart enviada como referência orienta somente o **estilo visual**; nenhuma infraestrutura AWS foi inferida. Esta atualização **não** constitui execução de testes ou homologação.
+> **Revisão documental:** 14/11/2026 — HTTPS local e domínio `cjbank.com` validados no Debian pelo operador, com limitações registradas. As seções históricas de 03/11 e 29/10 continuam preservadas. O código e o Compose são a referência da configuração; sucesso do `curl` não comprova login interativo.
+
+## Comece aqui: HTTPS local atual
+
+A entrada web personalizada de laboratório é **`https://cjbank.com`**, resolvida para `127.0.0.1` **apenas no Debian configurado**, com HTTPS na porta **443** e CA privada local confiada pelo sistema. Para iniciar, rode `bash scripts/up-cjbank-local.sh` na raiz do projeto (sem `sudo` no comando principal) e para validar siga o [procedimento comprovado de HTTPS](HTTPS_LOCAL_CJBANK.md). O modo anterior `https://localhost:8443` e o modo HTTP base `http://localhost:8080` são **alternativas de configuração**, não URLs simultâneas garantidas.
+
+**Resultado confirmado:** cadeia/hostname TLS válidos e HTTP 200 em `/`, `/login.html` e health checks Auth, Accounts e Payments. **Pendente:** login interativo e dashboard no Firefox no domínio novo, mobile/NFC, alta disponibilidade, auditoria de produção. Nunca exponha o laboratório na Internet.
 
 ## Como navegar
 
 | Documento | O que cobre | Fonte técnica primária |
 | --- | --- | --- |
+| [HTTPS local cjbank.com — operação e evidências](HTTPS_LOCAL_CJBANK.md) | Script de entrada, teste automático `scripts/test-cjbank-local.sh`, topologia TLS, renovação, resolução local, validações OpenSSL/curl/Firefox, Zabbix e troubleshooting | `scripts/up-cjbank-local.sh`, `scripts/up-https.sh`, `scripts/trust-dev-ca.sh` |
+| [HTTPS e CA para web/mobile](MOBILE_HTTPS_CA.md) | Modos de TLS, CA local versus pública, dispositivos móveis e segurança da borda | `infra/docker-compose.https.yml`, `scripts/dev-ca.sh` |
 | [Instalação e testes — guia consolidado](INSTALLATION_AND_TEST_HISTORY.md) | Clone, segredos locais, Compose, Grafana, rede, backend, E2E e auditoria extrema | `infra/`, `scripts/`, `monitoring/` |
 | [Modernização WEB e MOBILE — 22 referências](FRONTEND_REDESIGN_REFERENCES.md) | 8 sites web originais + 14 apps mobile, fontes oficiais, comparação de UX e plano futuro | `apps/frontend/`, sites indicados |
 | [Histórico de decisões e continuidade](PROJECT_DECISIONS_HISTORY.md) | Evidências da integração Grafana e decisões para próximos trabalhos | `main`, GitHub Actions |
@@ -34,8 +42,9 @@
 2. **Main Compose é a implantação de referência.** `k8s/` é experimental/de migração; `apps/portal/` permanece no repositório, mas não é serviço ativo da stack principal.
 3. **Simulação bancária.** O ledger, Pix, cartões, MFA e NFC representam laboratório, sem integração com SPI/DICT, EMV ou dinheiro real.
 4. **Sem AWS no CJ-PROJECT.** O exemplo de layout CloudStart não é evidência de ECS, ALB, ECR, RDS ou VPC neste projeto.
-5. **Sem declaração de sucesso da CI atual.** Resultados históricos de 29/10/2026 coexistem com falhas de workflow posteriores, descritas em [validação](VALIDATION_MATRIX.md).
+5. **Não confundir evidência local com CI integral.** Os logs de HTTPS/DNS local confirmados em 14/11 não comprovam sucesso da suíte completa, login no Firefox ou produção. Veja [validação](VALIDATION_MATRIX.md).
+6. **Domínio não registrado.** `cjbank.com` é um mapeamento em `/etc/hosts`, não propriedade pública do CJ-PROJECT. Segurança TLS fica restrita ao computador que confia na CA privada.
 
 ## Manutenção
 
-Quando mudar uma interface/porta/rede, atualize primeiro o código/configuração e depois as tabelas de arquitetura, contratos, runbook e os arquivos `.drawio`. Use `docker compose --env-file infra/.env -f infra/docker-compose.yml config` para comparar a configuração resolvida com o desenho; **não** coloque senhas, tokens, dados reais ou dump de banco na documentação.
+Quando mudar uma interface/porta/rede, atualize primeiro o código/configuração e depois as tabelas de arquitetura, contratos, runbook e, quando apropriado, os arquivos `.drawio` (os desenhos legados ainda podem mostrar o modo HTTP). Use `docker compose --env-file infra/.env -f infra/docker-compose.yml config` para comparar a configuração resolvida com o desenho; **não** coloque senhas, tokens, dados reais ou dump de banco na documentação.

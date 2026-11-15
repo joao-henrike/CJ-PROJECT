@@ -1,6 +1,6 @@
 # Backend — Banco Aurora (Python)
 
-> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+> **Backend e contratos preservados. Atualização documental 14/11/2026:** entrada externa preferida do laboratório web é `https://cjbank.com` em 127.0.0.1:443 via TLS-edge → firewall:8082 → gateway; os comandos HTTP 8080 abaixo aplicam-se ao **modo Compose base sem HTTPS**. Consulte [guia HTTPS](../../docs/HTTPS_LOCAL_CJBANK.md).
 
 Documentação técnica e operacional do backend do **Banco Aurora**, uma aplicação bancária **fictícia para laboratório acadêmico**. O backend atende autenticação, cadastro, contas, extrato, transferências, chaves Pix simuladas e pagamento de contas. Ele usa FastAPI e MariaDB e é executado em serviços isolados por contêiner.
 
@@ -22,7 +22,7 @@ A implementação Python substituiu os serviços Node/Express anteriores preserv
 
 ## 2. Arquitetura e fluxo de requisições
 
-Em execução pelo Compose, o tráfego passa pela borda HTTP e pelo gateway Nginx. Os serviços de aplicação não publicam suas portas diretamente no host.
+Em execução pelo **Compose base**, o tráfego passa pela borda HTTP e pelo gateway Nginx. **Com overlays HTTPS ativos**, entra primeiro em `tls-edge` na porta HTTPS 443 local e segue para `firewall:8082` via HTTP privado. Os serviços de aplicação não publicam suas portas diretamente no host.
 
     Navegador / cliente
         |
@@ -214,7 +214,7 @@ O banco transacional é **MariaDB 11.4**. Auth-service e accounts-api usam pool 
 
 ## 6. Contrato HTTP
 
-As rotas abaixo são expostas pelo gateway através do firewall local em **http://localhost:8080**. Os prefixos externos são removidos antes da chamada interna:
+As rotas abaixo são expostas pelo gateway através do firewall; em **HTTPS local atual** use **`https://cjbank.com/api/...`**, mantendo exatamente os mesmos caminhos. O endereço **`http://localhost:8080`** aplica-se exclusivamente ao Compose base sem overlay HTTPS. Os prefixos externos são removidos antes da chamada interna:
 
 - O prefixo **/api/auth/** encaminha para auth-service; o gateway remove **/api/auth**.
 - O prefixo **/api/accounts/** encaminha para accounts-api; o gateway remove **/api/accounts**.
@@ -550,6 +550,18 @@ O rate limit por IP, limites adicionais de borda, métodos permitidos e bloqueio
 - O health do payments-service é apenas health HTTP do processo.
 - O OAuth Google depende de credenciais e URLs válidas configuradas pelo operador.
 - As rotas e o esquema não representam, por si só, conformidade regulatória ou certificação de segurança.
+
+## Entrada web HTTPS validada (14/11/2026)
+
+```bash
+cd ~/Projects/CJ-PROJECT
+bash scripts/up-cjbank-local.sh
+bash scripts/test-cjbank-local.sh
+```
+
+O HTTPS foi validado no Debian: `curl` com confiança padrão retornou `HTTP 200` para frontend, login HTML e health checks Auth/Accounts/Payments, e o certificado passou na verificação de nome `cjbank.com`. **Não equivale a testes E2E de autenticação/transferências**; a aplicação mantém dados e rotas internas sem alteração funcional neste trabalho de documentação. O callback Google, se configurado, deve coincidir com `GOOGLE_CALLBACK_URL=https://cjbank.com/api/auth/google/callback`; OAuth não foi testado e pode exigir domínio público sob controle do operador.
+
+Os exemplos HTTP seguintes são históricos do modo base. Para troubleshooting de TLS, CA, `/etc/hosts` e logs consulte [HTTPS_LOCAL_CJBANK.md](../../docs/HTTPS_LOCAL_CJBANK.md).
 
 ## 9. Executar a aplicação
 
