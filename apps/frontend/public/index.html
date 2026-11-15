@@ -347,96 +347,43 @@
     }
 
   
-    /*
-     * Hero first-fold fix (desktop + mobile):
-     * keep the brand poster and the demo-card, but prevent the floating note
-     * from touching the card and reduce the combined visual height.
-     */
+    /* Hero PR #68 restored; isolate caption inside poster and put preview in normal flow.
+       This prevents the caption/card collision and the negative-margin floating overlap. */
+    .poster-shell { position: relative; width: 100%; }
     .visual-note {
-      top: 14px;
-      right: 14px;
-      bottom: auto;
-      max-width: calc(100% - 28px);
-      padding: 10px 13px;
-      font-size: 10px;
-      border-radius: 11px;
-      line-height: 1.4;
+      position: absolute;
+      top: auto;
+      bottom: 16px;
+      right: 16px;
+      margin: 0;
+      max-width: calc(100% - 32px);
+      z-index: 1;
     }
     .preview-card {
-      width: 89%;
-      margin: -17px 7px 0 auto;
+      width: 91%;
+      margin: 13px 0 0 auto;
       padding: 15px 18px;
-      border-radius: 16px;
+      position: relative;
+      z-index: 1;
     }
-    .preview-title { font-size: 12px; margin-top: 4px; }
-    .preview-tag { padding: 6px 9px; font-size: 9px; }
-    .preview-balance { margin-top: 12px; padding-bottom: 11px; }
-    .preview-balance strong { font-size: clamp(23px, 2.65vw, 29px); }
-    .preview-actions { margin-top: 10px; gap: 7px; }
-    .preview-action { padding: 6px 3px; }
-    .preview-action b { font-size: 17px; line-height: 1.2; }
-    .preview-foot { margin-top: 8px; font-size: 9px; }
-    .hero-visual { padding-bottom: 0; }
-    @media (min-width: 951px) {
-      .hero {
-        align-items: start;
-        gap: 48px;
-        padding-top: 51px;
-        padding-bottom: 43px;
-      }
-      .hero-copy { padding-top: 38px; }
-      .hero h1 { font-size: clamp(40px, 4.12vw, 57px); margin-bottom: 20px; }
-      .hero .lead { line-height: 1.72; margin-bottom: 25px; }
-      .hero-caption { margin-top: 17px; }
-    }
-    @media (min-width: 951px) and (max-height: 850px) {
-      .hero { padding-top: 40px; padding-bottom: 34px; }
-      .hero-copy { padding-top: 25px; }
-      .hero h1 { font-size: clamp(39px, 4vw, 55px); margin-bottom: 17px; }
-      .hero .lead { line-height: 1.68; margin-bottom: 19px; }
-      .preview-card { padding: 13px 18px; }
-      .preview-balance { margin-top: 9px; padding-bottom: 9px; }
-      .preview-actions { margin-top: 8px; }
-      .preview-foot { margin-top: 6px; }
-    }
-    @media (min-width: 761px) and (max-width: 950px) {
-      .hero { grid-template-columns: 1fr; gap: 28px; padding-top: 49px; padding-bottom: 54px; }
-      .hero-copy { max-width: 720px; }
-      .hero-visual { width: 100%; max-width: 620px; margin-inline: auto; }
-      .hero .lead { max-width: 67ch; }
-    }
+    .preview-balance { margin-top: 11px; padding-bottom: 10px; }
+    .preview-balance strong { font-size: clamp(23px, 2.7vw, 29px); }
+    .preview-actions { margin-top: 10px; gap: 8px; }
+    .preview-action { padding: 5px 3px; }
+    .preview-action b { font-size: 17px; line-height: 1.3; }
+    .preview-foot { margin: 8px 0 0; line-height: 1.45; }
     @media (max-width: 760px) {
-      .hero { gap: 29px; padding-bottom: 43px; }
-      .preview-card { width: 95%; margin: -12px auto 0; }
-      .visual-note { top: 13px; right: 13px; bottom: auto; max-width: calc(100% - 26px); }
+      .visual-note { position: absolute; top: auto; bottom: 12px; right: 12px; margin: 0; max-width: calc(100% - 24px); }
+      .preview-card { width: min(91%, 480px); margin: 14px 0 0 auto; }
     }
     @media (max-width: 600px) {
-      .hero { padding-top: 36px; padding-bottom: 40px; }
-      .hero h1 { font-size: clamp(35px, 9.6vw, 45px); }
-      .hero .lead { line-height: 1.7; margin-bottom: 24px; }
-      .hero-visual { padding-bottom: 0; }
-      .visual-note {
-        position: absolute;
-        top: 12px;
-        right: 12px;
-        bottom: auto;
-        left: auto;
-        margin: 0;
-        padding: 8px 10px;
-        max-width: calc(100% - 24px);
-        font-size: 9px;
-      }
-      .preview-card { width: 100%; margin: -12px 0 0; padding: 14px; }
-      .preview-balance strong { font-size: 25px; }
-      .preview-actions { gap: 6px; }
-      .preview-foot { line-height: 1.5; }
+      .visual-note { position: absolute; top: auto; bottom: 12px; right: 12px; margin: 0; padding: 9px 11px; font-size: 9px; max-width: calc(100% - 24px); }
+      .preview-card { width: 100%; margin: 14px 0 0; padding: 16px; }
     }
-    @media (max-width: 360px) {
-      .visual-note { font-size: 8px; }
-      .preview-tag { font-size: 8px; }
-      .preview-action { font-size: 9px; }
+    @media (max-width: 390px) {
+      .preview-card { padding: 14px; }
+      .visual-note { font-size: 8px; padding: 8px; }
     }
-
   </style>
 <link rel="stylesheet" href="assets/css/motion.css">
 </head>
@@ -460,8 +407,10 @@
         <p class="hero-caption">Projeto acadêmico · Dados e operações simulados · Sem dinheiro real</p>
       </div>
       <div class="hero-visual">
-        <img class="brand-poster" src="data:image/jpeg;base64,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3bfpnf/EACkQAQABAQUIAgMBAAAAAAAAAAERACExUWChECBAQVBhgbFxkTDw8XD/2gAIAQEAAT8h/MEsFLBB5ckhLBSwR5OSQlgpYI8nHJISwUsEeTjkkJYKWCPJxySEsFLB9jj1aODCWClsjyceqRwoS0tkfbHJISxS2cjHHJIS0tkXPfVDen84S0tkF3vqhwoS0tkF3vI8sGpYP1UudnzS2QXZGdkuNS49BuZ1+lr9LX6Wk79XBHAvQoB5OFXAS4u4gJWCkUFnvsVdjgDcfyvQXMXtG9g3FptZr1sMDY3YoYDoLv3cVb+E2Mam8VzyqLOgu9dxdnz2OV772nrl0F3bvnjLpg1NSHe3e0tN3QXc1cbYzdsQO/KkcO7pabnoLt1cfF/oppJvrsq7KrsCaSAvrtAVIHI6C7NXroLFlqpeddpQhalq1YtCO9XCuxebki9N+xAS/L/hb/gRoG5imyJxMU8lGydkFOK/gtOwxbaJz2DW58bEArQmkhhq2akxJiCaRgJWrmFzjrJSuUtYrkFc/Q5bNCr1Nl18Ndt9qEAtEsxUxi9pJOQ+tOjypxFUyDsce9aF90FAx0tVFwXWhK+KdrefTCFEU1kJpi0pJXTlsBKghr+Y1PKAytGJ7sCu4oW3BQRrfApRvCuWgmzCjcotFNMW4mNG2Urlhmi61+slXWuSrr8lXfOSrvnJWrJWrJWrJWrJWr1krV6yVq9ZK1eslavWStXrJV/xwH//2gAMAwEAAgADAAAAENvvvqghugfPgggt/fffffffffcwglvvQQRXffQQgsoghugVfKgggn/fffffffffYwgnvvQQQYUQQf7zghugTfPggghv/wD33333339MIILb70k0kEE0FHH36IEXz6oIIIJ/33333333+IIIILKk7744a320kEoF3z64IIIJL/3333333384IIIJEIJU013zzLnX3z77YIIIIb/333333333/wDCCCW9tia2y6+yMRW862uCCCCC/wDfffduvNffffbzzmccQklglfQrwlsQggggghn/AH32mW5Mav33332/+kGoIIIL/wBC9qgCCCCCCG/9999pmBBChV999/8A/wBb2oIIIL30L3b+8IoIIJ/33332xUkEaNX333//AP698KCCCRV/m999/wDz/wD/AN9999pR9RQ4l9999/8A940vfPrjiQPwVffffffffffQUQQQQUcAfdffewoggkssgnPYvwAdffffffffaQUmkqvAYNIKff6wggggghndeggggQdfffffffZQQcsoMQUFRLffawgggggsusggjQggQVfffffaReYQQQTSffffff6wgggjnvvPPHQqgggAcfdffTWSZTSVZXfXfffewggjvvvPcca7DLigggQUdfffSfVfeVfXfffffwggjvvMQQTUgcffvigggQQQUYQQQZaXfffffe8ggnvOYQXf+Pv/AM/774oIIEEEEEEEFGX3333+sIIb7yEU3/JEIIIIL7774IIAAEEEEEEH333/ADCCCe85hN9yCFO+8+++++++uCCACABBBBV99/zCCGe8hBd/iGN+8xBR8+++++++iCCCBBBBd9//AAwgnvvQXf8A4IHz6IEF33z/xAAgEQACAgICAgMAAAAAAAAAAAABEQAxQFAQITBBUWBw/9oACAEDAQE/EPxB6hRRatYDET5gINeE8DIbUBoDfc6COHAGCSgGeaz2w78wOGOaz3wrwPYIghrMrCIHeAMQGFAgvRngQRx9Z7j4UUXC6X3+9LelvS3pb0prw//EACARAAICAgMAAwEAAAAAAAAAAAERADFAUBAhMCBBYHD/2gAIAQIBAT8Q/iC1Djj0A83gIxGLxHByBCCLOynQ0IMzqObYivY0Ywc3wZ4rA+gxlBUIgQmdIQBcZoe+BpFF8HhLS1pa0taWtLX4qtKL8f/EACsQAQABAgMHBAIDAQAAAAAAAAERADEhQVEQIEBgYXHwMFCBkcHxodHhsf/aAAgBAQABPxD1kIJWgZ5n5OnbklCCVo0aZ+T/ADklCCVo0aR8HTkliCWjRpHwdOSUiJaOSkfB05JaIlo0seDt7rDsRUFRUFRUVFRTHpNnFGSsPB290JXoA9JfSSIvRmSz8Le6BHpr6TRL/wDKM+Q8Le6BG/JrUmtSa1JrS6ek0R+qM+UfFvdBG6sUrL12iP1Rnyz4t7oN1Y4Boj9UZ8s+Le6mBuLB6iRs/TNftlF6J1/pQ3ZmW77qX3Vl9IJoI2uo+66j79hJl5qkH815hXmFeAUEogYqjhjb0g19RbiYvQFy1BB6HY/GlLNNLSoQYq5UynDLPu2I5kvP44CziSxj9cSW8pBQlYF3V1paaAleGA+acr7Gv2DUGRDsTsjFjdqIsAW4A3HhFkt8illl4klJb/SpoSaFJZppvSKEsqQLs8AbjwbAy3bFKrLfihC6ppaVzWbwrJi7PAHDIDL2H5aVWVl4uRZl/mmj6FQ+d40xj7PsrASk5DTq0qsuLxhyEYHzlS0UcwLqjjD/AN3r/hPAm9HqrJe0070ssuLx0IkDx80qIQBNGn/C2RG65dKJHKojsgoLQR4I34qNpvNT2ni9XxePmLUHDHXOjR+5FP8AuVCgTMyoAgKP3WMYXd/FfwqCTSXAzdO3BzvrtNxvsv7IY0GMJ/xSEufdZrogsuhws7rtDkWamp2huvHAqAStgozLLYj81O79L7mxCkEpOUtSHsJBGxSA0WU0J2eAVQJCQamxSYDHWkxOw0Bgjn0pEBEYRypHwhUNIYpDhLxmlNURAGdFGIusHSc+FDdXj4DzAO4YUPphSbAUsWjSTwHZ5zUqz4YuwTjx/Q1G1gWYpM3Y9u1GviwUJBZ01sX7xrNYQOpk0i0iSE7lBYRgZNH5qFOJyVEKmdmcx6Dp14UN1fYIH5ZJz6U8OJg1/DS0yZV5jWBmIi8OsZ0VALMQ/U1h/YA3A2CWjFcpNlxHKSSJXQqLIGBZt34r9If1RwUCUXMmoNT3xmlqhPhNKM8IS6zMVBJJHq2oyQEhbDRo+FiRX6XhJqampqeUABBOmrkoAwStj8tKrKyvJIBkS5H5aVWVleSQDKTkNOrSqysryTEZToNO9KrLi8kxCXsNKcWXkmISnSaVfF5J1PaaU435J1PaaVfknq+Pi/JXX5fnkrz8X5K8/F+SvPxfkrx8X5KuOiT64D//2Q==" alt="Identidade visual oficial CJ BANK: logotipo azul sobre fundo azul-marinho" width="600" height="338" fetchpriority="high">
-        <div class="visual-note"><strong>CJ BANK</strong> &nbsp; / &nbsp; Design, tecnologia e segurança</div>
+        <div class="poster-shell">
+          <img class="brand-poster" src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T/2wBDARweHigjKE4rK06kbl1upKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKT/wgARCAFSAlgDASIAAhEBAxEB/8QAGQABAQADAQAAAAAAAAAAAAAAAAECAwQF/8QAFwEBAQEBAAAAAAAAAAAAAAAAAAECA//aAAwDAQACEAMQAAAB4RvAAAAAACsQCBQgAACLAAAAAAAAAAAoAAAACygAAAAAAoAAAAAFYgCWAKEAAAIAAAAAAAAAACgAAAAFlAAAAAAAAsFQUACsQAgBQgAAAQAAAAAAAAAAsoAAAAACypQAUiiKIAAAAAUViACAKEAAAAAIAAAAAAAAACgAAAAAq2AAAACBAAsFSgosgAgAoQAAAAAlEAAAAAAAAABUFAAAAq2AAEhkxGTEWACgBAtisQAFCAAAAAABAAAAAAAAAAAACgAAFAsWBCUAAAAACorKQgShQQAAAAAABAAAAAGzI0tw0tuoAAAAAWCoKgtlsASwCUAAAqxLAJZYKAAssCUAAAAAQsAAAAZGXo5Za5nNpO7Hj1GWhnnpdfpebchNAAAALABbLYBBKAAABRYlgEsAsoqUEAAAAACAAAAADs4/Quejk6vLucBnoA9HzvTuc/J9jx7AzsAAAAACgCwJQAAAKLEsAlgGTEAWCgJQAABAAAAAAd3Dus7/ADu/TvnxLOfUB6nl+pc7PH9nxkCbAAAAAAWUCwFCAAAKLEsIJWTEAAAAAqAAAAAAAAADr2+fu3jo11rM1Z6M7erzdbM8jr5M6CaAAAAALBQACwFCBCpSpbEsWCAAAAAAAAAAAAAAAAAAHRzrPR1cawM6AAAAFAJQAAAAAACgQJYAFBAAAAAAAAAAAB0y7NU1GNmZlq7OMzzssww6NJnq6tBde+mpspoy38oAAsoAAAAAAAFhYBKABBKFgAAAAAAAAAADPAehp5Uu3r88bdRW26SbmkbmkbcMR0Y6RndYAAWUAAAAAAAAAAAKsxGdABYAAAAAAAAAAAAAAAAAAAAAAsoAAAAAAAFAAKiBLjZZQAAoEAAAAAAAAAAAAAAAAAAAFAAAAAAAoEKIomSECgY2M2pQAALAAAAAAAAAAAAAAAAAAAKAAAAAKKQAABbiARRAYjOgKlAAAsAAAAAAAAAAAAAAAAFIoAAAChUlAAABklQQAABgM6AAqUAACwAAAAAAAAAAAAABZQAAAAKUQAAAoW42BKAAABrGdAAAUAAUACAAAAAAAAAAFAAAAAUKkoAAFADJjYEoAUEAAaxnQAACwUAAUEBQIAAAAAAAUAAAABSiAAAKADJjYEoUUgCUQKEaxnQAAAACgAAAFgAAAAAAFAAAAAFlAAABQMizEKEKAWAIAAL/AP/EACgQAAIBAwMDBAIDAAAAAAAAAAECAAMREhMxYBAgUAQyM0AiI3CAkP/aAAgBAQABBQL/AGEtLS3KwjGaTzSeaTzTbgqIXKU1TsMqVMuiLlwIC5UBRGrATXM1zHct0VciBYcBoDpWfupj8OBUfZH9/bT9nAqJ/CVBZ+2n8fhdvu0jZo65Qi3bT+Pwm330e/XETERrCAXKiysbL4LbwIqTMS4jNN4i4wStUvwhBaCVan8Fj05tUosnQC5qJptEXJsFjKV6YHCIhfoVsFXKAXjCx8x6cXq1yTUubRPf6r5ZR+TFZVgFzkBUYYtT2P7Ff46PutgnmVYqx0asqaQWkVDgUFNV83lIgPisYjFDjNV45yVDYKcTUKkUzYq2Ja1/7s7cK24VtwrbhW3CtuFbcK24VtwrbhQ+h//EAB4RAAMAAgIDAQAAAAAAAAAAAAABAhFQEDESIXCA/9oACAEDAQE/Afu2dI2YZ4nQnnQ10TzRGhrol45onROT2JDeSVpGKf0f/8QAHBEAAgMAAwEAAAAAAAAAAAAAAAECEVAQIYAx/9oACAECAQE/AfDVFln0arBQ+YksFDXKHhKR0NiQ8RDl6P8A/8QALRAAAQIFAQYEBwAAAAAAAAAAAQARAhAhMWASICIzQVFxMEJQgTJhYnCAoKH/2gAIAQEABj8CxmmFUwqmFUwphhVMKphTDCqfiRZWVlZWwWm18sEZMJUqrBWGDEy0jaGCnaGFjA+/gDBGN52VlaQCJwSsrqmxpGFaR9i3iIhT3EmTSZcQT1SLSB6yomd/WQi/JM9JDuvafE/iha3VMvpsiFH2WrzC6gR7LdqeZ6etOE5OkrTBU9VvBwtWv2TyquIEIYaonnyXxIHzc1F2ThQ6UX6S3bfpnf/EACkQAQABAQUIAgMBAAAAAAAAAAERACExUWChECBAQVBhgbFxkTDw8XD/2gAIAQEAAT8h/MEsFLBB5ckhLBSwR5OSQlgpYI8nHJISwUsEeTjkkJYKWCPJxySEsFLB9jj1aODCWClsjyceqRwoS0tkfbHJISxS2cjHHJIS0tkXPfVDen84S0tkF3vqhwoS0tkF3vI8sGpYP1UudnzS2QXZGdkuNS49BuZ1+lr9LX6Wk79XBHAvQoB5OFXAS4u4gJWCkUFnvsVdjgDcfyvQXMXtG9g3FptZr1sMDY3YoYDoLv3cVb+E2Mam8VzyqLOgu9dxdnz2OV772nrl0F3bvnjLpg1NSHe3e0tN3QXc1cbYzdsQO/KkcO7pabnoLt1cfF/oppJvrsq7KrsCaSAvrtAVIHI6C7NXroLFlqpeddpQhalq1YtCO9XCuxebki9N+xAS/L/hb/gRoG5imyJxMU8lGydkFOK/gtOwxbaJz2DW58bEArQmkhhq2akxJiCaRgJWrmFzjrJSuUtYrkFc/Q5bNCr1Nl18Ndt9qEAtEsxUxi9pJOQ+tOjypxFUyDsce9aF90FAx0tVFwXWhK+KdrefTCFEU1kJpi0pJXTlsBKghr+Y1PKAytGJ7sCu4oW3BQRrfApRvCuWgmzCjcotFNMW4mNG2Urlhmi61+slXWuSrr8lXfOSrvnJWrJWrJWrJWrJWr1krV6yVq9ZK1eslavWStXrJV/xwH//2gAMAwEAAgADAAAAENvvvqghugfPgggt/fffffffffcwglvvQQRXffQQgsoghugVfKgggn/fffffffffYwgnvvQQQYUQQf7zghugTfPggghv/wD33333339MIILb70k0kEE0FHH36IEXz6oIIIJ/33333333+IIIILKk7744a320kEoF3z64IIIJL/3333333384IIIJEIJU013zzLnX3z77YIIIIb/333333333/wDCCCW9tia2y6+yMRW862uCCCCC/wDfffduvNffffbzzmccQklglfQrwlsQggggghn/AH32mW5Mav33332/+kGoIIIL/wBC9qgCCCCCCG/9999pmBBChV999/8A/wBb2oIIIL30L3b+8IoIIJ/33332xUkEaNX333//AP698KCCCRV/m999/wDz/wD/AN9999pR9RQ4l9999/8A940vfPrjiQPwVffffffffffQUQQQQUcAfdffewoggkssgnPYvwAdffffffffaQUmkqvAYNIKff6wggggghndeggggQdfffffffZQQcsoMQUFRLffawgggggsusggjQggQVfffffaReYQQQTSffffff6wgggjnvvPPHQqgggAcfdffTWSZTSVZXfXfffewggjvvvPcca7DLigggQUdfffSfVfeVfXfffffwggjvvMQQTUgcffvigggQQQUYQQQZaXfffffe8ggnvOYQXf+Pv/AM/774oIIEEEEEEEFGX3333+sIIb7yEU3/JEIIIIL7774IIAAEEEEEEH333/ADCCCe85hN9yCFO+8+++++++uCCACABBBBV99/zCCGe8hBd/iGN+8xBR8+++++++iCCCBBBBd9//AAwgnvvQXf8A4IHz6IEF33z/xAAgEQACAgICAgMAAAAAAAAAAAABEQAxQFAQITBBUWBw/9oACAEDAQE/EPxB6hRRatYDET5gINeE8DIbUBoDfc6COHAGCSgGeaz2w78wOGOaz3wrwPYIghrMrCIHeAMQGFAgvRngQRx9Z7j4UUXC6X3+9LelvS3pb0prw//EACARAAICAgMAAwEAAAAAAAAAAAERADFAUBAhMCBBYHD/2gAIAQIBAT8Q/iC1Djj0A83gIxGLxHByBCCLOynQ0IMzqObYivY0Ywc3wZ4rA+gxlBUIgQmdIQBcZoe+BpFF8HhLS1pa0taWtLX4qtKL8f/EACsQAQABAgMHBAIDAQAAAAAAAAERADEhQVEQIEBgYXHwMFCBkcHxodHhsf/aAAgBAQABPxD1kIJWgZ5n5OnbklCCVo0aZ+T/ADklCCVo0aR8HTkliCWjRpHwdOSUiJaOSkfB05JaIlo0seDt7rDsRUFRUFRUVFRTHpNnFGSsPB290JXoA9JfSSIvRmSz8Le6BHpr6TRL/wDKM+Q8Le6BG/JrUmtSa1JrS6ek0R+qM+UfFvdBG6sUrL12iP1Rnyz4t7oN1Y4Boj9UZ8s+Le6mBuLB6iRs/TNftlF6J1/pQ3ZmW77qX3Vl9IJoI2uo+66j79hJl5qkH815hXmFeAUEogYqjhjb0g19RbiYvQFy1BB6HY/GlLNNLSoQYq5UynDLPu2I5kvP44CziSxj9cSW8pBQlYF3V1paaAleGA+acr7Gv2DUGRDsTsjFjdqIsAW4A3HhFkt8illl4klJb/SpoSaFJZppvSKEsqQLs8AbjwbAy3bFKrLfihC6ppaVzWbwrJi7PAHDIDL2H5aVWVl4uRZl/mmj6FQ+d40xj7PsrASk5DTq0qsuLxhyEYHzlS0UcwLqjjD/AN3r/hPAm9HqrJe0070ssuLx0IkDx80qIQBNGn/C2RG65dKJHKojsgoLQR4I34qNpvNT2ni9XxePmLUHDHXOjR+5FP8AuVCgTMyoAgKP3WMYXd/FfwqCTSXAzdO3BzvrtNxvsv7IY0GMJ/xSEufdZrogsuhws7rtDkWamp2huvHAqAStgozLLYj81O79L7mxCkEpOUtSHsJBGxSA0WU0J2eAVQJCQamxSYDHWkxOw0Bgjn0pEBEYRypHwhUNIYpDhLxmlNURAGdFGIusHSc+FDdXj4DzAO4YUPphSbAUsWjSTwHZ5zUqz4YuwTjx/Q1G1gWYpM3Y9u1GviwUJBZ01sX7xrNYQOpk0i0iSE7lBYRgZNH5qFOJyVEKmdmcx6Dp14UN1fYIH5ZJz6U8OJg1/DS0yZV5jWBmIi8OsZ0VALMQ/U1h/YA3A2CWjFcpNlxHKSSJXQqLIGBZt34r9If1RwUCUXMmoNT3xmlqhPhNKM8IS6zMVBJJHq2oyQEhbDRo+FiRX6XhJqampqeUABBOmrkoAwStj8tKrKyvJIBkS5H5aVWVleSQDKTkNOrSqysryTEZToNO9KrLi8kxCXsNKcWXkmISnSaVfF5J1PaaU435J1PaaVfknq+Pi/JXX5fnkrz8X5K8/F+SvPxfkrx8X5KuOiT64D//2Q==" alt="Identidade visual oficial CJ BANK: logotipo azul sobre fundo azul-marinho" width="600" height="338" fetchpriority="high">
+          <div class="visual-note"><strong>CJ BANK</strong> &nbsp; / &nbsp; Design, tecnologia e segurança</div>
+        </div>
         <div class="preview-card" role="img" aria-label="Prévia estática ilustrativa de conta digital: saldo fictício e atalhos para Pix, transferências e pagamentos">
           <div class="preview-top"><div><span class="preview-label">Visão geral da conta</span><p class="preview-title">Sua experiência, em um só lugar</p></div><span class="preview-tag">SIMULAÇÃO</span></div>
           <div class="preview-balance"><span>Saldo ilustrativo</span><strong>R$ 12.450,00</strong></div>
