@@ -2,6 +2,23 @@
 
 > Registro incremental de decisões do usuário e de evidências técnicas, distinto de um changelog automático de commits. Não afirmar que testes foram executados quando apenas foram descritos.
 
+## 14/11/2026 — HTTPS local, Firefox, domínio cjbank.com e Zabbix
+
+**Decisão:** o portal web do CJ-PROJECT deve abrir no próprio Debian em **`https://cjbank.com` sem `:8443`**, com HTTPS e CA confiável automaticamente, sem registro de domínio e sem acesso pela Internet. `/etc/hosts` aponta `cjbank.com` para `127.0.0.1`; `tls-edge` termina TLS em `127.0.0.1:443` e passa HTTP privado a `firewall:8082` e gateway. O domínio público real não é adquirido e fica encoberto no host.
+
+**Mudanças no GitHub:**
+- [PR #62](https://github.com/joao-henrike/CJ-PROJECT/pull/62): confiar automaticamente na CA de desenvolvimento em Debian e perfis Firefox/NSS.
+- [PR #63](https://github.com/joao-henrike/CJ-PROJECT/pull/63): separar o erro de confiança no certificado da disponibilidade real de TLS-edge.
+- [PR #64](https://github.com/joao-henrike/CJ-PROJECT/pull/64): usar `/usr/sbin/update-ca-certificates` e atualizar o bundle do sistema, evitando o erro `curl: (60)`.
+- [PR #65](https://github.com/joao-henrike/CJ-PROJECT/pull/65): script `up-cjbank-local.sh`, mapeamento local, port 443, preservação de CA/volumes e nova SAN do servidor.
+- [PR #66](https://github.com/joao-henrike/CJ-PROJECT/pull/66): substituir o teste insuficiente de `openssl x509 -checkhost` por `openssl verify -verify_hostname` e validar certificado servido realmente pelo TLS-edge.
+
+**Incidentes superados observados:** `SEC_ERROR_UNKNOWN_ISSUER` (Firefox), ausência de CA no bundle do Debian, falsa mensagem `TLS-edge nao ficou pronto` e falta de `DNS:cjbank.com` no certificado TLS. **Evidência positiva de 14/11:** `openssl verify` retornou OK e cinco endpoints em `https://cjbank.com` retornaram HTTP 200; `curl -I https://cjbank.com` também retornou HTTP 200, sem `--cacert` e sem `-k`.
+
+**Zabbix:** o bootstrap completou no host após ajuste local em `host.update` para preservar interface usada por itens do monitoramento MariaDB; **essa alteração não estava integrada à `main` consultada em 14/11**, e requer follow-up. Grafana foi iniciado; os logs de startup não substituem teste de dashboard/API atual.
+
+**Pendências e limites:** confirmação interativa do login e dashboard em `cjbank.com` no Firefox; OAuth Google não configurado; mobile/Expo Go/NFC não validado; cabeçalhos de segurança duplicados; agendamento de renovação do certificado; autenticação/backups/HA em produção. Registro completo e comandos: [HTTPS_LOCAL_CJBANK.md](HTTPS_LOCAL_CJBANK.md) e [VALIDATION_MATRIX.md](VALIDATION_MATRIX.md).
+
 ## 03/11/2026 — Provisão automática de dashboards Grafana
 
 - Fonte dos dois novos dashboards: branch `Alisson`, diretório `Monitoramento` (`Disponibilidade-dos-Servicos` e `Transacoes-Bancarias`).

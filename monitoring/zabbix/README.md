@@ -27,6 +27,22 @@ Configure em `infra/.env` quatro segredos distintos:
 
 Gere valores independentes com `openssl rand -hex 32`. Nunca versione `infra/.env` nem copie os segredos para logs ou documentação. Os scripts de inicialização do MariaDB só executam quando o volume é criado; mudanças de senha posteriores precisam ser aplicadas no banco já inicializado e no ambiente.
 
+## Histórico de correção do bootstrap (14/11/2026)
+
+O operador encontrou `Zabbix API host.update failed: Invalid params. Interface is linked to item "Size of database banco_aurora" on "Banco Aurora - MariaDB"`. A API Zabbix rejeitou a tentativa de substituir interfaces que já estavam associadas a itens de monitoramento. **No Debian**, a retirada de `"interfaces": interfaces` do payload `host.update` em `monitoring/zabbix/bootstrap.py` (mantendo a interface no payload `host.create`) permitiu a conclusão do bootstrap. Os logs confirmaram `Updated monitored host: bank-db-mariadb`, `Provisioned the least-privilege grafana_reader account` e `Zabbix bootstrap completed`.
+
+**Rastreabilidade importante:** na consulta da `main` em 14/11, o código publicado ainda continha `"interfaces": interfaces` dentro do `host.update`. Assim, **essa correção permanece somente evidenciada no ambiente local do operador**, e deve ser integrada/testada em um PR separado antes de afirmar que o procedimento de redeploy funciona sem ela.
+
+Para consultar o status sem alterar o banco:
+
+```bash
+sudo docker logs --tail=150 cj-project-main-local-zabbix-bootstrap-1
+sudo docker inspect cj-project-main-local-zabbix-bootstrap-1 \
+  --format '{{.State.Status}} / exit={{.State.ExitCode}}'
+```
+
+Um container de bootstrap `Exited (0)` significa execução concluída com sucesso (não deve ficar Running indefinidamente). Nunca apague volumes de Zabbix/MariaDB para tentar resolver erro de `host.update`. O frontend web HTTPS em `https://cjbank.com` é separado da UI Zabbix `http://127.0.0.1:8082`; esta última permanece apenas local.
+
 ## Inicialização e verificação
 
 Execute na raiz do clone:

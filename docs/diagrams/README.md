@@ -1,11 +1,15 @@
 # CJ Bank — Diagramas profissionais de arquitetura
 
-> **Atualizado em 03/11/2026**. Desenhados com base exclusiva nos arquivos existentes no CJ-PROJECT. O exemplo CloudStart foi utilizado somente como referência de **estilo**, sem introduzir recursos AWS.
+> **Arquivos Draw.io/SVG desenhados em 03/11/2026 para o Compose base.** O novo modo web HTTPS validado em 14/11/2026 **ainda não foi redesenhado nas cinco páginas editáveis**; sua topologia atual está apresentada em [HTTPS_LOCAL_CJBANK.md](../HTTPS_LOCAL_CJBANK.md) (diagrama Mermaid), e as portas atuais no [guia de arquitetura](../ARCHITECTURE_CURRENT.md). Nenhum recurso AWS foi acrescentado.
 
 ## Arquivos
 
 - [**Arquitetura CJ Bank — Draw.io editável**](CJ-Bank-Arquitetura-Atual.drawio): arquivo com cinco páginas, todos os painéis, containers, textos, tags e conectores nativos editáveis.
 - [**Prévia vetorial SVG — página 1**](CJ-Bank-Arquitetura-Atual.svg): referência rápida da visão geral.
+
+## Adendo de arquitetura HTTPS (não altera o .drawio legado)
+
+No modo de domínio local, `https://cjbank.com` resolve para `127.0.0.1:443` via `/etc/hosts`; o tráfego entra no `tls-edge` (Nginx TLS) e passa ao `firewall:8082` e `gateway:80`. O overlay HTTPS remove as publicações HTTP `8080/8090` do host; a CA é privada e confiada somente pelo Debian/Firefox configurado. **As figuras de 03/11 ainda apresentam as portas HTTP base**, portanto não use a imagem histórica para comprovar exposição real no modo HTTPS. O diagrama atualizado pode ser visualizado diretamente no GitHub no [guia de validações](../HTTPS_LOCAL_CJBANK.md).
 
 ## Páginas do Draw.io
 

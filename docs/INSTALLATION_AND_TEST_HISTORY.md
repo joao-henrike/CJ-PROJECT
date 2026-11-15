@@ -1,6 +1,6 @@
 # CJ-PROJECT — instalação, execução, testes e histórico operacional
 
-> **Registrado em 03/11/2026.** Este guia consolida o procedimento operacional solicitado para a `main`: baixar, configurar, subir a stack Docker Compose e validar aplicação, redes, segurança, observabilidade e dashboards Grafana. **É um roteiro de execução, não um relatório de testes executados na máquina do leitor.**
+> **Guia histórico iniciado em 03/11/2026; complementado em 14/11/2026 com HTTPS local confirmado.** Este guia consolida o procedimento operacional solicitado para a `main`: baixar, configurar, subir a stack Docker Compose e validar aplicação, redes, segurança, observabilidade e dashboards Grafana. **É um roteiro de execução, não um relatório de testes executados na máquina do leitor.**
 >
 > Escopo: Debian/Kali Linux (host com Docker Engine + Compose v2), laboratório com contas, Pix e pagamentos fictícios. Fontes: `infra/docker-compose.yml`, `infra/docker-compose.test.yml`, `infra/.env.example`, `scripts/`, `monitoring/`. Consulte também [runbook de operações](OPERATIONS_RUNBOOK.md) e [matriz de validação](VALIDATION_MATRIX.md).
 
@@ -19,7 +19,7 @@ sudo docker info >/dev/null && echo "Docker Engine acessível"
 
 Se não houver Docker/Compose instalados, siga a [instalação oficial](https://docs.docker.com/engine/install/) e [plugin Compose](https://docs.docker.com/compose/install/linux/) antes de continuar. Os testes de frontend que usam Node exigem Node.js adicional; para a stack principal, Node é executado nos containers.
 
-**Portas locais usadas**: 8080 (borda), 8090 (standby manual), 3307 (MariaDB administrativo), 3001 (Grafana), 9090 (Prometheus), 9093 (Alertmanager), 3100 (Loki), 8082 (Zabbix Web), 18080 (cAdvisor) e 9100 (node-exporter). Porta 8081 é reservada ao perfil opcional `mobile`. Confirme também que `172.30.10.0/24` até `172.30.60.0/24` não conflitam com redes locais/VPN existentes.
+**Portas no modo HTTP base**: 8080 (borda), 8090 (standby manual), 3307 (MariaDB administrativo), 3001 (Grafana), 9090 (Prometheus), 9093 (Alertmanager), 3100 (Loki), 8082 (Zabbix Web), 18080 (cAdvisor) e 9100 (node-exporter). Porta 8081 é reservada ao perfil opcional `mobile`. Confirme também que `172.30.10.0/24` até `172.30.60.0/24` não conflitam com redes locais/VPN existentes.
 
 ## 2. Baixar ou atualizar a main
 
@@ -87,7 +87,41 @@ sudo docker compose --env-file infra/.env \
 
 **Importante:** `infra/.env` não deve ser commitado ou compartilhado; no `infra/.env.example` as integrações Google OAuth e SMS são opcionais. Não gere novas senhas para um banco persistido já existente sem planejar a rotação dentro do banco. No uso local, mantenha `API_BIND_ADDRESS=127.0.0.1`.
 
-## 4. Iniciar a stack padrão
+## 4A. Iniciar pela URL local HTTPS atual (recomendado)
+
+**Novo fluxo de instalação e recuperação confirmado pelo operador em 14/11/2026 (Debian):**
+
+```bash
+cd ~/Projects/CJ-PROJECT
+git status -sb
+git pull --ff-only origin main
+bash -n scripts/up-cjbank-local.sh scripts/dev-ca.sh scripts/up-https.sh scripts/trust-dev-ca.sh scripts/test-cjbank-local.sh
+bash scripts/up-cjbank-local.sh
+bash scripts/test-cjbank-local.sh
+```
+
+Configure `infra/.env` com segredos distintos antes do primeiro start. Os scripts são executados como usuário normal e podem pedir `sudo` para instalar a CA no Debian, configurar a entrada local em `/etc/hosts` e operar Docker. O novo `scripts/test-cjbank-local.sh` é de **leitura apenas** (não mexe em hosts, CA nem volumes); foi adicionado para automatizar as verificações já confirmadas por comandos isolados, mas seu próprio resultado no Debian precisa ser registrado após a instalação.
+
+**URL resultante:** `https://cjbank.com`, resolvida apenas no próprio host em `127.0.0.1:443`. O certificado de servidor tem SAN `cjbank.com`; a CA permanece privada. `infra/.env` terá `HTTPS_PORT=443`, `HTTPS_BIND_ADDRESS=127.0.0.1` e URLs do portal/callback com essa origem. Backup privado da configuração anterior: `infra/.local-ca/env-before-local-cjbank.bak`. A execução **não** remove dados MariaDB/Zabbix. Ao usar os overlays, o firewall deixa de publicar HTTP 8080/8090 no host.
+
+```bash
+getent ahostsv4 cjbank.com | head
+openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt \
+  -verify_hostname cjbank.com infra/.local-ca/server.crt
+curl --noproxy '*' -I https://cjbank.com
+for rota in / /login.html /api/auth/health /api/accounts/health /api/payments/health; do
+  curl --noproxy '*' --fail --silent --show-error -o /dev/null \
+    -w "$rota -> HTTP %{http_code}\\n" "https://cjbank.com$rota"
+done
+```
+
+**Evidência de execução:** certificado validado `OK`, HTTPS `200` sem `-k`, e cinco rotas acima `HTTP 200` no Debian. **Ainda não comprovado:** fluxo de login e dashboard interativos no Firefox em `cjbank.com`, OAuth, mobile/NFC, renovação cron e HA. Depois de iniciar, reinicie o Firefox para atualizar a confiança em CA local.
+
+**Nota Zabbix:** o operador corrigiu localmente a falha de `host.update` com interface ligada a item e obteve `Zabbix bootstrap completed`. O `monitoring/zabbix/bootstrap.py` publicado na `main` ainda continha o payload `interfaces` em `host.update` na consulta de 14/11; não trate o fix local como commit já integrado.
+
+Documentação completa de arquitetura, causa dos problemas, segurança, rollback e validação: [HTTPS local CJ Bank](HTTPS_LOCAL_CJBANK.md).
+
+## 4. Iniciar a stack padrão (modo HTTP base legado)
 
 ```bash
 cd ~/Projects/CJ-PROJECT
@@ -102,9 +136,12 @@ O Compose sobe firewall, gateway e standby manual, frontend, Auth, Accounts, Pay
 
 ## 5. URLs locais e health checks
 
+**No modo HTTPS ativado com `up-cjbank-local.sh`, use `https://cjbank.com` para frontend/APIs.** A tabela seguinte documenta o **modo Compose base**, sem overlay HTTPS, e as outras ferramentas que mantêm portas locais.
+
 | Interface | URL local | Natureza |
 | --- | --- | --- |
-| Aplicação CJ Bank | http://127.0.0.1:8080 | Frontend/API |
+| Aplicação CJ Bank — HTTPS local atual | https://cjbank.com | Apenas no Debian configurado com `up-cjbank-local.sh` |
+| Aplicação CJ Bank — base HTTP | http://127.0.0.1:8080 | Frontend/API somente sem overlay HTTPS |
 | Grafana | http://127.0.0.1:3001 | Dashboards (pasta **Banco Aurora**) |
 | Prometheus | http://127.0.0.1:9090/targets | Targets |
 | Zabbix Web | http://127.0.0.1:8082 | Monitoramento MariaDB |

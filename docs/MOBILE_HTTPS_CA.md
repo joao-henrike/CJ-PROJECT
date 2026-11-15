@@ -1,65 +1,82 @@
-# CJ-PROJECT: Autoridade Certificadora local e HTTPS de borda
+# CJ-PROJECT — HTTPS local, CA privada e clientes mobile
 
-## Visão geral
+> **Atualizado:** 14/11/2026. **Fonte principal e comandos validados:** [HTTPS local cjbank.com](HTTPS_LOCAL_CJBANK.md).
+>
+> **Modo web preferido do laboratório no Debian:** `https://cjbank.com` → `127.0.0.1:443`, resolução local via `/etc/hosts`. Este domínio não foi registrado nem publicado pelo projeto. **Modo legado opcional:** `https://localhost:8443`, dependendo de `infra/.env`.
 
-Navegador ou mobile com CA confiável -> HTTPS/8443 -> tls-edge Nginx -> firewall:8082 -> gateway -> frontend/auth/accounts/payments.
+## Visão geral da borda HTTPS
 
-O TLS termina no serviço tls-edge; as chamadas entre containers seguem HTTP em redes privadas do Docker, não mTLS. Os serviços Grafana, Zabbix e Prometheus continuam isolados e não são publicados pelo endpoint HTTPS.
+```text
+Firefox no Debian (CA local confiável)
+  └── https://cjbank.com (127.0.0.1:443)
+        └── tls-edge:443 [terminação TLS, server.crt/server.key]
+              └── firewall:8082 [HTTP entre containers]
+                    └── gateway:80 [rotas e balanceamento]
+                          ├── frontend:3000
+                          ├── auth-service:3000
+                          ├── accounts-api:3000
+                          └── payments-service:3000
+```
 
-O overlay de Compose despublica as portas HTTP/8080 e 8090 do host e mantém a comunicação interna do load-generator. Exige Docker Compose 2.24 ou superior, que entende o operador YAML !override.
+O `tls-edge` faz terminação TLS; **não existe mTLS entre containers**. O overlay de Compose `infra/docker-compose.https.yml` remove as portas HTTP `8080/8090` da borda no host, mantendo o tráfego interno; `infra/docker-compose.security.yml` ativa hardening, rotação de logs e limites de recursos. Exige Docker Compose 2.24+ para `!override`.
 
-## Inicialização web local sem importação manual
+## Instalação local automática (web)
 
-Execute `bash scripts/up-https.sh` como usuário normal (não com `sudo`). Esse comando gera a CA/certificado se não existirem, chama `scripts/trust-dev-ca.sh` para instalar a confiança no sistema Debian e nos perfis Firefox/NSS existentes, inicia o Compose HTTPS e verifica as rotas do frontend e das APIs usando a confiança do próprio host. O script pode instalar `libnss3-tools` automaticamente. Depois de reiniciar o Firefox, acesse `https://localhost:8443` sem aceitar exceções de certificado.
+Na raiz do repositório, como usuário normal, com `infra/.env` já configurado:
 
-Isso é exclusivo do **computador de desenvolvimento**: uma CA local não é automaticamente confiável em outros aparelhos. Para outros computadores ou acesso público sem configuração local de confiança, configure um domínio e um certificado de CA pública. Execute o script apenas em uma máquina de testes controlada: confiar em uma CA local concede a ela autoridade sobre sites HTTPS naquele host. A chave `infra/.local-ca/ca.key` nunca deve ser compartilhada.
+```bash
+git status -sb
+git pull --ff-only origin main
+bash scripts/up-cjbank-local.sh
+curl --noproxy '*' -I https://cjbank.com
+```
 
-## URL personalizada local: https://cjbank.com
+O script configura `/etc/hosts`, `HTTPS_BIND_ADDRESS=127.0.0.1`, `HTTPS_PORT=443`, `PORTAL_BASE_URL=https://cjbank.com` e `GOOGLE_CALLBACK_URL=https://cjbank.com/api/auth/google/callback`; cria backup privado de `infra/.env`, preserva volumes/segredos, emite certificado de servidor com SAN para o domínio quando necessário, configura CA no Debian e perfis Firefox existentes, inicia a stack e valida rotas HTTPS. Não requer **importação manual** de CA no Firefox para perfis suportados, mas exige privilégios sudo nas operações de confiança do sistema. Reinicie o navegador se já estava aberto.
 
-Rode `bash scripts/up-cjbank-local.sh` como usuário normal. O comando faz tudo: aponta `cjbank.com` para `127.0.0.1` apenas no `/etc/hosts` local; configura porta HTTPS padrão 443 vinculada ao loopback; preserva segredos/volumes; reaproveita a CA do projeto e adiciona `DNS:cjbank.com` ao certificado do servidor; inicia a stack e verifica o frontend e APIs pela URL nova. Ele faz backup privado de `infra/.env` antes de alterar apenas quatro configurações. Reinicie o Firefox se já estava aberto.
+O certificado da CA privada é instalado somente na máquina de desenvolvimento. Para operar em outra máquina, não basta digitar `cjbank.com`: a resolução local e a confiança não são propagadas. Não exponha a porta 443 para redes externas.
 
-Depois de configurado, use `https://cjbank.com` sem `:8443`. O comando `bash scripts/up-https.sh` também continua funcionando com as novas variáveis em `infra/.env`. Se precisar renovar o certificado, execute novamente o script específico do domínio.
+Para iniciar no modo **legado** localhost/8443, configure esses valores em `infra/.env`:
 
-**Atenção:** isto cria uma substituição local de um nome que poderia existir na Internet. O domínio público não é comprado ou controlado, usuários externos não verão este servidor e seu Debian deixará de acessar a versão pública desse nome enquanto a entrada de hosts existir. O certificado é de CA privada, não será automaticamente confiável fora do computador. Não use dados bancários reais neste laboratório.
+```dotenv
+HTTPS_BIND_ADDRESS=127.0.0.1
+HTTPS_PORT=8443
+PORTAL_BASE_URL=https://localhost:8443
+GOOGLE_CALLBACK_URL=https://localhost:8443/api/auth/google/callback
+```
 
-## Preparação sem apagar volumes
+Depois rode `bash scripts/up-https.sh`. **Não** presuma que o modo legado e `cjbank.com:443` coexistam no mesmo container; a porta efetiva depende do `.env`.
 
-Não sobrescreva infra/.env nem suas alterações locais de sub-redes Docker. Se o arquivo não existir, copie o exemplo.
+## Certificados, DNS e renovação
 
-Em infra/.env, ajuste:
-  HTTPS_BIND_ADDRESS=127.0.0.1
-  HTTPS_PORT=8443
-  EXPO_PUBLIC_API_URL=https://127.0.0.1:8443
-  GOOGLE_CALLBACK_URL=https://localhost:8443/api/auth/google/callback
-  PORTAL_BASE_URL=https://localhost:8443
+Arquivos não versionados: `infra/.local-ca/ca.crt` (certificado público da CA), `ca.key` (**chave privada**, nunca compartilhar), `server.crt` e `server.key` (certificado/chave TLS), `leaf.ext` (SANs). O certificado de servidor dura **60 dias**; não existe agendador independente de renovação comprovado. `up-cjbank-local.sh` reutiliza CA existente, reemite o leaf se estiver ausente, não incluir o hostname, não validar na CA ou vencer em até sete dias, e recria o TLS-edge para recarregá-lo.
 
-Para celular na LAN, altere EXPO_PUBLIC_API_URL para https://IP_LAN:8443; use HTTPS_BIND_ADDRESS=0.0.0.0 ou o IP LAN, limitando o acesso no firewall do SO à rede de teste.
+O algoritmo de checagem usa `openssl verify -CAfile ... -verify_hostname cjbank.com`; **não** confiar isoladamente na saída de `openssl x509 -checkhost` para detectar falhas. Verificações:
 
-A partir da raiz do repositório:
-  bash scripts/dev-ca.sh IP_LAN_REAL
-  bash scripts/up-https.sh
-  bash scripts/test-https.sh localhost
+```bash
+cd ~/Projects/CJ-PROJECT
+getent ahostsv4 cjbank.com | head
+openssl verify -CAfile infra/.local-ca/ca.crt \
+  -verify_hostname cjbank.com infra/.local-ca/server.crt
+openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt \
+  -verify_hostname cjbank.com infra/.local-ca/server.crt
+curl --noproxy '*' -fsS https://cjbank.com/tls-health
+curl --noproxy '*' -I https://cjbank.com
+```
 
-A CA gera em infra/.local-ca: ca.crt (público), ca.key (PRIVADO), server.crt e server.key. O certificado de servidor possui SAN para localhost, 127.0.0.1 e o IPv4 LAN informado. Apenas server.crt e server.key são montados no tls-edge. A chave ca.key jamais deve sair do host. Assegure backup privado; perder a CA exigirá reinstalar confiança nos dispositivos de teste. Reexecute o script para renovar o certificado do servidor (60 dias) e recrie o tls-edge para carregá-lo.
+Esperado: `127.0.0.1`, dois resultados `OK`, `tls-ok` e HTTP 200. Evite `curl -k`; ele esconderia o erro de certificado que precisamos detectar.
 
-Não use curl -k nem desative validação de certificado. Para testar sem instalar a CA no host, o script test-https.sh utiliza curl com --cacert.
+Para diagnosticar trust store do Debian, `scripts/trust-dev-ca.sh` utiliza **`sudo /usr/sbin/update-ca-certificates --fresh`** no Debian e atualiza perfis Firefox/NSS existentes. O alerta `rehash: skipping ca-certificates.crt, it does not contain exactly one certificate` é normal para o bundle consolidado. O falso erro `TLS-edge nao ficou pronto` foi corrigido separando saúde TLS de confiança local.
 
-## Confiar na CA em dispositivos de desenvolvimento
+## Mobile e Expo: contexto separado
 
-Android: copie somente infra/.local-ca/ca.crt para um APARELHO DE TESTE, instale como CA de usuário e compile um development build. O plugin Expo withCjNetworkSecurity impede HTTP e adiciona a CA de usuário como trust anchor SOMENTE quando android:debuggable=true. Builds release aceitam apenas as CAs de sistema. Para NFC, utilize npx expo run:android --device (após npm ci) ou EAS profile development. Expo Go não serve.
+O domínio `cjbank.com` deste guia é **somente local no Debian**: um celular na rede não consegue acessá-lo automaticamente. O projeto mantém `EXPO_PUBLIC_API_URL=https://IP_LAN:8443` como exemplo para *desenvolvimento mobile separado*, com endpoint HTTPS exposto somente à rede de teste controlada e certificado SAN para o IP. O app valida HTTPS e rejeita HTTP para a API bancária.
 
-iOS: instale o certificado da CA como perfil e habilite confiança completa nas configurações de certificado. Não adicionamos exceções ATS inseguras. Não instale CA de laboratório em aparelho pessoal com contas reais.
+O Expo Go não suporta o módulo NFC nativo `react-native-nfc-manager`; a interface pode exigir adaptação sem NFC para visualização. Para testar leitura/gravação NFC em Android, use um **development build** com o plugin de segurança da rede do projeto. A CA de usuário pode ser aceita nesse build de depuração (quando configurada), não em builds release genéricas; Expo Go não incorpora automaticamente a política de trust do projeto. Não afirme que Expo Go/NFC foram validados pelo HTTPS web.
 
-Web: confie na CA explicitamente no perfil do navegador e visite https://localhost:8443. Para OAuth externo, cadastre callback HTTPS no provedor para o host/porta correspondentes. CAs privadas podem não ser aceitas por provedores públicos; utilize domínio e CA pública em produção.
+## OAuth Google, limites e segurança
 
-## Limites de produção
+O portal usa URLs same-origin `/api/...`. Caso configure OAuth Google, o callback precisaria ser registrado no provedor, mas a CA privada local não é uma solução publicamente confiável e o provedor pode rejeitar/limitar o domínio. Quando as variáveis de cliente/segredo/callback não estão configuradas, `google_oauth_disabled` nos logs é **esperado**.
 
-Este desenho protege o tráfego cliente -> borda. Não acrescenta mTLS entre serviços, autenticação separada para o TLS edge, logs imutáveis, rotação automática de certificados ou uma PKI empresarial. Nenhum certificado/chave foi versionado. Nunca exponha o laboratório diretamente à Internet nem utilize documentos, senhas bancárias ou transações reais.
+O TLS protege apenas cliente → tls-edge. Não há certificado público, disponibilidade externa, renovação por timer comprovada, mTLS, HSTS/CSP auditados, sistema bancário real nem homologação. Cabeçalhos básicos de segurança podem aparecer **duplicados** em respostas devido a configurações nos dois Nginx da borda; consolidação permanece pendente.
 
-## Política de recursos e logs
-
-O script de inicialização HTTPS também usa `infra/docker-compose.security.yml` como último overlay. Ele impõe rotação dos logs JSON (`10m × 3`), limites máximos de CPU/memória/PIDs, `no-new-privileges`, capacidades reduzidas nos serviços apropriados e filesystem read-only onde o runtime suporta volumes persistentes e `tmpfs`. Não substitui suas alterações locais no Compose principal; apenas complementa a configuração. Confirme os consumos de memória em um ambiente de desenvolvimento antes de usar esses limites em carga elevada. O TLS-edge recebe as mesmas garantias no próprio overlay HTTPS.
-
-### Desenvolvimento Expo e política de transporte Android
-
-O Android **release** proíbe HTTP (XML em `android/app/src/main/res/xml` criado pelo plugin) e aceita apenas autoridades do sistema. O Android **debug** utiliza uma versão sobreposta da configuração de rede em `android/app/src/debug/res/xml`, que permite HTTP **somente para a ferramenta de desenvolvimento Metro/Expo**, a qual precisa de comunicação local para o hot reload. Mesmo em debug, o arquivo `api-endpoint.js` **rejeita qualquer URL bancária HTTP** e mantém o tráfego de APIs obrigatoriamente em HTTPS. Em debug, a CA local de testes instalada pelo usuário pode ser confiável. Para uma build de produção, use um certificado emitido por uma CA pública; não adicione exceções HTTP ao app de release.
+Não transfira a CA de laboratório para máquinas pessoais ou de terceiros, nunca divulgue chaves privadas/segredos, e use somente dados fictícios. Consulte [segurança](SECURITY_BOUNDARIES.md), [runbook](OPERATIONS_RUNBOOK.md) e [validação](VALIDATION_MATRIX.md).

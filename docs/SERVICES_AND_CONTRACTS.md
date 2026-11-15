@@ -1,6 +1,12 @@
 # CJ Bank — catálogo técnico de serviços, APIs e dados
 
-> Inventário do código existente, não especificação de integrações reais. Entrada externa pelo firewall em `http://localhost:8080` e roteamento no Nginx. Todos os dados bancários são simulados.
+> Inventário do código existente, não especificação de integrações reais. **No modo HTTPS local validado (14/11/2026)** a entrada do navegador é `https://cjbank.com` → `tls-edge:443` → `firewall:8082` → gateway; `http://localhost:8080` refere-se ao **Compose base sem overlay HTTPS**. Os endpoints de API abaixo permanecem nos mesmos caminhos relativos; todos os dados bancários são simulados. Consulte [validações HTTPS](HTTPS_LOCAL_CJBANK.md).
+
+## Contrato da origem HTTPS e retorno de OAuth
+
+O frontend executa requisições `fetch('/api/...')` na **mesma origem**, portanto recebe `https://cjbank.com/api/...` no modo local, evitando URLs HTTP fixas nas principais telas de login e dashboard. Não há alteração de prefixos do gateway ou de contrato HTTP das APIs. O script `up-cjbank-local.sh` define `PORTAL_BASE_URL=https://cjbank.com` e `GOOGLE_CALLBACK_URL=https://cjbank.com/api/auth/google/callback`, mas o Google OAuth depende de provedor, credenciais e regras de callback externas e **não foi homologado** nesse domínio local.
+
+Verifique `curl --noproxy '*' -I https://cjbank.com` e endpoints `/api/auth/health`, `/api/accounts/health`, `/api/payments/health`; sucesso HTTP 200 foi observado no Debian, mas não equivale ao POST de login completo. Consulte [matriz](VALIDATION_MATRIX.md).
 
 ## Roteamento efetivo
 

@@ -1,6 +1,10 @@
 # Arquitetura atual — CJ Bank (29/10/2026)
 
-> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+> **Documento histórico do modo base (29/10/2026), preservado para rastreabilidade.** A topologia **atual** com URL local `https://cjbank.com`, TLS-edge, porta 443, CA privada, scripts, evidências e validações está em [HTTPS local CJ Bank](HTTPS_LOCAL_CJBANK.md) e [arquitetura operacional atual](ARCHITECTURE_CURRENT.md). Os exemplos `http://localhost:8080` abaixo referem-se ao modo base **sem** overlays HTTPS.
+
+## Atualização de borda (14/11/2026)
+
+A implantação local observada acrescentou `tls-edge` com certificado SAN `cjbank.com` e CA confiada no Debian/Firefox, bind `127.0.0.1:443`, resolução em `/etc/hosts`, encaminhamento interno `firewall:8082` e ausência de publicação HTTP 8080/8090 com overlay HTTPS. Os health checks do frontend/Auth/Accounts/Payments retornaram HTTP 200 via `https://cjbank.com`. Isso não implica domínio registrado, acesso público, mTLS interno ou autenticação web E2E validada. O diagrama/texto antigo seguinte é referência histórica para o Compose base.
 
 ## Escopo e aviso
 

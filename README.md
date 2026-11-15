@@ -4,14 +4,28 @@
 
 # CJ Bank — Plataforma de demonstração bancária e governança em cibersegurança
 
-> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+> **Documentação atualizada em 14/11/2026:** [Centro de documentação](docs/README.md) · **[HTTPS local cjbank.com — guia de instalação, validações e histórico](docs/HTTPS_LOCAL_CJBANK.md)**. Os procedimentos do modo HTTP original e os testes históricos permanecem documentados, mas não representam a URL efetiva de quem ativou o overlay HTTPS.
 
 Projeto acadêmico de um banco fictício, executado em Docker Compose, com frontend, APIs Python/FastAPI, MariaDB 11.4 transacional (e PostgreSQL dedicado ao Zabbix), proxy reverso, firewall HTTP, monitoramento, logs centralizados e um autoscaler opcional.
 
 > **Aviso:** todos os clientes, saldos, chaves e pagamentos são dados de laboratório. O Pix é simulado no ledger local: não existe integração com SPI/DICT do Banco Central e nenhuma movimentação real de dinheiro. Não use este repositório como sistema bancário de produção.
 
-## Índice
+## Acesso web HTTPS atual (laboratório Debian)
 
+**URL:** `https://cjbank.com` (mapeamento **local** de `/etc/hosts` para `127.0.0.1:443`; não é domínio registrado ou publicação na Internet).
+
+```bash
+cd ~/Projects/CJ-PROJECT
+git status -sb
+git pull --ff-only origin main
+bash scripts/up-cjbank-local.sh
+bash scripts/test-cjbank-local.sh
+curl --noproxy '*' -I https://cjbank.com
+```
+
+**Resultado comprovado pelo operador em 14/11/2026:** `openssl verify -verify_hostname cjbank.com` retornou OK; `curl` sem desativar validação TLS retornou **HTTP 200** para o frontend, login e health checks Auth, Accounts e Payments. **Ainda não comprovado neste ciclo:** login e dashboard interativos em Firefox no domínio novo, OAuth, mobile/NFC, produção. Firefox pode precisar ser reiniciado após instalar confiança na CA. O script preserva os volumes e a CA existentes. Veja o [guia completo](docs/HTTPS_LOCAL_CJBANK.md).
+
+## Índice
 - [Visão geral](#visão-geral)
 - [Estado atual da implementação](#estado-atual-da-implementação)
 - [Estado de validação registrado](#estado-de-validação-registrado-29102026)
@@ -84,7 +98,7 @@ Veja [docs/validation-2026-10-29.md](docs/validation-2026-10-29.md) para escopo 
 
 ## Arquitetura e fluxo de requisições
 
-O caminho normal do navegador é:
+O diagrama abaixo mostra o **modo HTTP base histórico**; no modo atual de domínio local, acrescente o salto **Firefox → HTTPS `cjbank.com:443` → `tls-edge` → `firewall:8082`**, mantendo os mesmos serviços internos. Veja [diagrama atualizado e validações](docs/HTTPS_LOCAL_CJBANK.md).
 
 ~~~text
 Navegador
@@ -155,12 +169,13 @@ A aplicação usa seis redes Docker com propósitos diferentes. Um container só
 
 ## Serviços e portas
 
-Todas as portas publicadas são vinculadas a 127.0.0.1. Isso permite acesso local no host, mas não publica automaticamente esses serviços na LAN ou Internet.
+No modo local, as portas publicadas são vinculadas a 127.0.0.1. **No overlay HTTPS atual**, a aplicação entra em `https://cjbank.com` na porta 443 pelo serviço `tls-edge` e as portas HTTP 8080/8090 do firewall **não são publicadas no host**. As linhas 8080/8090 abaixo são do Compose base sem overlay HTTPS; monitoramento e outras portas locais seguem conforme a configuração.
 
 | Serviço | URL/porta no host | Porta interna | Observações |
 |---|---|---|---|
-| Firewall + gateway principal | http://localhost:8080 | firewall :80 → gateway :80 | Entrada normal da aplicação. |
-| Firewall + gateway standby | http://localhost:8090 | firewall :8081 → gateway-standby :80 | Alternativa manual. |
+| CJ Bank Web (HTTPS local) | https://cjbank.com (127.0.0.1:443) | tls-edge :443 → firewall :8082 → gateway | Entrada recomendada com overlay HTTPS e `up-cjbank-local.sh`. |
+| Firewall + gateway principal (modo base) | http://localhost:8080 | firewall :80 → gateway :80 | Apenas Compose base sem overlay HTTPS. |
+| Firewall + gateway standby (modo base) | http://localhost:8090 | firewall :8081 → gateway-standby :80 | Alternativa manual, não publicada pelo overlay HTTPS. |
 | Grafana | http://localhost:3001 | :3000 | Usuário/senha definidos em infra/.env. |
 | Prometheus | http://localhost:9090 | :9090 | Use /targets para conferir os alvos coletados. |
 | Alertmanager | http://localhost:9093 | :9093 | Estado dos alertas. |
@@ -176,7 +191,7 @@ Volumes persistentes do Compose: `mariadb_data`, `prometheus_data`, `grafana_dat
 
 ## Rotas do firewall e do API Gateway
 
-O firewall executa primeiro os controles HTTP de borda (métodos permitidos, limite de corpo, rate limit, conexões e bloqueio de recursos sensíveis). Em seguida, encaminha a requisição para o gateway. **Não chame as APIs pelo nome do container a partir do navegador**: use os caminhos abaixo no host :8080.
+O firewall executa primeiro os controles HTTP de borda (métodos permitidos, limite de corpo, rate limit, conexões e bloqueio de recursos sensíveis). Em seguida, encaminha a requisição para o gateway. **Não chame as APIs pelo nome do container a partir do navegador**: use caminhos `/api/...` na **mesma origem** (`https://cjbank.com` no modo HTTPS); porta 8080 somente no Compose base sem overlay.
 
 | Caminho público | Método | Serviço interno | Caminho recebido pelo serviço |
 |---|---|---|---|
@@ -259,7 +274,7 @@ Para abrir o frontend web já em HTTPS **sem importar certificados manualmente**
 bash scripts/up-https.sh
 ```
 
-Este é o fluxo recomendado para o navegador local: o script reutiliza (ou cria) a CA local do projeto, configura confiança no sistema Debian e nos perfis Firefox/NSS já existentes, inicia o TLS-edge e valida as páginas e as APIs em `https://localhost:8443`. Execute **sem sudo**; ele solicita sudo apenas para modificar a confiança do sistema e operar o Docker. Feche e reabra o Firefox se já estiver aberto. A instalação de `libnss3-tools` pode ser feita automaticamente via apt.
+Esse comando usa a porta definida em `infra/.env` — **443 após executar `up-cjbank-local.sh`**, ou 8443 no modo antigo. O script reutiliza (ou cria) a CA local, configura confiança no Debian e nos perfis Firefox/NSS existentes, inicia o TLS-edge e valida páginas e APIs. Execute **sem sudo**; ele solicita sudo apenas para modificar a confiança do sistema e operar o Docker. Feche e reabra o Firefox se já estiver aberto. A instalação de `libnss3-tools` pode ser feita automaticamente via apt.
 
 A CA é específica deste computador e **não é uma CA pública**. Não distribua `infra/.local-ca/ca.key`, não instale essa CA em dispositivos não controlados e não exponha esse laboratório na Internet. Para HTTPS público e sem configuração por dispositivo, use um domínio com certificado de uma autoridade pública (por exemplo, Let's Encrypt). O comando Docker Compose puro não consegue instalar confiança no navegador do host; use o script acima como ponto de entrada.
 
@@ -375,7 +390,7 @@ O bloco mantém os valores existentes e preenche somente as variáveis secretas 
 
 **Não é necessário configurar Google OAuth nem um provedor de SMS para começar a usar o login local de demonstração.** O OAuth do Google só funciona quando suas credenciais são configuradas separadamente. Não compartilhe `infra/.env`: ele contém os segredos locais.
 
-### 4. Valide e inicie o Banco Aurora / CJ Bank
+### 4. Valide e inicie o Banco Aurora / CJ Bank — modo HTTP base histórico
 
 Ainda na raiz `~/Projects/CJ-PROJECT`, valide a configuração do Compose:
 
@@ -387,7 +402,9 @@ sudo docker compose \
   config --quiet
 ~~~
 
-Se o comando terminar sem erro, construa e inicie os serviços:
+**Não execute o próximo `up` somente com `-f infra/docker-compose.yml` se você já estiver usando a configuração `cjbank.com` com overlays HTTPS**. Para essa configuração, use `bash scripts/up-cjbank-local.sh` no lugar dos comandos históricos desta etapa.
+
+Se estiver intencionalmente usando o modo HTTP base (sem overlays), construa e inicie os serviços:
 
 ~~~bash
 sudo docker compose \
@@ -425,7 +442,8 @@ Quando os serviços estiverem inicializados, abra estas URLs no navegador **do p
 
 | Serviço | Endereço |
 |---|---|
-| Banco Aurora / aplicação principal | [http://localhost:8080](http://localhost:8080) |
+| Banco Aurora / aplicação principal **(modo HTTPS recomendado)** | [https://cjbank.com](https://cjbank.com) — somente no host configurado |
+| Banco Aurora **(modo HTTP base, sem overlay)** | http://localhost:8080 |
 | Grafana — dashboards | [http://localhost:3001](http://localhost:3001) |
 | Prometheus — alvos e métricas | [http://localhost:9090/targets](http://localhost:9090/targets) |
 | Zabbix — monitoramento | [http://localhost:8082](http://localhost:8082) |
@@ -451,7 +469,7 @@ sudo docker compose \
   down
 ~~~
 
-Para subir novamente depois, repita o comando `up -d --build` da etapa 4. **Não adicione `-v` ao comando `down` a menos que queira apagar os volumes e os dados persistidos**, incluindo os dados do banco e o histórico da stack de observabilidade.
+Para subir novamente no **modo HTTPS local**, use `bash scripts/up-cjbank-local.sh`. A repetição do `up -d --build` da etapa 4 aplica-se ao **modo HTTP base** apenas. **Não adicione `-v` ao comando `down` a menos que queira apagar os volumes e os dados persistidos**, incluindo os dados do banco e o histórico da stack de observabilidade.
 
 ## Configuração de variáveis e Google OAuth
 
@@ -475,14 +493,14 @@ O arquivo de referência é infra/.env.example. O Compose interrompe a inicializ
 | GOOGLE_CLIENT_ID | Opcional em conjunto | Identificador do OAuth client do Google. |
 | GOOGLE_CLIENT_SECRET | Opcional em conjunto | Segredo do OAuth client. |
 | GOOGLE_CALLBACK_URL | Opcional em conjunto | URL de callback autorizada no Google Cloud. |
-| PORTAL_BASE_URL | Opcional | URL para a qual o fluxo de OAuth volta, por padrão http://localhost:8080. |
+| PORTAL_BASE_URL | Opcional | URL do portal para redirects OAuth; após `up-cjbank-local.sh`, `https://cjbank.com`. Valor efetivo está em `infra/.env`; integração Google não foi validada no domínio local. |
 
 ### Ativar Google OAuth
 
 1. Abra o Google Cloud Console e crie ou escolha um projeto.
 2. Configure a tela de consentimento OAuth. Para testes, use o modo de teste e adicione os e-mails autorizados.
 3. Crie uma credencial OAuth do tipo aplicativo Web.
-4. Em URIs de redirecionamento autorizados, cadastre exatamente: http://localhost:8080/api/auth/google/callback.
+4. Se decidir configurar Google OAuth, use no provedor o callback efetivo definido em `infra/.env`; no laboratório HTTPS atual é `https://cjbank.com/api/auth/google/callback`. **A CA privada e o domínio mapeado apenas localmente podem não atender às exigências do provedor**, então OAuth não foi validado; use domínio sob seu controle e CA pública quando necessário.
 5. Copie o Client ID, Client Secret e callback para infra/.env e reinicie os serviços.
 
 O botão Google só fica ativo quando as variáveis necessárias estão configuradas. Sem credenciais, o fluxo Google responde 501 de forma controlada; o login local e o cadastro permanecem disponíveis. O serviço só confia em e-mail confirmado pelo Google para transformá-lo em chave Pix.

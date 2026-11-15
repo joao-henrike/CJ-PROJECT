@@ -6,7 +6,8 @@
 
 | Fronteira | Controle presente | Garantia que não deve ser inferida |
 | --- | --- | --- |
-| Host → aplicação | bind padrão em `127.0.0.1:8080`; firewall Nginx HTTP | TLS, autenticação de borda, exposição segura à Internet |
+| Host → aplicação (modo HTTPS local validado) | `127.0.0.1:443` → `tls-edge` Nginx TLS com CA privada local → `firewall:8082`; nome `cjbank.com` em `/etc/hosts` | domínio público, certificado público, mTLS entre serviços, acesso seguro pela Internet |
+| Host → aplicação (modo base sem overlay) | `127.0.0.1:8080/8090` HTTP para firewall | HTTPS automático no modo base |
 | Firewall → gateway | somente `edge_net`, gateways sem host port | failover automático do gateway |
 | Gateway → APIs | `bank_net` e reescrita explícita de rotas | criptografia mTLS interna ou isolamento por identidade |
 | APIs → dados | `data_net internal`; MariaDB acessível via `bank_app` | contenção de todas as possibilidades de movimento lateral |
@@ -50,7 +51,15 @@ Exposições especiais: `autoscaler` monta `/var/run/docker.sock` com poder efet
 4. Banco e firewall únicos: ausência de alta disponibilidade integral.
 5. Acesso privilegiado ao Docker socket por componentes de observabilidade e escala.
 6. Agendamentos iniciados nas réplicas Accounts API: validar sincronização entre workers.
-7. Sem TLS interno/externo por padrão, sem WAF gerenciado, sem integração financeira real ou certificação regulatória.
+7. HTTPS **externo local implementado no modo overlay**, mas não há mTLS interno, certificado público, WAF gerenciado, integração financeira real ou certificação regulatória. O Compose base sem overlay continua HTTP.
+
+## CA privada, hostname local e risco de confiança
+
+Em 14/11/2026 foi validado `https://cjbank.com` no Debian com certificado SAN compatível e CA privada confiada pelo sistema. O bootstrap coloca o nome em `/etc/hosts` apontando para `127.0.0.1`, por isso **encobre qualquer website público de mesmo nome neste computador**; não significa propriedade do domínio. `scripts/up-cjbank-local.sh` mantém `HTTPS_BIND_ADDRESS=127.0.0.1` e `HTTPS_PORT=443`, sem tornar a aplicação acessível fora do host.
+
+`infra/.local-ca/ca.key` e `server.key` são chaves privadas não versionadas. O backup `infra/.local-ca/env-before-local-cjbank.bak` contém segredos e também não deve ser publicado. A instalação de uma CA local amplia os emissores confiáveis no host; use apenas em máquina controlada. Não distribua a CA ou o backup, nem ignore erros de certificado via `curl -k`.
+
+Ainda **pendente**: limpar os cabeçalhos de segurança duplicados dos dois Nginx, comprovar login/UI no Firefox com a URL nova, testar renovação programada, avaliar CSP/HSTS e preparar domínio/CA pública caso um dia seja desejada exposição externa. Consulte [validações HTTPS](HTTPS_LOCAL_CJBANK.md).
 
 ## Verificação orientada ao laboratório
 
