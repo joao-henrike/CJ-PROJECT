@@ -98,7 +98,7 @@ Veja [docs/validation-2026-10-29.md](docs/validation-2026-10-29.md) para escopo 
 
 ## Arquitetura e fluxo de requisições
 
-O caminho normal do navegador é:
+O diagrama abaixo mostra o **modo HTTP base histórico**; no modo atual de domínio local, acrescente o salto **Firefox → HTTPS `cjbank.com:443` → `tls-edge` → `firewall:8082`**, mantendo os mesmos serviços internos. Veja [diagrama atualizado e validações](docs/HTTPS_LOCAL_CJBANK.md).
 
 ~~~text
 Navegador
@@ -390,7 +390,7 @@ O bloco mantém os valores existentes e preenche somente as variáveis secretas 
 
 **Não é necessário configurar Google OAuth nem um provedor de SMS para começar a usar o login local de demonstração.** O OAuth do Google só funciona quando suas credenciais são configuradas separadamente. Não compartilhe `infra/.env`: ele contém os segredos locais.
 
-### 4. Valide e inicie o Banco Aurora / CJ Bank
+### 4. Valide e inicie o Banco Aurora / CJ Bank — modo HTTP base histórico
 
 Ainda na raiz `~/Projects/CJ-PROJECT`, valide a configuração do Compose:
 
@@ -402,7 +402,9 @@ sudo docker compose \
   config --quiet
 ~~~
 
-Se o comando terminar sem erro, construa e inicie os serviços:
+**Não execute o próximo `up` somente com `-f infra/docker-compose.yml` se você já estiver usando a configuração `cjbank.com` com overlays HTTPS**. Para essa configuração, use `bash scripts/up-cjbank-local.sh` no lugar dos comandos históricos desta etapa.
+
+Se estiver intencionalmente usando o modo HTTP base (sem overlays), construa e inicie os serviços:
 
 ~~~bash
 sudo docker compose \
@@ -467,7 +469,7 @@ sudo docker compose \
   down
 ~~~
 
-Para subir novamente depois, repita o comando `up -d --build` da etapa 4. **Não adicione `-v` ao comando `down` a menos que queira apagar os volumes e os dados persistidos**, incluindo os dados do banco e o histórico da stack de observabilidade.
+Para subir novamente no **modo HTTPS local**, use `bash scripts/up-cjbank-local.sh`. A repetição do `up -d --build` da etapa 4 aplica-se ao **modo HTTP base** apenas. **Não adicione `-v` ao comando `down` a menos que queira apagar os volumes e os dados persistidos**, incluindo os dados do banco e o histórico da stack de observabilidade.
 
 ## Configuração de variáveis e Google OAuth
 
@@ -491,7 +493,7 @@ O arquivo de referência é infra/.env.example. O Compose interrompe a inicializ
 | GOOGLE_CLIENT_ID | Opcional em conjunto | Identificador do OAuth client do Google. |
 | GOOGLE_CLIENT_SECRET | Opcional em conjunto | Segredo do OAuth client. |
 | GOOGLE_CALLBACK_URL | Opcional em conjunto | URL de callback autorizada no Google Cloud. |
-| PORTAL_BASE_URL | Opcional | URL para a qual o fluxo de OAuth volta, por padrão http://localhost:8080. |
+| PORTAL_BASE_URL | Opcional | URL do portal para redirects OAuth; após `up-cjbank-local.sh`, `https://cjbank.com`. Valor efetivo está em `infra/.env`; integração Google não foi validada no domínio local. |
 
 ### Ativar Google OAuth
 
