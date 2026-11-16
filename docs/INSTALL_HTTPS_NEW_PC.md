@@ -1,0 +1,169 @@
+# CJ-BANK — instalação em outro computador com domínio local e HTTPS
+
+> Atualizado em 16/11/2026. **Ambiente de laboratório Debian/Kali Linux**; não é procedimento de publicação na Internet. Este documento é um roteiro operacional, não uma comprovação de execução no novo computador.
+>
+> **Objetivo:** abrir `https://cjbank.com` no Firefox **do mesmo computador onde roda o Docker**, usando `127.0.0.1:443`, CA privada local e o proxy reverso `tls-edge`. O nome `cjbank.com` é somente um mapeamento no `/etc/hosts`; o projeto não registra nem controla esse domínio público.
+
+## 0. Antes de começar — escolha a branch e preserve os dados
+
+```bash
+cd ~/Projects/CJ-PROJECT || exit 1
+git remote -v
+git branch --show-current
+git status -sb
+git fetch origin main
+git ls-tree -r --name-only origin/main | grep -E 'scripts/(up-cjbank-local|test-cjbank-local|up-https)\.sh'
+```
+
+- Se você está na **`main`**, siga a seção **2A**. O HTTPS faz parte da `main`.
+- Se está em **`feat/cj-motion-system-2026-11-13`** (ou outra branch antiga que não inclui HTTPS), siga a **2B**. Nessa branch o Compose base publica `8080/8090` e o firewall original não escuta a porta interna `8082`; **copiar apenas os scripts não basta**.
+- Antes de qualquer checkout/pull/restore, confira `git status -sb`. Se há alterações não commitadas, **não use `git reset --hard` ou `git clean -fd`**. Um `git pull --ff-only` pode recusar alterações locais; resolva sem descartá-las.
+- **Não execute `docker compose down -v` e não apague volumes, `infra/.env` ou `infra/.local-ca`**. O `infra/.env` tem segredos e `infra/.local-ca/ca.key` é uma chave privada.
+- O banco de dados de um computador **não é copiado pelo Git**. Uma nova instalação tem dados/volumes próprios; migrar dados reais de laboratório entre PCs exige backup/restauração separados e compatíveis.
+
+## 1. Dependências e arquivos locais
+
+Necessários: Git, Docker Engine em execução, Docker Compose **v2.24+** (para `!override`), `curl`, `openssl`, `ca-certificates`, `sudo` e `libnss3-tools` (importação de CA para Firefox/NSS). No Debian/Kali:
+
+```bash
+sudo apt update
+sudo apt install -y git curl openssl ca-certificates libnss3-tools
+docker --version
+docker compose version
+sudo docker info >/dev/null && echo "Docker OK"
+```
+
+Se `docker compose` não existir ou for anterior a 2.24, instale/atualize Docker Engine e o **Compose Plugin** compatíveis com sua distribuição (consulte a documentação oficial do Docker). Não continue com Compose v1 (`docker-compose`) ou versão que rejeite `!override`. Não use `sudo` ao executar o **script de inicialização**; ele gerencia os privilégios que precisa.
+
+Prepare o ambiente **uma única vez**, se ainda não existir:
+
+```bash
+cd ~/Projects/CJ-PROJECT || exit 1
+if [ ! -f infra/.env ]; then
+  cp infra/.env.example infra/.env
+  chmod 600 infra/.env
+  echo "infra/.env criado: configure os segredos antes de iniciar"
+fi
+${EDITOR:-nano} infra/.env
+```
+
+Preencha os segredos obrigatórios indicados no modelo (`MARIADB_ROOT_PASSWORD`, `DB_APP_PASSWORD`, `JWT_SECRET`, `GRAFANA_ADMIN_PASSWORD` e senhas do Zabbix), com valores **diferentes e privados**. Para gerar um segredo novo de JWT em ambiente **novo**, use `openssl rand -hex 32`. **Se os volumes já possuem dados, mantenha as credenciais/segredos existentes**: trocá-los sem planejar migração pode quebrar logins, conexões e MFA. Nunca envie ou comite `infra/.env`.
+
+## 2A. Caminho recomendado — branch main atualizada
+
+Na `main`, com alterações locais previamente revisadas:
+
+```bash
+cd ~/Projects/CJ-PROJECT || exit 1
+git switch main
+git pull --ff-only origin main
+test -f scripts/up-cjbank-local.sh && test -f infra/docker-compose.https.yml
+```
+
+Se `git switch` ou `git pull` acusar conflito, **pare e preserve as alterações locais**; não force o checkout. Siga para a seção **3** quando os arquivos existirem.
+
+## 2B. Manter uma branch de desenvolvimento sem perder o Compose local
+
+Exemplo real: branch `feat/cj-motion-system-2026-11-13` com `infra/docker-compose.yml` modificado para redes dinâmicas e backups locais. **Não é necessário trocar para `main`**.
+
+Os arquivos mínimos da `main` para esse cenário são:
+
+| Componente | Caminho |
+| --- | --- |
+| Inicialização e testes | `scripts/up-cjbank-local.sh`, `scripts/test-cjbank-local.sh`, `scripts/up-https.sh` |
+| Emissão e confiança TLS | `scripts/dev-ca.sh`, `scripts/trust-dev-ca.sh` |
+| Sobreposições Compose | `infra/docker-compose.https.yml`, `infra/docker-compose.security.yml` |
+| Nginx TLS | `apps/tls-edge/nginx.conf` |
+| Firewall com porta interna 8082 e protocolo HTTPS | `apps/firewall/nginx.conf` |
+
+**Atenção:** `git restore --source` substitui o conteúdo dos caminhos listados. Antes, revise se eles contêm alterações locais suas; se contiverem, faça uma integração manual em vez de sobrescrevê-los. O `infra/docker-compose.yml`, o frontend e os backups `.bak` **não aparecem na lista de restauração**.
+
+```bash
+cd ~/Projects/CJ-PROJECT || exit 1
+git fetch origin main
+git status --short --   scripts/up-cjbank-local.sh scripts/test-cjbank-local.sh   scripts/up-https.sh scripts/dev-ca.sh scripts/trust-dev-ca.sh   infra/docker-compose.https.yml infra/docker-compose.security.yml   apps/tls-edge/nginx.conf apps/firewall/nginx.conf
+
+# Execute o restore SOMENTE se não houver alterações locais a preservar
+# nos caminhos acima; sua branch atual não será trocada.
+git restore --source=origin/main --worktree --   scripts/up-cjbank-local.sh   scripts/test-cjbank-local.sh   scripts/up-https.sh   scripts/dev-ca.sh   scripts/trust-dev-ca.sh   infra/docker-compose.https.yml   infra/docker-compose.security.yml   apps/tls-edge/nginx.conf   apps/firewall/nginx.conf
+```
+
+O firewall da branch antiga só escuta 80/8081. A versão HTTPS escuta também **8082** e trata as requisições recebidas nessa porta como HTTPS ao encaminhar para o gateway. A importação do `apps/firewall/nginx.conf` é necessária nesse estado específico; em outras branches, compare as mudanças antes de substituir o arquivo.
+
+Se o firewall HTTP **já estiver rodando**, valide e recarregue a configuração montada antes de iniciar o novo proxy:
+
+```bash
+cd ~/Projects/CJ-PROJECT || exit 1
+if [ -n "$(sudo docker compose --env-file infra/.env -f infra/docker-compose.yml ps --status running -q firewall)" ]; then
+  sudo docker compose --env-file infra/.env -f infra/docker-compose.yml exec -T firewall nginx -t &&
+  sudo docker compose --env-file infra/.env -f infra/docker-compose.yml exec -T firewall nginx -s reload
+fi
+```
+
+Se houver erro de Nginx, **não prossiga** até resolvê-lo. Em primeira instalação (sem container anterior), esse passo é dispensado.
+
+## 3. Habilitar domínio, CA e HTTPS (ambas as branches)
+
+```bash
+cd ~/Projects/CJ-PROJECT || exit 1
+
+# Conferir que as sobreposições são compatíveis ANTES de subir.
+sudo docker compose --profile https --env-file infra/.env   -f infra/docker-compose.yml   -f infra/docker-compose.https.yml   -f infra/docker-compose.security.yml config --quiet
+
+# Configura /etc/hosts, porta 443, certificado e CA; sobe o Compose HTTPS.
+bash scripts/up-cjbank-local.sh
+
+# Testes de DNS, TLS, frontend e APIs (não executam login real).
+bash scripts/test-cjbank-local.sh
+```
+
+**O que o script prepara:** `/etc/hosts` com `127.0.0.1 cjbank.com`; `HTTPS_BIND_ADDRESS=127.0.0.1`, `HTTPS_PORT=443`, `PORTAL_BASE_URL=https://cjbank.com`, `GOOGLE_CALLBACK_URL=https://cjbank.com/api/auth/google/callback` em `infra/.env`; certificado com SAN `DNS:cjbank.com` e chave privados em `infra/.local-ca/`; CA confiável no Debian e nos perfis Firefox existentes; `tls-edge` Nginx na porta 443; overlay que retira a publicação HTTP do firewall nas portas 8080/8090. O script cria backup privado de `infra/.env` quando necessário.
+
+**Firefox:** abra o Firefox ao menos uma vez para criar o perfil, se for uma instalação nova. Após a execução, **feche totalmente e abra o Firefox novamente**. Se o script informou que nenhum perfil NSS foi encontrado, abra o Firefox uma vez, feche e repita `bash scripts/trust-dev-ca.sh`. Não ignore avisos de certificado e não use `curl -k` como solução.
+
+## 4. Checklist de aceite
+
+```bash
+cd ~/Projects/CJ-PROJECT || exit 1
+getent ahostsv4 cjbank.com | head -1
+grep -n 'cjbank.com' /etc/hosts
+sudo ss -ltnp | grep ':443 ' || true
+sudo docker compose --profile https --env-file infra/.env   -f infra/docker-compose.yml   -f infra/docker-compose.https.yml   -f infra/docker-compose.security.yml ps
+openssl verify -CAfile /etc/ssl/certs/ca-certificates.crt   -verify_hostname cjbank.com infra/.local-ca/server.crt
+curl --noproxy '*' --fail --show-error -I https://cjbank.com
+curl --noproxy '*' --fail --show-error https://cjbank.com/tls-health
+```
+
+Esperado: `cjbank.com` resolve para **127.0.0.1**, a porta **127.0.0.1:443** está ativa, `tls-edge` está em execução, a verificação de CA+hostname passa, HTTP retorna **200** e `/tls-health` retorna **tls-ok**. Depois abra `https://cjbank.com` **no Firefox do mesmo host** e verifique login, dashboard e requisições `/api/...` com dados fictícios; HTTP 200 não comprova login.
+
+## 5. Diagnóstico rápido de problemas recorrentes
+
+| Sintoma | Causa provável / ação |
+| --- | --- |
+| `ls: cannot access scripts/up-cjbank-local.sh` | Branch antiga; `git branch --show-current`, `git fetch origin main`, escolha **2A** ou **2B**. |
+| `cjbank.com` resolve para um IP público (ex.: `75.126.104.246`) | Falta mapeamento `127.0.0.1 cjbank.com` no `/etc/hosts` **deste computador**; execute o instalador. Não tente usar o IP público. |
+| `ss` não mostra porta 443 / `curl: (7) Connection refused` | Não há processo HTTPS: confirme `tls-edge` no Compose **com overlays** e consulte logs. |
+| `infra/.local-ca/server.crt: No such file` | A CA/certificado ainda não foram gerados no host; execute `bash scripts/up-cjbank-local.sh`. |
+| `502 Bad Gateway` / `connection refused firewall:8082` | Firewall antigo sem escuta `8082` ou configuração ainda não recarregada; confira **2B**, `nginx -t`, reload e logs. |
+| `curl: (60) SSL certificate problem` / Firefox `SEC_ERROR_UNKNOWN_ISSUER` | CA não foi confiada pelo SO/perfil Firefox: `bash scripts/trust-dev-ca.sh` (como usuário normal), reinicie o Firefox. |
+| `certificate is not valid for cjbank.com` | Certificado sem SAN correto; use `up-cjbank-local.sh` (revalida/emite e recria o TLS-edge quando necessário). |
+| `bind: address already in use` na porta 443 | Outro processo escutando: verifique `sudo ss -ltnp | grep ':443 '` antes de alterar qualquer serviço. |
+| Falha de `docker compose config` em `!override` | Compose v2 antigo; atualize para v2.24+; não remova a tag para esconder o erro. |
+| `curl` funciona mas Firefox não | Reinicie navegador, confira perfil NSS, configurações de proxy, se há resolução local e exceções de DNS; não enfraqueça a validação TLS. |
+| Redes Docker conflitam / `overlap` | Ajuste com cuidado apenas os CIDRs da instalação; preserve `infra/docker-compose.yml` local e valide `docker compose config`. Não apague redes/volumes usados por outros projetos. |
+
+Para logs de borda:
+
+```bash
+sudo docker compose --profile https --env-file infra/.env   -f infra/docker-compose.yml   -f infra/docker-compose.https.yml   -f infra/docker-compose.security.yml   logs --tail=80 tls-edge firewall gateway frontend
+```
+
+## 6. Limites e segurança
+
+- **`cjbank.com` aqui não é um endereço público do projeto.** O `/etc/hosts` altera a resolução só nesta máquina; em outra, pode alcançar um domínio de terceiros. Não publique dados nem divulgue a URL como produção.
+- **Não exponha `127.0.0.1:443` à Internet** nem copie a chave privada `ca.key` ou `server.key` para clientes. A CA do laboratório não é publicamente confiável.
+- O acesso pelo **celular ou outro PC** requer arquitetura adicional (DNS controlado, bind/rede, controle de acesso e certificados apropriados), não apenas esse tutorial.
+- O `GOOGLE_CALLBACK_URL` local não garante OAuth habilitado: depende das configurações e URIs autorizadas no provedor. Login local não depende dele.
+- Os comandos fazem alterações operacionais no computador em que forem executados; a existência deste guia no GitHub **não significa que essa instalação foi testada**.
+
+Documentação complementar: [HTTPS local e evidências](HTTPS_LOCAL_CJBANK.md) (disponível na `main`), [guia de instalação geral](INSTALLATION_AND_TEST_HISTORY.md), [segurança](SECURITY_BOUNDARIES.md), [operações](OPERATIONS_RUNBOOK.md).
