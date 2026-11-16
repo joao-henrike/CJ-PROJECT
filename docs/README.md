@@ -12,7 +12,7 @@ Esta é a porta de entrada da documentação integral da **branch `main`**. Os i
 
 | Documento novo | Conteúdo auditável |
 | --- | --- |
-| [Inventário integral dos arquivos da main](INVENTARIO_ARQUIVOS_MAIN.md) | 376 arquivos do snapshot Git auditado em 16/11/2026 (a documentação evolui com cada commit), incluindo os catálogos, caminhos, tamanhos, SHAs e finalidade |
+| [Inventário integral dos arquivos da main](INVENTARIO_ARQUIVOS_MAIN.md) | 381 arquivos do snapshot Git auditado em 16/11/2026 (a documentação evolui com cada commit), incluindo os catálogos, caminhos, tamanhos, SHAs e finalidade |
 | [Versões de todas as tecnologias e dependências](VERSOES_DEPENDENCIAS_MAIN.md) | Docker base/overlays e Dockerfiles, Python/pins, 649 entradas npm lock, Actions |
 | [Mapa total de componentes e configurações](MAPA_COMPONENTES_CONFIGURACOES_MAIN.md) | 23 serviços, redes, volumes, portas, envs, overlays, segurança, aplicação |
 | [HTTP/API e MariaDB](API_FLUXOS_DADOS_MAIN.md) | 46 rotas declaradas, 16 tabelas com colunas/constraints, fluxos e autenticação |
