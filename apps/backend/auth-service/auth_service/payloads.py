@@ -28,6 +28,9 @@ class SignupData:
     password: str | None
     document_id: str | None
     document_malformed: bool  # documentId informado, mas não é texto
+    email: str | None = None
+    phone: str | None = None
+    phone_malformed: bool = False
 
 
 def parse_login_payload(body: Mapping[str, Any]) -> LoginData:
@@ -43,4 +46,7 @@ def parse_signup_payload(body: Mapping[str, Any]) -> SignupData:
         password=_text(body.get("password")),
         document_id=document_id,
         document_malformed=bool(raw_document) and document_id is None,
+        email=_text(body.get("email")),
+        phone=_text(body.get("phone")),
+        phone_malformed=body.get("phone") not in (None, "") and not isinstance(body.get("phone"), str),
     )
