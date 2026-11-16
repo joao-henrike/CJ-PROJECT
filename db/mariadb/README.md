@@ -2,6 +2,12 @@
 
 > **Versão declarada:** `mariadb:11.4`. Fonte: [Compose](../../infra/docker-compose.yml), [schema](001_schema.sql), [papel de aplicação](002_app_role.sh), [papel Zabbix](003_zabbix_monitor.sh), [admin](004_staff_admin.sql), [healthcheck](../healthcheck.sh).
 
+## Cadastro pendente com verificação por e-mail
+
+[`005_email_signup.sql`](005_email_signup.sql) cria a tabela `email_signup_challenges`: email, username, CPF, telefone E.164 opcional, bcrypt da senha, hash HMAC do código, tentativas, validade e hora de envio. Só após código correto o Auth Service provisiona `customers/users/accounts` e marca `users.email_verified=true`; `customers.contact_email` e `phone_e164` são preenchidos sem marcar telefone verificado.
+
+O script [`scripts/migrate-email-signup.sh`](../../scripts/migrate-email-signup.sh) aplica **migração aditiva e idempotente** a volumes existentes; [`up-https.sh`](../../scripts/up-https.sh) o aciona após subir os containers. Todos os comandos preservam volumes. Senhas SMTP ficam exclusivamente em `infra/.env` no host. Ver [guia completo](../../docs/EMAIL_VERIFICATION_SMTP.md).
+
 ## Arquitetura de dados
 
 O banco transacional `db` atende **auth-service** e **accounts-api**; payments-service delega operações a accounts-api. Não é o PostgreSQL `zabbix-db`, que armazena apenas dados do monitoramento.
