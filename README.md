@@ -26,6 +26,10 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 
 > **Aviso de escopo:** este catálogo documenta a configuração e o código declarados na `main`; não prova que toda a aplicação foi executada, que cada pacote está instalado naquele exato patch ou que a CI do commit está verde. Não publique dados reais nem execute comandos de destruição dos volumes.
 
+## Cadastro com verificação obrigatória de e-mail
+
+O fluxo de cadastro local na `main` exige **código OTP de seis dígitos enviado por SMTP** antes de criar conta/JWT. O telefone pode ser informado para validação sintática E.164, **sem confirmação SMS nesta etapa**. Consulte o [guia de configuração SMTP, APIs e testes](docs/EMAIL_VERIFICATION_SMTP.md). O administrador precisa fornecer um SMTP real em `infra/.env`; sem SMTP o cadastro é recusado com HTTP 503 e **não há bypass de verificação pela rota antiga**.
+
 ## Manual operacional e documentação por serviço
 
 A estrutura de documentação da `main` também é organizada diretamente nas pastas de cada tecnologia, além dos catálogos gerais:
