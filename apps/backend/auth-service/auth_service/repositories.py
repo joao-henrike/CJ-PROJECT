@@ -6,7 +6,7 @@ from typing import Any
 
 from asyncmy.errors import IntegrityError
 
-from auth_service.errors import DuplicateDocumentError, DuplicateUsernameError
+from auth_service.errors import DuplicateDocumentError, DuplicateUsernameError, DuplicateEmailError
 from auth_service.models import GoogleUser, LocalUser
 
 _LOCAL_USER_SQL = """
@@ -23,7 +23,8 @@ SELECT u.id, u.customer_id, c.full_name
  WHERE u.google_sub = %s
 """
 
-_INSERT_CUSTOMER_SQL = "INSERT INTO customers (full_name, document_id) VALUES (%s, %s) RETURNING id"
+_INSERT_CUSTOMER_SQL = ("INSERT INTO customers (full_name, document_id, contact_email, phone_e164) "
+                        "VALUES (%s, %s, %s, %s) RETURNING id")
 
 _INSERT_USER_SQL = """
 INSERT INTO users (customer_id, username, password_hash, auth_provider, google_sub, email, email_verified)
@@ -68,10 +69,16 @@ class MariaDBAuthRepository:
             (document_id,),
         ) is not None
 
+    async def email_exists(self, email: str) -> bool:
+        return await self._one("SELECT id FROM users WHERE email = %s", (email,)) is not None
+
     # ------------------------------------------------------------------- escritas
-    async def insert_customer(self, full_name: str, document_id: str | None) -> int:
+    async def insert_customer(
+        self, full_name: str, document_id: str | None,
+        contact_email: str | None = None, phone_e164: str | None = None,
+    ) -> int:
         try:
-            row = await self._required(_INSERT_CUSTOMER_SQL, (full_name, document_id))
+            row = await self._required(_INSERT_CUSTOMER_SQL, (full_name, document_id, contact_email, phone_e164))
         except IntegrityError as exc:
             if _violates(exc, "document_id"):
                 raise DuplicateDocumentError(document_id) from exc
@@ -97,6 +104,8 @@ class MariaDBAuthRepository:
         except IntegrityError as exc:
             if _violates(exc, "username"):
                 raise DuplicateUsernameError(username) from exc
+            if _violates(exc, "email"):
+                raise DuplicateEmailError(email) from exc
             raise
         return int(row["id"])
 
@@ -156,6 +165,44 @@ class MariaDBAuthRepository:
             "AND account_id IN (SELECT a.id FROM accounts a JOIN users u ON u.customer_id = a.customer_id "
             "WHERE u.google_sub = %s) AND (%s = FALSE OR key_value <> %s)",
             (google_sub, email_verified, email if email_verified and email else ""),
+        )
+
+    # --------------------------- Cadastro de email em duas fases (MariaDB)
+    async def insert_signup_challenge(
+        self, *, challenge_id: str, full_name: str, username: str,
+        document_id: str | None, password_hash: str, email: str,
+        phone_e164: str | None, code_hmac: str, expires_at,
+    ) -> None:
+        await self._conn.execute(
+            "INSERT INTO email_signup_challenges "
+            "(challenge_id, full_name, username, document_id, password_hash, email, phone_e164, code_hmac, expires_at) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            (challenge_id, full_name, username, document_id, password_hash, email,
+             phone_e164, code_hmac, expires_at),
+        )
+
+    async def find_signup_challenge(self, challenge_id: str, *, for_update: bool = False) -> dict | None:
+        sql = "SELECT * FROM email_signup_challenges WHERE challenge_id = %s"
+        if for_update:
+            sql += " FOR UPDATE"
+        return await self._one(sql, (challenge_id,))
+
+    async def increment_signup_failures(self, challenge_id: str) -> None:
+        await self._conn.execute(
+            "UPDATE email_signup_challenges SET failed_attempts = LEAST(failed_attempts + 1, 5) "
+            "WHERE challenge_id = %s", (challenge_id,),
+        )
+
+    async def reset_signup_code(self, challenge_id: str, code_hmac: str, expires_at) -> None:
+        await self._conn.execute(
+            "UPDATE email_signup_challenges SET code_hmac = %s, failed_attempts = 0, "
+            "expires_at = %s, sent_at = UTC_TIMESTAMP(6) WHERE challenge_id = %s",
+            (code_hmac, expires_at, challenge_id),
+        )
+
+    async def delete_signup_challenge(self, challenge_id: str) -> None:
+        await self._conn.execute(
+            "DELETE FROM email_signup_challenges WHERE challenge_id = %s", (challenge_id,),
         )
 
     # ------------------------------------------------------------------ auxiliares
