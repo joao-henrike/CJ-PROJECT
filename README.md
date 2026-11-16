@@ -18,6 +18,7 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 - [Tecnologias e versões — Docker, Python e todos os lockfiles npm](docs/VERSOES_DEPENDENCIAS_MAIN.md) — imagens, pacotes diretos/transitivos e ferramentas CI.
 - [Mapa de todos os componentes e configurações](docs/MAPA_COMPONENTES_CONFIGURACOES_MAIN.md) — serviços, portas, redes, volumes, envs, security overlay, fluxos e modos.
 - [Todas as rotas HTTP, integrações e tabelas SQL](docs/API_FLUXOS_DADOS_MAIN.md) — API e armazenamento.
+- [Catálogo de módulos de aplicação, arquivo por arquivo](docs/CATALOGO_MODULOS_APLICACAO_MAIN.md) — backend, frontend, mobile, legacy e automação.
 - [Grafana, Prometheus, Loki, Alloy, Zabbix e MITRE detalhados](docs/OBSERVABILIDADE_DETALHADA_MAIN.md) — dashboards, queries, alertas e templates.
 - [CI, testes e operação](docs/CI_TESTES_OPERACAO_MAIN.md) — scripts e implicações operacionais.
 - [Auditoria, lacunas e evidências pendentes](docs/AUDITORIA_DOCUMENTACAO_MAIN_2026-11-16.md) — separa verificado no Git de runtime.
