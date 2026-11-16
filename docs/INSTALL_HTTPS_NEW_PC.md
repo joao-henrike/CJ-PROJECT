@@ -45,19 +45,115 @@ sudo docker info >/dev/null && echo "Docker OK"
 
 Se `docker compose` não existir ou for anterior a 2.24, instale/atualize Docker Engine e o **Compose Plugin** compatíveis com sua distribuição (consulte a documentação oficial do Docker). Não continue com Compose v1 (`docker-compose`) ou versão que rejeite `!override`. Não use `sudo` ao executar o **script de inicialização**; ele gerencia os privilégios que precisa.
 
-Prepare o ambiente **uma única vez**, se ainda não existir:
+### Criar `infra/.env` completo e gerar todos os segredos (obrigatório)
+
+**Esta etapa deve ser concluída antes de executar `up-cjbank-local.sh`.** O instalador HTTPS **não** copia `.env.example` nem gera as senhas: ele verifica que `infra/.env` já existe. O arquivo modelo `infra/.env.example` deve ser **copiado integralmente**, mantendo comentários, portas, URLs e variáveis opcionais. Não crie um `.env` com somente as senhas.
+
+O procedimento abaixo recupera a geração automática documentada originalmente em [`README.md`](../README.md) e [`INSTALLATION_AND_TEST_HISTORY.md`](INSTALLATION_AND_TEST_HISTORY.md). Funciona também se o diretório do clone for `CJ-PROJECT-main-20261116-162123` ou outro nome: execute **de dentro do clone Git**, pois o comando encontra a raiz automaticamente.
 
 ```bash
-cd ~/Projects/CJ-PROJECT || exit 1
+# Executar dentro do clone, como usuário normal
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+test -f infra/.env.example || {
+  echo "ERRO: modelo infra/.env.example ausente"
+  exit 1
+}
+
+# Nunca sobrescrever segredos existentes ou restaurados
+umask 077
 if [ ! -f infra/.env ]; then
-  cp infra/.env.example infra/.env
-  chmod 600 infra/.env
-  echo "infra/.env criado: configure os segredos antes de iniciar"
+  cp infra/.env.example infra/.env || exit 1
 fi
-${EDITOR:-nano} infra/.env
+chmod 600 infra/.env
+
+python3 - <<'PY'
+from pathlib import Path
+import os
+import re
+import secrets
+
+path = Path("infra/.env")
+keys = (
+    "MARIADB_ROOT_PASSWORD",
+    "DB_APP_PASSWORD",
+    "JWT_SECRET",
+    "GRAFANA_ADMIN_PASSWORD",
+    "ZABBIX_DB_PASSWORD",
+    "ZABBIX_ADMIN_PASSWORD",
+    "ZABBIX_GRAFANA_PASSWORD",
+    "ZABBIX_MARIADB_MONITOR_PASSWORD",
+    "MFA_ENCRYPTION_KEY",
+)
+
+# Nome diferente por pasta de clone; só substitui o default de exemplo.
+project = "cjbank-" + re.sub(r"[^a-z0-9_-]", "-", Path.cwd().name.lower())
+lines = path.read_text(encoding="utf-8").splitlines()
+result, seen = [], set()
+
+for line in lines:
+    if "=" in line and not line.lstrip().startswith("#"):
+        key, value = line.split("=", 1)
+        if key in seen:
+            raise SystemExit(f"ERRO: chave duplicada no .env: {key}")
+        seen.add(key)
+        if key in keys and not value.strip():
+            line = f"{key}={secrets.token_hex(32)}"
+        elif key == "COMPOSE_PROJECT_NAME" and value.strip() in ("", "cj-project"):
+            line = f"COMPOSE_PROJECT_NAME={project}"
+    result.append(line)
+
+for key in keys:
+    if key not in seen:
+        result.append(f"{key}={secrets.token_hex(32)}")
+
+if "COMPOSE_PROJECT_NAME" not in seen:
+    result.append(f"COMPOSE_PROJECT_NAME={project}")
+
+path.write_text("\n".join(result) + "\n", encoding="utf-8")
+os.chmod(path, 0o600)
+print("PASS: infra/.env criado ou preservado, segredos vazios preenchidos.")
+print("PASS: comentários, URLs e demais configurações do modelo preservados.")
+print("PASS: permissões 600; valores privados não exibidos.")
+PY
 ```
 
-Preencha os segredos obrigatórios indicados no modelo (`MARIADB_ROOT_PASSWORD`, `DB_APP_PASSWORD`, `JWT_SECRET`, `GRAFANA_ADMIN_PASSWORD` e senhas do Zabbix), com valores **diferentes e privados**. Para gerar um segredo novo de JWT em ambiente **novo**, use `openssl rand -hex 32`. **Se os volumes já possuem dados, mantenha as credenciais/segredos existentes**: trocá-los sem planejar migração pode quebrar logins, conexões e MFA. Nunca envie ou comite `infra/.env`.
+**Valide as configurações e os segredos sem imprimir o conteúdo do `.env`:**
+
+```bash
+cd "$(git rev-parse --show-toplevel)" || exit 1
+python3 - <<'PY'
+from pathlib import Path
+import re, stat
+
+p = Path("infra/.env")
+env = {}
+for line in p.read_text().splitlines():
+    if not line.strip() or line.lstrip().startswith("#") or "=" not in line:
+        continue
+    key, value = line.split("=", 1)
+    env[key] = value.strip()
+required = [
+    "MARIADB_ROOT_PASSWORD", "MARIADB_DATABASE", "DB_APP_PASSWORD",
+    "JWT_SECRET", "GRAFANA_ADMIN_USER", "GRAFANA_ADMIN_PASSWORD",
+    "ZABBIX_DB_PASSWORD", "ZABBIX_ADMIN_PASSWORD",
+    "ZABBIX_GRAFANA_PASSWORD", "ZABBIX_MARIADB_MONITOR_PASSWORD",
+]
+missing = [key for key in required if not env.get(key)]
+assert not missing, "Segredos/configurações obrigatórios ausentes: " + ", ".join(missing)
+assert re.fullmatch(r"[a-fA-F0-9]{32,}", env["DB_APP_PASSWORD"]), "DB_APP_PASSWORD exige hexadecimal de 32+ caracteres"
+assert re.fullmatch(r"[a-fA-F0-9]{32,}", env["ZABBIX_MARIADB_MONITOR_PASSWORD"]), "Senha do monitor MariaDB exige hexadecimal"
+assert len(env["JWT_SECRET"]) >= 32, "JWT_SECRET precisa ter 32+ caracteres"
+assert not (stat.S_IMODE(p.stat().st_mode) & 0o077), "Use chmod 600 infra/.env"
+secrets = [env[k] for k in required if k.endswith("PASSWORD") or k == "JWT_SECRET"]
+assert len(secrets) == len(set(secrets)), "Segredos obrigatórios não podem ser reutilizados"
+print("PASS: variáveis, formatos, exclusividade e permissões")
+PY
+```
+
+Caso alguma verificação falhe, corrija `infra/.env` **sem divulgar valores**. Se `infra/.env` já foi usado para iniciar volumes de MariaDB/Zabbix, **não regenere nem substitua senhas existentes**; isso exige rotação controlada nas respectivas bases. `MFA_ENCRYPTION_KEY` é gerada pelo fluxo histórico, porém a configuração da `main` ainda **não a encaminha explicitamente ao `accounts-api`**; por padrão, o código deriva essa chave de `JWT_SECRET`. O login Google e o provedor de SMS são opcionais.
+
+Agora prossiga com a escolha de branch abaixo e **somente depois** valide o Compose e execute `bash scripts/up-cjbank-local.sh`.
 
 ## 2A. Caminho recomendado — branch main atualizada
 
