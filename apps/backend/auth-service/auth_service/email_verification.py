@@ -16,7 +16,7 @@ import ssl
 from aurora_common.errors import INTERNAL_ERROR_MESSAGE, AppError, error_message
 from aurora_common.jsonlog import log_event
 from auth_service.domain import normalize_cpf
-from auth_service.errors import DuplicateDocumentError, DuplicateUsernameError
+from auth_service.errors import DuplicateDocumentError, DuplicateUsernameError, DuplicateEmailError
 from auth_service.models import NewCustomer, SignupResult
 from auth_service.payloads import SignupData
 
@@ -156,6 +156,7 @@ class EmailSignupService:
         expires = datetime.now(timezone.utc).replace(tzinfo=None) + CHALLENGE_TTL
         try:
             async with self.db.repository() as repo:
+                await repo.delete_expired_signup_challenges()
                 await repo.insert_signup_challenge(
                     challenge_id=challenge_id, full_name=data.full_name,
                     username=data.username, document_id=normalize_cpf(data.document_id),
@@ -230,7 +231,7 @@ class EmailSignupService:
                                 email_verified=True, phone_e164=row["phone_e164"],
                             )
                         )
-                    except (DuplicateDocumentError, DuplicateUsernameError):
+                    except (DuplicateDocumentError, DuplicateUsernameError, DuplicateEmailError):
                         result = "duplicate"
                     else:
                         await repo.delete_signup_challenge(challenge_id)
