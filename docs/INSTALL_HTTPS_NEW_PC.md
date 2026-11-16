@@ -61,6 +61,7 @@ test -f infra/.env.example || {
 }
 
 # Nunca sobrescrever segredos existentes ou restaurados
+previous_umask="$(umask)"
 umask 077
 if [ ! -f infra/.env ]; then
   cp infra/.env.example infra/.env || exit 1
@@ -116,6 +117,8 @@ print("PASS: infra/.env criado ou preservado, segredos vazios preenchidos.")
 print("PASS: comentários, URLs e demais configurações do modelo preservados.")
 print("PASS: permissões 600; valores privados não exibidos.")
 PY
+# Voltar ao umask anterior para que git pull não crie arquivos públicos em 600
+umask "$previous_umask"
 ```
 
 **Valide as configurações e os segredos sem imprimir o conteúdo do `.env`:**
