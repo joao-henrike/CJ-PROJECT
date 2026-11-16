@@ -30,7 +30,7 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 
 A estrutura de documentação da `main` também é organizada diretamente nas pastas de cada tecnologia, além dos catálogos gerais:
 
-- **[Runbooks operacionais](docs/runbooks/README.md)** — 11 procedimentos: operação diária, atualização/rollback, HTTPS, monitoramento, backups, Zabbix, segredos, mobile, testes e versões.
+- **[Runbooks operacionais](docs/runbooks/README.md)** — 12 procedimentos: operação diária, atualização/rollback, HTTPS, monitoramento, backups, Zabbix, segredos, mobile, testes e versões.
 - **[Playbooks de falhas e incidentes](docs/playbooks/README.md)** — 12 diagnósticos com contenção, recuperação proporcional e validação.
 - **[Apps: índice técnico por módulo](apps/README.md)** — frontend, 3 APIs, serviços de borda, mobile, autoscaler, geração de carga e código legado.
 - **[Logging](logging/README.md)** — [Alloy](logging/alloy/README.md) e [Loki](logging/loki/README.md), com configuração de ingestão, labels, LogQL, retenção e segurança.
