@@ -40,6 +40,39 @@ Esperado: `127.0.0.1`, `OK`, HTTP 200 e payload de health. Consulte [HTTPS local
 
 **Bootstrap Zabbix:** o host do operador completou `zabbix-bootstrap` depois de retirar `interfaces` somente do payload `host.update`. **A versão atual de `monitoring/zabbix/bootstrap.py` na main ainda contém esse campo**; antes de declarar nova instalação idempotente, é necessário reconciliar a correção local no GitHub. Se falhar, preserve volumes e capture `logs --tail=150 zabbix-bootstrap`.
 
+## Correção: Internal Server Error na página inicial por permissão (16/11/2026)
+
+**Diagnóstico confirmado em um Kali local:** `/tls-health`, `/login.html` e `/api/*/health` retornavam HTTP 200, mas `/` devolvia HTTP 500. O `docker compose ps` mostrava `frontend` como `healthy`, embora seus logs incluíssem:
+
+```text
+Error: EACCES: permission denied, open '/app/public/index.html'
+```
+
+**Causa imediata:** Express executa com o usuário `node`, sem permissão de leitura no arquivo estático copiado para a imagem. Uma possível origem é executar `git pull`/checkout com `umask 077` ainda ativo após gerar `infra/.env`, fazendo o arquivo do host ser criado com permissão `600`. O modo do arquivo no host não foi medido nessa ocorrência; portanto esta origem é **hipótese**, diferentemente do EACCES observado.
+
+**Correção definitiva no código:** [`apps/frontend/Dockerfile`](../apps/frontend/Dockerfile) agora executa `RUN chmod -R a+rX /app/public` **antes** de `USER node`. Isso concede leitura dos arquivos públicos e travessia dos diretórios estáticos sem mudar a propriedade/segredos do `.env` e sem executar o frontend como root.
+
+**Aplicar no Kali já instalado:** faça pull e **rebuild somente do frontend**, com os mesmos três arquivos Compose do HTTPS:
+
+```bash
+cd "$(git rev-parse --show-toplevel)" || exit 1
+git status -sb
+git pull --ff-only origin main || exit 1
+sudo docker compose --profile https --env-file infra/.env \
+  -f infra/docker-compose.yml \
+  -f infra/docker-compose.https.yml \
+  -f infra/docker-compose.security.yml \
+  up -d --build --no-deps frontend
+
+curl --noproxy '*' --fail --show-error \
+  -o /dev/null -w 'Landing HTTP %{http_code}\n' \
+  https://cjbank.com/
+
+bash scripts/test-cjbank-local.sh
+```
+
+Depois pressione Ctrl+Shift+R no Firefox. **Não** remova volumes, regenere senhas, desative segurança ou use `chmod -R 777`. O resultado após reconstrução depende da execução no host: se ainda falhar, confira `docker compose logs --tail=80 frontend` no mesmo perfil HTTPS.
+
 ## Atualização seletiva do frontend — modo HTTPS (16/11/2026)
 
 Se a mudança na `main` for **somente visual**, como a remoção da faixa de aviso superior de `apps/frontend/public/index.html`, não é necessário reiniciar banco, APIs, Grafana ou Zabbix.
