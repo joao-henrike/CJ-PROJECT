@@ -2,10 +2,15 @@
 
 > **Revisão documental:** 03/11/2026 (índice ampliado) · **Fonte de verdade:** arquivos versionados na `main` do CJ-PROJECT; histórico anterior analisado a partir do commit `c011180d9d60`. A imagem CloudStart enviada como referência orienta somente o **estilo visual**; nenhuma infraestrutura AWS foi inferida. Esta atualização **não** constitui execução de testes ou homologação.
 
+## Primeira execução em outro PC: HTTPS e domínio local
+
+Siga primeiro o [Guia de instalação em outro computador (Debian/Kali, HTTPS e `cjbank.com`)](INSTALL_HTTPS_NEW_PC.md). Ele descreve requisitos, segredos locais, DNS `/etc/hosts`, CA para Firefox, `tls-edge`, configuração do Compose e diagnóstico por erro. **Nesta branch `feat/cj-motion-system-2026-11-13`, não há inicialmente scripts/overlays HTTPS nem firewall com escuta em `8082`:** o guia explica como integrá-los da `origin/main`, preservando `infra/docker-compose.yml` modificado, arquivos `.bak`, frontend e volumes. O domínio é **exclusivamente local**, não público.
+
 ## Como navegar
 
 | Documento | O que cobre | Fonte técnica primária |
 | --- | --- | --- |
+| [Instalação em outro PC com domínio local HTTPS](INSTALL_HTTPS_NEW_PC.md) | Diferenças entre branches, dependências, segredos, TLS, firewall `8082`, validação e troubleshooting | `origin/main`, `scripts/up-cjbank-local.sh`, Docker Compose |
 | [Instalação e testes — guia consolidado](INSTALLATION_AND_TEST_HISTORY.md) | Clone, segredos locais, Compose, Grafana, rede, backend, E2E e auditoria extrema | `infra/`, `scripts/`, `monitoring/` |
 | [Modernização WEB e MOBILE — 22 referências](FRONTEND_REDESIGN_REFERENCES.md) | 8 sites web originais + 14 apps mobile, fontes oficiais, comparação de UX e plano futuro | `apps/frontend/`, sites indicados |
 | [Histórico de decisões e continuidade](PROJECT_DECISIONS_HISTORY.md) | Evidências da integração Grafana e decisões para próximos trabalhos | `main`, GitHub Actions |
