@@ -4,6 +4,16 @@
 >
 > **Objetivo:** abrir `https://cjbank.com` no Firefox **do mesmo computador onde roda o Docker**, usando `127.0.0.1:443`, CA privada local e o proxy reverso `tls-edge`. O nome `cjbank.com` é somente um mapeamento no `/etc/hosts`; o projeto não registra nem controla esse domínio público.
 
+## Obter o repositório (apenas se ainda não foi clonado)
+
+```bash
+mkdir -p ~/Projects
+git clone https://github.com/joao-henrike/CJ-PROJECT.git ~/Projects/CJ-PROJECT
+cd ~/Projects/CJ-PROJECT
+```
+
+O repositório pode exigir autenticação e permissão no GitHub. **Se a pasta já existe e contém sua instalação, não clone novamente por cima dela.** Faça `cd ~/Projects/CJ-PROJECT` e prossiga para a verificação de branch abaixo. O clone padrão inicia na `main`; para usar uma branch de desenvolvimento existente, confira-a com `git branch -a` e faça checkout com segurança, respeitando alterações locais.
+
 ## 0. Antes de começar — escolha a branch e preserve os dados
 
 ```bash
@@ -166,4 +176,4 @@ sudo docker compose --profile https --env-file infra/.env   -f infra/docker-comp
 - O `GOOGLE_CALLBACK_URL` local não garante OAuth habilitado: depende das configurações e URIs autorizadas no provedor. Login local não depende dele.
 - Os comandos fazem alterações operacionais no computador em que forem executados; a existência deste guia no GitHub **não significa que essa instalação foi testada**.
 
-Documentação complementar: [HTTPS local e evidências](HTTPS_LOCAL_CJBANK.md) (disponível na `main`), [guia de instalação geral](INSTALLATION_AND_TEST_HISTORY.md), [segurança](SECURITY_BOUNDARIES.md), [operações](OPERATIONS_RUNBOOK.md).
+Documentação complementar: [HTTPS local e evidências (na main)](https://github.com/joao-henrike/CJ-PROJECT/blob/main/docs/HTTPS_LOCAL_CJBANK.md), [guia de instalação geral](INSTALLATION_AND_TEST_HISTORY.md), [segurança](SECURITY_BOUNDARIES.md), [operações](OPERATIONS_RUNBOOK.md).
