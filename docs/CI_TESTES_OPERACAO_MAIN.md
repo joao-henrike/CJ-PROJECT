@@ -84,8 +84,8 @@ Arquivo fonte: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). Evento
 | [`scripts/test-https.sh`](../scripts/test-https.sh) | Testa TLS com CA explícita, porta 8443 padrão | Modo legado HTTPS |
 | [`scripts/validate-cjbank-total.sh`](../scripts/validate-cjbank-total.sh) | Auditoria 12 seções da stack HTTPS, serviços, HTTPS, bancos, Zabbix, Grafana; CJ_DEEP=1 teste extra isolado | Instância local; verifique comandos e privilégios |
 | [`scripts/validate-extreme.sh`](../scripts/validate-extreme.sh) | Auditoria abrangente de Git, segredos, Compose, redes, bancos, segurança, observabilidade e testes | Diagnóstico geral; não reinicia stack |
-| [`scripts/validate-e2e.sh`](../scripts/validate-e2e.sh) | Testes de escrita/limpeza temporária: cadastro, login, saldo, Pix, pagamentos e DB | Somente laboratório com banco inicializado |
-| [`scripts/smoke-test.sh`](../scripts/smoke-test.sh) | Fluxo de cadastro, saldo, transferência, pagamento e métricas de demonstração | Somente laboratório; cria usuário |
+| [`scripts/validate-e2e.sh`](../scripts/validate-e2e.sh) | Usa **Compose base da stack ativa**: cria usuário/conta, Pix, tenta pagamento, valida DB e executa cleanup SQL | Exige stack completa segregada; `docker-compose.test.yml` isolado não basta |
+| [`scripts/smoke-test.sh`](../scripts/smoke-test.sh) | Cadastro, transferência a partir do seed `cliente1`, pagamento e métricas | **Modifica saldo/ledger seed e não limpa resultados: só em stack isolada descartável** |
 | [`scripts/test-network.sh`](../scripts/test-network.sh) | Testa redes Docker, DNS, isolamento, targets e Alloy→Loki | Com stack no ar; cria probes temporários |
 | [`scripts/test-firewall.sh`](../scripts/test-firewall.sh) | Métodos, CORS, negação de métricas e arquivos, autenticação | Com borda acessível |
 | [`scripts/test-frontend-integration.cjs`](../scripts/test-frontend-integration.cjs) | Verifica contratos de integração web em Node | Qualidade frontend |
