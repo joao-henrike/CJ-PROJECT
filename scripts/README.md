@@ -2,6 +2,10 @@
 
 > **Referência da execução:** raiz do clone Git; não pressupor que a pasta sempre se chame `CJ-PROJECT`. Veja [Runbooks](../docs/runbooks/README.md) e [Playbooks](../docs/playbooks/README.md) para pré-condições, critérios de aceite e resposta a falhas.
 
+## Migração do cadastro por e-mail
+
+[`migrate-email-signup.sh`](migrate-email-signup.sh) executa somente um `CREATE TABLE IF NOT EXISTS` definido por [`db/mariadb/005_email_signup.sql`](../db/mariadb/005_email_signup.sql). O [`up-https.sh`](up-https.sh) chama a migração automaticamente após subir a stack, incluindo em volumes já existentes. **Não** apaga usuários, contas, transações ou segredos. Para verificar a implantação, siga o [guia SMTP](../docs/EMAIL_VERIFICATION_SMTP.md).
+
 ## Inicialização, TLS e certificados
 
 | Script | Função | Cuidados |
