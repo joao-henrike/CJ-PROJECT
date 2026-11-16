@@ -273,7 +273,7 @@ Clientes de demonstração: cliente1 a cliente5, senha teste123. Troque/rotacion
 
 ### Domínio local `https://cjbank.com` (Debian)
 
-Para usar a URL limpa `https://cjbank.com` **somente neste computador**, execute `bash scripts/up-cjbank-local.sh` na raiz do repositório, sem `sudo`. O script:
+Para usar a URL limpa `https://cjbank.com` **somente neste computador**, **primeiro copie o modelo completo para `infra/.env` e gere os segredos** conforme a seção **«3. Configure o projeto e gere os segredos»** abaixo ou o [guia atualizado de instalação do zero](docs/INSTALL_HTTPS_NEW_PC.md). **Somente depois**, execute `bash scripts/up-cjbank-local.sh` na raiz do repositório, sem `sudo`. Esse instalador **não cria `infra/.env` nem gera credenciais**; o script:
 
 - adiciona, se necessário, `127.0.0.1 cjbank.com` ao `/etc/hosts` com sudo, sem alterar mapeamentos conflitantes;
 - faz backup privado de `infra/.env` em `infra/.local-ca/env-before-local-cjbank.bak` e ajusta somente HTTPS para `127.0.0.1:443`, `PORTAL_BASE_URL` e `GOOGLE_CALLBACK_URL`;
