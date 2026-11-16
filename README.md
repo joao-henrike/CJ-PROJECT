@@ -10,6 +10,21 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 
 > **Aviso:** todos os clientes, saldos, chaves e pagamentos são dados de laboratório. O Pix é simulado no ledger local: não existe integração com SPI/DICT do Banco Central e nenhuma movimentação real de dinheiro. Não use este repositório como sistema bancário de produção.
 
+## Documentação técnica integral da `main` (16/11/2026)
+
+**Comece pelo [Centro de documentação](docs/README.md)**. A auditoria da `main` organiza todas as tecnologias, suas versões declaradas, configurações e aplicação no projeto, sem confundir código com testes executados:
+
+- [Inventário de arquivos versionados, tamanhos e SHAs](docs/INVENTARIO_ARQUIVOS_MAIN.md) — mapa da árvore Git.
+- [Tecnologias e versões — Docker, Python e todos os lockfiles npm](docs/VERSOES_DEPENDENCIAS_MAIN.md) — imagens, pacotes diretos/transitivos e ferramentas CI.
+- [Mapa de todos os componentes e configurações](docs/MAPA_COMPONENTES_CONFIGURACOES_MAIN.md) — serviços, portas, redes, volumes, envs, security overlay, fluxos e modos.
+- [Todas as rotas HTTP, integrações e tabelas SQL](docs/API_FLUXOS_DADOS_MAIN.md) — API e armazenamento.
+- [Grafana, Prometheus, Loki, Alloy, Zabbix e MITRE detalhados](docs/OBSERVABILIDADE_DETALHADA_MAIN.md) — dashboards, queries, alertas e templates.
+- [CI, testes e operação](docs/CI_TESTES_OPERACAO_MAIN.md) — scripts e implicações operacionais.
+- [Auditoria, lacunas e evidências pendentes](docs/AUDITORIA_DOCUMENTACAO_MAIN_2026-11-16.md) — separa verificado no Git de runtime.
+- [Instalação HTTPS em outro computador / outras branches](docs/INSTALL_HTTPS_NEW_PC.md).
+
+> **Aviso de escopo:** este catálogo documenta a configuração e o código declarados na `main`; não prova que toda a aplicação foi executada, que cada pacote está instalado naquele exato patch ou que a CI do commit está verde. Não publique dados reais nem execute comandos de destruição dos volumes.
+
 ## Acesso web HTTPS atual (laboratório Debian)
 
 **URL:** `https://cjbank.com` (mapeamento **local** de `/etc/hosts` para `127.0.0.1:443`; não é domínio registrado ou publicação na Internet).
