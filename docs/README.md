@@ -44,6 +44,12 @@ A entrada web personalizada de laboratório é **`https://cjbank.com`**, resolvi
 
 **Resultado confirmado:** cadeia/hostname TLS válidos e HTTP 200 em `/`, `/login.html` e health checks Auth, Accounts e Payments. **Pendente:** login interativo e dashboard no Firefox no domínio novo, mobile/NFC, alta disponibilidade, auditoria de produção. Nunca exponha o laboratório na Internet.
 
+## Cadastro: OTP por e-mail e validação de telefone
+
+- [**Cadastro seguro: arquitetura, endpoints, SMTP e migração**](EMAIL_VERIFICATION_SMTP.md) — OTP de seis dígitos, TTL de 10 min, 5 tentativas, cooldown 60 s, armazenamento HMAC-SHA256 e onboarding com `cadastro.html`.
+- [Auth Service](../apps/backend/auth-service/README.md), [Tela de cadastro](../apps/frontend/PAGINAS_E_CONTRATOS.md) e [migrador MariaDB](../scripts/migrate-email-signup.sh).
+- **SMS:** validação de formato E.164 já prevista; verificação real por SMS permanece opcional e não está habilitada por padrão.
+
 ## Runbooks, playbooks e documentação por componente
 
 **Operação planejada:** [Índice dos 12 runbooks](runbooks/README.md) — inicialização diária, atualização e rollback, HTTPS, observabilidade, backup/restore, Zabbix, segredos, mobile/NFC, validação e versões.
