@@ -2,6 +2,23 @@
 
 > **Fonte de verdade:** [Dockerfile](Dockerfile), [requirements.txt](requirements.txt), código [`auth_service`](./auth_service/), [Compose base](../../../infra/docker-compose.yml), [contratos/rotas](../../../docs/API_FLUXOS_DADOS_MAIN.md). As versões abaixo são **pins declarados**, não teste de runtime no computador.
 
+## Cadastro verificado por e-mail (etapa atual)
+
+A `main` exige código de seis dígitos antes de emitir JWT e criar conta para cadastros **locais**. O novo módulo [`auth_service/email_verification.py`](auth_service/email_verification.py) faz normalização conservadora de e-mail, telefone brasileiro/internacional E.164, geração de código aleatório, HMAC-SHA256, validade 10 min, máximo 5 tentativas, cooldown de 60 s e envio SMTP **somente via TLS validado**.
+
+| Rota interna | Uso |
+| --- | --- |
+| `POST /signup/start` | Recebe nome, usuário, CPF, e-mail obrigatório, telefone opcional e senha; guarda cadastro pendente e envia código |
+| `POST /signup/verify` | Confirma o OTP; cria `customers/users/accounts` com `email_verified=true` e emite sessão |
+| `POST /signup/resend` | Reenvia após cooldown, invalidando o código anterior |
+| `POST /signup` | Rota histórica **bloqueada (409)** no Compose normal; disponível apenas em fixtures explícitas de testes |
+
+`auth_service/repositories.py` usa a tabela `email_signup_challenges` criada por [`005_email_signup.sql`](../../../db/mariadb/005_email_signup.sql); novas instâncias a recebem no init MariaDB e volumes existentes recebem a migração aditiva [`migrate-email-signup.sh`](../../../scripts/migrate-email-signup.sh) durante o instalador HTTPS. Google OAuth com e-mail verificado permanece separado do fluxo OTP local.
+
+**SMTP obrigatório para novos cadastros:** `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_SECURITY` no `infra/.env`, encaminhadas somente ao Auth Service. Sem provedor real, HTTP 503 na tentativa de iniciar o cadastro. **Nunca imprimir códigos, senhas SMTP ou JWT nos logs.**
+
+[Documentação detalhada e passo a passo de SMTP](../../../docs/EMAIL_VERIFICATION_SMTP.md) · [Testes unitários](tests/unit/test_email_verification.py) · [Integração MariaDB/SMTP fake](tests/integration/test_email_signup.py).
+
 ## 1. Função e fluxo no CJ-PROJECT
 
 **Responsabilidade:** Cadastro, login, emissão de tokens JWT HS256, sessões, bcrypt e OAuth Google opcional. A requisição externa chega via `https://cjbank.com` → TLS-edge → firewall Nginx → gateway Nginx → este serviço na porta `3000/tcp` (não publicada no host).
