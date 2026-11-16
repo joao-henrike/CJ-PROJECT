@@ -52,6 +52,9 @@ jobs:
           test "$(grep -Fc 'proxy_set_header X-Real-IP $http_x_real_ip;' apps/gateway/nginx.conf)" -eq 5
           ! grep -Fq 'proxy_set_header X-Real-IP $remote_addr;' apps/gateway/nginx.conf
 
+      - name: Validate Markdown documentation links
+        run: python3 scripts/check-docs-links.py
+
       - name: Validate Grafana provisioning and dashboard JSON
         run: python3 scripts/validate-grafana-provisioning.py
 
