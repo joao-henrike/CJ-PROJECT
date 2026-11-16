@@ -39,6 +39,10 @@ A estrutura de documentação da `main` também é organizada diretamente nas pa
 
 Para procurar um problema, comece pelo **playbook do sintoma**. Para executar uma rotina segura, comece pelo **runbook da atividade**. Os documentos não autorizam apagar volumes nem comprovam homologação de produção.
 
+### Acessos diretos aos diretórios operacionais
+
+[Runbooks](docs/runbooks/README.md) · [Playbooks](docs/playbooks/README.md) · [Infra Docker](infra/README.md) · [Bancos](db/README.md) · [Scripts](scripts/README.md) · [Kubernetes de referência](k8s/README.md) · [Exporters do host e Docker](monitoring/exporters/README.md).
+
 ## Acesso web HTTPS atual (laboratório Debian)
 
 **URL:** `https://cjbank.com` (mapeamento **local** de `/etc/hosts` para `127.0.0.1:443`; não é domínio registrado ou publicação na Internet).
