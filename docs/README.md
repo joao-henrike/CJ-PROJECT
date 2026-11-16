@@ -12,10 +12,11 @@ Esta é a porta de entrada da documentação integral da **branch `main`**. Os i
 
 | Documento novo | Conteúdo auditável |
 | --- | --- |
-| [Inventário integral dos arquivos da main](INVENTARIO_ARQUIVOS_MAIN.md) | 322 arquivos do snapshot Git inicial, caminhos, tamanhos, SHAs e finalidade |
+| [Inventário integral dos arquivos da main](INVENTARIO_ARQUIVOS_MAIN.md) | 329 arquivos do snapshot Git atualizado (antes deste novo catálogo), caminhos, tamanhos, SHAs e finalidade |
 | [Versões de todas as tecnologias e dependências](VERSOES_DEPENDENCIAS_MAIN.md) | Docker base/overlays e Dockerfiles, Python/pins, 649 entradas npm lock, Actions |
 | [Mapa total de componentes e configurações](MAPA_COMPONENTES_CONFIGURACOES_MAIN.md) | 23 serviços, redes, volumes, portas, envs, overlays, segurança, aplicação |
 | [HTTP/API e MariaDB](API_FLUXOS_DADOS_MAIN.md) | 46 rotas declaradas, 16 tabelas com colunas/constraints, fluxos e autenticação |
+| [Módulos de código — arquivo por arquivo](CATALOGO_MODULOS_APLICACAO_MAIN.md) | 186 módulos e manifests de aplicação com finalidade e conexão entre camadas |
 | [Observabilidade, dashboards e MITRE](OBSERVABILIDADE_DETALHADA_MAIN.md) | 27 painéis, PromQL, alertas, Zabbix templates, correlação ATT&CK |
 | [CI, testes e operação](CI_TESTES_OPERACAO_MAIN.md) | Jobs, scripts, efeitos de testes, comandos seguros |
 | [Auditoria e lacunas](AUDITORIA_DOCUMENTACAO_MAIN_2026-11-16.md) | Critérios de evidência, limitações, incoerências e verificações pendentes |
