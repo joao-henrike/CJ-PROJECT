@@ -60,7 +60,7 @@ def normalize_phone(raw: object) -> str | None:
         national = normalized[3:]
         if len(national) not in (10, 11) or int(national[:2]) < 11:
             return None
-        if len(national) == 11 and national[2] != "9":
+        if (len(national) == 11 and national[2] != "9") or (len(national) == 10 and national[2] == "9"):
             return None
     return normalized
 
