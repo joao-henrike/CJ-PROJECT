@@ -17,6 +17,7 @@
 | [Acessos e segredos](ACESSOS_E_SEGREDOS.md) | `.env`, JWT/MFA, roles gerenciais e rotação | Scripts de grant/revoke exigem aprovação |
 | [Mobile e NFC](MOBILE_NFC.md) | Expo, Android/iOS, API HTTPS e NFC demonstrativo | Build/device autorizado |
 | [Validação e testes](VALIDACAO_TESTES.md) | Matriz PASS/FAIL/WARN/SKIP, E2E isolado | Alguns testes escrevem dados fictícios |
+| [Validação ponta a ponta](VALIDACAO_PONTA_A_PONTA.md) | HTTPS → APIs → MariaDB → métricas/logs e integridade transacional | Somente leituras no modo principal; transações apenas no ambiente de teste isolado |
 | [Manutenção de versões](MANUTENCAO_VERSOES.md) | Tags Docker, npm/Python locks, CI e documentação | Alterações controladas |
 
 ## Convenção obrigatória
