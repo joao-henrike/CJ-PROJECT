@@ -30,6 +30,26 @@ A entrada web personalizada de laboratório é **`https://cjbank.com`**, resolvi
 
 **Resultado confirmado:** cadeia/hostname TLS válidos e HTTP 200 em `/`, `/login.html` e health checks Auth, Accounts e Payments. **Pendente:** login interativo e dashboard no Firefox no domínio novo, mobile/NFC, alta disponibilidade, auditoria de produção. Nunca exponha o laboratório na Internet.
 
+## Runbooks, playbooks e documentação por componente
+
+**Operação planejada:** [Índice dos 10 runbooks](runbooks/README.md) — inicialização diária, atualização e rollback, HTTPS, observabilidade, backup/restore, Zabbix, segredos, mobile/NFC, validação e versões.
+
+**Resposta a falhas/incidentes:** [Índice dos 12 playbooks](playbooks/README.md) — HTTP 500 no frontend, web indisponível, MariaDB, autenticação, transações fictícias, Grafana, Alloy/Loki, Alertmanager, Zabbix, mobile, recuperação de dados e resposta a incidente de segurança.
+
+**Páginas detalhadas nos próprios diretórios:**
+
+| Área | Documentação de cada componente |
+| --- | --- |
+| Apps | [Mapa Apps](../apps/README.md) · [Frontend](../apps/frontend/README.md) · [Auth](../apps/backend/auth-service/README.md) · [Accounts](../apps/backend/accounts-api/README.md) · [Payments](../apps/backend/payments-service/README.md) · [Backend compartilhado](../apps/backend/common/README.md) |
+| Borda | [Firewall](../apps/firewall/README.md) · [Gateway](../apps/gateway/README.md) · [TLS-edge](../apps/tls-edge/README.md) |
+| Logs | [Logging](../logging/README.md) · [Alloy](../logging/alloy/README.md) · [Loki](../logging/loki/README.md) |
+| Métricas | [Prometheus](../monitoring/prometheus/README.md) · [Alertmanager](../monitoring/alertmanager/README.md) · [Grafana](../monitoring/grafana/README.md) |
+| Zabbix/MITRE | [Zabbix](../monitoring/zabbix/README.md) · [MITRE ATT&CK](../monitoring/mitre/README.md) |
+| Infraestrutura e dados | [Compose, perfis e redes](../infra/README.md) · [MariaDB](../db/mariadb/README.md) |
+| Serviços opcionais | [Mobile](../apps/mobile/README.md) · [Autoscaler](../apps/autoscaler/README.md) · [Load generator](../apps/load-generator/README.md) · [Portal legado](../apps/portal/README.md) |
+
+As páginas documentam o comportamento e as versões **declarados no repositório**; execução real, integridade dos dados, disponibilidade e importação de painéis precisam ser demonstradas no host. **Nunca executar comandos de limpeza de volumes para corrigir incidentes.**
+
 ## Como navegar
 
 | Documento | O que cobre | Fonte técnica primária |
