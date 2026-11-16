@@ -101,6 +101,16 @@ python3 scripts/validate-grafana-provisioning.py
 
 **Aceite funcional (não somente HTTP):** Zabbix com host `bank-db-mariadb` coletando valores atuais, datasource Zabbix funcionando; Grafana com datasources Prometheus/Loki/Zabbix e **27 painéis JSON declarados** corretamente importados/consultáveis. Há diferenças entre JSON legado e schema Grafana v2: a presença dos arquivos não prova importação. Alertmanager não tem e-mail/Discord configurado; o receptor MITRE é opcional.
 
+## Atenção: os scripts E2E existentes NÃO são read-only nem isolados por padrão
+
+A auditoria do código em `scripts/validate-e2e.sh` mostrou que ele usa explicitamente **`infra/docker-compose.yml` da instalação em execução**, com `BASE_URL` padrão **`http://127.0.0.1:8080`**. O script cria um usuário/conta, emite login, tenta um pagamento sem saldo, cria/remove chave Pix e executa **SQL de exclusão do usuário temporário ao final**. Isso é **escrita real no banco fictício**, apesar do esforço de limpeza. Ao usar apenas o modo HTTPS, a URL padrão 8080 pode nem estar publicada.
+
+O arquivo `infra/docker-compose.test.yml` configura um ambiente **efêmero para pytest de backend**, não uma réplica completa do frontend/API web. Ele **não** torna `validate-e2e.sh` isolado automaticamente. Para rodar E2E HTTP com segurança, primeiro é necessário preparar **um projeto Compose completo e separado**, com nomes de volumes/portas próprios, credenciais exclusivas e revisão do comportamento SQL de cleanup.
+
+Outro script, `scripts/smoke-test.sh`, é **mais invasivo**: cria um usuário novo, realiza transferência a partir do cliente seed `cliente1` e pagamento, e **não inclui cleanup/rollback** no fluxo; ele não deve ser usado no ambiente persistente que se quer preservar. As operações são fictícias, mas modificam os saldos no banco do laboratório.
+
+**Os comandos das seções 2–7 deste runbook são de consulta**. As operações de negócio da seção 8 são somente um **plano de teste para uma stack segregada**, não instrução para executar os scripts contra o banco atual. Nunca apagar registros de transação em massa para reverter smoke tests.
+
 ## 8. Verificação de transferência real dentro do laboratório — somente stack isolada
 
 Para provar **envio e recebimento** de uma operação fictícia, o teste precisa ir além de `HTTP 200`: registrar saldo de origem e destino **antes**, executar uma transferência identificada com **uma mesma `Idempotency-Key`**, consultar ambos os saldos e ledger **depois**, confirmar persistência em MariaDB e repetir a solicitação com a **mesma chave** para verificar que não debita duas vezes. Use a suíte existente e **não crie uma transação sem chave por tentativa**.
