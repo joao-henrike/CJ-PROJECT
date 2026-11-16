@@ -168,12 +168,6 @@
     /* CJ Bank landing refresh: original navy/cyan palette, brand poster and Manrope kept. */
     :root { --soft-line: rgba(145,205,249,.19); }
     ::selection { background: rgba(105,209,255,.36); color: #fff; }
-    .utility-bar { border-bottom: 1px solid rgba(141,197,239,.09); background: rgba(2,13,30,.86); }
-    .utility-inner { min-height: 34px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-    .utility-label, .utility-detail { color: #a7c2de; font-size: 10px; font-weight: 700; letter-spacing: .065em; }
-    .utility-label { display: inline-flex; align-items: center; gap: 9px; }
-    .utility-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 14px rgba(105,209,255,.52); }
-    .utility-detail { color: #829dbd; }
     .nav { min-height: 82px; }
     .nav-links { gap: 23px; }
     .nav-links a:not(.button) { white-space: nowrap; }
@@ -286,7 +280,6 @@
       .how-caption { max-width: 630px; }
     }
     @media (max-width: 760px) {
-      .utility-detail { display: none; }
       .nav-links { display: none; }
       .mobile-menu { display: block; position: relative; }
       .mobile-menu summary { list-style: none; color: #d9edff; font-size: 12px; font-weight: 800; padding: 11px 15px; border: 1px solid rgba(134,199,244,.3); border-radius: 10px; background: rgba(13,43,79,.75); cursor: pointer; }
@@ -313,8 +306,6 @@
     }
     @media (max-width: 600px) {
       .container { width: min(100% - 32px,1160px); }
-      .utility-inner { min-height: 30px; }
-      .utility-label { font-size: 9px; }
       .nav { min-height: 70px; }
       .hero { padding-top: 44px; }
       .hero h1 { font-size: clamp(37px,9.8vw,48px); }
@@ -406,7 +397,6 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Ir para o conteúdo principal</a>
-  <div class="utility-bar" role="note" aria-label="Aviso sobre o ambiente demonstrativo"><div class="container utility-inner"><span class="utility-label"><span class="utility-dot" aria-hidden="true"></span>CJ BANK <span aria-hidden="true">/</span> EXPERIÊNCIA DEMONSTRATIVA</span><span class="utility-detail">Operações fictícias · Nenhuma movimentação de dinheiro real</span></div></div>
   <header class="site-header">
     <nav class="container nav" aria-label="Navegação principal">
       <a class="brand" href="/" aria-label="CJ Bank, página inicial"><span class="brand-mark" aria-hidden="true">CJ</span><span class="brand-name">CJ <span>BANK</span></span></a>
