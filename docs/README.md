@@ -4,7 +4,7 @@
 
 ## Instalação em outro computador (Kali/Debian)
 
-**Antes de iniciar o Docker pela primeira vez:** siga [Instalação do CJ-BANK em outro PC — HTTPS e domínio local](INSTALL_HTTPS_NEW_PC.md). O guia verifica Docker/Compose 2.24+, segredos do `infra/.env`, branch `main` ou `feat/cj-motion-system-2026-11-13`, preservação de alterações de rede/volumes, `tls-edge`, porta interna `8082`, CA e Firefox. O uso de outra branch pode explicar scripts HTTPS ausentes; não troque de branch nem sobrescreva o Compose sem revisar `git status`.
+**Antes de iniciar o Docker pela primeira vez:** siga [Instalação do CJ-BANK em outro PC — HTTPS e domínio local](INSTALL_HTTPS_NEW_PC.md). **Obrigatório: copiar todo `infra/.env.example` para `infra/.env` e gerar automaticamente as credenciais com o bloco do guia, antes de chamar `up-cjbank-local.sh`.** O instalador HTTPS não cria `.env` nem preenche senhas. O guia verifica Docker/Compose 2.24+, segredos do `infra/.env`, branch `main` ou `feat/cj-motion-system-2026-11-13`, preservação de alterações de rede/volumes, `tls-edge`, porta interna `8082`, CA e Firefox. O uso de outra branch pode explicar scripts HTTPS ausentes; não troque de branch nem sobrescreva o Compose sem revisar `git status`.
 
 ## Mapa mestre: todos os componentes, versões e configurações da main
 
