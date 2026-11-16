@@ -1,6 +1,6 @@
 # CJ-PROJECT — inventário integral de arquivos da `main`
 
-> Gerado a partir da resposta da API Git Trees para `main`, em 16/11/2026, antes da inclusão deste próprio inventário. **Snapshot de árvore:** `3da28c469731fd466ab2ee1488b453b6078e213e`. `322` arquivos (blobs) e `75` diretórios; resposta truncada: **não**.
+> Gerado a partir da resposta da API Git Trees para `main`, em 16/11/2026; inventário atualizado depois da publicação dos novos guias. **Snapshot de árvore:** `37507ea0e57b5e0a272d22fe0fd9080a725e747e`. `329` arquivos (blobs) e `75` diretórios; resposta truncada: **não**.
 >
 > **Limite:** este é o *mapa exaustivo dos arquivos versionados nesta captura*; a classificação do papel de arquivos periféricos usa caminhos/extensões e **não prova execução nem leitura linha a linha de todos os arquivos**. Configurações operacionais e versões declaradas estão detalhadas no [Mapa completo de componentes](MAPA_COMPONENTES_CONFIGURACOES_MAIN.md) e no [Catálogo de versões](VERSOES_DEPENDENCIAS_MAIN.md). Os arquivos de evidências/saídas não significam serviços habilitados.
 
@@ -30,9 +30,9 @@
 | 13 · Prometheus / alertas e observabilidade | 5 |
 | 14 · Kubernetes de referência | 8 |
 | 15 · Scripts operacionais e de teste | 22 |
-| 16 · Documentação e diagramas | 25 |
+| 16 · Documentação e diagramas | 32 |
 | 17 · Arquivos de raiz, segurança e evidências | 5 |
-| **Total** | **322** |
+| **Total** | **329** |
 
 ## 01 · GitHub Actions e dependências
 
@@ -430,6 +430,13 @@
 | [`docs/kubernetes-migration.md`](../docs/kubernetes-migration.md) | Documento técnico: kubernetes-migration | 5294 | `c6be110160fa` |
 | [`docs/pix-api.md`](../docs/pix-api.md) | Documento técnico: pix-api | 2130 | `0c1e6fd900c3` |
 | [`docs/validation-2026-10-29.md`](../docs/validation-2026-10-29.md) | Documento técnico: validation-2026-10-29 | 6634 | `505a923cdf5a` |
+| [`docs/API_FLUXOS_DADOS_MAIN.md`](../docs/API_FLUXOS_DADOS_MAIN.md) | Documento técnico auditado: API_FLUXOS_DADOS_MAIN.md | 21232 | `f9027ceeebc4` |
+| [`docs/AUDITORIA_DOCUMENTACAO_MAIN_2026-11-16.md`](../docs/AUDITORIA_DOCUMENTACAO_MAIN_2026-11-16.md) | Documento técnico auditado: AUDITORIA_DOCUMENTACAO_MAIN_2026-11-16.md | 9534 | `d41cd8a9db4a` |
+| [`docs/CI_TESTES_OPERACAO_MAIN.md`](../docs/CI_TESTES_OPERACAO_MAIN.md) | Documento técnico auditado: CI_TESTES_OPERACAO_MAIN.md | 11734 | `757ce2fef533` |
+| [`docs/INVENTARIO_ARQUIVOS_MAIN.md`](../docs/INVENTARIO_ARQUIVOS_MAIN.md) | Documento técnico auditado: INVENTARIO_ARQUIVOS_MAIN.md | 56951 | `a47a9d92170a` |
+| [`docs/MAPA_COMPONENTES_CONFIGURACOES_MAIN.md`](../docs/MAPA_COMPONENTES_CONFIGURACOES_MAIN.md) | Documento técnico auditado: MAPA_COMPONENTES_CONFIGURACOES_MAIN.md | 30251 | `8351013a3099` |
+| [`docs/OBSERVABILIDADE_DETALHADA_MAIN.md`](../docs/OBSERVABILIDADE_DETALHADA_MAIN.md) | Documento técnico auditado: OBSERVABILIDADE_DETALHADA_MAIN.md | 14266 | `94efc628a942` |
+| [`docs/VERSOES_DEPENDENCIAS_MAIN.md`](../docs/VERSOES_DEPENDENCIAS_MAIN.md) | Documento técnico auditado: VERSOES_DEPENDENCIAS_MAIN.md | 41415 | `8fc5166f60e8` |
 
 ## 17 · Arquivos de raiz, segurança e evidências
 
