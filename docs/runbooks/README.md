@@ -18,6 +18,7 @@
 | [Mobile e NFC](MOBILE_NFC.md) | Expo, Android/iOS, API HTTPS e NFC demonstrativo | Build/device autorizado |
 | [Validação e testes](VALIDACAO_TESTES.md) | Matriz PASS/FAIL/WARN/SKIP, E2E isolado | Alguns testes escrevem dados fictícios |
 | [Validação ponta a ponta](VALIDACAO_PONTA_A_PONTA.md) | HTTPS → APIs → MariaDB → métricas/logs e integridade transacional | Somente leituras no modo principal; transações apenas no ambiente de teste isolado |
+| [Reconciliação do ledger](RECONCILIACAO_TRANSACOES.md) | Saldos, reservas, transações, FKs e idempotência via SQL agregado | Apenas `SELECT`; não realiza pagamentos nem transferências |
 | [Manutenção de versões](MANUTENCAO_VERSOES.md) | Tags Docker, npm/Python locks, CI e documentação | Alterações controladas |
 
 ## Convenção obrigatória
