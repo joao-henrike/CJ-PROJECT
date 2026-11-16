@@ -4,7 +4,9 @@
 
 # CJ Bank — Plataforma de demonstração bancária e governança em cibersegurança
 
-> **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
+> **Instalação atualizada em 16/11/2026:** **[Guia para instalar CJ-BANK em outro PC com HTTPS e cjbank.com](docs/INSTALL_HTTPS_NEW_PC.md)** · [Centro de documentação](docs/README.md). Este guia histórico/especializado permanece preservado.
+
+**Atenção nesta branch `feat/cj-motion-system-2026-11-13`:** ela não inclui nativamente os scripts/overlays HTTPS da `main`. Para preservar o frontend, as alterações em `infra/docker-compose.yml` (redes dinâmicas) e os volumes, use a seção **2B** do guia. Ela importa os componentes HTTPS **e** a configuração do firewall que escuta `8082`, antes de iniciar `tls-edge`. Não use `git reset --hard`, `git clean -fd` ou `docker compose down -v`.
 
 Projeto acadêmico de um banco fictício, executado em Docker Compose, com frontend, APIs Python/FastAPI, MariaDB 11.4 transacional (e PostgreSQL dedicado ao Zabbix), proxy reverso, firewall HTTP, monitoramento, logs centralizados e um autoscaler opcional.
 
