@@ -6,7 +6,7 @@
 
 | Documento | Cobertura |
 | --- | --- |
-| [Inventário de arquivos da main](INVENTARIO_ARQUIVOS_MAIN.md) | Todos os 322 blobs da captura inicial da árvore Git sem truncamento, classificados por pasta, papel, tamanho e SHA; o snapshot foi produzido antes da inclusão dos novos documentos desta rodada, que precisam de regeneração |
+| [Inventário de arquivos da main](INVENTARIO_ARQUIVOS_MAIN.md) | Todos os 330 blobs no snapshot Git atualizado sem truncamento, classificados por pasta, papel, tamanho e SHA; o SHA do próprio inventário representa a versão imediatamente anterior à última regeneração |
 | [Versões e dependências](VERSOES_DEPENDENCIAS_MAIN.md) | Tags de imagens Docker e Dockerfiles, pins Python, manifests npm e **649 entradas** resolvidas em lockfiles, ferramentas CI |
 | [Mapa de componentes e configurações](MAPA_COMPONENTES_CONFIGURACOES_MAIN.md) | **23 serviços** do Compose base; redes, volumes, portas, profiles, variáveis, hardening, fluxos, HTTPS, banco, mobile, MITRE e Kubernetes |
 | [Endpoints e banco de dados](API_FLUXOS_DADOS_MAIN.md) | **46 decoradores** FastAPI e **16 tabelas** SQL com colunas, restrições, relações e fluxos |
@@ -17,7 +17,7 @@
 | [HTTPS existente](HTTPS_LOCAL_CJBANK.md) | Topologia TLS local, evidências históricas, limitações e comandos |
 | [Documentos de operação anteriores](README.md) | Guia de navegação para contratos, arquitetura, backend, front, mobile, alertas, administração, instalação e segurança |
 
-**O inventário foi completo para a árvore consultada; isso não significa que as 322 implementações foram lidas linha por linha.** Os arquivos de código periféricos e os dados MITRE volumosos foram catalogados por path/SHA e analisados pelas configurações principais e links de origem. A árvore evolui a cada commit documental: siga o procedimento de regeneração abaixo.
+**O inventário foi completo para a árvore consultada; isso não significa que os 330 arquivos foram lidos linha por linha.** Os arquivos de código periféricos e os dados MITRE volumosos foram catalogados por path/SHA e analisados pelas configurações principais e links de origem. A árvore evolui a cada commit documental: siga o procedimento de regeneração abaixo.
 
 ## 2. Critérios e níveis de evidência
 
