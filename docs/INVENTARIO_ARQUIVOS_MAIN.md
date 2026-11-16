@@ -1,6 +1,6 @@
 # CJ-PROJECT — inventário integral dos arquivos versionados na `main`
 
-> **Snapshot de árvore Git:** `b637590f40b83b7e4f390090d6baeadc30b8261e`, capturado em 16/11/2026 após a publicação dos runbooks e páginas dos componentes. **376 arquivos** e **78 diretórios**, consulta Git Trees não truncada. O arquivo deste inventário terá um novo SHA quando este conteúdo for publicado: seu próprio blob na tabela é o do snapshot anterior à atualização.
+> **Snapshot de árvore Git:** `b90dcaef49cb5a94ae4f3fbea7af58ece951e800`, capturado em 16/11/2026 após a publicação dos runbooks e páginas dos componentes. **381 arquivos** e **78 diretórios**, consulta Git Trees não truncada. O arquivo deste inventário terá um novo SHA quando este conteúdo for publicado: seu próprio blob na tabela é o do snapshot anterior à atualização.
 >
 > **Nível de evidência:** inventário integral de caminhos, tamanhos e SHAs Git; finalidade atribuída a partir da estrutura e dos principais códigos/configurações auditados. **Não significa leitura linha a linha de todos os arquivos, execução de containers ou homologação de produção.**
 
@@ -16,9 +16,9 @@
 
 | Área | Arquivos |
 | --- | ---: |
-| 01 · CI e atualização de dependências | 2 |
+| 01 · CI e atualização de dependências | 3 |
 | 02 · APIs Python e biblioteca compartilhada | 133 |
-| 03 · Aplicação web/frontend | 39 |
+| 03 · Aplicação web/frontend | 40 |
 | 04 · Portal legado | 9 |
 | 05 · Mobile Expo/React Native | 30 |
 | 06 · Firewall, gateway e TLS | 6 |
@@ -31,9 +31,9 @@
 | 13 · Prometheus, Alertmanager e exporters | 8 |
 | 14 · Kubernetes de referência | 9 |
 | 15 · Operação e testes | 23 |
-| 16 · Manuais, runbooks e playbooks | 57 |
-| 17 · Raiz e segurança | 6 |
-| **Total** | **376** |
+| 16 · Manuais, runbooks e playbooks | 58 |
+| 17 · Raiz e segurança | 8 |
+| **Total** | **381** |
 
 ## Convenções
 
@@ -48,6 +48,7 @@
 | [`.github/dependabot.yml`](../.github/dependabot.yml) | Configuração de manutenção de dependências | 811 | `9aac9d15646e` |
 | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | Workflow GitHub Actions de CI | 27309 | `b39ebe27f4e7` |
 
+| [`.github/README.md`](../.github/README.md) | Documentação GitHub Actions e Dependabot | 3213 | `80a3656647f8` |
 ## 02 · APIs Python e biblioteca compartilhada
 
 | Arquivo | Papel declarado no projeto | Bytes | Blob SHA (12) |
@@ -227,9 +228,10 @@
 | [`apps/frontend/public/pix.html`](../apps/frontend/public/pix.html) | Tela HTML servida pelo frontend Express | 26581 | `17e5487c25d5` |
 | [`apps/frontend/public/styles.css`](../apps/frontend/public/styles.css) | Estilos da interface web | 4808 | `a747f7ce9c8c` |
 | [`apps/frontend/public/transferencias.html`](../apps/frontend/public/transferencias.html) | Tela HTML servida pelo frontend Express | 23411 | `763f61a6eb37` |
-| [`apps/frontend/README.md`](../apps/frontend/README.md) | Guia local de arquitetura, versões, operação, configuração e limitações | 9760 | `5d425d73dbae` |
+| [`apps/frontend/README.md`](../apps/frontend/README.md) | Guia local de arquitetura, versões, operação, configuração e limitações | 10101 | `d59816386119` |
 | [`apps/frontend/server.js`](../apps/frontend/server.js) | Servidor Express, health, assets estáticos e métricas | 1863 | `41f45cb82138` |
 
+| [`apps/frontend/PAGINAS_E_CONTRATOS.md`](../apps/frontend/PAGINAS_E_CONTRATOS.md) | Manual detalhado de páginas, CSS, JS e APIs do frontend | 7387 | `bff8f20c0411` |
 ## 04 · Portal legado
 
 | Arquivo | Papel declarado no projeto | Bytes | Blob SHA (12) |
@@ -437,7 +439,7 @@
 | [`docs/API_FLUXOS_DADOS_MAIN.md`](../docs/API_FLUXOS_DADOS_MAIN.md) | Documento técnico: API_FLUXOS_DADOS_MAIN | 21232 | `f9027ceeebc4` |
 | [`docs/ARCHITECTURE_CURRENT.md`](../docs/ARCHITECTURE_CURRENT.md) | Documento técnico: ARCHITECTURE_CURRENT | 9824 | `b92c8a1af7d2` |
 | [`docs/architecture.md`](../docs/architecture.md) | Documento técnico: architecture | 16206 | `b2e06e0658af` |
-| [`docs/AUDITORIA_DOCUMENTACAO_MAIN_2026-11-16.md`](../docs/AUDITORIA_DOCUMENTACAO_MAIN_2026-11-16.md) | Documento técnico: AUDITORIA_DOCUMENTACAO_MAIN_2026-11-16 | 9704 | `59bd4b7f0743` |
+| [`docs/AUDITORIA_DOCUMENTACAO_MAIN_2026-11-16.md`](../docs/AUDITORIA_DOCUMENTACAO_MAIN_2026-11-16.md) | Documento técnico: AUDITORIA_DOCUMENTACAO_MAIN_2026-11-16 | 9708 | `c13a79760be7` |
 | [`docs/backend-python-migration.md`](../docs/backend-python-migration.md) | Documento técnico: backend-python-migration | 19488 | `7b16f2dab696` |
 | [`docs/CATALOGO_MODULOS_APLICACAO_MAIN.md`](../docs/CATALOGO_MODULOS_APLICACAO_MAIN.md) | Documento técnico: CATALOGO_MODULOS_APLICACAO_MAIN | 30703 | `93181d413c41` |
 | [`docs/CI_TESTES_OPERACAO_MAIN.md`](../docs/CI_TESTES_OPERACAO_MAIN.md) | Documento técnico: CI_TESTES_OPERACAO_MAIN | 11734 | `757ce2fef533` |
@@ -450,7 +452,7 @@
 | [`docs/incidente-simulado.md`](../docs/incidente-simulado.md) | Documento técnico: incidente-simulado | 9613 | `88ff11abeadf` |
 | [`docs/INSTALL_HTTPS_NEW_PC.md`](../docs/INSTALL_HTTPS_NEW_PC.md) | Documento técnico: INSTALL_HTTPS_NEW_PC | 21159 | `4d34ee643783` |
 | [`docs/INSTALLATION_AND_TEST_HISTORY.md`](../docs/INSTALLATION_AND_TEST_HISTORY.md) | Documento técnico: INSTALLATION_AND_TEST_HISTORY | 15313 | `3e289986f3d2` |
-| [`docs/INVENTARIO_ARQUIVOS_MAIN.md`](../docs/INVENTARIO_ARQUIVOS_MAIN.md) | Documento técnico: INVENTARIO_ARQUIVOS_MAIN | 58361 | `a2debb81c162` |
+| [`docs/INVENTARIO_ARQUIVOS_MAIN.md`](../docs/INVENTARIO_ARQUIVOS_MAIN.md) | Documento técnico: INVENTARIO_ARQUIVOS_MAIN | 69613 | `a4ed957140eb` |
 | [`docs/kubernetes-migration.md`](../docs/kubernetes-migration.md) | Documento técnico: kubernetes-migration | 5294 | `c6be110160fa` |
 | [`docs/MANAGER_CONSOLE.md`](../docs/MANAGER_CONSOLE.md) | Documento técnico: MANAGER_CONSOLE | 4501 | `2aebee8eee2d` |
 | [`docs/MAPA_COMPONENTES_CONFIGURACOES_MAIN.md`](../docs/MAPA_COMPONENTES_CONFIGURACOES_MAIN.md) | Documento técnico: MAPA_COMPONENTES_CONFIGURACOES_MAIN | 30251 | `8351013a3099` |
@@ -473,7 +475,7 @@
 | [`docs/playbooks/WEB_INDISPONIVEL.md`](../docs/playbooks/WEB_INDISPONIVEL.md) | Playbook de triagem, evidências, contenção e recuperação | 3578 | `6bf1dd94eeb2` |
 | [`docs/playbooks/ZABBIX_BOOTSTRAP.md`](../docs/playbooks/ZABBIX_BOOTSTRAP.md) | Playbook de triagem, evidências, contenção e recuperação | 2839 | `bde0f578c73f` |
 | [`docs/PROJECT_DECISIONS_HISTORY.md`](../docs/PROJECT_DECISIONS_HISTORY.md) | Documento técnico: PROJECT_DECISIONS_HISTORY | 6397 | `f71a37da52f3` |
-| [`docs/README.md`](../docs/README.md) | Guia local de arquitetura, versões, operação, configuração e limitações | 12119 | `104f3d747d46` |
+| [`docs/README.md`](../docs/README.md) | Guia local de arquitetura, versões, operação, configuração e limitações | 12386 | `c314cb2c7744` |
 | [`docs/runbooks/ACESSOS_E_SEGREDOS.md`](../docs/runbooks/ACESSOS_E_SEGREDOS.md) | Runbook de operação segura, pré-checagem, comandos e critérios | 3336 | `ad766986dc84` |
 | [`docs/runbooks/BACKUP_RESTAURACAO.md`](../docs/runbooks/BACKUP_RESTAURACAO.md) | Runbook de operação segura, pré-checagem, comandos e critérios | 3912 | `aeb031f92381` |
 | [`docs/runbooks/DEPLOY_ATUALIZACAO.md`](../docs/runbooks/DEPLOY_ATUALIZACAO.md) | Runbook de operação segura, pré-checagem, comandos e critérios | 3352 | `8c93e0da04bd` |
@@ -481,7 +483,7 @@
 | [`docs/runbooks/MOBILE_NFC.md`](../docs/runbooks/MOBILE_NFC.md) | Runbook de operação segura, pré-checagem, comandos e critérios | 2754 | `372bcc35c8a3` |
 | [`docs/runbooks/OBSERVABILIDADE.md`](../docs/runbooks/OBSERVABILIDADE.md) | Runbook de operação segura, pré-checagem, comandos e critérios | 3540 | `4256c2669d4b` |
 | [`docs/runbooks/OPERACAO_DIARIA.md`](../docs/runbooks/OPERACAO_DIARIA.md) | Runbook de operação segura, pré-checagem, comandos e critérios | 3240 | `c47647f7f297` |
-| [`docs/runbooks/README.md`](../docs/runbooks/README.md) | Índice de procedimentos operacionais | 3165 | `e446c077c186` |
+| [`docs/runbooks/README.md`](../docs/runbooks/README.md) | Índice de procedimentos operacionais | 3387 | `f3b6c1e87d54` |
 | [`docs/runbooks/REDE_HTTPS.md`](../docs/runbooks/REDE_HTTPS.md) | Runbook de operação segura, pré-checagem, comandos e critérios | 2863 | `1ee3e77839e7` |
 | [`docs/runbooks/VALIDACAO_TESTES.md`](../docs/runbooks/VALIDACAO_TESTES.md) | Runbook de operação segura, pré-checagem, comandos e critérios | 3249 | `3ccc0234788f` |
 | [`docs/runbooks/ZABBIX_PROVISIONAMENTO.md`](../docs/runbooks/ZABBIX_PROVISIONAMENTO.md) | Runbook de operação segura, pré-checagem, comandos e critérios | 2934 | `58cb2b0cbe76` |
@@ -491,17 +493,20 @@
 | [`docs/validation-2026-10-29.md`](../docs/validation-2026-10-29.md) | Documento técnico: validation-2026-10-29 | 6634 | `505a923cdf5a` |
 | [`docs/VERSOES_DEPENDENCIAS_MAIN.md`](../docs/VERSOES_DEPENDENCIAS_MAIN.md) | Documento técnico: VERSOES_DEPENDENCIAS_MAIN | 41415 | `8fc5166f60e8` |
 
+| [`docs/runbooks/VALIDACAO_PONTA_A_PONTA.md`](../docs/runbooks/VALIDACAO_PONTA_A_PONTA.md) | Runbook de testes ponta a ponta e idempotência | 9458 | `615a2c56c27b` |
 ## 17 · Raiz e segurança
 
 | Arquivo | Papel declarado no projeto | Bytes | Blob SHA (12) |
 | --- | --- | ---: | --- |
 | [`.gitignore`](../.gitignore) | Regras Git de arquivos locais/segredos | 471 | `cec687ad5cb4` |
-| [`apps/README.md`](../apps/README.md) | Guia local de arquitetura, versões, operação, configuração e limitações | 2468 | `dad381f6a7c1` |
+| [`apps/README.md`](../apps/README.md) | Guia local de arquitetura, versões, operação, configuração e limitações | 2527 | `fd7855dcb0aa` |
 | [`assets/cj-bank-banner.jpg`](../assets/cj-bank-banner.jpg) | Artefato versionado: conferir uso nos arquivos e guias relacionados | 4198 | `b38c6d0b990e` |
 | [`evidence/.gitkeep`](../evidence/.gitkeep) | Artefato versionado: conferir uso nos arquivos e guias relacionados | 0 | `e69de29bb2d1` |
-| [`README.md`](../README.md) | Página principal do repositório | 60324 | `bc54dd1389e7` |
+| [`README.md`](../README.md) | Página principal do repositório | 60399 | `2c35e483a688` |
 | [`security/README.md`](../security/README.md) | Guia local de arquitetura, versões, operação, configuração e limitações | 9178 | `4e4f2a64bdce` |
 
+| [`assets/README.md`](../assets/README.md) | Documentação dos recursos de apresentação | 934 | `b5a9bd7d782b` |
+| [`evidence/README.md`](../evidence/README.md) | Guia de evidências de execução sem segredos | 2086 | `21916a4b4157` |
 ## Como manter este documento
 
 1. Capture novamente a árvore com `git ls-tree -r -l HEAD` ou Git Trees API e compare caminhos, tamanhos e SHA dos arquivos.
