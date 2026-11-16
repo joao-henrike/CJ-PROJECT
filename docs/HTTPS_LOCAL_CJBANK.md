@@ -8,6 +8,8 @@
 > **Entrada histórica:** `https://localhost:8443` no modo HTTPS original.  
 > **Modo HTTP original:** `http://localhost:8080` quando iniciado apenas pelo Compose base; **não** é publicado no host pelo overlay HTTPS.
 
+> **Novo computador ou branch de desenvolvimento?** Comece em [Instalação em outro PC — pré-requisitos, branches, dados e HTTPS](INSTALL_HTTPS_NEW_PC.md). O roteiro abaixo supõe que os arquivos HTTPS já existam na sua cópia local. Na `feat/cj-motion-system-2026-11-13`, também faltam os overlays e o firewall com escuta interna `8082`; importar só `up-cjbank-local.sh` não é suficiente. O comando `git pull --ff-only origin main` mostrado abaixo destina-se à branch `main`, não a uma feature com arquivos modificados.
+
 ## 1. Início rápido no Debian
 
 Pré-requisitos: Docker Engine, Compose v2 compatível com `!override` (2.24+), Git, `curl`, `openssl`, `ca-certificates`, privilégios `sudo` e `infra/.env` com os segredos obrigatórios já configurados.
