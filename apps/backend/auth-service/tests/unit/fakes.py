@@ -14,6 +14,7 @@ class Store:
     def __init__(self) -> None:
         self.customers: dict[int, dict[str, Any]] = {}
         self.users: dict[int, dict[str, Any]] = {}
+        self.challenges: dict[str, dict[str, Any]] = {}
         self.accounts: list[dict[str, Any]] = []
         self.pix_keys: list[dict[str, Any]] = []
         self.sessions: list[dict[str, Any]] = []
@@ -31,12 +32,13 @@ class FakeRepository:
     @asynccontextmanager
     async def transaction(self):
         snapshot = (dict(self.store.customers), dict(self.store.users), list(self.store.accounts), list(self.store.pix_keys),
-                    list(self.store.sessions), list(self.store.access_events))
+                    list(self.store.sessions), list(self.store.access_events),
+                    {key: dict(value) for key, value in self.store.challenges.items()})
         try:
             yield None
         except BaseException:
             (self.store.customers, self.store.users, self.store.accounts, self.store.pix_keys,
-             self.store.sessions, self.store.access_events) = snapshot  # rollback
+             self.store.sessions, self.store.access_events, self.store.challenges) = snapshot  # rollback
             raise
 
     def _maybe_fail(self, method: str) -> None:
@@ -66,14 +68,21 @@ class FakeRepository:
             for c in self.store.customers.values()
         )
 
-    async def insert_customer(self, full_name: str, document_id: str | None) -> int:
+    async def email_exists(self, email: str) -> bool:
+        return any(user["email"] == email for user in self.store.users.values())
+
+    async def insert_customer(
+        self, full_name: str, document_id: str | None,
+        contact_email: str | None = None, phone_e164: str | None = None,
+    ) -> int:
         self._maybe_fail("insert_customer")
         if document_id is not None and (
             self.store.force_duplicate == "document" or self.document_taken(document_id)
         ):
             raise DuplicateDocumentError(document_id)
         customer_id = len(self.store.customers) + 100
-        self.store.customers[customer_id] = {"full_name": full_name, "document_id": document_id}
+        self.store.customers[customer_id] = {"full_name": full_name, "document_id": document_id,
+                                             "contact_email": contact_email, "phone_e164": phone_e164}
         return customer_id
 
     def document_taken(self, document_id: str) -> bool:
@@ -124,6 +133,40 @@ class FakeRepository:
         self.store.access_events.append({"user_id": user_id, "customer_id": customer_id, "username": username,
                                          "event_type": event_type, "success": success, "ip_address": ip_address,
                                          "user_agent": user_agent, "session_id": session_id})
+
+    async def delete_expired_signup_challenges(self) -> None:
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        self.store.challenges = {
+            key: row for key, row in self.store.challenges.items() if row["expires_at"] > now
+        }
+
+    async def insert_signup_challenge(self, **kwargs) -> None:
+        if any(
+            row["email"] == kwargs["email"] or row["username"] == kwargs["username"]
+            or (kwargs["document_id"] is not None and row["document_id"] == kwargs["document_id"])
+            for row in self.store.challenges.values()
+        ):
+            raise ValueError("duplicate challenge")
+        self.store.challenges[kwargs["challenge_id"]] = dict(
+            **kwargs, failed_attempts=0, sent_at=__import__("datetime").datetime.utcnow()
+        )
+
+    async def find_signup_challenge(self, challenge_id: str, *, for_update: bool = False):
+        return self.store.challenges.get(challenge_id)
+
+    async def increment_signup_failures(self, challenge_id: str) -> None:
+        self.store.challenges[challenge_id]["failed_attempts"] = min(
+            5, self.store.challenges[challenge_id]["failed_attempts"] + 1
+        )
+
+    async def reset_signup_code(self, challenge_id: str, code_hmac: str, expires_at) -> None:
+        row = self.store.challenges[challenge_id]
+        row.update(code_hmac=code_hmac, expires_at=expires_at, failed_attempts=0,
+                   sent_at=__import__("datetime").datetime.utcnow())
+
+    async def delete_signup_challenge(self, challenge_id: str) -> None:
+        self.store.challenges.pop(challenge_id, None)
 
     async def update_local_password(self, username: str, expected_hash: str, new_hash: str) -> bool:
         self._maybe_fail("update_local_password")
