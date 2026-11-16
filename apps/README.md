@@ -4,7 +4,7 @@
 
 | Componente | Página própria | Papel no runtime |
 | --- | --- | --- |
-| Frontend web | [frontend/README.md](frontend/README.md) | Express 3000 + HTML/CSS/JS, conteúdo estático e métricas |
+| Frontend web | [frontend/README.md](frontend/README.md) · [Páginas e contratos](frontend/PAGINAS_E_CONTRATOS.md) | Express 3000 + HTML/CSS/JS, conteúdo estático e métricas |
 | Auth Service | [backend/auth-service/README.md](backend/auth-service/README.md) | Cadastro, login e OAuth opcional |
 | Accounts API | [backend/accounts-api/README.md](backend/accounts-api/README.md) | Conta, ledger, Pix/cartões, MFA, RBAC, agendamento |
 | Payments Service | [backend/payments-service/README.md](backend/payments-service/README.md) | Fachada HTTP de pagamentos simulados |
