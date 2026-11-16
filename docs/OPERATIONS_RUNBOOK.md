@@ -40,6 +40,27 @@ Esperado: `127.0.0.1`, `OK`, HTTP 200 e payload de health. Consulte [HTTPS local
 
 **Bootstrap Zabbix:** o host do operador completou `zabbix-bootstrap` depois de retirar `interfaces` somente do payload `host.update`. **A versão atual de `monitoring/zabbix/bootstrap.py` na main ainda contém esse campo**; antes de declarar nova instalação idempotente, é necessário reconciliar a correção local no GitHub. Se falhar, preserve volumes e capture `logs --tail=150 zabbix-bootstrap`.
 
+## Atualização seletiva do frontend — modo HTTPS (16/11/2026)
+
+Se a mudança na `main` for **somente visual**, como a remoção da faixa de aviso superior de `apps/frontend/public/index.html`, não é necessário reiniciar banco, APIs, Grafana ou Zabbix.
+
+```bash
+# Execute dentro da main e confira alterações locais antes do pull:
+cd "$(git rev-parse --show-toplevel)" || exit 1
+git status -sb
+git pull --ff-only origin main || exit 1
+
+sudo docker compose --profile https --env-file infra/.env \
+  -f infra/docker-compose.yml \
+  -f infra/docker-compose.https.yml \
+  -f infra/docker-compose.security.yml \
+  up -d --build --no-deps frontend
+
+bash scripts/test-cjbank-local.sh
+```
+
+Recarregue `https://cjbank.com` no Firefox com **Ctrl+Shift+R**. A imagem do frontend usa `COPY public ./public` no Dockerfile, logo mudanças no HTML/CSS/JS exigem rebuild. Caso o `git pull` também modifique APIs, Nginx, redes, overlays, certificados ou migrations, prefira `bash scripts/up-cjbank-local.sh` e testes completos, **preservando volumes e segredos**. Para primeira instalação, siga [guia novo PC](INSTALL_HTTPS_NEW_PC.md) para criar `infra/.env` com todos os segredos antes de subir.
+
 ## Inicialização idempotente (modo HTTP base, histórico)
 
 Execute **da raiz** do repositório:
