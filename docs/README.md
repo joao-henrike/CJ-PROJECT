@@ -24,6 +24,19 @@ Esta é a porta de entrada da documentação integral da **branch `main`**. Os i
 
 **Atualização obrigatória:** quando mudar versão, imagem, rede, API, schema ou datasource, atualize o documento da área, referencie o commit, execute a verificação pertinente e registre o que ainda é apenas configuração. **Não interpretar o inventário estático como execução completa.**
 
+## Navegação por infraestrutura, banco, scripts e exporters
+
+Para localizar a configuração **no próprio diretório do projeto**, use:
+
+- [Infra — Docker Compose, overlays HTTPS/security, redes e variáveis](../infra/README.md)
+- [Banco de dados — MariaDB e PostgreSQL Zabbix](../db/README.md) · [MariaDB e scripts de bootstrap](../db/mariadb/README.md)
+- [Scripts — inicialização, CA, testes, validação e migrações](../scripts/README.md)
+- [Kubernetes — manifests experimentais e dependências faltantes](../k8s/README.md)
+- [Exporters — Node Exporter e cAdvisor](../monitoring/exporters/README.md)
+- [Runbooks de operação](runbooks/README.md) e [playbooks de incidentes](playbooks/README.md)
+
+**A fonte operacional atual é Docker Compose.** Kubernetes e receptor MITRE são optativos/declarativos; documentação de configuração não comprova que estão ativados.
+
 ## Comece aqui: HTTPS local atual
 
 A entrada web personalizada de laboratório é **`https://cjbank.com`**, resolvida para `127.0.0.1` **apenas no Debian configurado**, com HTTPS na porta **443** e CA privada local confiada pelo sistema. Para iniciar, rode `bash scripts/up-cjbank-local.sh` na raiz do projeto (sem `sudo` no comando principal) e para validar siga o [procedimento comprovado de HTTPS](HTTPS_LOCAL_CJBANK.md). O modo anterior `https://localhost:8443` e o modo HTTP base `http://localhost:8080` são **alternativas de configuração**, não URLs simultâneas garantidas.
