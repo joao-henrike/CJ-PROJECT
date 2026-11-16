@@ -2,6 +2,12 @@
 
 > **Tecnologia:** Node.js/Express com HTML/CSS/JavaScript estáticos; imagem `node:24.22.2-alpine3.24`, Express `^4.22.3` e `prom-client` `^15.1.3` declarados em [package.json](package.json). Use [package-lock.json](package-lock.json) para a versão npm resolvida. **Não há bundler React/Vite neste frontend.** O servidor é [server.js](server.js), e os arquivos web estão em [public/](public/).
 
+## Novo cadastro em três etapas
+
+A tela [`cadastro.html`](public/cadastro.html) solicita CPF/nome, e-mail **obrigatório**, telefone **opcional**, senha e o código OTP recebido por e-mail. O [`cadastro.js`](public/assets/js/cadastro.js) chama `POST /api/auth/signup/start`, mostra a etapa de código e chama `POST /api/auth/signup/verify`. Reenvios usam `POST /api/auth/signup/resend` com cooldown de 60 segundos; a sessão só é armazenada após receber `201` da confirmação. Recarregar a página durante a etapa de confirmação perde o challenge na memória do browser; é necessário solicitar novo registro quando o anterior expirar.
+
+Sem SMTP real configurado no Auth Service, a UI mostra a mensagem HTTP 503 e **não** permite criar conta sem verificação. O backend é responsável por aplicar a regra, não apenas o JavaScript. [Guia SMTP e segurança do cadastro](../../docs/EMAIL_VERIFICATION_SMTP.md).
+
 ## 1. Caminho de rede e responsabilidades
 
 `Firefox https://cjbank.com` → `tls-edge:443` → `firewall:8082` → `gateway:80` → `frontend:3000`.
