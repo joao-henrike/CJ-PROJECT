@@ -4,6 +4,22 @@ Este documento é a referência operacional central para **métricas, dashboards
 
 > **Escopo:** ambiente de laboratório acadêmico em Docker Compose. O frontend web passou a usar `https://cjbank.com` **somente no Debian**, mas os serviços de observabilidade continuam com suas próprias URLs locais, não proxyados pela porta 443 do TLS-edge. Não exponha essas portas à LAN ou à Internet sem autenticação, TLS, firewall e revisão de configuração. [HTTPS local e validações](../docs/HTTPS_LOCAL_CJBANK.md).
 
+## Páginas específicas de cada tecnologia (main)
+
+| Tecnologia | Versão declarada | Página técnica |
+| --- | --- | --- |
+| Prometheus | `prom/prometheus:v3.13.5` | [Configuração, targets, regras e queries](prometheus/README.md) |
+| Alertmanager | `prom/alertmanager:v0.34.1` | [Receivers, grouping, silences e MITRE opcional](alertmanager/README.md) |
+| Grafana | `grafana/grafana:13.2.4` | [Provisioning, plugin Zabbix e 27 painéis declarados](grafana/README.md) |
+| Loki | `grafana/loki:3.7.8` | [Retenção, armazenamento e consultas LogQL](../logging/loki/README.md) |
+| Alloy | `grafana/alloy:v1.21.3` | [Arquivos Docker, labels e envio para Loki](../logging/alloy/README.md) |
+| Node Exporter | `prom/node-exporter:v1.12.1` | [Host Linux, mounts e séries Prometheus](exporters/README.md) |
+| cAdvisor | `ghcr.io/google/cadvisor:v0.60.6` | [CPU/memória e métricas de containers](exporters/README.md) |
+| Zabbix | `7.4.16` | [Server, web, Agent 2, bootstrap e PostgreSQL](zabbix/README.md) |
+| MITRE | Enterprise ATT&CK `19.2` | [Mappings e receptor opcional](mitre/README.md) |
+
+**Procedimentos:** [Runbook de observabilidade](../docs/runbooks/OBSERVABILIDADE.md) · [Playbook sem dados no Grafana](../docs/playbooks/GRAFANA_SEM_DADOS.md) · [Playbook de logs](../docs/playbooks/LOGS_INDISPONIVEIS.md). As versões acima são declaradas; inspecione containers em execução para confirmar versão real.
+
 ## Índice
 
 - [Visão geral](#visão-geral)
