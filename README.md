@@ -41,7 +41,7 @@ Para procurar um problema, comece pelo **playbook do sintoma**. Para executar um
 
 ### Acessos diretos aos diretórios operacionais
 
-[Runbooks](docs/runbooks/README.md) · [Playbooks](docs/playbooks/README.md) · [Infra Docker](infra/README.md) · [Bancos](db/README.md) · [Scripts](scripts/README.md) · [Kubernetes de referência](k8s/README.md) · [Exporters do host e Docker](monitoring/exporters/README.md).
+[Runbooks](docs/runbooks/README.md) · [Playbooks](docs/playbooks/README.md) · [Infra Docker](infra/README.md) · [Bancos](db/README.md) · [Scripts](scripts/README.md) · [Kubernetes de referência](k8s/README.md) · [Exporters do host e Docker](monitoring/exporters/README.md) · [CI/Dependabot](.github/README.md) · [Evidências](evidence/README.md).
 
 ## Acesso web HTTPS atual (laboratório Debian)
 
