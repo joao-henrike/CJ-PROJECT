@@ -11,3 +11,7 @@ class DuplicateDocumentError(Exception):
 
 class InvalidPasswordError(ValueError):
     """Senha que o algoritmo de hash não consegue processar (ex.: byte nulo)."""
+
+
+class DuplicateEmailError(Exception):
+    """Endereco de email ja pertence a outra conta."""
