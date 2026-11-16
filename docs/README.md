@@ -1,6 +1,10 @@
 # CJ Bank — Centro de documentação técnica
 
-> **Revisão documental:** 14/11/2026 — HTTPS local e domínio `cjbank.com` validados no Debian pelo operador, com limitações registradas. As seções históricas de 03/11 e 29/10 continuam preservadas. O código e o Compose são a referência da configuração; sucesso do `curl` não comprova login interativo.
+> **Revisão documental:** 16/11/2026 — HTTPS local e domínio `cjbank.com` validados no Debian pelo operador, com limitações registradas. As seções históricas de 03/11 e 29/10 continuam preservadas. O código e o Compose são a referência da configuração; sucesso do `curl` não comprova login interativo.
+
+## Instalação em outro computador (Kali/Debian)
+
+**Antes de iniciar o Docker pela primeira vez:** siga [Instalação do CJ-BANK em outro PC — HTTPS e domínio local](INSTALL_HTTPS_NEW_PC.md). O guia verifica Docker/Compose 2.24+, segredos do `infra/.env`, branch `main` ou `feat/cj-motion-system-2026-11-13`, preservação de alterações de rede/volumes, `tls-edge`, porta interna `8082`, CA e Firefox. O uso de outra branch pode explicar scripts HTTPS ausentes; não troque de branch nem sobrescreva o Compose sem revisar `git status`.
 
 ## Comece aqui: HTTPS local atual
 
@@ -12,6 +16,7 @@ A entrada web personalizada de laboratório é **`https://cjbank.com`**, resolvi
 
 | Documento | O que cobre | Fonte técnica primária |
 | --- | --- | --- |
+| [Instalação em outro computador — DNS, HTTPS e branches](INSTALL_HTTPS_NEW_PC.md) | Pré-requisitos, `.env`, atualização/importação de arquivos, certificados, porta 443, diagnósticos e segurança sem apagar dados | `main`, `feat/cj-motion-system-2026-11-13`, `scripts/up-cjbank-local.sh` |
 | [HTTPS local cjbank.com — operação e evidências](HTTPS_LOCAL_CJBANK.md) | Script de entrada, teste automático `scripts/test-cjbank-local.sh`, topologia TLS, renovação, resolução local, validações OpenSSL/curl/Firefox, Zabbix e troubleshooting | `scripts/up-cjbank-local.sh`, `scripts/up-https.sh`, `scripts/trust-dev-ca.sh` |
 | [HTTPS e CA para web/mobile](MOBILE_HTTPS_CA.md) | Modos de TLS, CA local versus pública, dispositivos móveis e segurança da borda | `infra/docker-compose.https.yml`, `scripts/dev-ca.sh` |
 | [Instalação e testes — guia consolidado](INSTALLATION_AND_TEST_HISTORY.md) | Clone, segredos locais, Compose, Grafana, rede, backend, E2E e auditoria extrema | `infra/`, `scripts/`, `monitoring/` |
