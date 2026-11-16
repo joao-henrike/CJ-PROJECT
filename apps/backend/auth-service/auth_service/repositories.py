@@ -168,6 +168,11 @@ class MariaDBAuthRepository:
         )
 
     # --------------------------- Cadastro de email em duas fases (MariaDB)
+    async def delete_expired_signup_challenges(self) -> None:
+        await self._conn.execute(
+            "DELETE FROM email_signup_challenges WHERE expires_at < UTC_TIMESTAMP(6)"
+        )
+
     async def insert_signup_challenge(
         self, *, challenge_id: str, full_name: str, username: str,
         document_id: str | None, password_hash: str, email: str,
