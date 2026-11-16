@@ -6,6 +6,23 @@
 
 **Antes de iniciar o Docker pela primeira vez:** siga [Instalação do CJ-BANK em outro PC — HTTPS e domínio local](INSTALL_HTTPS_NEW_PC.md). O guia verifica Docker/Compose 2.24+, segredos do `infra/.env`, branch `main` ou `feat/cj-motion-system-2026-11-13`, preservação de alterações de rede/volumes, `tls-edge`, porta interna `8082`, CA e Firefox. O uso de outra branch pode explicar scripts HTTPS ausentes; não troque de branch nem sobrescreva o Compose sem revisar `git status`.
 
+## Mapa mestre: todos os componentes, versões e configurações da main
+
+Esta é a porta de entrada da documentação integral da **branch `main`**. Os itens abaixo apontam para arquivos rastreáveis e distinguem **configuração declarada**, **implementação** e **validação operacional**:
+
+| Documento novo | Conteúdo auditável |
+| --- | --- |
+| [Inventário integral dos arquivos da main](INVENTARIO_ARQUIVOS_MAIN.md) | 322 arquivos do snapshot Git inicial, caminhos, tamanhos, SHAs e finalidade |
+| [Versões de todas as tecnologias e dependências](VERSOES_DEPENDENCIAS_MAIN.md) | Docker base/overlays e Dockerfiles, Python/pins, 649 entradas npm lock, Actions |
+| [Mapa total de componentes e configurações](MAPA_COMPONENTES_CONFIGURACOES_MAIN.md) | 23 serviços, redes, volumes, portas, envs, overlays, segurança, aplicação |
+| [HTTP/API e MariaDB](API_FLUXOS_DADOS_MAIN.md) | 46 rotas declaradas, 16 tabelas com colunas/constraints, fluxos e autenticação |
+| [Observabilidade, dashboards e MITRE](OBSERVABILIDADE_DETALHADA_MAIN.md) | 27 painéis, PromQL, alertas, Zabbix templates, correlação ATT&CK |
+| [CI, testes e operação](CI_TESTES_OPERACAO_MAIN.md) | Jobs, scripts, efeitos de testes, comandos seguros |
+| [Auditoria e lacunas](AUDITORIA_DOCUMENTACAO_MAIN_2026-11-16.md) | Critérios de evidência, limitações, incoerências e verificações pendentes |
+| [Instalar em outro PC com HTTPS](INSTALL_HTTPS_NEW_PC.md) | Dependências, branches, DNS, certificados e troubleshooting |
+
+**Atualização obrigatória:** quando mudar versão, imagem, rede, API, schema ou datasource, atualize o documento da área, referencie o commit, execute a verificação pertinente e registre o que ainda é apenas configuração. **Não interpretar o inventário estático como execução completa.**
+
 ## Comece aqui: HTTPS local atual
 
 A entrada web personalizada de laboratório é **`https://cjbank.com`**, resolvida para `127.0.0.1` **apenas no Debian configurado**, com HTTPS na porta **443** e CA privada local confiada pelo sistema. Para iniciar, rode `bash scripts/up-cjbank-local.sh` na raiz do projeto (sem `sudo` no comando principal) e para validar siga o [procedimento comprovado de HTTPS](HTTPS_LOCAL_CJBANK.md). O modo anterior `https://localhost:8443` e o modo HTTP base `http://localhost:8080` são **alternativas de configuração**, não URLs simultâneas garantidas.
