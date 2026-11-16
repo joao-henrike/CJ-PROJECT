@@ -13,7 +13,7 @@ import secrets
 import smtplib
 import ssl
 
-from aurora_common.errors import INTERNAL_ERROR_MESSAGE, AppError, error_message
+from aurora_common.errors import AppError
 from aurora_common.jsonlog import log_event
 from auth_service.domain import normalize_cpf
 from auth_service.errors import DuplicateDocumentError, DuplicateUsernameError, DuplicateEmailError
