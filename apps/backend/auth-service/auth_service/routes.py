@@ -47,6 +47,8 @@ async def login(request: Request, service: Service) -> JSONResponse:
 
 @router.post("/signup")
 async def signup(request: Request, service: Service) -> JSONResponse:
+    if service.email_signup_required:
+        return JSONResponse({"error": "cadastro requer verificacao por email; use /signup/start"}, status_code=409)
     result = await service.signup(parse_signup_payload(await read_json_object(request)),
         ip=client_ip(request), user_agent=request.headers.get("user-agent"))
     body = {
@@ -55,6 +57,35 @@ async def signup(request: Request, service: Service) -> JSONResponse:
         "account": {"accountNumber": result.account_number},
     }
     return JSONResponse(body, status_code=201)
+
+
+@router.post("/signup/start")
+async def signup_start(request: Request) -> JSONResponse:
+    """Pede um código para o email; ainda não cria usuário, conta ou sessão."""
+    data = parse_signup_payload(await read_json_object(request))
+    result = await request.app.state.email_signups.start(data)
+    return JSONResponse(result, status_code=202)
+
+
+@router.post("/signup/resend")
+async def signup_resend(request: Request) -> JSONResponse:
+    body = await read_json_object(request)
+    result = await request.app.state.email_signups.resend(body.get("challengeId"))
+    return JSONResponse(result)
+
+
+@router.post("/signup/verify")
+async def signup_verify(request: Request) -> JSONResponse:
+    body = await read_json_object(request)
+    result = await request.app.state.email_signups.verify(
+        body.get("challengeId"), body.get("code"),
+        ip=client_ip(request), user_agent=request.headers.get("user-agent"),
+    )
+    return JSONResponse({
+        "token": result.token,
+        "customer": {"id": result.customer_id, "fullName": result.full_name},
+        "account": {"accountNumber": result.account_number},
+    }, status_code=201)
 
 
 @router.put("/password")
