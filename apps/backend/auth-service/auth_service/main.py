@@ -15,6 +15,7 @@ from aurora_common.security import TokenService, warn_if_secret_is_weak
 from aurora_common.web import build_app, metrics_router
 
 from auth_service import SERVICE_NAME
+from auth_service.email_verification import EmailSignupService, SMTPEmailSender
 from auth_service.google_client import GoogleOAuthClient
 from auth_service.google_oauth import GoogleIdTokenVerifier, jwks_key_resolver
 from auth_service.metrics import PrometheusAuthMetrics
@@ -79,6 +80,21 @@ def create_app(settings: AuthSettings) -> FastAPI:
             metrics=metrics,
             google=_build_google(settings, http) if settings.google_enabled else None,
             portal_base_url=settings.portal_base_url,
+            email_signup_required=settings.email_signup_required,
+        )
+        app.state.email_signups = EmailSignupService(
+            auth=app.state.service,
+            db=MariaDBAuthDatabase(pool),
+            hasher=hasher,
+            sender=SMTPEmailSender(
+                host=settings.smtp_host,
+                port=settings.smtp_port,
+                username=settings.smtp_username,
+                password=settings.smtp_password.get_secret_value() if settings.smtp_password else None,
+                from_email=settings.smtp_from_email,
+                security=settings.smtp_security,
+            ),
+            code_secret=secret,
         )
         log_event("startup", port=settings.port)
         try:
