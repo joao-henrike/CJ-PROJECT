@@ -4,6 +4,27 @@
 
 O frontend é servido pelo Express em `apps/frontend`. As oito telas originais da branch `Tiago` foram copiadas para `apps/frontend/public`; **todos os arquivos HTML, CSS e a imagem original foram preservados byte a byte**. A integração com as APIs é feita nos JavaScripts de cada tela, mais um endpoint de backend para troca de senha autenticada.
 
+## Atualização da landing page e correção de HTTP 500 — main, novembro de 2026
+
+A landing `public/index.html` **foi alterada após a preservação histórica das telas**: removemos a faixa redundante `utility-bar` (“Experiência demonstrativa” / “Operações fictícias”) e seus estilos. Por isso, a descrição histórica de arquivos originalmente preservados byte a byte **não deve ser interpretada como o estado atual de `index.html`**. O aviso de operações fictícias permanece na página.
+
+Em uma instalação Kali, `/` devolvia HTTP 500, enquanto login e APIs estavam HTTP 200. Os logs do frontend demonstraram `EACCES: permission denied, open '/app/public/index.html'`. O [Dockerfile](Dockerfile) passou a executar `RUN chmod -R a+rX /app/public` antes de `USER node`, garantindo leitura dos assets estáticos pelo processo não-root.
+
+Rebuild seletivo com os mesmos overlays HTTPS e sem tocar nos volumes de banco:
+
+```bash
+cd "$(git rev-parse --show-toplevel)" || exit 1
+git status -sb
+git pull --ff-only origin main || exit 1
+sudo docker compose --profile https --env-file infra/.env \
+  -f infra/docker-compose.yml -f infra/docker-compose.https.yml \
+  -f infra/docker-compose.security.yml \
+  up -d --build --no-deps frontend
+curl --noproxy '*' -fsS -o /dev/null -w 'Landing HTTP %{http_code}\n' https://cjbank.com/
+```
+
+Confirmar HTTP 200 e recarregar Firefox com Ctrl+Shift+R. A mudança no Dockerfile corrige a legibilidade **dentro da imagem**, sem usar `chmod 777`, sem mudar o usuário do servidor e sem expor segredos. Consulte [playbook HTTP 500](../../docs/playbooks/FRONTEND_HTTP500.md).
+
 ## Próxima fase planejada: modernização visual
 
 Em 03/11/2026 foram registradas **8 referências WEB originais e 14 referências MOBILE de apps bancários/financeiros (22 no total)** para uma modernização posterior das interfaces web e do aplicativo Expo/React Native. A lista integral, a separação por plataforma, o roteiro de UX e os cuidados com a CI estão em [`docs/FRONTEND_REDESIGN_REFERENCES.md`](../../docs/FRONTEND_REDESIGN_REFERENCES.md). **Ainda não há autorização de implementação**; as telas e os contratos existentes devem permanecer intactos até a decisão de iniciar essa fase. Ao redesenhar, rever os testes que congelam os hashes do visual original, mantendo cobertura de comportamento e integrações.
