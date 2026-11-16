@@ -4,7 +4,7 @@
 
 # CJ Bank — Plataforma de demonstração bancária e governança em cibersegurança
 
-> **Documentação atualizada em 14/11/2026:** [Centro de documentação](docs/README.md) · **[HTTPS local cjbank.com — guia de instalação, validações e histórico](docs/HTTPS_LOCAL_CJBANK.md)**. Os procedimentos do modo HTTP original e os testes históricos permanecem documentados, mas não representam a URL efetiva de quem ativou o overlay HTTPS.
+> **Documentação atualizada em 16/11/2026:** [Centro de documentação](docs/README.md) · **[Instalação em outro PC: HTTPS, domínio e recuperação de branches](docs/INSTALL_HTTPS_NEW_PC.md)** · [HTTPS local cjbank.com — operação e histórico](docs/HTTPS_LOCAL_CJBANK.md). Os procedimentos do modo HTTP original e os testes históricos permanecem documentados, mas não representam a URL efetiva de quem ativou o overlay HTTPS.
 
 Projeto acadêmico de um banco fictício, executado em Docker Compose, com frontend, APIs Python/FastAPI, MariaDB 11.4 transacional (e PostgreSQL dedicado ao Zabbix), proxy reverso, firewall HTTP, monitoramento, logs centralizados e um autoscaler opcional.
 
@@ -13,6 +13,8 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 ## Acesso web HTTPS atual (laboratório Debian)
 
 **URL:** `https://cjbank.com` (mapeamento **local** de `/etc/hosts` para `127.0.0.1:443`; não é domínio registrado ou publicação na Internet).
+
+**Instalando no Kali/Debian em um PC novo ou em uma branch antiga?** Comece pelo [guia de instalação e diagnóstico por branch](docs/INSTALL_HTTPS_NEW_PC.md). A `main` possui os scripts HTTPS; `feat/cj-motion-system-2026-11-13` não os possui por padrão e precisa integrar também o firewall na porta interna `8082`. Não aplique `git pull origin main` sobre uma branch de feature com alterações locais e não apague volumes.
 
 ```bash
 cd ~/Projects/CJ-PROJECT
