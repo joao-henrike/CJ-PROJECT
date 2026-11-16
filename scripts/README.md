@@ -26,8 +26,8 @@ O [guia de instalação do zero](../docs/INSTALL_HTTPS_NEW_PC.md) explica copiar
 | [`test-admin-console.cjs`](test-admin-console.cjs) | Controles do console gerencial | Teste local Node |
 | [`validate-cjbank-total.sh`](validate-cjbank-total.sh) | Validador geral PASS/FAIL/WARN/SKIP | Modo `CJ_DEEP=1` amplia testes/builds |
 | [`validate-extreme.sh`](validate-extreme.sh) | Auditoria ampla de configuração, serviços, testes e segurança | Confirmar o escopo antes de rodar |
-| [`validate-e2e.sh`](validate-e2e.sh) | Fluxos E2E com cadastro e transações fictícias | **Escrita no banco de laboratório** |
-| [`smoke-test.sh`](smoke-test.sh) | Login, transferência e pagamento de demonstração | **Escrita no ledger fictício** |
+| [`validate-e2e.sh`](validate-e2e.sh) | E2E de cadastro/login, pagamento recusado, Pix e cleanup SQL do usuário temporário | **Por padrão usa a stack principal, não o Compose isolado; só rodar em clone/Compose completo segregado** |
+| [`smoke-test.sh`](smoke-test.sh) | Transferência a partir do cliente seed, pagamento e novas tabelas/registros | **Altera saldo seed e não implementa cleanup; somente stack descartável isolada** |
 | [`validate-grafana-provisioning.py`](validate-grafana-provisioning.py) | Valida datasources, provider e JSON de dashboards | Estático |
 | [`check-grafana-dashboards.py`](check-grafana-dashboards.py) | Verifica dashboards pela API Grafana | Precisa de Grafana ativo/credenciais configuradas |
 
