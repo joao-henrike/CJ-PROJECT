@@ -39,6 +39,7 @@ class AuthService:
         metrics: AuthMetrics,
         google: GoogleIdentityProvider | None,
         portal_base_url: str,
+        email_signup_required: bool = False,
     ) -> None:
         self._db = db
         self._hasher = hasher
@@ -46,6 +47,7 @@ class AuthService:
         self._metrics = metrics
         self._google = google
         self._portal = portal_base_url.rstrip("/")
+        self.email_signup_required = email_signup_required
 
     @property
     def google_enabled(self) -> bool:
@@ -91,7 +93,9 @@ class AuthService:
 
     # ------------------------------------------------------------------ cadastro
     async def signup(self, data: SignupData, *, ip: str | None = None, user_agent: str | None = None) -> SignupResult:
-        """Cria titular, conta (saldo zero) e credencial numa transação; já devolve o token."""
+        """Cadastro legado, permitido apenas nos testes com verification off."""
+        if self.email_signup_required:
+            raise AppError(409, "cadastro requer verificacao por email; use /signup/start")
         if not data.full_name or not data.username or not data.password:
             # Sem métrica: o Node também não contava este caso.
             raise AppError(400, "fullName, username e password sao obrigatorios")
@@ -201,7 +205,9 @@ class AuthService:
     async def _provision(self, customer: NewCustomer) -> ProvisionedCustomer:
         """Cria customer + user + account de forma atômica (signup local E 1º login Google)."""
         async with self._db.repository() as repo, repo.transaction():
-            customer_id = await repo.insert_customer(customer.full_name, customer.document_id)
+            customer_id = await repo.insert_customer(
+                customer.full_name, customer.document_id, customer.email, customer.phone_e164,
+            )
             user_id = await repo.insert_user(
                 customer_id=customer_id,
                 username=customer.username,
