@@ -242,6 +242,82 @@ curl --noproxy '*' --fail --show-error https://cjbank.com/tls-health
 
 Esperado: `cjbank.com` resolve para **127.0.0.1**, a porta **127.0.0.1:443** está ativa, `tls-edge` está em execução, a verificação de CA+hostname passa, HTTP retorna **200** e `/tls-health` retorna **tls-ok**. Depois abra `https://cjbank.com` **no Firefox do mesmo host** e verifique login, dashboard e requisições `/api/...` com dados fictícios; HTTP 200 não comprova login.
 
+## 4A. Comandos de inicialização, reinicialização e atualização posteriores
+
+Após configurar o `infra/.env` e a CA uma vez, use **sempre o mesmo clone e os mesmos overlays HTTPS**. Os comandos abaixo não apagam volumes e são executados **da raiz Git**.
+
+### Iniciar a aplicação completa (primeira vez ou após reiniciar o Kali)
+
+```bash
+cd "$(git rev-parse --show-toplevel)" || exit 1
+test -s infra/.env || { echo "ERRO: configure infra/.env primeiro"; exit 1; }
+bash scripts/up-cjbank-local.sh
+bash scripts/test-cjbank-local.sh
+```
+
+O script verifica o hostname local, renova o certificado do servidor quando necessário, configura a confiança no Debian/Firefox, recompila e inicia a stack com `docker compose --profile https`, `infra/docker-compose.yml`, `infra/docker-compose.https.yml` e `infra/docker-compose.security.yml`. **Não use `sudo bash scripts/up-cjbank-local.sh`**. Para apenas iniciar serviços com a CA já configurada, `bash scripts/up-https.sh` também funciona, mas não faz a checagem de renovação por SAN do domínio que o primeiro script faz.
+
+### Atualizar o código da main e aplicar mudanças em todos os componentes
+
+```bash
+cd "$(git rev-parse --show-toplevel)" || exit 1
+git branch --show-current
+git status -sb
+# Verifique que a branch é main e preserve alterações locais antes de atualizar.
+git pull --ff-only origin main || exit 1
+bash scripts/up-cjbank-local.sh
+bash scripts/test-cjbank-local.sh
+```
+
+Não gere novas senhas nem substitua `infra/.env` quando já houver MariaDB/Zabbix persistidos. Rebuild de imagens não realiza migração SQL automaticamente em volumes existentes.
+
+### Aplicar apenas uma alteração visual no frontend (por exemplo: remover a faixa superior da landing page)
+
+Quando o `git pull` afetar somente os arquivos de interface e os outros serviços estiverem funcionando, é possível reconstruir **apenas `frontend`**:
+
+```bash
+cd "$(git rev-parse --show-toplevel)" || exit 1
+git status -sb
+git pull --ff-only origin main || exit 1
+
+sudo docker compose --profile https --env-file infra/.env \
+  -f infra/docker-compose.yml \
+  -f infra/docker-compose.https.yml \
+  -f infra/docker-compose.security.yml \
+  up -d --build --no-deps frontend
+
+curl --noproxy '*' --fail --show-error \
+  https://cjbank.com/ >/dev/null
+```
+
+**Esse comando não reinicia MariaDB, APIs ou Zabbix.** No Firefox, recarregue com **Ctrl+Shift+R** para descartar o cache. Ele pressupõe que os outros serviços já estejam ligados e que nenhuma alteração de backend/Compose precise ser aplicada; caso contrário use o início completo.
+
+### Verificar containers, logs e parar sem apagar dados
+
+```bash
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+# Estado dos serviços no MESMO modo HTTPS:
+sudo docker compose --profile https --env-file infra/.env \
+  -f infra/docker-compose.yml \
+  -f infra/docker-compose.https.yml \
+  -f infra/docker-compose.security.yml ps
+
+# Logs recentes de serviço web:
+sudo docker compose --profile https --env-file infra/.env \
+  -f infra/docker-compose.yml \
+  -f infra/docker-compose.https.yml \
+  -f infra/docker-compose.security.yml logs --tail=100 frontend firewall gateway tls-edge
+
+# Parar containers preservando volumes:
+sudo docker compose --profile https --env-file infra/.env \
+  -f infra/docker-compose.yml \
+  -f infra/docker-compose.https.yml \
+  -f infra/docker-compose.security.yml stop
+```
+
+Para iniciar novamente, execute `bash scripts/up-cjbank-local.sh` como usuário normal. Não use `down -v`, `docker system prune --volumes` nem substitua o banco existente. No modo **HTTP base** os comandos são diferentes; não misture modos no mesmo projeto.
+
 ## 5. Diagnóstico rápido de problemas recorrentes
 
 | Sintoma | Causa provável / ação |
