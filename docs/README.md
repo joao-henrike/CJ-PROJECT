@@ -33,6 +33,7 @@ Para localizar a configuração **no próprio diretório do projeto**, use:
 - [Scripts — inicialização, CA, testes, validação e migrações](../scripts/README.md)
 - [Kubernetes — manifests experimentais e dependências faltantes](../k8s/README.md)
 - [Exporters — Node Exporter e cAdvisor](../monitoring/exporters/README.md)
+- [GitHub Actions e Dependabot](../.github/README.md) · [Banner e imagens](../assets/README.md) · [Registro de evidências](../evidence/README.md)
 - [Runbooks de operação](runbooks/README.md) e [playbooks de incidentes](playbooks/README.md)
 
 **A fonte operacional atual é Docker Compose.** Kubernetes e receptor MITRE são optativos/declarativos; documentação de configuração não comprova que estão ativados.
@@ -53,7 +54,7 @@ A entrada web personalizada de laboratório é **`https://cjbank.com`**, resolvi
 
 | Área | Documentação de cada componente |
 | --- | --- |
-| Apps | [Mapa Apps](../apps/README.md) · [Frontend](../apps/frontend/README.md) · [Auth](../apps/backend/auth-service/README.md) · [Accounts](../apps/backend/accounts-api/README.md) · [Payments](../apps/backend/payments-service/README.md) · [Backend compartilhado](../apps/backend/common/README.md) |
+| Apps | [Mapa Apps](../apps/README.md) · [Frontend](../apps/frontend/README.md) · [telas e contratos](../apps/frontend/PAGINAS_E_CONTRATOS.md) · [Auth](../apps/backend/auth-service/README.md) · [Accounts](../apps/backend/accounts-api/README.md) · [Payments](../apps/backend/payments-service/README.md) · [Backend compartilhado](../apps/backend/common/README.md) |
 | Borda | [Firewall](../apps/firewall/README.md) · [Gateway](../apps/gateway/README.md) · [TLS-edge](../apps/tls-edge/README.md) |
 | Logs | [Logging](../logging/README.md) · [Alloy](../logging/alloy/README.md) · [Loki](../logging/loki/README.md) |
 | Métricas | [Prometheus](../monitoring/prometheus/README.md) · [Alertmanager](../monitoring/alertmanager/README.md) · [Grafana](../monitoring/grafana/README.md) |
