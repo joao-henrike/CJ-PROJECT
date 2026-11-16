@@ -1,6 +1,8 @@
 from datetime import timedelta
 
-from pydantic import SecretStr, field_validator
+from typing import Literal
+
+from pydantic import Field, SecretStr, field_validator
 
 from aurora_common.durations import parse_duration
 from aurora_common.settings import DatabaseSettings
@@ -19,6 +21,13 @@ class AuthSettings(DatabaseSettings):
     google_client_secret: SecretStr | None = None
     google_callback_url: str | None = None
     portal_base_url: str = "http://localhost:8080"
+    email_signup_required: bool = True
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from_email: str | None = None
+    smtp_security: Literal["starttls", "ssl"] = "starttls"
 
     @field_validator("jwt_expires_in", mode="before")
     @classmethod
