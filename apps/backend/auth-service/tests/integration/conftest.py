@@ -31,7 +31,8 @@ def _require_database() -> None:
 
 def _client(**settings_overrides):
     _require_database()
-    app = create_app(AuthSettings(**settings_overrides))
+    # Legacy contract fixtures validate old endpoints explicitly; new signup flow has separate tests.
+    app = create_app(AuthSettings(email_signup_required=False, **settings_overrides))
     # raise_server_exceptions=False: queremos ver a resposta 500 real, não a exceção no teste.
     return TestClient(app, follow_redirects=False, raise_server_exceptions=False)
 
