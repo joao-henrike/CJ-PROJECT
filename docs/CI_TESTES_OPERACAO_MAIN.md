@@ -8,7 +8,6 @@ Arquivo fonte: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). Evento
 
 | Job | Função e validação |
 | --- | --- |
-| `run` | Job do workflow; consulte as etapas abaixo |
 | `test` | Validação principal, backend Python em MariaDB efêmero, contratos de frontend/mobile, rede, Compose, segurança e métricas |
 | `mobile-https-contracts` | Contrato de HTTPS mobile e configuração Compose segura |
 | `grafana-dashboard-import` | Importação/validação dos dashboards Grafana no ambiente CI |
@@ -16,10 +15,6 @@ Arquivo fonte: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). Evento
 | `dependency-security` | Auditoria de dependências e segredos/pins |
 
 ### Etapas de pipeline (nomes extraídos do arquivo)
-
-**run**
-
-- Etapas sem nome ou não detectadas automaticamente
 
 **test**
 
