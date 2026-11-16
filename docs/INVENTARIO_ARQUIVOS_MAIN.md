@@ -1,6 +1,6 @@
 # CJ-PROJECT — inventário integral de arquivos da `main`
 
-> Gerado a partir da resposta da API Git Trees para `main`, em 16/11/2026; inventário atualizado depois da publicação dos novos guias. **Snapshot de árvore:** `37507ea0e57b5e0a272d22fe0fd9080a725e747e`. `329` arquivos (blobs) e `75` diretórios; resposta truncada: **não**.
+> Gerado a partir da resposta da API Git Trees para `main`, em 16/11/2026; inventário atualizado depois da publicação dos novos guias. **Snapshot de árvore:** `ce4d0e66bcef40b28009244ab5ade9391daa9ff5`. `330` arquivos (blobs) e `75` diretórios; resposta truncada: **não**.
 >
 > **Limite:** este é o *mapa exaustivo dos arquivos versionados nesta captura*; a classificação do papel de arquivos periféricos usa caminhos/extensões e **não prova execução nem leitura linha a linha de todos os arquivos**. Configurações operacionais e versões declaradas estão detalhadas no [Mapa completo de componentes](MAPA_COMPONENTES_CONFIGURACOES_MAIN.md) e no [Catálogo de versões](VERSOES_DEPENDENCIAS_MAIN.md). Os arquivos de evidências/saídas não significam serviços habilitados.
 
@@ -30,9 +30,9 @@
 | 13 · Prometheus / alertas e observabilidade | 5 |
 | 14 · Kubernetes de referência | 8 |
 | 15 · Scripts operacionais e de teste | 22 |
-| 16 · Documentação e diagramas | 32 |
+| 16 · Documentação e diagramas | 33 |
 | 17 · Arquivos de raiz, segurança e evidências | 5 |
-| **Total** | **329** |
+| **Total** | **330** |
 
 ## 01 · GitHub Actions e dependências
 
@@ -437,6 +437,7 @@
 | [`docs/MAPA_COMPONENTES_CONFIGURACOES_MAIN.md`](../docs/MAPA_COMPONENTES_CONFIGURACOES_MAIN.md) | Documento técnico auditado: MAPA_COMPONENTES_CONFIGURACOES_MAIN.md | 30251 | `8351013a3099` |
 | [`docs/OBSERVABILIDADE_DETALHADA_MAIN.md`](../docs/OBSERVABILIDADE_DETALHADA_MAIN.md) | Documento técnico auditado: OBSERVABILIDADE_DETALHADA_MAIN.md | 14266 | `94efc628a942` |
 | [`docs/VERSOES_DEPENDENCIAS_MAIN.md`](../docs/VERSOES_DEPENDENCIAS_MAIN.md) | Documento técnico auditado: VERSOES_DEPENDENCIAS_MAIN.md | 41415 | `8fc5166f60e8` |
+| [`docs/CATALOGO_MODULOS_APLICACAO_MAIN.md`](../docs/CATALOGO_MODULOS_APLICACAO_MAIN.md) | Catálogo de responsabilidades de módulos de aplicação | 30703 | `93181d413c41` |
 
 ## 17 · Arquivos de raiz, segurança e evidências
 
