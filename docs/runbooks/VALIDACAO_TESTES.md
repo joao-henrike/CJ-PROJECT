@@ -32,8 +32,8 @@ python3 scripts/validate-grafana-provisioning.py
 
 | Script/componente | Impacto e cuidados |
 | --- | --- |
-| `scripts/validate-e2e.sh` | Pode criar usuários/transferências e registros temporários; executar somente em laboratório e revisar cleanup |
-| `scripts/smoke-test.sh` | Ensaio de cadastro, login, transferência e pagamento fictícios; gera eventos |
+| `scripts/validate-e2e.sh` | **Usa o Compose base e a base ativa por padrão**; cria usuário/conta, sessão, Pix, tenta pagamento e executa cleanup SQL. Exige uma stack completa separada; `docker-compose.test.yml` sozinho não isola esse script |
+| `scripts/smoke-test.sh` | **Escreve em saldo seed `cliente1` e no ledger sem cleanup**. Não executar no ambiente persistente para auditoria apenas de leitura |
 | `CJ_DEEP=1 bash scripts/validate-cjbank-total.sh` | Teste backend adicional em banco temporário; build consome recursos |
 | `infra/docker-compose.test.yml` | MariaDB efêmero em tmpfs e pytest; nunca misturar volumes com Compose principal |
 | `scripts/test-network.sh` | Executa probes de rede e logs; usar apenas quando autorizado no host |
