@@ -8,10 +8,10 @@ const path = require('node:path');
 const root = process.cwd();
 
 // Git blob hashes from the source files in branch Tiago. This test makes
-// accidental visual edits to the original HTML, CSS, or logo fail CI.
+// accidental visual edits to the *unchanged historical* screens or logo fail CI.
+// cadastro.html is intentionally excluded: the verified-email signup adds a third step.
 const preservedFiles = {
   'login.html': 'f2921e1aa54b2782ccc85d1ff2064fbd6b1bbf1a',
-  'cadastro.html': '0b38a7743dc61e91bf87724eaabadb82c335e858',
   'dashboard.html': 'fa8d775b35240c26b6ea6d80e3134908bf55c6a3',
   'conta.html': 'd76736bf8a5600702864046ea19b4d75d862e724',
   'transferencias.html': '0af1eff93e0b33bc7b9c216bc06a875458b83727',
@@ -53,6 +53,13 @@ for (const [relativePath, expectedSha] of Object.entries(preservedFiles)) {
 }
 console.log(`OK: ${Object.keys(preservedFiles).length} original Tiago HTML/CSS/image files remain byte-identical.`);
 
+const newSignupHtml = readFileSync(path.join(root, 'apps/frontend/public/cadastro.html'), 'utf8');
+for (const token of ['id="email"', 'id="phone"', 'id="stepEmailVerification"', 'id="emailCode"',
+                     'id="verifyEmailCode"', 'id="resendEmailCode"']) {
+  assert.ok(newSignupHtml.includes(token), 'Cadastros com email verificavel exigem ' + token);
+}
+console.log('OK: cadastro possui email, telefone opcional e codigo OTP.');
+
 const screens = ['login', 'cadastro', 'dashboard', 'conta', 'transferencias', 'pagamentos', 'pix', 'perfil'];
 for (const screen of screens) {
   const html = readFileSync(path.join(root, `apps/frontend/public/${screen}.html`), 'utf8');
@@ -64,7 +71,7 @@ console.log('OK: all eight screens reference their matching CSS and JavaScript a
 
 const contracts = {
   'login.js': ['/api/auth/login', '/api/auth/health'],
-  'cadastro.js': ['/api/auth/signup'],
+  'cadastro.js': ['/api/auth/signup/start', '/api/auth/signup/verify', '/api/auth/signup/resend'],
   'dashboard.js': ['/api/accounts/me', '/api/accounts/transactions?limit=10'],
   'conta.js': ["api('/accounts/me')", "api('/accounts/transactions?limit=100')", "$$('.receipt-row', modal)"],
   'transferencias.js': ["api('/accounts/lookup/'", "api('/accounts/transfers'"],
