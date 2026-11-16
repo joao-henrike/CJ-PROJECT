@@ -10,6 +10,7 @@
 | [Versões e dependências](VERSOES_DEPENDENCIAS_MAIN.md) | Tags de imagens Docker e Dockerfiles, pins Python, manifests npm e **649 entradas** resolvidas em lockfiles, ferramentas CI |
 | [Mapa de componentes e configurações](MAPA_COMPONENTES_CONFIGURACOES_MAIN.md) | **23 serviços** do Compose base; redes, volumes, portas, profiles, variáveis, hardening, fluxos, HTTPS, banco, mobile, MITRE e Kubernetes |
 | [Endpoints e banco de dados](API_FLUXOS_DADOS_MAIN.md) | **46 decoradores** FastAPI e **16 tabelas** SQL com colunas, restrições, relações e fluxos |
+| [Catálogo dos módulos de aplicação](CATALOGO_MODULOS_APLICACAO_MAIN.md) | **186 arquivos** de código e manifests em backend/frontend/mobile/portal e automação, com funções resumidas |
 | [CI, testes e operação](CI_TESTES_OPERACAO_MAIN.md) | Jobs da CI, **22 scripts**, pré-requisitos, side effects e testes isolados |
 | [Observabilidade detalhada](OBSERVABILIDADE_DETALHADA_MAIN.md) | **27 painéis** Grafana, sete alertas Prometheus, sete jobs scrape, templates Zabbix e dez mapeamentos MITRE |
 | [Instalação HTTPS em outro PC](INSTALL_HTTPS_NEW_PC.md) | Preparação Debian/Kali, Docker/Compose, host DNS, CA, TLS, branches, segurança e diagnóstico |
