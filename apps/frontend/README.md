@@ -2,7 +2,7 @@
 
 > **Atualizado em 14/11/2026:** operação web local HTTPS validada em `https://cjbank.com`, sem porta na URL; [guia de validações, certificados e histórico](../../docs/HTTPS_LOCAL_CJBANK.md). As telas originais seguem preservadas, sem redesign nesta mudança.
 
-O frontend é servido pelo Express em `apps/frontend`. As oito telas originais da branch `Tiago` foram copiadas para `apps/frontend/public`; **todos os arquivos HTML, CSS e a imagem original foram preservados byte a byte**. A integração com as APIs é feita nos JavaScripts de cada tela, mais um endpoint de backend para troca de senha autenticada.
+O frontend é servido pelo Express em `apps/frontend`. A primeira integração importou as oito telas históricas da branch `Tiago`; **a main atual recebeu alterações posteriores**, incluindo a landing e os controles de acessibilidade. Por isso, a preservação byte a byte deve ser entendida como **registro histórico da importação**, não como garantia de que todos os arquivos continuam idênticos hoje. A integração com as APIs é feita nos JavaScripts de cada tela, mais um endpoint de backend para troca de senha autenticada.
 
 ## Atualização da landing page e correção de HTTP 500 — main, novembro de 2026
 
@@ -28,6 +28,8 @@ Confirmar HTTP 200 e recarregar Firefox com Ctrl+Shift+R. A mudança no Dockerfi
 ## Próxima fase planejada: modernização visual
 
 Em 03/11/2026 foram registradas **8 referências WEB originais e 14 referências MOBILE de apps bancários/financeiros (22 no total)** para uma modernização posterior das interfaces web e do aplicativo Expo/React Native. A lista integral, a separação por plataforma, o roteiro de UX e os cuidados com a CI estão em [`docs/FRONTEND_REDESIGN_REFERENCES.md`](../../docs/FRONTEND_REDESIGN_REFERENCES.md). **Ainda não há autorização de implementação**; as telas e os contratos existentes devem permanecer intactos até a decisão de iniciar essa fase. Ao redesenhar, rever os testes que congelam os hashes do visual original, mantendo cobertura de comportamento e integrações.
+
+Para a descrição de **cada tela, CSS, JavaScript, contrato HTTP e validação**, consulte o [manual de páginas e contratos](PAGINAS_E_CONTRATOS.md).
 
 ## Telas originais e endereços
 
