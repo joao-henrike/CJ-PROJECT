@@ -46,7 +46,7 @@ A entrada web personalizada de laboratório é **`https://cjbank.com`**, resolvi
 
 ## Runbooks, playbooks e documentação por componente
 
-**Operação planejada:** [Índice dos 11 runbooks](runbooks/README.md) — inicialização diária, atualização e rollback, HTTPS, observabilidade, backup/restore, Zabbix, segredos, mobile/NFC, validação e versões.
+**Operação planejada:** [Índice dos 12 runbooks](runbooks/README.md) — inicialização diária, atualização e rollback, HTTPS, observabilidade, backup/restore, Zabbix, segredos, mobile/NFC, validação e versões.
 
 **Resposta a falhas/incidentes:** [Índice dos 12 playbooks](playbooks/README.md) — HTTP 500 no frontend, web indisponível, MariaDB, autenticação, transações fictícias, Grafana, Alloy/Loki, Alertmanager, Zabbix, mobile, recuperação de dados e resposta a incidente de segurança.
 
