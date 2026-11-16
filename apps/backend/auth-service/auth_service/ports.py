@@ -13,8 +13,12 @@ class AuthRepository(Protocol):
     async def find_google_user(self, google_sub: str) -> GoogleUser | None: ...
     async def username_exists(self, username: str) -> bool: ...
     async def document_exists(self, document_id: str) -> bool: ...
+    async def email_exists(self, email: str) -> bool: ...
 
-    async def insert_customer(self, full_name: str, document_id: str | None) -> int:
+    async def insert_customer(
+        self, full_name: str, document_id: str | None,
+        contact_email: str | None = None, phone_e164: str | None = None,
+    ) -> int:
         """Levanta `DuplicateDocumentError` se o documento já existir."""
 
     async def insert_user(
