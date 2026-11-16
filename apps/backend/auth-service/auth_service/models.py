@@ -28,6 +28,7 @@ class NewCustomer:
     google_sub: str | None = None
     email: str | None = None
     email_verified: bool = False
+    phone_e164: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
