@@ -1,0 +1,57 @@
+# Prometheus — métricas, séries e regras de alerta
+
+> **Versão no Compose:** `prom/prometheus:v3.13.5`. Fontes: [scrapes](prometheus.yml), [regras](alert-rules.yml), [Compose](../../infra/docker-compose.yml).
+
+## Responsabilidades e configuração
+
+- Endpoint host: `http://127.0.0.1:9090`; endpoint interno: `http://prometheus:9090`.
+- Imagem `v3.13.5`; rede `bank_net` e `observability_net`; volume `prometheus_data:/prometheus` para TSDB.
+- Inicialização: `--config.file=/etc/prometheus/prometheus.yml`, `--storage.tsdb.path=/prometheus`, `--storage.tsdb.retention.time=15d`, `--web.enable-lifecycle`.
+- `global.scrape_interval: 15s`; `evaluation_interval: 15s`; `external_labels: projeto=painel-governanca-cibersegurança, cenario=banco`.
+- Jobs (em `scrape_configs`): `prometheus`, `node-exporter`, `cadvisor`, `frontend`, `auth-service`, `accounts-api`, `payments-service`.
+- Aplicação exporta métricas HTTP `bank_http_requests_total`, `bank_http_request_duration_seconds`, e indicadores de login/transferência. O Nginx gateway **não** possui exporter Prometheus.
+- Alertmanager é `alertmanager:9093`; regras carregadas em `/etc/prometheus/alert-rules.yml` (bind read-only).
+
+## Sete regras declaradas
+
+| Grupo | Alerta | Expressão/limiar | Sustentação |
+| --- | --- | --- | --- |
+| disponibilidade | `ServicoIndisponivel` | `up` dos serviços FastAPI/web = 0 | 30s |
+| disponibilidade | `ServidorIndisponivel` | `up{job="node-exporter"}=0` | 30s |
+| transacional | `TaxaDeErroAltaTransferencias` | Falhas / total maior que 0,2 em 5m | 2m |
+| transacional | `PicoDeAutenticacoesMalsucedidas` | Falhas login por segundo maior que 0,5 | 1m |
+| transacional | `TaxaDeErrosHTTPAlta` | 5xx >5% e RPS >0,2 | 2m |
+| transacional | `AltaLatenciaAPI` | P95 da latência HTTP >1s | 5m |
+| infraestrutura | `ContainerAltoUsoCPU` | >0,9 CPU (aprox. 1 núcleo) | 5m |
+
+**Não confunda expressão declarada e alerta disparado.** Por exemplo, a expressão de erro de transferências divide contadores: se não existirem eventos no período, pode resultar em vetor vazio. Para réplicas, alvos por nome de serviço não garantem captura de cada réplica.
+
+## Operação e verificação
+
+```bash
+cd "$(git rev-parse --show-toplevel)" || exit 1
+dc() {
+  sudo docker compose --profile https --env-file infra/.env \
+    -f infra/docker-compose.yml -f infra/docker-compose.https.yml \
+    -f infra/docker-compose.security.yml "$@"
+}
+dc ps prometheus
+dc logs --tail=100 prometheus
+curl --noproxy '*' -fsS http://127.0.0.1:9090/-/ready
+curl --noproxy '*' -fsS http://127.0.0.1:9090/api/v1/targets
+curl --noproxy '*' -fsS http://127.0.0.1:9090/api/v1/rules
+curl --noproxy '*' -fsSG --data-urlencode 'query=up' \
+  http://127.0.0.1:9090/api/v1/query
+```
+
+No navegador, `http://127.0.0.1:9090/targets` e `/alerts`. Datasource Grafana [configurado](../grafana/README.md) com UID `prometheus`; `isDefault: true`. A API `--web.enable-lifecycle` aumenta a superfície de gestão: mantenha bind loopback e nunca exponha o laboratório.
+
+## Falhas e mitigação
+
+- `up=0`: consulte `dc ps <serviço>`, `dc logs --tail=100 <serviço>`, DNS no `bank_net`, HTTP `/metrics`.
+- Séries faltando apesar do serviço saudável: verifique roteamento, name DNS e qual réplica foi scrapeada; não conclua que todos os containers estão instrumentados.
+- `/api/v1/rules` vazio: verifique mount `alert-rules.yml`, configuração e logs de parsing.
+- Grafana vazio: consultar datasource e PromQL no Explore antes de alterar dashboard.
+- TSDB sem dados: verificar espaço/volume `prometheus_data`; não remover para resolver.
+
+Ver [runbook de observabilidade](../../docs/runbooks/OBSERVABILIDADE.md) e [playbook de alertas](../../docs/playbooks/ALERTA_PROMETHEUS.md).
