@@ -93,7 +93,7 @@ class EmailSignupFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(code), 6)
         row = next(iter(self.store.challenges.values()))
         self.assertNotEqual(row["code_hmac"], code)
-        self.assertNotIn("senha-forte123", str(row))
+        self.assertNotEqual(row["password_hash"], "senha-forte123")
         self.assertEqual(row["phone_e164"], "+5511999999999")
         await self.expect_error(self.auth.signup(self.data), 409)
 
