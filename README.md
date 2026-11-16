@@ -26,6 +26,19 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 
 > **Aviso de escopo:** este catálogo documenta a configuração e o código declarados na `main`; não prova que toda a aplicação foi executada, que cada pacote está instalado naquele exato patch ou que a CI do commit está verde. Não publique dados reais nem execute comandos de destruição dos volumes.
 
+## Manual operacional e documentação por serviço
+
+A estrutura de documentação da `main` também é organizada diretamente nas pastas de cada tecnologia, além dos catálogos gerais:
+
+- **[Runbooks operacionais](docs/runbooks/README.md)** — 10 procedimentos: operação diária, atualização/rollback, HTTPS, monitoramento, backups, Zabbix, segredos, mobile, testes e versões.
+- **[Playbooks de falhas e incidentes](docs/playbooks/README.md)** — 12 diagnósticos com contenção, recuperação proporcional e validação.
+- **[Apps: índice técnico por módulo](apps/README.md)** — frontend, 3 APIs, serviços de borda, mobile, autoscaler, geração de carga e código legado.
+- **[Logging](logging/README.md)** — [Alloy](logging/alloy/README.md) e [Loki](logging/loki/README.md), com configuração de ingestão, labels, LogQL, retenção e segurança.
+- **[Monitoramento](monitoring/README.md)** — [Prometheus](monitoring/prometheus/README.md), [Alertmanager](monitoring/alertmanager/README.md), [Grafana](monitoring/grafana/README.md), [Zabbix](monitoring/zabbix/README.md) e [MITRE](monitoring/mitre/README.md).
+- **[Infraestrutura Docker](infra/README.md)** e **[MariaDB](db/mariadb/README.md)** — arquivos de configuração, redes, volumes, segredos, init scripts e migrations.
+
+Para procurar um problema, comece pelo **playbook do sintoma**. Para executar uma rotina segura, comece pelo **runbook da atividade**. Os documentos não autorizam apagar volumes nem comprovam homologação de produção.
+
 ## Acesso web HTTPS atual (laboratório Debian)
 
 **URL:** `https://cjbank.com` (mapeamento **local** de `/etc/hosts` para `127.0.0.1:443`; não é domínio registrado ou publicação na Internet).
