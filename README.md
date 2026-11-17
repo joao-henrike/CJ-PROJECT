@@ -10,9 +10,225 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 
 > **Aviso:** todos os clientes, saldos, chaves e pagamentos são dados de laboratório. O Pix é simulado no ledger local: não existe integração com SPI/DICT do Banco Central e nenhuma movimentação real de dinheiro. Não use este repositório como sistema bancário de produção.
 
+## Instalação e primeiro start
+
+**Caminho oficial recomendado (Debian/Kali): clone → ambiente → HTTPS → validação → acesso.** Este tutorial sobe a aplicação web completa de laboratório, os bancos, a borda TLS/firewall/gateways, as APIs, a geração de tráfego e a observabilidade (Grafana, Prometheus, Alertmanager, Loki, Alloy, exporters e Zabbix). O mobile e o autoscaler são perfis opcionais; SMTP exige credenciais externas para cadastro por e-mail.
+
+### 1. Preparar o Linux e obter a main
+
+~~~bash
+sudo apt update
+sudo apt install -y git curl openssl ca-certificates libnss3-tools python3
+docker --version
+docker compose version
+sudo systemctl enable --now docker
+sudo docker info >/dev/null
+~~~
+
+Docker Engine e Compose **v2.24.4 ou mais recente** devem estar instalados (o overlay usa `!override`). Se não estiverem, siga a [instalação oficial do Docker Engine](https://docs.docker.com/engine/install/) e do [plugin Compose](https://docs.docker.com/compose/install/linux/), para sua distribuição. Execute os scripts de start como usuário normal, não com `sudo bash`.
+
+**Instalação nova** (não execute sobre uma pasta já existente):
+
+~~~bash
+mkdir -p ~/Projects
+git clone --branch main https://github.com/joao-henrike/CJ-PROJECT.git ~/Projects/CJ-PROJECT
+cd ~/Projects/CJ-PROJECT
+~~~
+
+**Instalação existente**: entre no seu clone, inclusive se a pasta tiver outro nome. Confira a branch e preserve suas alterações antes de atualizar:
+
+~~~bash
+cd ~/Projects/CJ-PROJECT   # ajuste ao caminho do clone existente
+git status -sb
+git branch --show-current
+~~~
+
+Somente se estiver na `main` e depois de revisar alterações locais:
+
+~~~bash
+git pull --ff-only origin main
+~~~
+
+Se houver conflito ou estiver em outra branch, pare e siga o [guia por branch](docs/INSTALL_HTTPS_NEW_PC.md). Não force checkout/reset. Antes de atualizar uma instalação com dados importantes, faça [backup](docs/runbooks/BACKUP_RESTAURACAO.md).
+
+### 2. Criar e configurar infra/.env
+
+**Somente instalação nova, sem volumes anteriores que precisem ser recuperados.** Se perdeu o .env de uma instalação existente, restaure o arquivo original do backup; senhas novas não alteram as credenciais dentro dos bancos persistidos. O nome do projeto Compose identifica os volumes: não o altere em uma instalação existente.
+
+Execute na raiz do clone. O bloco usa o modelo completo, gera segredos criptograficamente aleatórios, protege o arquivo e não o sobrescreve se já existir.
+
+~~~bash
+cd "$(git rev-parse --show-toplevel)" || exit 1
+python3 - <<'PY'
+from pathlib import Path
+import os
+import re
+import secrets
+
+p = Path("infra/.env")
+if p.exists():
+    os.chmod(p, 0o600)
+    print("infra/.env existente preservado (inclusive COMPOSE_PROJECT_NAME).")
+    raise SystemExit(0)
+
+template = Path("infra/.env.example").read_text(encoding="utf-8")
+keys = (
+    "MARIADB_ROOT_PASSWORD", "DB_APP_PASSWORD", "JWT_SECRET",
+    "GRAFANA_ADMIN_PASSWORD", "ZABBIX_DB_PASSWORD",
+    "ZABBIX_ADMIN_PASSWORD", "ZABBIX_GRAFANA_PASSWORD",
+    "ZABBIX_MARIADB_MONITOR_PASSWORD", "MFA_ENCRYPTION_KEY",
+)
+project = "cj-" + re.sub(r"[^a-z0-9_-]", "-", Path.cwd().name.lower())
+lines, seen = [], set()
+for line in template.splitlines():
+    if "=" in line and not line.lstrip().startswith("#"):
+        key, value = line.split("=", 1)
+        if key in seen:
+            raise SystemExit(f"Chave duplicada no modelo: {key}")
+        seen.add(key)
+        if key in keys and not value.strip():
+            line = f"{key}={secrets.token_hex(32)}"
+        elif key == "COMPOSE_PROJECT_NAME":
+            line = f"{key}={project}"
+    lines.append(line)
+for key in keys:
+    if key not in seen:
+        lines.append(f"{key}={secrets.token_hex(32)}")
+if "COMPOSE_PROJECT_NAME" not in seen:
+    lines.append(f"COMPOSE_PROJECT_NAME={project}")
+os.umask(0o077)
+with p.open("x", encoding="utf-8") as out:
+    out.write("\n".join(lines) + "\n")
+print("PASS: ambiente completo criado; segredos não exibidos.")
+PY
+~~~
+
+Só use o nome gerado para uma instalação realmente nova; verifique `sudo docker compose ls -a` e `sudo docker volume ls` antes se já utilizou o CJBank neste host. Em clones existentes, mantenha o projeto original e as senhas. Não versione .env, chaves CA ou backups.
+
+**Cadastro com verificação de e-mail:** a partir da implementação OTP, o SMTP é necessário para criar novas contas locais. Edite `nano infra/.env` e preencha com dados do seu próprio provedor:
+
+| Variável | Configuração |
+|---|---|
+| `SMTP_HOST` | Servidor SMTP |
+| `SMTP_PORT` | 587 (STARTTLS) ou 465 (SSL implícito) |
+| `SMTP_USERNAME` | Usuário SMTP |
+| `SMTP_PASSWORD` | Credencial SMTP |
+| `SMTP_FROM_EMAIL` | Remetente verificado no provedor |
+| `SMTP_SECURITY` | `starttls` ou `ssl` |
+
+Sem SMTP, a stack pode iniciar, mas o cadastro local retorna HTTP 503; não há bypass de OTP no runtime principal. Veja [SMTP, contratos e testes](docs/EMAIL_VERIFICATION_SMTP.md). Google OAuth depende de OAuth Client ID/Secret e callback aceito pelo provedor; SMS depende de integração externa (não habilitado automaticamente). Não invente credenciais. A chave MFA é preservada, mas a configuração atual não a repassa explicitamente ao accounts-api; por padrão o código deriva a chave de JWT_SECRET.
+
+### 3. Subir todo o CJBank via automação HTTPS
+
+Da raiz do clone, valide a composição antes de iniciar e use o instalador já versionado:
+
+~~~bash
+sudo docker compose --profile https --env-file infra/.env \
+  -f infra/docker-compose.yml -f infra/docker-compose.https.yml \
+  -f infra/docker-compose.security.yml config --quiet && \
+bash scripts/up-cjbank-local.sh && \
+bash scripts/test-cjbank-local.sh
+~~~
+
+O [up-cjbank-local.sh](scripts/up-cjbank-local.sh) prepara o hostname local em /etc/hosts, porta 443, URLs, CA e certificado SAN, com backup privado do .env. Ele chama [up-https.sh](scripts/up-https.sh), que confia a CA no Debian e nos perfis Firefox existentes, executa o build/start de todos os serviços padrão com os três arquivos Compose e aplica [migrate-email-signup.sh](scripts/migrate-email-signup.sh) (migração aditiva do OTP). O bootstrap dos bancos novos e do Zabbix acontece pelo Compose; o Grafana provisiona datasources/dashboards. O teste HTTPS verifica a resolução local, cadeia TLS, páginas e health das APIs sem ignorar certificados.
+
+Abra o Firefox uma vez antes do start em um computador novo para criar o perfil. Se necessário, feche o navegador, execute `bash scripts/trust-dev-ca.sh` e abra-o novamente. Não use `curl -k` nem aceite avisos TLS como solução. O nome cjbank.com é apenas uma resolução local para 127.0.0.1; não é domínio público do projeto.
+
+### 4. Conferir serviços e acessar
+
+Use esta função na raiz do clone para todos os comandos operacionais do modo HTTPS (redefina em cada novo terminal):
+
+~~~bash
+dc() {
+  sudo docker compose --profile https --env-file infra/.env \
+    -f infra/docker-compose.yml \
+    -f infra/docker-compose.https.yml \
+    -f infra/docker-compose.security.yml "$@"
+}
+dc ps -a
+dc logs --tail=80 zabbix-bootstrap
+~~~
+
+Os serviços contínuos devem estar Running/healthy quando possuem healthcheck; zabbix-bootstrap é uma tarefa de inicialização que deve terminar com código 0. O perfil mobile e o autoscaling não precisam estar ativos. Não confunda Exited (0) do bootstrap com falha.
+
+| Serviço | Acesso no próprio host |
+|---|---|
+| Aplicação principal | https://cjbank.com |
+| Login | https://cjbank.com/login.html |
+| Cadastro | https://cjbank.com/cadastro.html |
+| Grafana | http://127.0.0.1:3001 |
+| Zabbix | http://127.0.0.1:8082 |
+| Prometheus | http://127.0.0.1:9090/targets |
+| Alertmanager | http://127.0.0.1:9093 |
+| Loki (API) | http://127.0.0.1:3100/ready |
+| Node exporter | http://127.0.0.1:9100/metrics |
+| cAdvisor | http://127.0.0.1:18080 |
+
+- Aplicação: conta seed fictícia documentada `cliente1` / `teste123` (somente laboratório; caso o volume tenha sido alterado, use a conta de teste existente).
+- Grafana: usuário de GRAFANA_ADMIN_USER, padrão admin; senha GRAFANA_ADMIN_PASSWORD.
+- Zabbix: usuário Admin, senha ZABBIX_ADMIN_PASSWORD após bootstrap bem-sucedido. O usuário grafana_reader é para integração de leitura, não para administrar o Zabbix.
+- MariaDB: localhost:3307 no modo padrão, banco MARIADB_DATABASE; usuário de aplicação bank_app. Mantenha segredos privados. Em volumes existentes, as credenciais persistidas podem ser diferentes se houve rotação.
+
+Consulte as credenciais configuradas localmente em `infra/.env`; não as cole em chats, tickets ou commits. As portas da aplicação HTTP base 8080/8090 são removidas pelo overlay HTTPS.
+
+### 5. Validação técnica e aceite funcional
+
+~~~bash
+bash scripts/test-cjbank-local.sh
+CJ_DEEP=1 bash scripts/validate-cjbank-total.sh
+~~~
+
+O segundo comando é a validação geral com testes adicionais em ambiente temporário isolado. Revise o relatório privado indicado ao final (PASS/FAIL/WARN/SKIP); não publique logs sensíveis. O modo profundo pode consumir recursos do host. A validação não prova login real no navegador, entrega SMTP, OAuth, NFC, recuperação de desastre ou produção.
+
+Checklist manual com dados fictícios:
+
+- Firefox: abrir a aplicação com TLS confiável; testar login, dashboard, logout, cadastro com OTP (quando SMTP configurado) e operações de demonstração.
+- Prometheus: conferir targets UP; Grafana: conferir datasources e dashboards provisionados e intervalos de coleta; Zabbix: conferir host MariaDB, últimos dados e bootstrap; Loki: conferir ingestão de logs.
+- Não rode smoke-test.sh na stack persistente: ele altera saldo seed e não faz cleanup. O E2E que altera dados deve ser executado em stack completa segregada; consulte [catálogo de scripts](scripts/README.md).
+
+### 6. Atualizar, reiniciar, parar e diagnosticar
+
+Para voltar a subir, não recrie o .env. Da raiz do mesmo clone:
+
+~~~bash
+bash scripts/up-cjbank-local.sh && bash scripts/test-cjbank-local.sh
+~~~
+
+Para atualizar a main existente (depois de confirmar branch, working tree e backup):
+
+~~~bash
+git pull --ff-only origin main && \
+bash scripts/up-cjbank-local.sh && \
+bash scripts/test-cjbank-local.sh
+~~~
+
+Usando a função dc definida acima:
+
+~~~bash
+dc ps -a
+dc logs --tail=100 tls-edge firewall gateway frontend
+dc logs --tail=100 auth-service accounts-api payments-service db
+dc logs --tail=100 grafana prometheus loki alloy zabbix-server zabbix-bootstrap
+# Se necessário, rebuild somente do frontend:
+dc up -d --build --no-deps frontend
+# Parar preservando containers e volumes:
+dc stop
+~~~
+
+Para erros de porta 443 ocupada, rede Docker sobreposta, certificados, bootstrap Zabbix, credenciais ou 502, consulte o [diagnóstico por sintoma](docs/INSTALL_HTTPS_NEW_PC.md#5-diagnóstico-rápido-de-problemas-recorrentes) e os [playbooks](docs/playbooks/README.md). Não use down -v, prune --volumes, nem altere o COMPOSE_PROJECT_NAME para tentar corrigir falhas. Subir um clone novo não restaura os dados do antigo.
+
+### 7. Componentes opcionais e configurações adicionais
+
+- **Mobile Expo/NFC:** perfil mobile, documentação [apps/mobile/README.md](apps/mobile/README.md) e [HTTPS/CA mobile](docs/MOBILE_HTTPS_CA.md). Requer endpoint HTTPS alcançável pelo dispositivo, certificado confiável e, para NFC, development build; o hostname loopback deste tutorial não funciona em outro aparelho. Após configurar a rede de laboratório e EXPO_PUBLIC_API_URL conforme o guia, use `dc --profile mobile up -d --build mobile` e `dc logs -f mobile`. Não exponha a stack à Internet.
+- **Autoscaler:** perfil autoscaling, opcional e com acesso privilegiado ao Docker Engine. Revise [monitoramento e limites](monitoring/README.md) antes de ativar. Em laboratório dedicado e autorizado, `dc --profile autoscaling up -d --build autoscaler` inicia o componente opcional; não é requisito para o banco funcionar.
+- **Migrações existentes:** o bootstrap inicial SQL só ocorre em volume novo; o script HTTPS aplica automaticamente a migração OTP. Para outras migrações, verifique schema, faça backup e siga a seção de banco e [scripts](scripts/README.md); não presuma que todo DDL é aplicado no start.
+- **Modo HTTP histórico e branches antigas:** [histórico de instalação](docs/INSTALLATION_AND_TEST_HISTORY.md) e [guia por branch](docs/INSTALL_HTTPS_NEW_PC.md). Não misture os comandos do Compose base e dos overlays HTTPS para o mesmo projeto.
+
+> Procedimento atualizado em 17/11/2026 a partir dos scripts e configurações versionados; deve ser validado no host de destino. Não é uma comprovação de execução integral ou de homologação da aplicação.
+
 ## Documentação técnica integral da `main` (16/11/2026)
 
-**Comece pelo [Centro de documentação](docs/README.md)**. A auditoria da `main` organiza todas as tecnologias, suas versões declaradas, configurações e aplicação no projeto, sem confundir código com testes executados:
+**Para executar o projeto, comece pela [instalação completa](#instalação-e-primeiro-start). Para consulta técnica, use o [Centro de documentação](docs/README.md)**. A auditoria da `main` organiza todas as tecnologias, suas versões declaradas, configurações e aplicação no projeto, sem confundir código com testes executados:
 
 - [Inventário de arquivos versionados, tamanhos e SHAs](docs/INVENTARIO_ARQUIVOS_MAIN.md) — mapa da árvore Git.
 - [Tecnologias e versões — Docker, Python e todos os lockfiles npm](docs/VERSOES_DEPENDENCIAS_MAIN.md) — imagens, pacotes diretos/transitivos e ferramentas CI.
@@ -289,226 +505,6 @@ O perfil web oferece gerenciamento de chaves Pix. A chave por telefone só é v�
 Clientes de demonstração: cliente1 a cliente5, senha teste123. Troque/rotacione essas credenciais antes de qualquer demonstração compartilhada e nunca use dados pessoais ou senhas reais.
 
 > **Guia consolidado de execução e histórico (03/11/2026):** [baixar, configurar, subir e testar toda a stack](docs/INSTALLATION_AND_TEST_HISTORY.md), incluindo três dashboards Grafana e validação via API. A modernização do frontend ficou para uma fase futura, com [22 referências de interface catalogadas (8 WEB + 14 MOBILE)](docs/FRONTEND_REDESIGN_REFERENCES.md) e [histórico de decisões](docs/PROJECT_DECISIONS_HISTORY.md).
-
-## Instalação e primeiro start
-
-### Domínio local `https://cjbank.com` (Debian)
-
-Para usar a URL limpa `https://cjbank.com` **somente neste computador**, **primeiro copie o modelo completo para `infra/.env` e gere os segredos** conforme a seção **«3. Configure o projeto e gere os segredos»** abaixo ou o [guia atualizado de instalação do zero](docs/INSTALL_HTTPS_NEW_PC.md). **Somente depois**, execute `bash scripts/up-cjbank-local.sh` na raiz do repositório, sem `sudo`. Esse instalador **não cria `infra/.env` nem gera credenciais**; o script:
-
-- adiciona, se necessário, `127.0.0.1 cjbank.com` ao `/etc/hosts` com sudo, sem alterar mapeamentos conflitantes;
-- faz backup privado de `infra/.env` em `infra/.local-ca/env-before-local-cjbank.bak` e ajusta somente HTTPS para `127.0.0.1:443`, `PORTAL_BASE_URL` e `GOOGLE_CALLBACK_URL`;
-- reaproveita a CA local, emitindo um novo certificado de servidor somente quando necessário, com SAN `DNS:cjbank.com` (e `DNS:localhost`);
-- inicia a stack Docker e testa `https://cjbank.com` sem `curl -k`, mantendo os volumes.
-
-Depois, feche e abra o Firefox e acesse **`https://cjbank.com`** sem porta. As próximas inicializações podem continuar usando `bash scripts/up-https.sh`, pois a configuração fica em `infra/.env`; execute novamente `up-cjbank-local.sh` para renovar o certificado com o SAN do domínio.
-
-**Importante:** `cjbank.com` é um nome de domínio público em potencial. Essa configuração local oculta qualquer site público de mesmo nome **neste computador**. Ela não registra o domínio, não altera DNS público e não permite acesso de outros dispositivos. Não abra a porta 443 para a Internet. Login com Google exige cadastrar o novo callback no provedor, se estiver habilitado. Em produção, utilize um domínio realmente sob seu controle e certificado de CA pública.
-
-### HTTPS automático no ambiente local (Debian/Firefox)
-
-Para abrir o frontend web já em HTTPS **sem importar certificados manualmente**, depois de configurar `infra/.env` execute:
-
-```bash
-bash scripts/up-https.sh
-```
-
-Esse comando usa a porta definida em `infra/.env` — **443 após executar `up-cjbank-local.sh`**, ou 8443 no modo antigo. O script reutiliza (ou cria) a CA local, configura confiança no Debian e nos perfis Firefox/NSS existentes, inicia o TLS-edge e valida páginas e APIs. Execute **sem sudo**; ele solicita sudo apenas para modificar a confiança do sistema e operar o Docker. Feche e reabra o Firefox se já estiver aberto. A instalação de `libnss3-tools` pode ser feita automaticamente via apt.
-
-A CA é específica deste computador e **não é uma CA pública**. Não distribua `infra/.local-ca/ca.key`, não instale essa CA em dispositivos não controlados e não exponha esse laboratório na Internet. Para HTTPS público e sem configuração por dispositivo, use um domínio com certificado de uma autoridade pública (por exemplo, Let's Encrypt). O comando Docker Compose puro não consegue instalar confiança no navegador do host; use o script acima como ponto de entrada.
-
-
-### Pré-requisitos
-
-- Kali Linux ou outra distribuição Linux com acesso à Internet.
-- Docker Engine iniciado e o plugin **Docker Compose v2**.
-- `unzip` e OpenSSL (`openssl`) para extrair o ZIP e gerar os segredos.
-- Portas locais livres: 8080, 8090, 8081, 18080, 3001, 9090, 9093, 8082, 9100, 3100 e 3307.
-
-Se `docker compose version` não funcionar, instale o plugin Compose v2 seguindo a [documentação oficial do Docker para Linux](https://docs.docker.com/compose/install/linux/). Não confunda o comando atual `docker compose` com o antigo `docker-compose`.
-
-### 1. Clone a branch principal (`main`)
-
-Use a branch `main` como ponto de entrada do projeto. O clone mantém o histórico Git e permite executar os validadores que consultam branches, commits e arquivos versionados.
-
-```bash
-mkdir -p ~/Projects
-git clone --branch main --single-branch https://github.com/joao-henrike/CJ-PROJECT.git ~/Projects/CJ-PROJECT
-cd ~/Projects/CJ-PROJECT
-```
-
-A estrutura esperada é:
-
-```text
-~/Projects/CJ-PROJECT/
-├── .git/
-├── infra/
-│   ├── docker-compose.yml
-│   ├── docker-compose.test.yml
-│   └── .env.example
-├── apps/
-├── db/
-├── docs/
-├── monitoring/
-└── scripts/
-```
-
-Confirme a raiz antes de continuar:
-
-```bash
-test -f infra/docker-compose.yml && git branch --show-current
-```
-
-O segundo comando deve mostrar `main`. Para atualizar um clone existente, confira primeiro `git status -sb`; não sobrescreva alterações locais sem revisá-las.
-
-### 2. Verifique e inicie o Docker
-
-No terminal do Kali, execute:
-
-~~~bash
-docker --version
-docker compose version
-sudo systemctl enable --now docker
-~~~
-
-O comando `docker compose version` precisa funcionar antes de iniciar a stack. O comando `systemctl` habilita o serviço Docker na inicialização e o inicia agora.
-
-### 3. Configure o projeto e gere os segredos
-
-Os comandos seguintes consideram que a pasta extraída se chama `CJ-PROJECT`. Se você usou outro nome, altere o caminho do `cd`.
-
-Copie e execute o bloco inteiro:
-
-~~~bash
-cd ~/Projects/CJ-PROJECT
-
-# Confere se estamos na raiz correta
-if [ ! -f infra/docker-compose.yml ]; then
-    echo "ERRO: infra/docker-compose.yml não encontrado."
-    echo "Entre na pasta raiz onde o ZIP foi extraído."
-    exit 1
-fi
-
-# Cria o arquivo de ambiente sem sobrescrever um já existente
-cp -n infra/.env.example infra/.env
-
-# Define um nome exclusivo para esta instalação local
-sed -i 's/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=cj-project-main-local/' infra/.env
-
-# Preenche somente os segredos vazios, preservando os que já existem
-for key in \
-    MARIADB_ROOT_PASSWORD \
-    DB_APP_PASSWORD \
-    JWT_SECRET \
-    GRAFANA_ADMIN_PASSWORD \
-    ZABBIX_DB_PASSWORD \
-    ZABBIX_ADMIN_PASSWORD \
-    ZABBIX_GRAFANA_PASSWORD \
-    ZABBIX_MARIADB_MONITOR_PASSWORD \
-    MFA_ENCRYPTION_KEY
-do
-    current="$(grep -m1 "^${key}=" infra/.env | cut -d= -f2- || true)"
-
-    if [ -z "$current" ]; then
-        value="$(openssl rand -hex 32)"
-
-        if grep -q "^${key}=" infra/.env; then
-            sed -i "s|^${key}=.*|${key}=${value}|" infra/.env
-        else
-            printf '%s=%s\n' "$key" "$value" >> infra/.env
-        fi
-    fi
-done
-
-chmod 600 infra/.env
-
-echo "Configuração local pronta."
-~~~
-
-O bloco mantém os valores existentes e preenche somente as variáveis secretas que estiverem vazias. Ele também restringe as permissões de leitura do arquivo ao usuário proprietário.
-
-**Não é necessário configurar Google OAuth nem um provedor de SMS para começar a usar o login local de demonstração.** O OAuth do Google só funciona quando suas credenciais são configuradas separadamente. Não compartilhe `infra/.env`: ele contém os segredos locais.
-
-### 4. Valide e inicie o Banco Aurora / CJ Bank — modo HTTP base histórico
-
-Ainda na raiz `~/Projects/CJ-PROJECT`, valide a configuração do Compose:
-
-~~~bash
-sudo docker compose \
-  -p cj-project-main-local \
-  --env-file infra/.env \
-  -f infra/docker-compose.yml \
-  config --quiet
-~~~
-
-**Não execute o próximo `up` somente com `-f infra/docker-compose.yml` se você já estiver usando a configuração `cjbank.com` com overlays HTTPS**. Para essa configuração, use `bash scripts/up-cjbank-local.sh` no lugar dos comandos históricos desta etapa.
-
-Se estiver intencionalmente usando o modo HTTP base (sem overlays), construa e inicie os serviços:
-
-~~~bash
-sudo docker compose \
-  -p cj-project-main-local \
-  --env-file infra/.env \
-  -f infra/docker-compose.yml \
-  up -d --build
-~~~
-
-Confira o estado dos containers:
-
-~~~bash
-sudo docker compose \
-  -p cj-project-main-local \
-  --env-file infra/.env \
-  -f infra/docker-compose.yml \
-  ps
-~~~
-
-A primeira inicialização baixa imagens, constrói os serviços e inicializa os bancos. Pode levar alguns minutos. Se algum serviço ficar reiniciando ou não ficar saudável, consulte os logs:
-
-~~~bash
-sudo docker compose \
-  -p cj-project-main-local \
-  --env-file infra/.env \
-  -f infra/docker-compose.yml \
-  logs --tail=100
-~~~
-
-O nome `cj-project-main-local` isola esta instalação de outras stacks do Compose. Avisos sobre containers órfãos de outro projeto não significam, por si só, que seja necessário apagá-los; não use `--remove-orphans` sem verificar a que projeto esses containers pertencem.
-
-### 5. Abra o projeto
-
-Quando os serviços estiverem inicializados, abra estas URLs no navegador **do próprio computador que executa o Docker**:
-
-| Serviço | Endereço |
-|---|---|
-| Banco Aurora / aplicação principal **(modo HTTPS recomendado)** | [https://cjbank.com](https://cjbank.com) — somente no host configurado |
-| Banco Aurora **(modo HTTP base, sem overlay)** | http://localhost:8080 |
-| Grafana — dashboards | [http://localhost:3001](http://localhost:3001) |
-| Prometheus — alvos e métricas | [http://localhost:9090/targets](http://localhost:9090/targets) |
-| Zabbix — monitoramento | [http://localhost:8082](http://localhost:8082) |
-
-As portas publicadas permanecem vinculadas ao loopback do computador por padrão; por isso, esses endereços não ficam automaticamente acessíveis pelo celular ou por outros dispositivos da rede.
-
-Para entrar na aplicação de demonstração, use uma conta fictícia, por exemplo:
-
-- **Usuário:** `cliente1`
-- **Senha:** `teste123`
-
-Use somente os dados fictícios do laboratório. O Pix e os pagamentos são simulados e não movimentam dinheiro real.
-
-### Parar a aplicação sem apagar os dados
-
-Para parar e remover os containers e redes desta stack, preservando os volumes persistidos, execute:
-
-~~~bash
-sudo docker compose \
-  -p cj-project-main-local \
-  --env-file infra/.env \
-  -f infra/docker-compose.yml \
-  down
-~~~
-
-Para subir novamente no **modo HTTPS local**, use `bash scripts/up-cjbank-local.sh`. A repetição do `up -d --build` da etapa 4 aplica-se ao **modo HTTP base** apenas. **Não adicione `-v` ao comando `down` a menos que queira apagar os volumes e os dados persistidos**, incluindo os dados do banco e o histórico da stack de observabilidade.
 
 ## Configuração de variáveis e Google OAuth
 
