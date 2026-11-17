@@ -156,7 +156,7 @@ services:
     environment:
       PORT: "3000"
     deploy:
-      replicas: 2
+      replicas: ${FRONTEND_REPLICAS:-2}
       restart_policy:
         condition: on-failure
     networks:
@@ -179,6 +179,7 @@ services:
       dockerfile: auth-service/Dockerfile
     environment:
       PORT: "3000"
+      MAX_INFLIGHT_REQUESTS: "${AUTH_MAX_INFLIGHT:-64}"
       JWT_SECRET: "${JWT_SECRET:?Defina JWT_SECRET em infra/.env}"
       JWT_EXPIRES_IN: "1h"
       EMAIL_SIGNUP_REQUIRED: "true"
@@ -193,6 +194,8 @@ services:
       GOOGLE_CALLBACK_URL: "${GOOGLE_CALLBACK_URL}"
       PORTAL_BASE_URL: "${PORTAL_BASE_URL}"
       DB_HOST: db
+      DB_POOL_MAX_SIZE: "${AUTH_DB_POOL_MAX_SIZE:-8}"
+      DB_POOL_WAIT_SECONDS: "${DB_POOL_WAIT_SECONDS:-2}"
       DB_PORT: "3306"
       DB_USER: "bank_app"
       DB_PASSWORD: "${DB_APP_PASSWORD:?Defina DB_APP_PASSWORD em infra/.env}"
@@ -201,7 +204,7 @@ services:
       db:
         condition: service_healthy
     deploy:
-      replicas: 2
+      replicas: ${AUTH_REPLICAS:-2}
       restart_policy:
         condition: on-failure
     networks:
@@ -221,11 +224,14 @@ services:
       dockerfile: accounts-api/Dockerfile
     environment:
       PORT: "3000"
+      MAX_INFLIGHT_REQUESTS: "${ACCOUNTS_MAX_INFLIGHT:-64}"
       JWT_SECRET: "${JWT_SECRET:?Defina JWT_SECRET em infra/.env}"
       PQC_RECEIPT_ENABLED: "${PQC_RECEIPT_ENABLED:-false}"
       PQC_RECEIPT_SEED: "${PQC_RECEIPT_SEED:-}"
       BILLERS_ACCOUNT_NUMBER: "BILLERS-0"
       DB_HOST: db
+      DB_POOL_MAX_SIZE: "${ACCOUNTS_DB_POOL_MAX_SIZE:-8}"
+      DB_POOL_WAIT_SECONDS: "${DB_POOL_WAIT_SECONDS:-2}"
       DB_PORT: "3306"
       DB_USER: "bank_app"
       DB_PASSWORD: "${DB_APP_PASSWORD:?Defina DB_APP_PASSWORD em infra/.env}"
@@ -234,7 +240,7 @@ services:
       db:
         condition: service_healthy
     deploy:
-      replicas: 2
+      replicas: ${ACCOUNTS_REPLICAS:-2}
       restart_policy:
         condition: on-failure
     networks:
@@ -254,13 +260,14 @@ services:
       dockerfile: payments-service/Dockerfile
     environment:
       PORT: "3000"
+      MAX_INFLIGHT_REQUESTS: "${PAYMENTS_MAX_INFLIGHT:-64}"
       ACCOUNTS_API_URL: "http://accounts-api:3000"
       BILLERS_ACCOUNT_NUMBER: "BILLERS-0"
     depends_on:
       accounts-api:
         condition: service_healthy
     deploy:
-      replicas: 2
+      replicas: ${PAYMENTS_REPLICAS:-2}
       restart_policy:
         condition: on-failure
     networks:

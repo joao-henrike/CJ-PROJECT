@@ -43,7 +43,7 @@ def create_app(settings: PaymentsSettings, *, transport: httpx.AsyncBaseTranspor
         finally:
             await http.aclose()
 
-    app = build_app(service=SERVICE_NAME, lifespan=lifespan, http_metrics=HttpMetrics(SERVICE_NAME, registry))
+    app = build_app(service=SERVICE_NAME, lifespan=lifespan, http_metrics=HttpMetrics(SERVICE_NAME, registry), max_inflight_requests=settings.max_inflight_requests)
     app.include_router(metrics_router(registry))
     app.include_router(router)
     return app

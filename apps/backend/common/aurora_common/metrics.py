@@ -12,6 +12,7 @@ from prometheus_client import (
     CollectorRegistry,
     Counter,
     GCCollector,
+    Gauge,
     Histogram,
     PlatformCollector,
     ProcessCollector,
@@ -40,6 +41,9 @@ class HttpMetrics:
 
     def __init__(self, service: str, registry: CollectorRegistry) -> None:
         self._service = service
+        self.inflight = Gauge("bank_http_inflight_requests", "Active admitted HTTP requests", ["servico"], registry=registry).labels(servico=service)
+        self.rejected = Counter("bank_http_overload_rejections_total", "HTTP requests rejected by admission control", ["servico"], registry=registry).labels(servico=service)
+        self.capacity = Gauge("bank_http_inflight_capacity", "Maximum admitted HTTP requests per replica", ["servico"], registry=registry).labels(servico=service)
         self._duration = Histogram(
             "bank_http_request_duration_seconds",
             "Duracao das requisicoes HTTP em segundos",

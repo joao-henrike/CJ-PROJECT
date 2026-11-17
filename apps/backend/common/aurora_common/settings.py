@@ -22,6 +22,7 @@ class ServiceSettings(BaseSettings):
 
     port: int = Field(default=3000, ge=1, le=65535)
     log_level: str = "INFO"
+    max_inflight_requests: int = Field(default=64, ge=4, le=256)
 
     @field_validator("log_level")
     @classmethod
@@ -40,6 +41,8 @@ class DatabaseSettings(ServiceSettings):
     db_user: str
     db_password: SecretStr
     db_name: str
+    db_pool_max_size: int = Field(default=8, ge=1, le=32)
+    db_pool_wait_seconds: float = Field(default=2.0, gt=0, le=15)
 
 
 SettingsT = TypeVar("SettingsT", bound=ServiceSettings)

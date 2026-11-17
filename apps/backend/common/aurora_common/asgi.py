@@ -140,3 +140,39 @@ async def _send_payload_too_large(send: Any) -> None:
         }
     )
     await send({"type": "http.response.body", "body": body})
+
+
+class AdmissionControlMiddleware:
+    """Bound work per event loop; overload is rejected before business logic.
+
+    Single worker per container. The counter operations have no await between
+    checking and incrementing; health/metrics remain available during saturation.
+    """
+    def __init__(self, app: Any, limit: int, recorder: Any) -> None:
+        self.app = app
+        self.limit = limit
+        self.active = 0
+        self.recorder = recorder
+        recorder.capacity.set(limit)
+
+    async def __call__(self, scope: Scope, receive: Any, send: Any) -> None:
+        if scope["type"] != "http" or scope.get("path") in ("/health", "/metrics"):
+            await self.app(scope, receive, send)
+            return
+        if self.active >= self.limit:
+            self.recorder.rejected.inc()
+            body = b'{"error":"servico temporariamente sobrecarregado"}'
+            await send({"type": "http.response.start", "status": 503, "headers": [
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(body)).encode()),
+                (b"retry-after", b"1"),
+            ]})
+            await send({"type": "http.response.body", "body": body})
+            return
+        self.active += 1
+        self.recorder.inflight.inc()
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            self.active -= 1
+            self.recorder.inflight.dec()

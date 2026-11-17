@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse, Response
 from prometheus_client import CollectorRegistry
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from aurora_common.asgi import BodySizeLimitMiddleware, HttpMetricsMiddleware, route_label
+from aurora_common.asgi import AdmissionControlMiddleware, BodySizeLimitMiddleware, HttpMetricsMiddleware, route_label
 from aurora_common.errors import INTERNAL_ERROR_MESSAGE, AppError, error_message
 from aurora_common.jsonlog import log_event
 from aurora_common.metrics import HttpMetrics, render_metrics
@@ -23,6 +23,7 @@ def build_app(
     service: str,
     lifespan: Callable[[FastAPI], Any],
     http_metrics: HttpMetrics,
+    max_inflight_requests: int = 64,
 ) -> FastAPI:
     """Cria o app com o que é comum aos três serviços.
 
@@ -41,6 +42,7 @@ def build_app(
     install_error_handlers(app)
     # O último adicionado é o mais externo: métricas enxergam também os 413.
     app.add_middleware(BodySizeLimitMiddleware)
+    app.add_middleware(AdmissionControlMiddleware, limit=max_inflight_requests, recorder=http_metrics)
     app.add_middleware(HttpMetricsMiddleware, recorder=http_metrics)
     return app
 

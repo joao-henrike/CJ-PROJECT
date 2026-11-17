@@ -24,6 +24,10 @@ bash scripts/up-pqc.sh
 
 O modo experimental integra atestação ML-DSA-65 de comprovantes autorizados, teste de ML-KEM-768 e overlay TLS 1.3 híbrido X25519MLKEM768. A negociação deve ser comprovada pelo teste de handshake, depende de OpenSSL compatível e permite fallback clássico para outros clientes. Não é proteção pós-quântica de toda a arquitetura; mTLS, E2EE e KMS permanecem pendentes. Inclui dashboard Grafana **Banco Aurora — Segurança Pós-Quântica** e alerta Prometheus de erros de assinatura. Consulte [implementação, API, verificador e limites](docs/PQC_IMPLEMENTACAO.md). O start padrão continua disponível, sem modificações compulsórias de certificados ou volumes.
 
+### Concorrência e escalabilidade
+
+O backend usa um worker assíncrono por réplica, limites de admissão HTTP, pools MariaDB configuráveis com espera limitada, métricas por réplica e alertas de saturação. Configure a quantidade de réplicas e os limites no `.env` conforme [guia de concorrência](docs/CONCORRENCIA_ESCALABILIDADE.md). A arquitetura mantém as travas e idempotência do ledger; não declare capacidade de RPS sem medição controlada.
+
 ### Atalho — já tenho o CJBank instalado
 
 Se a instalação existente está na main, o .env original está presente, Docker está disponível e não há alterações locais conflitantes, execute na pasta do seu clone:
