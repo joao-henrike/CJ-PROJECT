@@ -613,7 +613,7 @@ A documentação é organizada por responsabilidade. O código, manifests, schem
     - [riscos-residuais.md](docs/seguranca/riscos-residuais.md)
     - [tls-e-certificados.md](docs/seguranca/tls-e-certificados.md)
   - [wiki/](docs/wiki/)
-    - [Home.md](docs/wiki/Home.md)
+    - [Home.md.in](docs/wiki/Home.md.in)
     - [README.md](docs/wiki/README.md)
   - [ALLOY_DOCKER_FILES.md](docs/ALLOY_DOCKER_FILES.md)
   - [API_FLUXOS_DADOS_MAIN.md](docs/API_FLUXOS_DADOS_MAIN.md)
