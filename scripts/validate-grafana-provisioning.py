@@ -79,7 +79,7 @@ def check():
                 require(definition["datasource"]["name"] == expected_name,
                         f"{filename}: datasource must match the provisioned name {expected_name}")
                 require(definition["spec"].get("expr"), f"{filename}: query without expression")
-        actual_title = dashboard.get("title") if filename == "overview.json" else dashboard["spec"]["title"]
+        actual_title = dashboard.get("title") if filename in ("overview.json", "pqc-security.json") else dashboard["spec"]["title"]
         require(actual_title == title, f"{filename}: unexpected dashboard title {actual_title}")
         require(len(panels) == panel_count, f"{filename}: expected {panel_count} panels, got {len(panels)}")
         require(uid not in seen_ids and actual_title not in seen_titles,
