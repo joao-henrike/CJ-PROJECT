@@ -37,7 +37,7 @@ Para localizar a configuração **no próprio diretório do projeto**, use:
 - [Scripts — inicialização, CA, testes, validação e migrações](../../../scripts/README.md)
 - [Kubernetes — manifests experimentais e dependências faltantes](../../../k8s/README.md)
 - [Exporters — Node Exporter e cAdvisor](../../../monitoring/exporters/README.md)
-- [GitHub Actions e Dependabot](../../../.github/README.md) · [Banner e imagens](../../../assets/README.md) · [Registro de evidências](../../../evidence/README.md)
+- [GitHub Actions e Dependabot](https://github.com/joao-henrike/CJ-PROJECT/blob/96ea8ab5cb453da3a569cdac5977caeaf1e63b42/.github/README.md) · [Banner e imagens](../../../assets/README.md) · [Registro de evidências](../../../evidence/README.md)
 - [Runbooks de operação](../../runbooks/README.md) e [playbooks de incidentes](../../playbooks/README.md)
 
 **A fonte operacional atual é Docker Compose.** Kubernetes e receptor MITRE são optativos/declarativos; documentação de configuração não comprova que estão ativados.

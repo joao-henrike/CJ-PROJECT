@@ -1,5 +1,7 @@
 # GitHub — CI, qualidade e atualização das dependências
 
+[Voltar à página principal](../README.md) · [Central de documentação](../README.md#central-de-documentação)
+
 > Fonte: [workflow CI](workflows/ci.yml), [Dependabot](dependabot.yml). Esta pasta contém **automação declarada no GitHub**; a existência de workflows **não prova que uma execução recente passou**. Os resultados devem ser conferidos por commit SHA na aba Actions.
 
 ## CI na main
@@ -31,7 +33,7 @@ Arquivo [`dependabot.yml`](dependabot.yml) configura verificações **semanais**
 ## Fluxo de contribuição
 
 1. Alterar código/config com escopo claro e registrar SHA/branch.
-2. Atualizar o README do componente, [catálogo de versões](../docs/VERSOES_DEPENDENCIAS_MAIN.md) e [runbook de versões](../docs/runbooks/MANUTENCAO_VERSOES.md).
+2. Atualizar o README do componente, [catálogo de versões](../docs/referencia/versoes-e-dependencias.md) e [runbook de versões](../docs/runbooks/MANUTENCAO_VERSOES.md).
 3. Executar testes locais relevantes (especialmente sem dados reais e sem destruir volumes).
 4. Abrir PR, conferir workflow real e analisar alertas/dependências; não interpretar `SKIP` como `PASS`.
 5. Se alterar schema MariaDB, preparar backup e migração; se modificar Docker Compose, comprovar `config --quiet` de HTTPS e overlays.
@@ -40,4 +42,4 @@ Arquivo [`dependabot.yml`](dependabot.yml) configura verificações **semanais**
 
 Na UI do GitHub: abra **Actions → CI → workflow run por commit SHA**, confira cada job e artefato; em Dependabot, examine PRs antes de aceitar mudanças de major. Na CLI local, `git rev-parse HEAD` e `git status -sb` localizam a revisão, mas **não consultam o status remoto**.
 
-Referências: [CI detalhada](../docs/CI_TESTES_OPERACAO_MAIN.md), [testes](../docs/runbooks/VALIDACAO_TESTES.md), [runbooks](../docs/runbooks/README.md).
+Referências: [CI detalhada](../docs/qualidade/ci-cd.md), [testes](../docs/runbooks/VALIDACAO_TESTES.md), [runbooks](../docs/runbooks/README.md).

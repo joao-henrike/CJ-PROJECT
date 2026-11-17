@@ -1,6 +1,6 @@
 # Central de documentação — CJ BANK
 
-[Projeto e árvore completa](../README.md) · [Instalação completa](instalacao/instalacao-completa.md) · [Inventário versionado](referencia/inventario-de-arquivos.md)
+[Página inicial do projeto e central principal](../README.md#central-de-documentação) · [Instalação completa](instalacao/instalacao-completa.md) · [Inventário versionado](referencia/inventario-de-arquivos.md)
 
 A documentação é organizada por responsabilidade. O código, manifests, schema SQL e configurações versionadas prevalecem sobre textos datados. O CJ Bank é um laboratório acadêmico fictício, não um banco real. Diferencie declarado no repositório, implementado, testado em CI e observado em runtime.
 
@@ -22,6 +22,7 @@ A documentação é organizada por responsabilidade. O código, manifests, schem
 | [Playbooks](playbooks/README.md) | Diagnóstico e resposta a incidentes |
 | [Diagramas](diagrams/README.md) | Diagramas editáveis e visuais |
 | [Evidências](../evidence/README.md) | Resultados de execução e critérios de registro |
+| [GitHub Actions e Dependabot](../.github/CI.md) | CI, qualidade e dependências |
 
 ## Regras de manutenção
 

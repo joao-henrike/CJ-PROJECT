@@ -58,6 +58,9 @@ def main():
     # New paths must be staged (git add) before generation.
     raw = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
     files = [p.decode("utf-8") for p in raw.split(b"\0") if p]
+    # GitHub prefers .github/README over the root README on the repository home.
+    if any(p.lower() in {'.github/readme', '.github/readme.md', '.github/readme.rst', '.github/readme.txt', '.github/readme.adoc'} for p in files):
+        raise SystemExit('FAIL: .github README shadows the project home; use .github/CI.md')
     block, inventory = render(files)
     readme = ROOT / "README.md"
     old = readme.read_text(encoding="utf-8")

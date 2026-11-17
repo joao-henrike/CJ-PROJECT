@@ -6,7 +6,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 
 **547 arquivos · 97 diretórios**
 
-- [`.github/README.md`](../../.github/README.md)
+- [`.github/CI.md`](../../.github/CI.md)
 - [`.github/dependabot.yml`](../../.github/dependabot.yml)
 - [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
 - [`.gitignore`](../../.gitignore)
