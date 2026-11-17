@@ -39,7 +39,7 @@ Não apagar `zabbix_db_data` ou `mariadb_data`, não recriar Admin/Grafana reade
 
 ## 5. Recuperação controlada
 
-Validar se erro decorre da passagem de `interfaces` em `host.update`: já há histórico de correção local, mas o código da main pode conter o parâmetro. Integrar uma correção revisada (não editar blindmente dados de host ativos), rebuild/reexecutar somente job autorizado e conferir resultado.
+Validar o traceback dos logs do job. A `main` já foi corrigida para preservar interfaces de hosts existentes: `host.update` não transmite `interfaces`, enquanto `host.create` ainda cria a interface. Depois de `git pull --ff-only origin main`, executar `python3 -m unittest discover -s monitoring/zabbix/tests -v`, validar Compose e iniciar apenas `zabbix-bootstrap` com `docker compose ... up -d --no-deps --force-recreate zabbix-bootstrap` **somente se** `zabbix-web` e dependências estiverem ativas; consultar novamente logs e `ps -a`. Não editar host nem apagar volumes.
 
 ## 6. Critérios de retorno
 
