@@ -11,7 +11,7 @@ COPY public ./public
 # Git clones/updates performed with a restrictive host umask may yield 0600
 # static files. Express runs as 'node' (non-root) and must be able to read
 # index.html and all static assets; directories must remain traversable.
-RUN chmod -R a+rX /app/public
+RUN chmod -R u=rwX,go=rX /app/public && chmod 644 /app/server.js
 
 ENV NODE_ENV=production
 EXPOSE 3000

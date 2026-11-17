@@ -15,6 +15,7 @@ EXPECTED = {
     "disponibilidade-servicos.json": ("Banco Aurora — Disponibilidade dos Serviços", 10),
     "transacoes-bancarias.json": ("Banco Aurora — Transações Bancárias", 8),
     "pqc-security.json": ("Banco Aurora — Segurança Pós-Quântica", 5),
+    "capacity.json": ("Banco Aurora — Capacidade e Concorrência", 10),
 }
 
 
@@ -42,7 +43,7 @@ def check():
     expected_query_types = {"prometheus", "loki"}
     for filename, (title, panel_count) in EXPECTED.items():
         dashboard = json.loads((DIRECTORY / filename).read_text(encoding="utf-8"))
-        if filename in ("overview.json", "pqc-security.json"):
+        if filename in ("overview.json", "pqc-security.json", "capacity.json"):
             require("apiVersion" not in dashboard, "overview should remain classic")
             require(dashboard.get("id") is None, "overview database id must be null")
             uid = dashboard["uid"]
@@ -79,7 +80,7 @@ def check():
                 require(definition["datasource"]["name"] == expected_name,
                         f"{filename}: datasource must match the provisioned name {expected_name}")
                 require(definition["spec"].get("expr"), f"{filename}: query without expression")
-        actual_title = dashboard.get("title") if filename in ("overview.json", "pqc-security.json") else dashboard["spec"]["title"]
+        actual_title = dashboard.get("title") if filename in ("overview.json", "pqc-security.json", "capacity.json") else dashboard["spec"]["title"]
         require(actual_title == title, f"{filename}: unexpected dashboard title {actual_title}")
         require(len(panels) == panel_count, f"{filename}: expected {panel_count} panels, got {len(panels)}")
         require(uid not in seen_ids and actual_title not in seen_titles,
@@ -87,8 +88,8 @@ def check():
         seen_ids.add(uid)
         seen_titles.add(actual_title)
         print(f"OK: {filename}: {panel_count} panels, {len(queries)} queries, uid={uid}")
-    require(sum(EXPECTED[n][1] for n in EXPECTED) == 32, "expected 32 provisioned panels")
-    print("OK: 4 dashboards, 32 panels, automatic provisioning mount and datasource names validated")
+    require(sum(EXPECTED[n][1] for n in EXPECTED) == 42, "expected 42 provisioned panels")
+    print("OK: 5 dashboards, 42 panels, automatic provisioning mount and datasource names validated")
 
 
 if __name__ == "__main__":

@@ -68,6 +68,8 @@ CREATE TABLE IF NOT EXISTS transactions (
   KEY idx_transactions_status (status),
   KEY idx_transactions_source_created (source_account_id, created_at),
   KEY idx_transactions_dest_created (dest_account_id, created_at),
+  KEY idx_transactions_source_kind_created (source_account_id, kind, created_at),
+  KEY idx_transactions_dest_kind_created (dest_account_id, kind, created_at),
   CONSTRAINT fk_transactions_source FOREIGN KEY (source_account_id) REFERENCES accounts(id),
   CONSTRAINT fk_transactions_dest FOREIGN KEY (dest_account_id) REFERENCES accounts(id),
   CONSTRAINT chk_transactions_amount CHECK (amount_cents > 0)
@@ -182,6 +184,7 @@ CREATE TABLE IF NOT EXISTS scheduled_transfers (
   cancelled_at DATETIME(6) NULL,
   UNIQUE KEY uq_scheduled_transfer_idempotency (source_account_id, idempotency_key),
   KEY idx_scheduled_transfers_due (status, scheduled_for, id),
+  KEY idx_scheduled_customer_time (customer_id, scheduled_for, id),
   CONSTRAINT fk_scheduled_customer FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE,
   CONSTRAINT fk_scheduled_source FOREIGN KEY (source_account_id) REFERENCES accounts(id),
   CONSTRAINT fk_scheduled_dest FOREIGN KEY (dest_account_id) REFERENCES accounts(id),

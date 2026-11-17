@@ -39,7 +39,7 @@ function metricsMiddleware(req, res, next) {
   const start = process.hrtime.bigint();
   res.on('finish', () => {
     const durationSec = Number(process.hrtime.bigint() - start) / 1e9;
-    const rota = req.path.startsWith('/api') ? req.path : 'static';
+    const rota = req.path === '/health' ? '/health' : req.path === '/metrics' ? '/metrics' : 'static';
     const labels = { servico: SERVICE_NAME, rota, metodo: req.method, status: String(res.statusCode) };
     httpRequestDuration.observe(labels, durationSec);
     httpRequestsTotal.inc(labels);
@@ -59,6 +59,22 @@ app.get('/metrics', async (req, res) => {
   res.end(await register.metrics());
 });
 
-app.use(express.static(path.join(__dirname, 'public')));
+// Browser cache for PUBLIC static assets only. HTML is always revalidated.
+// Never cache API responses, login sessions, receipts or balances here.
+const publicRoot = path.join(__dirname, 'public');
+app.use(express.static(publicRoot, {
+  etag: true,
+  lastModified: true,
+  maxAge: 0,
+  setHeaders(res, file) {
+    const relative = path.relative(publicRoot, file);
+    if (relative.startsWith('assets' + path.sep) &&
+        /\.(css|js|png|jpe?g|svg|webp|woff2?|ico)$/i.test(relative)) {
+      res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
+    } else {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+  },
+}));
 
 app.listen(PORT, () => log('startup', { port: PORT }));

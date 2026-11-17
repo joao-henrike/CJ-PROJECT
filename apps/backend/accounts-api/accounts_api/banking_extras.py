@@ -564,72 +564,88 @@ async def cancel_scheduled_transfer(request: Request, user: CurrentUser) -> JSON
     return JSONResponse({"cancelled": True, "id": int(raw_id)})
 
 
-async def process_due_scheduled_transfers(pool) -> int:
-    processed = 0
+async def process_one_due_scheduled_transfer(pool) -> bool:
+    """Claim and finish one durable job in one atomic transaction.
+
+    Each worker releases account and queue locks after one item. A crash before
+    commit rolls back the debit, credit, receipt and queue status together.
+    """
     async with pool.connection() as conn:
         async with conn.transaction():
             cur = await conn.execute(
                 "SELECT id, source_account_id, dest_account_id, amount_cents FROM scheduled_transfers "
                 "WHERE status='scheduled' AND scheduled_for<=CURRENT_TIMESTAMP(6) ORDER BY scheduled_for, id "
-                "LIMIT 20 FOR UPDATE SKIP LOCKED"
+                "LIMIT 1 FOR UPDATE SKIP LOCKED"
             )
-            schedules = await cur.fetchall()
-            for item in schedules:
-                locked = {}
-                for account_id in sorted({item["source_account_id"], item["dest_account_id"]}):
-                    cur = await conn.execute(
-                        "SELECT id, balance_cents, blocked_balance_cents, status FROM accounts WHERE id=%s FOR UPDATE",
-                        (account_id,)
-                    )
-                    row = await cur.fetchone()
-                    if row:
-                        locked[account_id] = row
-                source, dest = locked.get(item["source_account_id"]), locked.get(item["dest_account_id"])
-                amount = item["amount_cents"]
-                if (source and dest and source["status"] == "active" and dest["status"] == "active"
-                    and source["balance_cents"] >= amount and source["blocked_balance_cents"] >= amount):
+            item = await cur.fetchone()
+            if item is None:
+                return False
+            locked = {}
+            for account_id in sorted({item["source_account_id"], item["dest_account_id"]}):
+                cur = await conn.execute(
+                    "SELECT id, balance_cents, blocked_balance_cents, status FROM accounts WHERE id=%s FOR UPDATE",
+                    (account_id,)
+                )
+                row = await cur.fetchone()
+                if row:
+                    locked[account_id] = row
+            source, dest = locked.get(item["source_account_id"]), locked.get(item["dest_account_id"])
+            amount = item["amount_cents"]
+            if (source and dest and source["status"] == "active" and dest["status"] == "active"
+                and source["balance_cents"] >= amount and source["blocked_balance_cents"] >= amount):
+                await conn.execute(
+                    "UPDATE accounts SET balance_cents=balance_cents-%s, blocked_balance_cents=blocked_balance_cents-%s WHERE id=%s",
+                    (amount, amount, item["source_account_id"])
+                )
+                await conn.execute("UPDATE accounts SET balance_cents=balance_cents+%s WHERE id=%s",
+                    (amount, item["dest_account_id"]))
+                await conn.execute(
+                    "INSERT INTO transactions (source_account_id,dest_account_id,amount_cents,kind,status,idempotency_key) "
+                    "VALUES (%s,%s,%s,'transfer','success',%s)",
+                    (item["source_account_id"], item["dest_account_id"], amount, f"scheduled-{item['id']}")
+                )
+                await conn.execute(
+                    "UPDATE scheduled_transfers SET status='executed',executed_at=CURRENT_TIMESTAMP(6) WHERE id=%s", (item["id"],)
+                )
+            else:
+                if source and source["blocked_balance_cents"] >= amount:
                     await conn.execute(
-                        "UPDATE accounts SET balance_cents=balance_cents-%s, blocked_balance_cents=blocked_balance_cents-%s WHERE id=%s",
-                        (amount, amount, item["source_account_id"])
+                        "UPDATE accounts SET blocked_balance_cents=blocked_balance_cents-%s WHERE id=%s",
+                        (amount, item["source_account_id"])
                     )
-                    await conn.execute("UPDATE accounts SET balance_cents=balance_cents+%s WHERE id=%s",
-                        (amount, item["dest_account_id"]))
+                await conn.execute(
+                    "UPDATE scheduled_transfers SET status='failed',failure_reason=%s,executed_at=now() WHERE id=%s",
+                    ("conta indisponivel ou reserva inconsistente", item["id"])
+                )
+                if source and dest:
                     await conn.execute(
-                        "INSERT INTO transactions (source_account_id,dest_account_id,amount_cents,kind,status,idempotency_key) "
-                        "VALUES (%s,%s,%s,'transfer','success',%s)",
-                        (item["source_account_id"], item["dest_account_id"], amount, f"scheduled-{item['id']}")
+                        "INSERT INTO transactions (source_account_id,dest_account_id,amount_cents,kind,status,failure_reason,idempotency_key) "
+                        "VALUES (%s,%s,%s,'transfer','failed',%s,%s)",
+                        (item["source_account_id"], item["dest_account_id"], amount,
+                         "agendamento_falhou", f"scheduled-{item['id']}")
                     )
-                    await conn.execute(
-                        "UPDATE scheduled_transfers SET status='executed',executed_at=CURRENT_TIMESTAMP(6) WHERE id=%s", (item["id"],)
-                    )
-                else:
-                    if source and source["blocked_balance_cents"] >= amount:
-                        await conn.execute(
-                            "UPDATE accounts SET blocked_balance_cents=blocked_balance_cents-%s WHERE id=%s",
-                            (amount, item["source_account_id"])
-                        )
-                    await conn.execute(
-                        "UPDATE scheduled_transfers SET status='failed',failure_reason=%s,executed_at=now() WHERE id=%s",
-                        ("conta indisponivel ou reserva inconsistente", item["id"])
-                    )
-                    if source and dest:
-                        await conn.execute(
-                            "INSERT INTO transactions (source_account_id,dest_account_id,amount_cents,kind,status,failure_reason,idempotency_key) "
-                            "VALUES (%s,%s,%s,'transfer','failed',%s,%s)",
-                            (item["source_account_id"], item["dest_account_id"], amount,
-                             "agendamento_falhou", f"scheduled-{item['id']}")
-                        )
-                processed += 1
+    return True
+
+
+async def process_due_scheduled_transfers(pool, *, batch_size: int = 20) -> int:
+    processed = 0
+    for _ in range(batch_size):
+        if not await process_one_due_scheduled_transfer(pool):
+            break
+        processed += 1
+        await asyncio.sleep(0)
     return processed
 
 
 async def scheduled_transfer_worker(app) -> None:
     while True:
         try:
-            await process_due_scheduled_transfers(app.state.pool)
+            count = await process_due_scheduled_transfers(app.state.pool, batch_size=app.state.schedule_batch_size)
+            app.state.scheduled_jobs.inc(count)
         except asyncio.CancelledError:
             raise
         except Exception:
             from aurora_common.jsonlog import log_event
+            app.state.scheduled_errors.inc()
             log_event("scheduled_transfer_worker_error", level="error")
-        await asyncio.sleep(5)
+        await asyncio.sleep(app.state.schedule_poll_seconds)

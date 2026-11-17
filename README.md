@@ -26,7 +26,7 @@ O modo experimental integra atestação ML-DSA-65 de comprovantes autorizados, t
 
 ### Concorrência e escalabilidade
 
-O backend usa um worker assíncrono por réplica, limites de admissão HTTP, pools MariaDB configuráveis com espera limitada, métricas por réplica e alertas de saturação. Configure a quantidade de réplicas e os limites no `.env` conforme [guia de concorrência](docs/CONCORRENCIA_ESCALABILIDADE.md). A arquitetura mantém as travas e idempotência do ledger; não declare capacidade de RPS sem medição controlada.
+O backend usa um worker assíncrono por réplica, limites de admissão HTTP, pools MariaDB configuráveis com espera limitada, métricas por réplica e alertas de saturação. Configure a quantidade de réplicas e os limites no `.env` conforme [guia de concorrência](docs/CONCORRENCIA_ESCALABILIDADE.md). A arquitetura mantém as travas e idempotência do ledger; não declare capacidade de RPS sem medição controlada. A [fase 2](docs/ESCALABILIDADE_FASE2.md) adiciona fila durável, cache HTTP de assets, índices candidatos e dashboard de capacidade.
 
 ### Atalho — já tenho o CJBank instalado
 

@@ -38,6 +38,8 @@ def create_app(settings: AccountsSettings) -> FastAPI:
     secret = settings.jwt_secret.get_secret_value()
     warn_if_secret_is_weak(secret)
     signer = configured_signer()
+    scheduled_jobs = Counter("bank_scheduled_jobs_processed", "Scheduled jobs committed (executed or failed)", registry=registry)
+    scheduled_errors = Counter("bank_scheduled_worker_errors", "Failed scheduled worker cycles", registry=registry)
     pqc_enabled = Gauge("cjbank_pqc_receipt_enabled", "Receipt signing enabled", registry=registry)
     pqc_enabled.set(int(signer is not None))
     pqc_events = Counter("cjbank_pqc_receipts", "Receipt attestation requests", ["result"], registry=registry)
@@ -67,6 +69,10 @@ def create_app(settings: AccountsSettings) -> FastAPI:
         app.state.service = account_service
         app.state.pix_service = PixService(database, account_service)
         app.state.cards_service = CardsService(database, biller_account_number=settings.billers_account_number)
+        app.state.schedule_batch_size = settings.schedule_batch_size
+        app.state.schedule_poll_seconds = settings.schedule_poll_seconds
+        app.state.scheduled_jobs = scheduled_jobs
+        app.state.scheduled_errors = scheduled_errors
         worker = asyncio.create_task(scheduled_transfer_worker(app), name="scheduled-transfer-worker")
         log_event("startup", port=settings.port)
         try:
