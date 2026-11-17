@@ -239,10 +239,30 @@ def write_export(root, output):
         target.write_bytes(data)
 
 
-def publish(output, sha, replace_home):
+def wiki_remote(transport):
+    if transport == "auto":
+        try:
+            origin = git("remote", "get-url", "origin").strip()
+        except subprocess.CalledProcessError:
+            origin = ""
+        transport = "ssh" if origin.startswith(("git@github.com:", "ssh://git@github.com/")) else "https"
+    return ("git@github.com:joao-henrike/CJ-PROJECT.wiki.git"
+            if transport == "ssh" else REMOTE)
+
+
+def publish(output, sha, replace_home, transport):
+    remote = wiki_remote(transport)
     with tempfile.TemporaryDirectory(prefix="cjbank-wiki-") as tmp:
         clone = Path(tmp) / "wiki"
-        subprocess.run(["git", "clone", REMOTE, str(clone)], check=True)
+        try:
+            subprocess.run(["git", "clone", remote, str(clone)], check=True)
+        except subprocess.CalledProcessError:
+            raise SystemExit(
+                "FAIL: nao foi possivel clonar a Wiki. Salve Home na interface GitHub, "
+                "confirme acesso ao repositorio privado e suporte a Wiki no plano. "
+                "Use --transport ssh se sua chave GitHub estiver configurada, "
+                "ou --transport https apos autenticar o Git."
+            ) from None
         branch = git("symbolic-ref", "--short", "HEAD", cwd=clone).strip()
         old_manifest = safe_path(clone, MANIFEST)
         previous = json.loads(old_manifest.read_text())["files"] if old_manifest.exists() else {}
@@ -289,6 +309,8 @@ def main():
     modes.add_argument("--publish", action="store_true", help="clone and push native Wiki using existing Git credentials")
     modes.add_argument("--check", action="store_true", help="generate in memory and validate internal Wiki links")
     parser.add_argument("--replace-home", action="store_true", help="allow replacing only the initial unmanaged Home.md")
+    parser.add_argument("--transport", choices=("auto", "ssh", "https"), default="auto",
+                        help="Wiki Git transport; auto follows the project origin")
     args = parser.parse_args()
     if args.replace_home and not args.publish:
         parser.error("--replace-home requires --publish")
@@ -298,7 +320,7 @@ def main():
         write_export(args.output.resolve(), output)
         print("Exported:", args.output.resolve())
     elif args.publish:
-        publish(output, sha, args.replace_home)
+        publish(output, sha, args.replace_home, args.transport)
 
 
 if __name__ == "__main__":
