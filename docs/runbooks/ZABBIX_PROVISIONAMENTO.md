@@ -29,7 +29,7 @@ Esperado: PostgreSQL e Zabbix Web healthy, Agent 2/Server rodando, job bootstrap
 
 ## 3. Procedimento de diagnóstico
 
-Se `bootstrap` falhar, salve logs **antes** de reiniciar. Um erro conhecido da `main` é `host.update: Interface is linked to item`, relacionado à tentativa de passar `interfaces` ao atualizar host existente; o runbook histórico registra a correção local do operador, **mas o código da main precisa ser reconciliado e testado antes de afirmar idempotência**.
+Se `bootstrap` falhar, salve logs **antes** de reiniciar. Em 16/11/2026 foi corrigida na `main` a atualização de hosts já existentes: `host.update` **não** recebe `interfaces`, pois interfaces com itens vinculados não podem ser alteradas dessa forma. `host.create` mantém a configuração inicial da interface. Há três testes isolados em `monitoring/zabbix/tests/test_bootstrap.py`, executados na CI. Isso é uma correção de causa provável; **o erro concreto no Kali depende dos logs**.
 
 Verificar na UI Zabbix `Monitoring → Hosts` e `Latest data`: host `bank-db-mariadb`, template MySQL by Zabbix agent 2, macros DSN `tcp://db:3306` e usuário `zbx_monitor`. Não exibir a macro de senha. Confira os itens com valores recentes, não apenas o host "Enabled".
 
