@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/cj-bank-banner.jpg" alt="CJ BANK" width="100%" />
+  <img src="assets/readme/cj-bank-master.svg" alt="CJ BANK" width="100%" />
 </p>
 
 <p align="center">
@@ -124,7 +124,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
 
 <!-- CJ-INVENTORY:BEGIN -->
 
-**554 arquivos versionados · 99 diretórios**
+**555 arquivos versionados · 99 diretórios**
 
 Árvore integral gerada a partir dos arquivos rastreados pelo Git. Expanda as áreas para navegar.
 
@@ -432,6 +432,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
 - [assets/](assets/)
   - [readme/](assets/readme/)
     - [architecture.svg](assets/readme/architecture.svg)
+    - [cj-bank-master.svg](assets/readme/cj-bank-master.svg)
     - [engineering.svg](assets/readme/engineering.svg)
     - [signal-static.svg](assets/readme/signal-static.svg)
     - [signal.gif](assets/readme/signal.gif)

@@ -4,7 +4,7 @@
 
 Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclui arquivos rastreados, não volumes, segredos locais ou artefatos ignorados.
 
-**554 arquivos · 99 diretórios**
+**555 arquivos · 99 diretórios**
 
 - [`.github/CI.md`](../../.github/CI.md)
 - [`.github/dependabot.yml`](../../.github/dependabot.yml)
@@ -252,6 +252,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`assets/README.md`](../../assets/README.md)
 - [`assets/cj-bank-banner.jpg`](../../assets/cj-bank-banner.jpg)
 - [`assets/readme/architecture.svg`](../../assets/readme/architecture.svg)
+- [`assets/readme/cj-bank-master.svg`](../../assets/readme/cj-bank-master.svg)
 - [`assets/readme/engineering.svg`](../../assets/readme/engineering.svg)
 - [`assets/readme/signal-static.svg`](../../assets/readme/signal-static.svg)
 - [`assets/readme/signal.gif`](../../assets/readme/signal.gif)
