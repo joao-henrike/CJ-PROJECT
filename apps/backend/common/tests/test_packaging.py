@@ -129,7 +129,7 @@ class DockerfileTests(unittest.TestCase):
         for service in SERVICES:
             for line in self.dockerfile(service).splitlines():
                 if line.startswith("COPY "):
-                    source = line.split()[1]
+                    source = next(arg for arg in line.split()[1:] if not arg.startswith("--"))
                     with self.subTest(service=service, source=source):
                         self.assertTrue((BACKEND / source).exists(), f"{service}: COPY {source} não existe")
 
@@ -137,8 +137,9 @@ class DockerfileTests(unittest.TestCase):
         for service, package in SERVICES.items():
             text = self.dockerfile(service)
             with self.subTest(service=service):
-                self.assertIn("COPY common/aurora_common ./aurora_common", text)
-                self.assertIn(f"COPY {service}/{package} ./{package}", text)
+                self.assertIn("COPY --chown=0:0 common/aurora_common ./aurora_common", text)
+                self.assertIn(f"COPY --chown=0:0 {service}/{package} ./{package}", text)
+                self.assertIn(f"RUN chmod -R u=rwX,go=rX /app/aurora_common /app/{package}", text)
                 self.assertNotIn("aurora_testing", text)
 
     def test_cmd_executa_o_pacote_do_servico_sem_root(self) -> None:
