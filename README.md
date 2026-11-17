@@ -2,11 +2,22 @@
   <img src="assets/cj-bank-banner.jpg" alt="CJ BANK" width="100%" />
 </p>
 
+<p align="center">
+  <img src="assets/readme/engineering.svg" width="100%" alt="CJ BANK — Engenharia bancária. Do código à operação." />
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/readme/signal-static.svg" />
+    <img src="assets/readme/signal.gif" width="100%" alt="" />
+  </picture>
+</p>
+
 # CJ BANK
 
 **Plataforma bancária de simulação, sistemas distribuídos e governança em cibersegurança.**
 
-[Wiki](https://github.com/joao-henrike/CJ-PROJECT/wiki) · [Documentação](#central-de-documentação) · [Instalação completa](docs/instalacao/instalacao-completa.md) · [Arquitetura](docs/arquitetura/README.md) · [Observabilidade](docs/observabilidade/README.md) · [Estrutura](#estrutura-completa-do-repositório) · [CI/CD](https://github.com/joao-henrike/CJ-PROJECT/actions)
+[Documentação](#central-de-documentação) · [Instalação completa](docs/instalacao/instalacao-completa.md) · [Arquitetura](docs/arquitetura/README.md) · [Observabilidade](docs/observabilidade/README.md) · [Estrutura](#estrutura-completa-do-repositório) · [CI/CD](https://github.com/joao-henrike/CJ-PROJECT/actions)
 
 Projeto acadêmico de um banco fictício que integra frontend web e aplicativo móvel, APIs Python/FastAPI, infraestrutura Docker, banco transacional MariaDB, segurança, observabilidade e escalabilidade. O objetivo é demonstrar o ciclo de vida de uma arquitetura de software: desenvolvimento, deploy, operação, testes e recuperação.
 
@@ -25,13 +36,28 @@ Projeto acadêmico de um banco fictício que integra frontend web e aplicativo m
 
 ## Arquitetura
 
-![Arquitetura lógica](docs/diagrams/arquitetura-geral.svg)
+<p align="center">
+  <img src="assets/readme/architecture.svg" width="100%" alt="Arquitetura lógica: clientes web/mobile, TLS Edge, firewall, gateway, frontend, APIs, MariaDB e observabilidade." />
+</p>
+
+Cliente web/mobile → TLS Edge → Firewall HTTP → Gateway → serviços de aplicação. Auth e Accounts utilizam MariaDB; Payments delega ao Accounts. A observabilidade acompanha o comportamento dos serviços.
+
+[Diagrama original de referência](docs/diagrams/arquitetura-geral.svg)
 
 [Atlas de 12 diagramas editáveis](docs/diagrams/README.md) · [Topologia e dependências](docs/arquitetura/README.md)
 
 ## Tecnologias
 
-Python · FastAPI · Uvicorn · JavaScript · Express · Expo/React Native · Nginx · MariaDB · PostgreSQL (Zabbix) · Docker Compose · Prometheus · Grafana · Zabbix · Loki · Alloy · GitHub Actions. Kubernetes é referência, não implantação automática.
+| Camada | Stack |
+| --- | --- |
+| Experiência digital | JavaScript · Express · Expo / React Native |
+| APIs e domínio | Python · FastAPI · Uvicorn |
+| Dados | MariaDB · PostgreSQL (Zabbix) |
+| Infraestrutura e borda | Docker Compose · Nginx |
+| Observabilidade | Prometheus · Grafana · Zabbix · Loki · Alloy · Alertmanager |
+| Qualidade e entrega | GitHub Actions · Testes automatizados |
+
+Stack completa: Python · FastAPI · Uvicorn · JavaScript · Express · Expo/React Native · Nginx · MariaDB · PostgreSQL (Zabbix) · Docker Compose · Prometheus · Grafana · Zabbix · Loki · Alloy · GitHub Actions. Kubernetes é referência, não implantação automática.
 
 ## Começar
 
@@ -80,9 +106,12 @@ A documentação é organizada por responsabilidade. O código, manifests, schem
 - Não versionar segredos, bancos, tokens, certificados privados ou evidências contendo dados pessoais.
 - Atualizar a árvore de arquivos com o gerador antes de publicar novas mudanças; a CI verifica inventário e links.
 
-### Wiki do projeto
+<details>
+<summary>Wiki opcional — documentação para publicação futura</summary>
 
-[Wiki nativa](https://github.com/joao-henrike/CJ-PROJECT/wiki) · [Gerar e publicar a base de conhecimento](docs/wiki/README.md).
+A documentação oficial está na pasta `docs/`. A geração da Wiki nativa permanece opcional: [guia](docs/wiki/README.md).
+
+</details>
 
 ### Acesso direto aos manuais principais
 
@@ -95,7 +124,7 @@ A documentação é organizada por responsabilidade. O código, manifests, schem
 
 <!-- CJ-INVENTORY:BEGIN -->
 
-**550 arquivos versionados · 98 diretórios**
+**554 arquivos versionados · 99 diretórios**
 
 Árvore integral gerada a partir dos arquivos rastreados pelo Git. Expanda as áreas para navegar.
 
@@ -401,6 +430,11 @@ A documentação é organizada por responsabilidade. O código, manifests, schem
 <summary><strong>assets/</strong></summary>
 
 - [assets/](assets/)
+  - [readme/](assets/readme/)
+    - [architecture.svg](assets/readme/architecture.svg)
+    - [engineering.svg](assets/readme/engineering.svg)
+    - [signal-static.svg](assets/readme/signal-static.svg)
+    - [signal.gif](assets/readme/signal.gif)
   - [README.md](assets/README.md)
   - [cj-bank-banner.jpg](assets/cj-bank-banner.jpg)
 
@@ -831,3 +865,8 @@ O MariaDB é primário único; Redis, HA do banco, mTLS interno, E2EE e KMS/HSM 
 ## Contribuição
 
 Leia a documentação relevante, preserve os contratos e execute os testes em ambiente isolado. Valide links com `python3 scripts/check-docs-links.py` e o inventário com `python3 scripts/generate-doc-inventory.py --check`. Nunca versionar credenciais ou dados pessoais.
+
+---
+
+<p align="center"><strong>CJ BANK</strong> · Engineering &amp; Cybersecurity Lab</p>
+<p align="center"><a href="#cj-bank">Voltar ao topo</a> · <a href="docs/README.md">Documentação técnica</a> · <a href="docs/roadmap/README.md">Roadmap</a></p>

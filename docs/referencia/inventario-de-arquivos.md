@@ -4,7 +4,7 @@
 
 Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclui arquivos rastreados, não volumes, segredos locais ou artefatos ignorados.
 
-**550 arquivos · 98 diretórios**
+**554 arquivos · 99 diretórios**
 
 - [`.github/CI.md`](../../.github/CI.md)
 - [`.github/dependabot.yml`](../../.github/dependabot.yml)
@@ -251,6 +251,10 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`apps/tls-edge/nginx.pqc.conf`](../../apps/tls-edge/nginx.pqc.conf)
 - [`assets/README.md`](../../assets/README.md)
 - [`assets/cj-bank-banner.jpg`](../../assets/cj-bank-banner.jpg)
+- [`assets/readme/architecture.svg`](../../assets/readme/architecture.svg)
+- [`assets/readme/engineering.svg`](../../assets/readme/engineering.svg)
+- [`assets/readme/signal-static.svg`](../../assets/readme/signal-static.svg)
+- [`assets/readme/signal.gif`](../../assets/readme/signal.gif)
 - [`db/README.md`](../../db/README.md)
 - [`db/healthcheck.sh`](../../db/healthcheck.sh)
 - [`db/mariadb/001_schema.sql`](../../db/mariadb/001_schema.sql)
