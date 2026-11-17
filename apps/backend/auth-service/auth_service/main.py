@@ -62,7 +62,7 @@ def create_app(settings: AuthSettings) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        pool = create_pool(settings, application_name=SERVICE_NAME)
+        pool = create_pool(settings, application_name=SERVICE_NAME, registry=registry)
         await pool.open()
         try:
             await wait_for_db(pool)
@@ -103,7 +103,7 @@ def create_app(settings: AuthSettings) -> FastAPI:
             await http.aclose()
             await pool.close()
 
-    app = build_app(service=SERVICE_NAME, lifespan=lifespan, http_metrics=HttpMetrics(SERVICE_NAME, registry))
+    app = build_app(service=SERVICE_NAME, lifespan=lifespan, http_metrics=HttpMetrics(SERVICE_NAME, registry), max_inflight_requests=settings.max_inflight_requests)
     app.state.tokens = tokens
     app.include_router(metrics_router(registry))
     app.include_router(router)

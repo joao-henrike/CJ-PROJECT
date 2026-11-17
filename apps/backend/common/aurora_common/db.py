@@ -5,15 +5,18 @@ execute, transaction) and avoids introducing an ORM or rewriting service logic.
 """
 import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Any
 
 import asyncmy
 from asyncmy.cursors import DictCursor
+from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram
+
+from aurora_common.errors import AppError
 
 from aurora_common.settings import DatabaseSettings
 
-POOL_MAX_SIZE = 5
+POOL_MAX_SIZE = 8  # legacy import compatibility; effective limit comes from settings
 
 
 class MariaDBCursor:
@@ -77,9 +80,14 @@ class MariaDBConnection:
 class MariaDBPool:
     """Lifecycle-compatible wrapper around asyncmy's connection pool."""
 
-    def __init__(self, settings: DatabaseSettings) -> None:
+    def __init__(self, settings: DatabaseSettings, registry: CollectorRegistry | None = None) -> None:
         self._settings = settings
         self._pool: Any | None = None
+        self._active = Gauge("bank_db_pool_in_use", "Connections checked out", registry=registry) if registry is not None else None
+        self._wait = Histogram("bank_db_pool_wait_seconds", "Time waiting for a connection", registry=registry) if registry is not None else None
+        self._timeouts = Counter("bank_db_pool_timeouts_total", "Connection acquisition timeouts", registry=registry) if registry is not None else None
+        if registry is not None:
+            Gauge("bank_db_pool_capacity", "Maximum connections per replica", registry=registry).set(settings.db_pool_max_size)
 
     async def open(self) -> None:
         if self._pool is not None:
@@ -91,7 +99,7 @@ class MariaDBPool:
             user=self._settings.db_user,
             password=self._settings.db_password.get_secret_value(),
             minsize=1,
-            maxsize=POOL_MAX_SIZE,
+            maxsize=self._settings.db_pool_max_size,
             connect_timeout=5,
             charset="utf8mb4",
             autocommit=True,
@@ -108,15 +116,35 @@ class MariaDBPool:
         """Acquire a pooled connection and honor the healthcheck timeout if set."""
         if self._pool is None:
             raise RuntimeError("MariaDB connection pool has not been opened")
-        if timeout is None:
-            async with self._pool.acquire() as connection:
-                yield MariaDBConnection(connection)
-        else:
+        if timeout is not None:
+            # Explicit health timeout covers SELECT 1 as before.
             async with asyncio.timeout(timeout):
                 async with self._pool.acquire() as connection:
                     yield MariaDBConnection(connection)
+            return
+        # Bound acquisition only, never cancel an ongoing financial transaction
+        # because it exceeded the queue deadline.
+        started = asyncio.get_running_loop().time()
+        async with AsyncExitStack() as stack:
+            try:
+                async with asyncio.timeout(self._settings.db_pool_wait_seconds):
+                    connection = await stack.enter_async_context(self._pool.acquire())
+            except TimeoutError:
+                if self._timeouts is not None:
+                    self._timeouts.inc()
+                raise AppError(503, "banco temporariamente ocupado") from None
+            finally:
+                if self._wait is not None:
+                    self._wait.observe(asyncio.get_running_loop().time() - started)
+            if self._active is not None:
+                self._active.inc()
+            try:
+                yield MariaDBConnection(connection)
+            finally:
+                if self._active is not None:
+                    self._active.dec()
 
 
-def create_pool(settings: DatabaseSettings, *, application_name: str = "cj-bank") -> MariaDBPool:
+def create_pool(settings: DatabaseSettings, *, application_name: str = "cj-bank", registry: CollectorRegistry | None = None) -> MariaDBPool:
     """Create a closed MariaDB pool; call await pool.open() during startup."""
-    return MariaDBPool(settings)
+    return MariaDBPool(settings, registry)

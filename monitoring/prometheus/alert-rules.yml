@@ -99,3 +99,22 @@ groups:
         annotations:
           summary: "Falha ao assinar comprovante PQC"
           description: "O assinador ML-DSA registrou falhas nos alvos coletados. Verifique a configuracao sem expor segredos."
+
+  - name: capacidade
+    rules:
+      - alert: BackendAdmissionSaturation
+        expr: bank_http_inflight_requests / bank_http_inflight_capacity > 0.85
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Capacidade HTTP proxima do limite"
+          description: "Uma replica de {{ $labels.job }} esta acima de 85% do limite."
+      - alert: BackendDatabasePoolTimeout
+        expr: sum by (job) (increase(bank_db_pool_timeouts_total[5m])) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Espera pelo pool MariaDB excedeu o prazo"
+          description: "Revise conexoes, locks e capacidade do banco antes de escalar."
