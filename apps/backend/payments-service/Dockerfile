@@ -17,8 +17,12 @@ WORKDIR /app
 COPY payments-service/requirements.txt ./requirements.txt
 RUN pip install -r requirements.txt
 
-COPY common/aurora_common ./aurora_common
-COPY payments-service/payments_service ./payments_service
+COPY --chown=0:0 common/aurora_common ./aurora_common
+COPY --chown=0:0 payments-service/payments_service ./payments_service
+
+# Normalize source permissions independent of host umask/extraction mode.
+# Root owns the code; unprivileged runtime can read/traverse, never modify it.
+RUN chmod -R u=rwX,go=rX /app/aurora_common /app/payments_service
 
 # Sem privilegios de root (a imagem Node original rodava como root).
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app

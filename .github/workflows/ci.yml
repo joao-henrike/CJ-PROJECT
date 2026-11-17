@@ -506,6 +506,16 @@ jobs:
         run: docker build --pull --file apps/backend/accounts-api/Dockerfile --tag cj-project-accounts-ci apps/backend
       - name: Build payments-service image
         run: docker build --pull --file apps/backend/payments-service/Dockerfile --tag cj-project-payments-ci apps/backend
+      - name: Prove runtime imports as non-root with read-only filesystem
+        run: |
+          for pair in auth:auth_service accounts:accounts_api payments:payments_service; do
+            image="${pair%%:*}"
+            package="${pair##*:}"
+            docker run --rm --read-only --tmpfs /tmp:rw,nosuid,nodev,size=64m \
+              "cj-project-${image}-ci" python -c 'import importlib, os, pathlib, sys; assert os.getuid() == 10001; p = pathlib.Path("/app") / sys.argv[1] / "main.py"; assert os.access(p, os.R_OK); assert not os.access(p, os.W_OK); m = importlib.import_module(sys.argv[1] + ".main"); assert callable(m.create_app); print("PASS: non-root runtime import", sys.argv[1])' "$package"
+          done
+      - name: Test post-quantum primitives in the non-root runtime image
+        run: docker run --rm --read-only --tmpfs /tmp:rw,nosuid,nodev,size=64m cj-project-accounts-ci python -m accounts_api.pqc selftest
 
   dependency-security:
     name: Audit backend dependencies
