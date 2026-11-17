@@ -55,6 +55,9 @@ jobs:
       - name: Validate Markdown documentation links
         run: python3 scripts/check-docs-links.py
 
+      - name: Test Zabbix bootstrap host interface idempotency
+        run: python3 -m unittest discover -s monitoring/zabbix/tests -p 'test_*.py' -v
+
       - name: Validate Grafana provisioning and dashboard JSON
         run: python3 scripts/validate-grafana-provisioning.py
 
