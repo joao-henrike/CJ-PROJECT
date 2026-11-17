@@ -276,7 +276,9 @@ def ensure_monitored_host(
                 "name": HOST_VISIBLE_NAME,
                 "status": 0,
                 "groups": [{"groupid": host_group_id}],
-                "interfaces": interfaces,
+                # Interfaces are immutable through host.update if they are bound
+                # to existing items. Preserve interfaces on an existing host.
+                # Use hostinterface.update in a separately approved migration.
                 "templates": [{"templateid": template_id}],
                 "macros": macros,
             },
