@@ -44,9 +44,9 @@ A seed de laboratório em infra/.env é compartilhada pelas réplicas do Account
 
 ## Métricas e testes
 
-No Prometheus: cjbank_pqc_receipt_enabled e cjbank_pqc_receipts_total{result="signed|error|disabled"} (resultados distintos, sem IDs, chaves ou dados bancários). Consulte sum(increase(cjbank_pqc_receipts_total[5m])) by (result) e cjbank_pqc_receipt_enabled no Grafana Explore. A coleta é pela rota /metrics interna existente. Validação real de negociação: bash scripts/test-pqc-tls.sh. Não inferir grupos negociados dos contadores de comprovantes.
+No Prometheus: cjbank_pqc_receipt_enabled e cjbank_pqc_receipts_total{result="signed|error|disabled"} (resultados distintos, sem IDs, chaves ou dados bancários). Consulte sum(increase(cjbank_pqc_receipts_total[5m])) by (result) e cjbank_pqc_receipt_enabled no Grafana Explore. A coleta é pela rota /metrics interna existente. O Prometheus usa o alvo Accounts API declarado, não necessariamente uma série independente por réplica. O dashboard provisionado **Banco Aurora — Segurança Pós-Quântica** tem cinco painéis (estado, volume, erros, taxas e disponibilidade), com UID cjbank-pqc-security. O alerta PQCReceiptSigningErrors detecta erros de assinatura registrados no período. O painel não mede handshake e não contém chaves. Validação real de negociação: bash scripts/test-pqc-tls.sh. Não inferir grupos negociados dos contadores de comprovantes.
 
-A suíte pytest inclui roundtrip, assinatura alterada, payload alterado, chave errada, réplicas, configuração desabilitada e operação ML-KEM. CI e testes runtime devem ser conferidos antes de anunciar funcionamento; testes unitários não equivalem a validação E2E do banco.
+A suíte pytest inclui roundtrip, assinatura alterada, payload alterado, chave errada, réplicas, configuração desabilitada e operação ML-KEM. A suíte de integração usa MariaDB descartável para verificar autenticação 401, autorização de origem/destino, isolamento de terceiros 404, verificação da assinatura, indisponibilidade 503 quando desabilitada e ausência de novo débito. CI e testes runtime devem ser conferidos antes de anunciar funcionamento; testes unitários não equivalem a validação E2E do banco.
 
 ## Limites e trabalho restante
 
@@ -61,6 +61,6 @@ A suíte pytest inclui roundtrip, assinatura alterada, payload alterado, chave e
 | Criptografia de campos do ledger | Não implementada; preservar autorização/atomicidade |
 | KMS/HSM, rotação, revogação | Não implementados; seed local é apenas laboratório |
 | Assinatura no instante do commit e prova de consentimento do usuário | Não implementadas |
-| Grafana/Zabbix | Métricas Prometheus expostas; dashboard e coleta Zabbix específicos pendentes |
+| Grafana/Zabbix | Métricas Prometheus, alerta e dashboard Grafana provisionado; validação runtime e coleta Zabbix específica pendentes |
 
 Referências: https://csrc.nist.gov/pubs/fips/203/final ; https://csrc.nist.gov/pubs/fips/204/final ; https://cryptography.io/en/50.0.2/hazmat/primitives/asymmetric/mldsa/ ; https://docs.openssl.org/3.5/man3/SSL_CTX_set1_curves/ .

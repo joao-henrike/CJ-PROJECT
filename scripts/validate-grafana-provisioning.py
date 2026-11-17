@@ -14,6 +14,7 @@ EXPECTED = {
     "overview.json": ("Banco Aurora — Visao Geral (v0.1)", 9),
     "disponibilidade-servicos.json": ("Banco Aurora — Disponibilidade dos Serviços", 10),
     "transacoes-bancarias.json": ("Banco Aurora — Transações Bancárias", 8),
+    "pqc-security.json": ("Banco Aurora — Segurança Pós-Quântica", 5),
 }
 
 
@@ -41,7 +42,7 @@ def check():
     expected_query_types = {"prometheus", "loki"}
     for filename, (title, panel_count) in EXPECTED.items():
         dashboard = json.loads((DIRECTORY / filename).read_text(encoding="utf-8"))
-        if filename == "overview.json":
+        if filename in ("overview.json", "pqc-security.json"):
             require("apiVersion" not in dashboard, "overview should remain classic")
             require(dashboard.get("id") is None, "overview database id must be null")
             uid = dashboard["uid"]
@@ -86,8 +87,8 @@ def check():
         seen_ids.add(uid)
         seen_titles.add(actual_title)
         print(f"OK: {filename}: {panel_count} panels, {len(queries)} queries, uid={uid}")
-    require(sum(EXPECTED[n][1] for n in EXPECTED) == 27, "expected 27 provisioned panels")
-    print("OK: 3 dashboards, 27 panels, automatic provisioning mount and datasource names validated")
+    require(sum(EXPECTED[n][1] for n in EXPECTED) == 32, "expected 32 provisioned panels")
+    print("OK: 4 dashboards, 32 panels, automatic provisioning mount and datasource names validated")
 
 
 if __name__ == "__main__":

@@ -22,7 +22,7 @@ Depois de preparar a instalação padrão, execute na raiz do clone:
 bash scripts/up-pqc.sh
 ~~~
 
-O modo experimental integra atestação ML-DSA-65 de comprovantes autorizados, teste de ML-KEM-768 e overlay TLS 1.3 híbrido X25519MLKEM768. A negociação deve ser comprovada pelo teste de handshake, depende de OpenSSL compatível e permite fallback clássico para outros clientes. Não é proteção pós-quântica de toda a arquitetura; mTLS, E2EE e KMS permanecem pendentes. Consulte [implementação, API, verificador e limites](docs/PQC_IMPLEMENTACAO.md). O start padrão continua disponível, sem modificações compulsórias de certificados ou volumes.
+O modo experimental integra atestação ML-DSA-65 de comprovantes autorizados, teste de ML-KEM-768 e overlay TLS 1.3 híbrido X25519MLKEM768. A negociação deve ser comprovada pelo teste de handshake, depende de OpenSSL compatível e permite fallback clássico para outros clientes. Não é proteção pós-quântica de toda a arquitetura; mTLS, E2EE e KMS permanecem pendentes. Inclui dashboard Grafana **Banco Aurora — Segurança Pós-Quântica** e alerta Prometheus de erros de assinatura. Consulte [implementação, API, verificador e limites](docs/PQC_IMPLEMENTACAO.md). O start padrão continua disponível, sem modificações compulsórias de certificados ou volumes.
 
 ### Atalho — já tenho o CJBank instalado
 
@@ -390,7 +390,7 @@ Para erros de porta 443 ocupada, rede Docker sobreposta, certificados, bootstrap
 
 ### 8. Configuração e validação da observabilidade
 
-A instalação já provisiona os principais componentes. Não é necessário criar manualmente os três dashboards ou importar o template Zabbix quando o bootstrap conclui. Trabalhe sempre no mesmo projeto usando dc.
+A instalação já provisiona os principais componentes. Não é necessário criar manualmente os quatro dashboards ou importar o template Zabbix quando o bootstrap conclui. Trabalhe sempre no mesmo projeto usando dc.
 
 #### 8.1 Prometheus e Alertmanager
 
@@ -406,7 +406,7 @@ No navegador: http://127.0.0.1:9090/targets. Em Graph, consulte up e examine os 
 
 1. Abra http://127.0.0.1:3001, use GRAFANA_ADMIN_USER e GRAFANA_ADMIN_PASSWORD da instalação.
 2. Em Connections / Data sources, confira Prometheus, Loki e Zabbix; use a opção de testar a conexão quando disponível. Não substitua URLs internas por localhost (dentro do container isso aponta para o próprio Grafana).
-3. Em Dashboards, abra a pasta Banco Aurora e confira os três painéis provisionados. Selecione últimos 15–30 minutos e consulte dados após a coleta. O load-generator gera tráfego de exemplo.
+3. Em Dashboards, abra a pasta Banco Aurora e confira os quatro dashboards provisionados. Selecione últimos 15–30 minutos e consulte dados após a coleta. O load-generator gera tráfego de exemplo.
 4. Em Explore, escolha Prometheus ou Loki. Para métricas do MariaDB, use o datasource Zabbix; não há dashboard Zabbix dedicado provisionado no conjunto atual.
 
 ~~~bash
@@ -423,13 +423,14 @@ curl --noproxy '*' -fsS http://127.0.0.1:3001/api/health
 )
 ~~~
 
-A checagem estática confirma três dashboards, 27 painéis e montagem de provisioning declarados; a checagem pela API confirma os títulos efetivamente importados. Nenhuma delas prova que todas as séries possuem dados; confira a consulta de cada painel e o intervalo de tempo.
+A checagem estática confirma quatro dashboards, 32 painéis e montagem de provisioning declarados; a checagem pela API confirma os títulos efetivamente importados. Nenhuma delas prova que todas as séries possuem dados; confira a consulta de cada painel e o intervalo de tempo.
 
 | Dashboard versionado | Painéis declarados |
 |---|---:|
 | Banco Aurora — Visao Geral (v0.1) | 9 |
 | Banco Aurora — Disponibilidade dos Serviços | 10 |
 | Banco Aurora — Transações Bancárias | 8 |
+| Banco Aurora — Segurança Pós-Quântica | 5 |
 
 Os arquivos ficam em monitoring/grafana/provisioning/dashboards/json; preserve/provisione mudanças no Git. Consulte [Grafana](monitoring/grafana/README.md) para mais detalhes.
 
@@ -538,7 +539,7 @@ Se for necessário reconstruir apenas um componente após atualização pontual,
 - [ ] Todos os serviços padrão disponíveis; bootstrap Zabbix com saída 0.
 - [ ] Frontend, login, dashboard e APIs testados com dados fictícios.
 - [ ] SMTP real testado se cadastro for necessário; OAuth, SMS e Mobile somente se habilitados e validados.
-- [ ] Prometheus targets, Grafana três dashboards, Zabbix itens recentes e Loki logs conferidos.
+- [ ] Prometheus targets, Grafana quatro dashboards, Zabbix itens recentes e Loki logs conferidos.
 - [ ] Validador total executado para o projeto correto; falhas e warnings registrados.
 - [ ] Backup e restauração isolada testados quando necessário.
 - [ ] Procedimento de parada e reinício sem apagar dados conhecido.
@@ -912,7 +913,7 @@ A stack de monitoramento é documentada de ponta a ponta em [monitoring/README.m
 
 Resumo:
 - Prometheus coleta as métricas instrumentadas da aplicação e métricas de host/containers.
-- Grafana provisiona automaticamente três dashboards (Visão Geral, Disponibilidade dos Serviços e Transações Bancárias) na pasta Banco Aurora e os datasources Prometheus, Loki e Zabbix; basta iniciar o Compose.
+- Grafana provisiona automaticamente quatro dashboards (Visão Geral, Disponibilidade dos Serviços, Transações Bancárias e Segurança Pós-Quântica) na pasta Banco Aurora e os datasources Prometheus, Loki e Zabbix; basta iniciar o Compose.
 - Alertmanager recebe alertas do Prometheus, mas não há canal de notificação externo configurado.
 - Alloy descobre logs de containers Docker e os encaminha ao Loki.
 - Zabbix complementa o monitoramento do MariaDB com o template oficial MySQL by Zabbix agent 2.

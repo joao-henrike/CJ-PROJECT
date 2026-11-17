@@ -87,3 +87,15 @@ groups:
         annotations:
           summary: "Contêiner {{ $labels.name }} com consumo sustentado acima de 0,9 CPU (aprox. 90% de um núcleo)"
           description: "Pode indicar sobrecarga, loop de erro ou necessidade de escalar o servico."
+
+  - name: pqc
+    rules:
+      - alert: PQCReceiptSigningErrors
+        expr: sum(increase(cjbank_pqc_receipts_total{result="error"}[5m])) > 0
+        for: 30s
+        labels:
+          severity: warning
+          asset: accounts-api
+        annotations:
+          summary: "Falha ao assinar comprovante PQC"
+          description: "O assinador ML-DSA registrou falhas nos alvos coletados. Verifique a configuracao sem expor segredos."
