@@ -1,3 +1,24 @@
+# Atlas de diagramas — CJ BANK
+
+[Centro de documentação](../README.md) · [Atlas editável de 12 páginas](CJ-Bank-Atlas.drawio)
+
+Diagramas lógicos declarativos, com limitações explícitas; não são evidência de execução. As versões SVG são individuais.
+
+- [Arquitetura geral](arquitetura-geral.svg)
+- [Microsserviços](microsservicos.svg)
+- [Topologia de rede](redes.svg)
+- [Dados e dependências](dados.svg)
+- [Criptografia pós-quântica](pqc.svg)
+- [Paralelismo e autoscaling](escalabilidade.svg)
+- [Métricas e monitoramento](monitoramento.svg)
+- [Logs centralizados](logs.svg)
+- [Fluxo de transação](transacoes.svg)
+- [Autenticação e MFA](identidade.svg)
+- [CI e qualidade](ci-cd.svg)
+- [Backup e recuperação](recuperacao.svg)
+
+## Atlas original preservado
+
 # CJ Bank — Diagramas profissionais de arquitetura
 
 > **Arquivos Draw.io/SVG desenhados em 03/11/2026 para o Compose base.** O novo modo web HTTPS validado em 14/11/2026 **ainda não foi redesenhado nas cinco páginas editáveis**; sua topologia atual está apresentada em [HTTPS_LOCAL_CJBANK.md](../HTTPS_LOCAL_CJBANK.md) (diagrama Mermaid), e as portas atuais no [guia de arquitetura](../ARCHITECTURE_CURRENT.md). Nenhum recurso AWS foi acrescentado.
@@ -37,3 +58,4 @@ Um container conectado a duas redes **não é duplicado**; a caixa lista suas as
 Fonte principal: [Compose](../../infra/docker-compose.yml); detalhes: [arquitetura](../ARCHITECTURE_CURRENT.md), [operações](../OPERATIONS_RUNBOOK.md), [observabilidade](../OBSERVABILITY_CURRENT.md) e [contratos](../SERVICES_AND_CONTRACTS.md). O desenho mostra a configuração declarada, não um deploy verificado. MariaDB é instância única, standby exige comutação manual e Kubernetes permanece material de referência.
 
 Abra o arquivo via [diagrams.net](https://app.diagrams.net/) > **File > Open From > Device**.
+
