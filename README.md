@@ -6,7 +6,7 @@
 
 **Plataforma bancária de simulação, sistemas distribuídos e governança em cibersegurança.**
 
-[Documentação](#central-de-documentação) · [Instalação completa](docs/instalacao/instalacao-completa.md) · [Arquitetura](docs/arquitetura/README.md) · [Observabilidade](docs/observabilidade/README.md) · [Estrutura](#estrutura-completa-do-repositório) · [CI/CD](https://github.com/joao-henrike/CJ-PROJECT/actions)
+[Wiki](https://github.com/joao-henrike/CJ-PROJECT/wiki) · [Documentação](#central-de-documentação) · [Instalação completa](docs/instalacao/instalacao-completa.md) · [Arquitetura](docs/arquitetura/README.md) · [Observabilidade](docs/observabilidade/README.md) · [Estrutura](#estrutura-completa-do-repositório) · [CI/CD](https://github.com/joao-henrike/CJ-PROJECT/actions)
 
 Projeto acadêmico de um banco fictício que integra frontend web e aplicativo móvel, APIs Python/FastAPI, infraestrutura Docker, banco transacional MariaDB, segurança, observabilidade e escalabilidade. O objetivo é demonstrar o ciclo de vida de uma arquitetura de software: desenvolvimento, deploy, operação, testes e recuperação.
 
@@ -80,6 +80,10 @@ A documentação é organizada por responsabilidade. O código, manifests, schem
 - Não versionar segredos, bancos, tokens, certificados privados ou evidências contendo dados pessoais.
 - Atualizar a árvore de arquivos com o gerador antes de publicar novas mudanças; a CI verifica inventário e links.
 
+### Wiki do projeto
+
+[Wiki nativa](https://github.com/joao-henrike/CJ-PROJECT/wiki) · [Gerar e publicar a base de conhecimento](docs/wiki/README.md).
+
 ### Acesso direto aos manuais principais
 
 - [Instalação completa](docs/instalacao/instalacao-completa.md) · [HTTPS local](docs/instalacao/https-local.md) · [Configuração de ambiente](docs/instalacao/configuracao-env.md)
@@ -91,7 +95,7 @@ A documentação é organizada por responsabilidade. O código, manifests, schem
 
 <!-- CJ-INVENTORY:BEGIN -->
 
-**547 arquivos versionados · 97 diretórios**
+**550 arquivos versionados · 98 diretórios**
 
 Árvore integral gerada a partir dos arquivos rastreados pelo Git. Expanda as áreas para navegar.
 
@@ -608,6 +612,9 @@ A documentação é organizada por responsabilidade. O código, manifests, schem
     - [modelo-de-ameacas.md](docs/seguranca/modelo-de-ameacas.md)
     - [riscos-residuais.md](docs/seguranca/riscos-residuais.md)
     - [tls-e-certificados.md](docs/seguranca/tls-e-certificados.md)
+  - [wiki/](docs/wiki/)
+    - [Home.md](docs/wiki/Home.md)
+    - [README.md](docs/wiki/README.md)
   - [ALLOY_DOCKER_FILES.md](docs/ALLOY_DOCKER_FILES.md)
   - [API_FLUXOS_DADOS_MAIN.md](docs/API_FLUXOS_DADOS_MAIN.md)
   - [ARCHITECTURE_CURRENT.md](docs/ARCHITECTURE_CURRENT.md)
@@ -775,6 +782,7 @@ A documentação é organizada por responsabilidade. O código, manifests, schem
   - [check-grafana-dashboards.py](scripts/check-grafana-dashboards.py)
   - [dev-ca.sh](scripts/dev-ca.sh)
   - [generate-doc-inventory.py](scripts/generate-doc-inventory.py)
+  - [generate-wiki.py](scripts/generate-wiki.py)
   - [init-pqc.sh](scripts/init-pqc.sh)
   - [migrate-admin.sh](scripts/migrate-admin.sh)
   - [migrate-db.sh](scripts/migrate-db.sh)
