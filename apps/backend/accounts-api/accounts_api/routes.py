@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, Response
+from starlette.concurrency import run_in_threadpool
 
 from aurora_common.dbcheck import ping
 from aurora_common.errors import AppError, error_message
@@ -102,6 +103,36 @@ async def transaction_detail(request: Request, user: CurrentUser, service: Servi
     if transaction_id is None:
         raise AppError(400, "identificador invalido")
     return JSONResponse(receipt_json(await service.get_receipt(user.customer_id, transaction_id)))
+
+
+@router.get("/pqc/receipt-key")
+async def receipt_public_key(request: Request, user: CurrentUser) -> JSONResponse:
+    signer = getattr(request.app.state, "receipt_signer", None)
+    if signer is None:
+        raise AppError(503, "assinatura PQC nao habilitada")
+    return JSONResponse(signer.public_record(), headers={"Cache-Control": "no-store"})
+
+
+@router.get("/transactions/{id}/signed-receipt")
+async def signed_transaction_receipt(request: Request, user: CurrentUser, service: Service) -> JSONResponse:
+    transaction_id = parse_transaction_id(request.path_params["id"])
+    if transaction_id is None:
+        raise AppError(400, "identificador invalido")
+    # Reuse the existing holder/recipient authorization; no signing arbitrary payloads.
+    receipt = receipt_json(await service.get_receipt(user.customer_id, transaction_id))
+    signer = getattr(request.app.state, "receipt_signer", None)
+    events = request.app.state.pqc_events
+    if signer is None:
+        events.labels("disabled").inc()
+        raise AppError(503, "assinatura PQC nao habilitada")
+    try:
+        envelope = await run_in_threadpool(signer.attest, receipt)
+    except Exception as exc:
+        events.labels("error").inc()
+        log_event("pqc_receipt_error", level="error")
+        raise AppError(503, "assinatura PQC indisponivel") from exc
+    events.labels("signed").inc()
+    return JSONResponse(envelope, headers={"Cache-Control": "no-store"})
 
 
 @router.post("/transfers")

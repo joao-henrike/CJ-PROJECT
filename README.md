@@ -14,6 +14,16 @@ Projeto acadêmico de um banco fictício, executado em Docker Compose, com front
 
 **Caminho oficial recomendado (Debian/Kali): clone → ambiente → HTTPS → validação → acesso.** Este tutorial sobe a aplicação web completa de laboratório, os bancos, a borda TLS/firewall/gateways, as APIs, a geração de tráfego e a observabilidade (Grafana, Prometheus, Alertmanager, Loki, Alloy, exporters e Zabbix). O mobile e o autoscaler são perfis opcionais; SMTP exige credenciais externas para cadastro por e-mail.
 
+### Segurança pós-quântica experimental (opcional)
+
+Depois de preparar a instalação padrão, execute na raiz do clone:
+
+~~~bash
+bash scripts/up-pqc.sh
+~~~
+
+O modo experimental integra atestação ML-DSA-65 de comprovantes autorizados, teste de ML-KEM-768 e overlay TLS 1.3 híbrido X25519MLKEM768. A negociação deve ser comprovada pelo teste de handshake, depende de OpenSSL compatível e permite fallback clássico para outros clientes. Não é proteção pós-quântica de toda a arquitetura; mTLS, E2EE e KMS permanecem pendentes. Consulte [implementação, API, verificador e limites](docs/PQC_IMPLEMENTACAO.md). O start padrão continua disponível, sem modificações compulsórias de certificados ou volumes.
+
 ### Atalho — já tenho o CJBank instalado
 
 Se a instalação existente está na main, o .env original está presente, Docker está disponível e não há alterações locais conflitantes, execute na pasta do seu clone:

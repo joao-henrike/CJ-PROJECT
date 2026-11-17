@@ -1,0 +1,5 @@
+# Optional overlay, after base/HTTPS/security. Does not alter internal services.
+services:
+  tls-edge:
+    volumes:
+      - ../apps/tls-edge/nginx.pqc.conf:/etc/nginx/nginx.conf:ro

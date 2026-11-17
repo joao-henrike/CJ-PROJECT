@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from cryptography.fernet import Fernet
 
 from fastapi import FastAPI
+from prometheus_client import Counter, Gauge
 
 from aurora_common.db import create_pool
 from aurora_common.dbcheck import DatabaseUnavailableError, wait_for_db
@@ -28,6 +29,7 @@ from accounts_api.routes import router
 from accounts_api.admin import router as admin_router
 from accounts_api.services import AccountsService
 from accounts_api.settings import AccountsSettings
+from accounts_api.pqc import configured_signer
 from accounts_api.banking_extras import scheduled_transfer_worker
 
 
@@ -35,6 +37,12 @@ def create_app(settings: AccountsSettings) -> FastAPI:
     registry = create_registry()
     secret = settings.jwt_secret.get_secret_value()
     warn_if_secret_is_weak(secret)
+    signer = configured_signer()
+    pqc_enabled = Gauge("cjbank_pqc_receipt_enabled", "Receipt signing enabled", registry=registry)
+    pqc_enabled.set(int(signer is not None))
+    pqc_events = Counter("cjbank_pqc_receipts", "Receipt attestation requests", ["result"], registry=registry)
+    for result in ("signed", "error", "disabled"):
+        pqc_events.labels(result)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -73,6 +81,8 @@ def create_app(settings: AccountsSettings) -> FastAPI:
 
     app = build_app(service=SERVICE_NAME, lifespan=lifespan, http_metrics=HttpMetrics(SERVICE_NAME, registry))
     app.state.tokens = TokenService(secret)
+    app.state.receipt_signer = signer
+    app.state.pqc_events = pqc_events
     app.include_router(metrics_router(registry))
     app.include_router(router)
     app.include_router(admin_router)
