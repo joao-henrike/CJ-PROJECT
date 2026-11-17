@@ -1,6 +1,6 @@
 # CJ-PROJECT — inventário criptográfico atual e proposta pós-quântica (PQC)
 
-> **Status:** análise de arquitetura/decisão proposta, **SEM implementação ou certificação PQC**. Data de revisão: 16/11/2026. Base: configurações e código da `main`; referências oficiais NIST/IETF listadas no final. **Nunca anunciar "transações pós-quânticas" com a implementação atual.**
+> **Histórico de arquitetura (16/11/2026):** inventário anterior à implementação experimental. Para o estado atualizado, comandos, testes e limites, consulte [PQC_IMPLEMENTACAO.md](PQC_IMPLEMENTACAO.md). A implementação opt-in não comprova homologação, E2EE ou consentimento criptográfico do usuário. As descrições abaixo registram a situação anterior.
 
 ## 1. O que está realmente implementado no CJ-PROJECT
 
@@ -75,4 +75,4 @@ Há três problemas diferentes; não trocar os nomes:
 - [RFC 9954 — Hybrid Key Exchange in TLS 1.3](https://www.rfc-editor.org/rfc/rfc9954.html) (07/2026)
 - [RFC 10024 — PQ/T Hybrid Key Agreement Mechanisms for TLS 1.3](https://www.rfc-editor.org/rfc/rfc10024.html) (08/2026)
 
-**Decisão atual:** **não alterar a criptografia da aplicação** até concluir a validação de integridade e o desenho das chaves. A proposta acima é arquitetura e documentação, não funcionalidade entregue.
+**Decisão histórica (16/11):** não alterar a criptografia da aplicação até concluir a validação de integridade e o desenho das chaves. A proposta acima é arquitetura e documentação, não funcionalidade entregue.
