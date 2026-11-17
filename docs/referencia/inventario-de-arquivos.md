@@ -4,7 +4,7 @@
 
 Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclui arquivos rastreados, não volumes, segredos locais ou artefatos ignorados.
 
-**547 arquivos · 97 diretórios**
+**550 arquivos · 98 diretórios**
 
 - [`.github/CI.md`](../../.github/CI.md)
 - [`.github/dependabot.yml`](../../.github/dependabot.yml)
@@ -460,6 +460,8 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`docs/seguranca/riscos-residuais.md`](../../docs/seguranca/riscos-residuais.md)
 - [`docs/seguranca/tls-e-certificados.md`](../../docs/seguranca/tls-e-certificados.md)
 - [`docs/validation-2026-10-29.md`](../../docs/validation-2026-10-29.md)
+- [`docs/wiki/Home.md`](../../docs/wiki/Home.md)
+- [`docs/wiki/README.md`](../../docs/wiki/README.md)
 - [`evidence/.gitkeep`](../../evidence/.gitkeep)
 - [`evidence/README.md`](../../evidence/README.md)
 - [`infra/.env.example`](../../infra/.env.example)
@@ -528,6 +530,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`scripts/check-grafana-dashboards.py`](../../scripts/check-grafana-dashboards.py)
 - [`scripts/dev-ca.sh`](../../scripts/dev-ca.sh)
 - [`scripts/generate-doc-inventory.py`](../../scripts/generate-doc-inventory.py)
+- [`scripts/generate-wiki.py`](../../scripts/generate-wiki.py)
 - [`scripts/golden/generate_golden_vectors.js`](../../scripts/golden/generate_golden_vectors.js)
 - [`scripts/init-pqc.sh`](../../scripts/init-pqc.sh)
 - [`scripts/migrate-admin.sh`](../../scripts/migrate-admin.sh)

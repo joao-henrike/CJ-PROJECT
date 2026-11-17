@@ -24,6 +24,10 @@ A documentação é organizada por responsabilidade. O código, manifests, schem
 | [Evidências](../evidence/README.md) | Resultados de execução e critérios de registro |
 | [GitHub Actions e Dependabot](../.github/CI.md) | CI, qualidade e dependências |
 
+## Wiki do projeto
+
+[Wiki nativa](https://github.com/joao-henrike/CJ-PROJECT/wiki) · [Guia de geração e publicação](wiki/README.md).
+
 ## Regras de manutenção
 
 - Manuais de componentes próximos ao código complementam a documentação central; não duplicar tutoriais extensos.

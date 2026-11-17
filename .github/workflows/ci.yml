@@ -58,6 +58,8 @@ jobs:
 
       - name: Validate tracked documentation inventory
         run: python3 scripts/generate-doc-inventory.py --check
+      - name: Validate generated GitHub Wiki (no publication)
+        run: python3 scripts/generate-wiki.py --check
       - name: Validate Markdown documentation links
         run: python3 scripts/check-docs-links.py
 
