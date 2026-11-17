@@ -4,7 +4,7 @@
 
 Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclui arquivos rastreados, não volumes, segredos locais ou artefatos ignorados.
 
-**555 arquivos · 99 diretórios**
+**560 arquivos · 99 diretórios**
 
 - [`.github/CI.md`](../../.github/CI.md)
 - [`.github/dependabot.yml`](../../.github/dependabot.yml)
@@ -253,9 +253,14 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`assets/cj-bank-banner.jpg`](../../assets/cj-bank-banner.jpg)
 - [`assets/readme/architecture.svg`](../../assets/readme/architecture.svg)
 - [`assets/readme/cj-bank-master.svg`](../../assets/readme/cj-bank-master.svg)
+- [`assets/readme/delivery-flow.svg`](../../assets/readme/delivery-flow.svg)
 - [`assets/readme/engineering.svg`](../../assets/readme/engineering.svg)
+- [`assets/readme/scaling-flow.svg`](../../assets/readme/scaling-flow.svg)
+- [`assets/readme/security-flow.svg`](../../assets/readme/security-flow.svg)
 - [`assets/readme/signal-static.svg`](../../assets/readme/signal-static.svg)
 - [`assets/readme/signal.gif`](../../assets/readme/signal.gif)
+- [`assets/readme/telemetry-flow.svg`](../../assets/readme/telemetry-flow.svg)
+- [`assets/readme/transaction-flow.svg`](../../assets/readme/transaction-flow.svg)
 - [`db/README.md`](../../db/README.md)
 - [`db/healthcheck.sh`](../../db/healthcheck.sh)
 - [`db/mariadb/001_schema.sql`](../../db/mariadb/001_schema.sql)

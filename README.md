@@ -17,7 +17,12 @@
 
 **Plataforma bancária de simulação, sistemas distribuídos e governança em cibersegurança.**
 
-[Documentação](#central-de-documentação) · [Instalação completa](docs/instalacao/instalacao-completa.md) · [Arquitetura](docs/arquitetura/README.md) · [Observabilidade](docs/observabilidade/README.md) · [Estrutura](#estrutura-completa-do-repositório) · [CI/CD](https://github.com/joao-henrike/CJ-PROJECT/actions)
+<p align="center">
+
+[**Instalação**](#começar) · [**Arquitetura**](#arquitetura) · [**Funcionalidades**](#funcionalidades) · [**Segurança**](#cibersegurança-e-criptografia-pós-quântica)<br/>
+[**Escalabilidade**](#concorrência-paralelismo-e-escalabilidade) · [**Observabilidade**](#observabilidade-e-sre) · [**CI/CD**](#qualidade-testes-e-cicd) · [**Documentação**](#central-de-documentação) · [**Estrutura**](#estrutura-completa-do-repositório)
+
+</p>
 
 Projeto acadêmico de um banco fictício que integra frontend web e aplicativo móvel, APIs Python/FastAPI, infraestrutura Docker, banco transacional MariaDB, segurança, observabilidade e escalabilidade. O objetivo é demonstrar o ciclo de vida de uma arquitetura de software: desenvolvimento, deploy, operação, testes e recuperação.
 
@@ -45,6 +50,234 @@ Cliente web/mobile → TLS Edge → Firewall HTTP → Gateway → serviços de a
 [Diagrama original de referência](docs/diagrams/arquitetura-geral.svg)
 
 [Atlas de 12 diagramas editáveis](docs/diagrams/README.md) · [Topologia e dependências](docs/arquitetura/README.md)
+
+
+## O projeto em números
+
+<p align="center">
+  <b>3 APIs Python</b> &nbsp;·&nbsp; <b>2 réplicas por serviço (padrão)</b> &nbsp;·&nbsp; <b>6 redes Docker</b><br/>
+  <b>5 dashboards Grafana</b> &nbsp;·&nbsp; <b>42 painéis</b> &nbsp;·&nbsp; <b>10 regras Prometheus</b>
+</p>
+
+Indicadores extraídos das configurações versionadas. Não são medições de disponibilidade ou capacidade em produção.
+
+## Experiência digital
+
+| Jornada | Funcionalidades de laboratório |
+| --- | --- |
+| Visão pública | Landing page, identidade CJ BANK, navegação responsiva e motion acessível |
+| Cadastro | Verificação de e-mail por OTP; SMTP externo quando configurado |
+| Área do cliente | Dashboard, saldo, extrato e consulta de transações |
+| Movimentações | Transferências, Pix fictício, pagamentos e agendamentos |
+| Cartões | Cartões virtuais de laboratório, controle de status e pagamentos simulados |
+| Identidade e perfil | Senha, sessão, MFA, OAuth Google opcional e dados pessoais |
+| Área gerencial | Console administrativo, papéis e autorização segregados |
+| Mobile | Expo / React Native, adaptação de rede HTTPS e fluxos NFC de laboratório |
+
+[Frontend](apps/frontend/README.md) · [Telas e contratos](apps/frontend/PAGINAS_E_CONTRATOS.md) · [Mobile](apps/mobile/README.md) · [Console gerencial](docs/aplicacao/console-gerencial.md)
+
+## Microsserviços e infraestrutura
+
+| Componente | Responsabilidade | Código e configuração |
+| --- | --- | --- |
+| TLS Edge | Terminação HTTPS; modo híbrido opcional | [tls-edge](apps/tls-edge/README.md) |
+| Firewall | Políticas HTTP, limites e controle de entrada | [firewall](apps/firewall/README.md) |
+| Gateway e standby | Proxy reverso e encaminhamento às réplicas | [gateway](apps/gateway/README.md) |
+| Frontend | Express e páginas web | [frontend](apps/frontend/README.md) |
+| Auth Service | Login, cadastro e identidade | [auth-service](apps/backend/auth-service/README.md) |
+| Accounts API | Ledger, contas, Pix, cartões, filas e comprovantes | [accounts-api](apps/backend/accounts-api/README.md) |
+| Payments Service | Pagamentos, delegação ao Accounts API | [payments-service](apps/backend/payments-service/README.md) |
+| Biblioteca comum | ASGI, DB, autenticação, logging, testes e métricas | [common](apps/backend/common/README.md) |
+| MariaDB 11.4 | Fonte transacional de verdade | [db/mariadb](db/mariadb/README.md) |
+| PostgreSQL 16 | Banco específico do Zabbix | [Zabbix](monitoring/zabbix/README.md) |
+| Autoscaler e gerador | Escala opcional e tráfego sintético de laboratório | [autoscaler](docs/escalabilidade/autoscaling.md) · [gerador](apps/load-generator/README.md) |
+
+A implantação principal usa Docker Compose. Os perfis mobile, autoscaler legado e o overlay PQC são opcionais. Kubernetes é referência, não deploy automático.
+
+<details>
+<summary><strong>Topologia, persistência e modos de implantação</strong></summary>
+
+| Camada | Elementos |
+| --- | --- |
+| Redes | client_net, edge_net, bank_net, data_net, observability_net, zabbix_net |
+| Banco | Volume MariaDB e volume PostgreSQL do Zabbix separados |
+| Telemetria | Volumes de Prometheus, Grafana, Loki e Alloy |
+| Compose base | Serviços, redes, imagens, health checks e volumes |
+| HTTPS | TLS Edge e remoção de publicação direta do firewall |
+| Hardening | Restrições de contêiner, recursos e permissões |
+| PQC | Overlay opcional da configuração TLS |
+| Testes | Compose isolado com MariaDB descartável |
+
+[Arquitetura de redes](docs/arquitetura/redes-e-portas.md) · [Infraestrutura](infra/README.md) · [Modos de deploy](docs/instalacao/modos-de-deploy.md) · [Persistência](docs/dados/persistencia.md)
+
+</details>
+
+## Engenharia de transações
+
+<p align="center">
+  <img src="assets/readme/transaction-flow.svg" width="100%" alt="Fluxo ilustrativo de transação autorizada, validação, ledger e comprovante" />
+</p>
+
+O Accounts API concentra a responsabilidade pelo ledger. Operações financeiras consultam e alteram o estado de forma transacional; o Payments Service delega as movimentações ao Accounts API, sem criar um segundo ledger.
+
+- Valores e autorizações validados no backend.
+- Locks de contas em ordem estável e alteração atômica de débito/crédito.
+- Idempotência quando a chave aplicável é enviada; repetição incompatível é rejeitada.
+- Agendamentos persistentes, com reserva de saldo e processamento por worker.
+- Comprovante de transação e atestação ML-DSA opcional, separada da operação financeira.
+
+[Integridade transacional](docs/dados/integridade-transacional.md) · [Dicionário de dados](docs/dados/dicionario-de-dados.md) · [Pix](docs/aplicacao/pix.md) · [Agendamentos](docs/aplicacao/agendamentos.md)
+
+<details>
+<summary><strong>Principais contratos HTTP</strong></summary>
+
+Rotas no gateway; as proteções e os requisitos de cada endpoint são descritos nos contratos.
+
+| Método e rota | Domínio |
+| --- | --- |
+| POST /api/auth/login | Autenticação |
+| POST /api/auth/signup/start | Início de cadastro |
+| POST /api/auth/signup/verify | Verificação de cadastro |
+| GET /api/accounts/balance/me | Saldo |
+| GET /api/accounts/transactions | Extrato |
+| POST /api/accounts/transfers | Transferência fictícia |
+| GET /api/accounts/pix/keys | Chaves Pix de laboratório |
+| POST /api/accounts/pix/transfers | Pix fictício |
+| GET /api/accounts/cards | Cartões virtuais |
+| POST /api/payments/create | Pagamentos simulados |
+| GET /api/accounts/pqc/receipt-key | Chave pública de atestação opcional |
+| GET /api/accounts/transactions/{id}/signed-receipt | Comprovante assinado opcional |
+
+[Catálogo de APIs](docs/referencia/catalogo-de-apis.md) · [Contratos de serviços](docs/aplicacao/contratos-de-servicos.md)
+
+</details>
+
+## Cibersegurança e criptografia pós-quântica
+
+<p align="center">
+  <img src="assets/readme/security-flow.svg" width="100%" alt="Diagrama ilustrativo de TLS, firewall, autenticação e atestação pós-quântica" />
+</p>
+
+| Controle | Estado declarado |
+| --- | --- |
+| HTTPS | CA local e terminação TLS; validação de nome e confiança |
+| Controle de entrada | Nginx, políticas HTTP e limites de requisições |
+| Identidade | bcrypt, JWT HS256, OTP, MFA e papéis conforme o fluxo |
+| Autorização | Titularidade e segregação de operações administrativas |
+| Hardening | Usuário não root nas APIs, restrições e filesystem somente leitura onde configurado |
+| Segredos | Configuração local não versionada; rotação e backup controlados |
+| ML-KEM-768 | Selftest real e configuração de troca híbrida opcional |
+| ML-DSA-65 | Assinatura e verificação de comprovantes autorizados, opt-in |
+| X25519MLKEM768 | Preferência de grupo híbrido TLS 1.3; handshake a comprovar |
+| Auditoria | Métricas de assinatura, logs e testes de autorização |
+
+**Limites:** PQC experimental, certificado e CA ainda RSA, fallback clássico possível, sem mTLS interno, E2EE ou custódia KMS/HSM completos. O comprovante atesta a visão do servidor na consulta, não o consentimento do cliente no momento do commit. Sem alegações de certificação.
+
+[Segurança](docs/seguranca/README.md) · [PQC](docs/seguranca/criptografia-pos-quantica.md) · [Modelo de ameaças](docs/seguranca/modelo-de-ameacas.md) · [Segredos](docs/seguranca/gerenciamento-de-segredos.md)
+
+## Concorrência, paralelismo e escalabilidade
+
+<p align="center">
+  <img src="assets/readme/scaling-flow.svg" width="100%" alt="Diagrama ilustrativo de réplicas, pools, filas e autoscaler" />
+</p>
+
+| Recurso | Configuração padrão / comportamento |
+| --- | --- |
+| Réplicas | 2 de frontend, Auth, Accounts e Payments |
+| Servidor | FastAPI e Uvicorn, I/O assíncrono |
+| Admissão | 64 requisições simultâneas por réplica backend |
+| Pool MariaDB | Até 8 conexões por réplica Auth/Accounts |
+| Espera de pool | 2 s para aquisição, configurável |
+| Fila de agendamentos | Um job por transação; batch 20 e polling 5 s |
+| Cache HTTP | Assets públicos: 300 s e revalidação; HTML revalidado |
+| Autoscaler no host | Simulação por padrão; verifica métricas, saúde, memória e orçamento de conexões |
+| Índices SQL | Candidatos para extrato filtrado e agendamentos; ganho depende de medição |
+
+Não confundir concorrência configurada com RPS sustentado. Redis e alta disponibilidade real do MariaDB ainda não estão implantados.
+
+[Concorrência](docs/escalabilidade/concorrencia.md) · [Fila e workers](docs/escalabilidade/filas-e-workers.md) · [Autoscaling](docs/escalabilidade/autoscaling.md) · [Capacidade](docs/escalabilidade/capacidade-e-desempenho.md)
+
+## Observabilidade e SRE
+
+<p align="center">
+  <img src="assets/readme/telemetry-flow.svg" width="100%" alt="Fluxos de métricas, logs, Zabbix, alertas e Grafana" />
+</p>
+
+| Sistema | Responsabilidade |
+| --- | --- |
+| Prometheus | Coleta de métricas, descoberta DNS por réplica para frontend e APIs, regras de alerta |
+| Grafana | Visualização e provisionamento de dashboards |
+| Zabbix | Monitoramento MariaDB por Agent 2, PostgreSQL dedicado |
+| Alloy | Descoberta e coleta dos logs Docker |
+| Loki | Armazenamento e consulta de logs |
+| Alertmanager | Agrupamento e roteamento de alertas |
+| Node Exporter e cAdvisor | Recursos do host e contêineres |
+| MITRE ATT&CK | Enriquecimento opcional de alertas; não implantação automática |
+
+### Dashboards Grafana
+
+| Dashboard | Painéis | Objetivo |
+| --- | ---: | --- |
+| [Visão geral](docs/observabilidade/dashboards/visao-geral.md) | 9 | Saúde, volume, latência, recursos e logs |
+| [Disponibilidade](docs/observabilidade/dashboards/disponibilidade.md) | 10 | Serviços e respostas HTTP |
+| [Transações](docs/observabilidade/dashboards/transacoes.md) | 8 | Transferências, pagamentos e resultado |
+| [Segurança pós-quântica](docs/observabilidade/dashboards/seguranca-pos-quantica.md) | 5 | Estado, volume, erros e disponibilidade do assinador |
+| [Capacidade](docs/observabilidade/dashboards/capacidade.md) | 10 | RPS, P95, admissão, pool, réplicas e workers |
+| **Total** | **42** | Painéis versionados |
+
+<details>
+<summary><strong>Métricas e alertas de engenharia</strong></summary>
+
+| Sinal | Interpretação |
+| --- | --- |
+| up | Saúde do scrape; não prova readiness de negócio |
+| bank_http_requests_total | Contador de requisições |
+| bank_http_request_duration_seconds | Histograma de latência |
+| bank_http_inflight_requests | Requisições admitidas em execução |
+| bank_db_pool_in_use | Conexões ocupadas |
+| bank_db_pool_timeouts_total | Timeouts na aquisição |
+| bank_scheduled_jobs_processed_total | Agendamentos contabilizados pelos workers |
+| cjbank_pqc_receipts_total | Resultados de assinatura |
+
+Regras incluem indisponibilidade, falhas HTTP, latência, CPU, falhas de transferência, autenticação, assinatura PQC e saturação. Consulte as dez regras reais em [alert-rules.yml](monitoring/prometheus/alert-rules.yml). Não interpretar ausência de série como ausência de falha.
+
+</details>
+
+[Central de observabilidade](docs/observabilidade/README.md) · [Catálogo de métricas](docs/observabilidade/catalogo-de-metricas.md) · [Catálogo de alertas](docs/observabilidade/catalogo-de-alertas.md) · [Runbook](docs/runbooks/OBSERVABILIDADE.md)
+
+## Qualidade, testes e CI/CD
+
+<p align="center">
+  <img src="assets/readme/delivery-flow.svg" width="100%" alt="Fluxo ilustrativo de CI, testes, imagens, contratos mobile e evidências" />
+</p>
+
+| Área | Verificação versionada |
+| --- | --- |
+| Configuração | Compose, Nginx, YAML, links e inventário documental |
+| Backend | Testes unitários e integração com MariaDB descartável |
+| Runtime | Imagens, importações como usuário não root e primitivas PQC |
+| Frontend e mobile | Contratos, acessibilidade, lógica NFC e build |
+| Observabilidade | JSON Grafana, provisionamento, Alloy e bootstrap Zabbix |
+| Dependências | Auditoria de pacotes e configuração de Dependabot |
+
+Os resultados devem ser conferidos por SHA na aba [Actions](https://github.com/joao-henrike/CJ-PROJECT/actions). A presença de testes não comprova aprovação recente, homologação ou disponibilidade.
+
+[CI e testes](docs/qualidade/README.md) · [Matriz de validação](docs/qualidade/matriz-de-validacao.md) · [Evidências](evidence/README.md)
+
+## Operação, continuidade e governança
+
+| Cenário | Material |
+| --- | --- |
+| Instalar ou atualizar | [Instalação completa](docs/instalacao/instalacao-completa.md) · [Deploy](docs/runbooks/DEPLOY_ATUALIZACAO.md) |
+| Operar diariamente | [Rotina operacional](docs/runbooks/OPERACAO_DIARIA.md) |
+| Recuperar dados | [Backup e restauração](docs/runbooks/BACKUP_RESTAURACAO.md) |
+| Gerenciar acesso | [Acessos e segredos](docs/runbooks/ACESSOS_E_SEGREDOS.md) |
+| Conferir ledger | [Reconciliação](docs/runbooks/RECONCILIACAO_TRANSACOES.md) |
+| Validar stack | [Ponta a ponta](docs/runbooks/VALIDACAO_PONTA_A_PONTA.md) |
+| Responder a falhas | [Playbooks](docs/playbooks/README.md) |
+| Investigar incidente | [Resposta a incidentes](docs/playbooks/INCIDENTE_SEGURANCA.md) |
+
+O projeto preserva procedimentos de triagem, recuperação, conclusão e registro de evidências. A operação deve manter dados de laboratório, confidencialidade e integridade.
 
 ## Tecnologias
 
@@ -124,7 +357,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
 
 <!-- CJ-INVENTORY:BEGIN -->
 
-**555 arquivos versionados · 99 diretórios**
+**560 arquivos versionados · 99 diretórios**
 
 Árvore integral gerada a partir dos arquivos rastreados pelo Git. Expanda as áreas para navegar.
 
@@ -433,9 +666,14 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
   - [readme/](assets/readme/)
     - [architecture.svg](assets/readme/architecture.svg)
     - [cj-bank-master.svg](assets/readme/cj-bank-master.svg)
+    - [delivery-flow.svg](assets/readme/delivery-flow.svg)
     - [engineering.svg](assets/readme/engineering.svg)
+    - [scaling-flow.svg](assets/readme/scaling-flow.svg)
+    - [security-flow.svg](assets/readme/security-flow.svg)
     - [signal-static.svg](assets/readme/signal-static.svg)
     - [signal.gif](assets/readme/signal.gif)
+    - [telemetry-flow.svg](assets/readme/telemetry-flow.svg)
+    - [transaction-flow.svg](assets/readme/transaction-flow.svg)
   - [README.md](assets/README.md)
   - [cj-bank-banner.jpg](assets/cj-bank-banner.jpg)
 
@@ -862,6 +1100,19 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
 ## Limites e roadmap
 
 O MariaDB é primário único; Redis, HA do banco, mTLS interno, E2EE e KMS/HSM não estão concluídos. PQC é experimental; throughput e negociação híbrida exigem comprovação em runtime. O repositório contém testes e configurações, não certificação de segurança ou garantia de capacidade. Veja [roadmap](docs/roadmap/README.md) e [evidências](evidence/README.md).
+
+### Evoluções planejadas
+
+| Frente | Estado |
+| --- | --- |
+| Validação do TLS híbrido em ambiente real | Pendente de evidência operacional |
+| Capacidade sustentada e concorrência real | Pendente de ensaios controlados |
+| Redis para cache compartilhado seguro | Planejado |
+| MariaDB com replicação e failover | Planejado |
+| mTLS, certificados PQC, rotação e KMS/HSM | Planejado |
+| Evolução visual e experiência mobile | Roadmap |
+
+[Roadmap completo](docs/roadmap/README.md)
 
 ## Contribuição
 
