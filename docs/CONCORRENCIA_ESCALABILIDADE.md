@@ -45,3 +45,5 @@ Os alertas BackendAdmissionSaturation e BackendDatabasePoolTimeout identificam s
 ## Validação
 
 A suíte de CI usa banco de laboratório descartável; tem testes anteriores de transferências concorrentes, idempotência e integridade, e teste determinístico novo de admissão e recuperação de capacidade. Execute também a validação local do README. Não execute carga em Internet, ambientes de terceiros ou banco persistente. Capacidade (RPS, p95/p99, CPU, RAM, locks e erros) só deve ser declarada após ensaio controlado em instalação isolada e dimensionamento; esta entrega não comprova throughput nem alta disponibilidade do banco.
+
+Veja também a [fase 2](ESCALABILIDADE_FASE2.md), com fila durável, índices e observabilidade de capacidade.
