@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 310" width="1100" height="310" role="img" aria-labelledby="title desc">
+<title id="title">CJ BANK — Engineering platform</title><desc id="desc">Identidade azul-marinho e ciano. Engenharia bancária de laboratório, arquitetura distribuída, segurança e observabilidade.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#031024"/><stop offset=".56" stop-color="#061730"/><stop offset="1" stop-color="#0e2a4e"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#208be7" stop-opacity=".32"/><stop offset="1" stop-color="#208be7" stop-opacity="0"/></radialGradient>
+ <linearGradient id="accent"><stop stop-color="#a4ebff"/><stop offset="1" stop-color="#208be7"/></linearGradient>
+ <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#69d1ff" stroke-opacity=".065"/></pattern>
+ <clipPath id="clip"><rect width="1100" height="310" rx="24"/></clipPath>
+</defs>
+<g clip-path="url(#clip)">
+ <rect width="1100" height="310" fill="url(#bg)"/><rect width="1100" height="310" fill="url(#grid)"/>
+ <ellipse cx="900" cy="92" rx="390" ry="290" fill="url(#glow)"/>
+ <rect x="1" y="1" width="1098" height="308" rx="24" fill="none" stroke="#2c587c"/>
+ <g font-family="Manrope,Segoe UI,Arial,sans-serif">
+ <rect x="42" y="36" width="48" height="48" rx="14" fill="#123d72" stroke="#447aaa"/>
+ <path d="M67 47a13 13 0 1 0 0 26h4v-7h-4a6 6 0 1 1 0-12h4v-7zM74 47h6v19l-6 7z" fill="#98e3ff"/>
+ <text x="105" y="57" fill="#f5f9ff" font-size="19" font-weight="750" letter-spacing="3">CJ BANK</text>
+ <text x="105" y="78" fill="#89b8d8" font-size="11" font-weight="600" letter-spacing="2.4">ENGINEERING PLATFORM</text>
+ <text x="42" y="137" fill="#f5f9ff" font-size="38" font-weight="800" letter-spacing="-.8">Engenharia bancária.</text>
+ <text x="42" y="181" fill="url(#accent)" font-size="38" font-weight="800" letter-spacing="-.8">Do código à operação.</text>
+ <text x="42" y="217" fill="#a4bad4" font-size="17">Sistemas distribuídos, segurança e observabilidade.</text>
+ <g font-size="11" font-weight="700" letter-spacing="1.1">
+  <rect x="42" y="253" width="165" height="31" rx="8" fill="#0b2342" stroke="#345676"/><circle cx="55" cy="268.5" r="3.5" fill="#69d1ff"/><text x="66" y="272.5" fill="#c7eaff">ACADEMIC LAB</text>
+  <rect x="218" y="253" width="172" height="31" rx="8" fill="#0b2342" stroke="#345676"/><circle cx="231" cy="268.5" r="3.5" fill="#69d1ff"/><text x="242" y="272.5" fill="#c7eaff">DISTRIBUTED</text>
+  <rect x="401" y="253" width="171" height="31" rx="8" fill="#0b2342" stroke="#345676"/><circle cx="414" cy="268.5" r="3.5" fill="#69d1ff"/><text x="425" y="272.5" fill="#c7eaff">SECURITY FIRST</text>
+ </g>
+ <g transform="translate(658 34)">
+  <rect width="400" height="242" rx="19" fill="#071a34" fill-opacity=".94" stroke="#38638b"/>
+  <text x="22" y="35" fill="#85d9ff" font-size="12" letter-spacing="2" font-weight="700">SYSTEM DESIGN</text>
+  <text x="378" y="35" fill="#8caac9" font-size="11" text-anchor="end">LAB / 01</text>
+  <path d="M22 53H378" stroke="#284768"/>
+  <g stroke="#315c86" stroke-width="1.4" fill="none"><path d="M57 103H135L164 82H236L265 103H343"/><path d="M57 103H135L164 149H236L265 103H343"/><path d="M200 149V198"/></g>
+  <g fill="#0e2a4e" stroke="#438bc0" stroke-width="1.5">
+   <rect x="32" y="81" width="50" height="44" rx="9"/><rect x="175" y="61" width="50" height="44" rx="9"/><rect x="175" y="127" width="50" height="44" rx="9"/><rect x="318" y="81" width="50" height="44" rx="9"/>
+  </g>
+  <g stroke="#69d1ff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+   <rect x="44" y="91" width="26" height="17" rx="3"/><path d="M49 113H65M186 76h28M186 83h28M186 90h18"/><path d="M200 135l12 5v10c0 7-6 12-12 15-6-3-12-8-12-15v-10zM195 149l4 4 7-8"/><ellipse cx="343" cy="95" rx="12" ry="5"/><path d="M331 95v15c0 7 24 7 24 0V95M331 103c0 7 24 7 24 0"/>
+  </g>
+  <g fill="#69d1ff"><circle cx="135" cy="103" r="3.5"/><circle cx="265" cy="103" r="3.5"/><circle cx="200" cy="198" r="3.5"/></g>
+  <g font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#b7d6ef" font-weight="700"><text x="57" y="139" text-anchor="middle">CLIENT</text><text x="200" y="119" text-anchor="middle">API</text><text x="200" y="185" text-anchor="middle">SECURITY</text><text x="343" y="139" text-anchor="middle">LEDGER</text></g>
+  <path d="M24 205H376" stroke="#284768"/><path d="M24 221H98l11-7 11 11 13-19 13 15h65l11-10 14 10h140" stroke="#69d1ff" stroke-width="1.6" fill="none" opacity=".7"/>
+ </g>
+ </g>
+</g>
+</svg>
