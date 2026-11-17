@@ -56,6 +56,8 @@ jobs:
           test "$(grep -Fc 'proxy_set_header X-Real-IP $http_x_real_ip;' apps/gateway/nginx.conf)" -eq 5
           ! grep -Fq 'proxy_set_header X-Real-IP $remote_addr;' apps/gateway/nginx.conf
 
+      - name: Validate tracked documentation inventory
+        run: python3 scripts/generate-doc-inventory.py --check
       - name: Validate Markdown documentation links
         run: python3 scripts/check-docs-links.py
 
@@ -486,7 +488,7 @@ jobs:
             --env ZABBIX_GRAFANA_PASSWORD=ci-only-zabbix-secret \
             --volume "$PWD/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro" \
             grafana/grafana:13.2.4
-      - name: Prove all three dashboards load through Grafana API
+      - name: Prove all five dashboards load through Grafana API
         run: |
           if ! python3 scripts/check-grafana-dashboards.py; then
             docker logs --tail=160 cj-bank-grafana-dashboards-ci
