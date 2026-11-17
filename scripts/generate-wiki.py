@@ -73,7 +73,7 @@ def build():
     sha = git("rev-parse", "HEAD").strip()
     paths = set(git("ls-tree", "-r", "--name-only", "-z", sha).split("\0")) - {""}
     read = lambda p: git("show", sha + ":" + p, binary=True)
-    mapping = {"docs/README.md": "Home", "README.md": "Home", "docs/wiki/Home.md": "Home"}
+    mapping = {"docs/README.md": "Home", "README.md": "Home", "docs/wiki/Home.md.in": "Home"}
     groups = {}
     for folder, prefix, title, desc in SECTIONS:
         items = []
@@ -189,7 +189,7 @@ def build():
     count = 1 + sum(len(v) for v in groups.values())
     nav = "\n".join("| [" + title + "](" + page_url(prefix) + ") | " + desc + " |"
                     for _, prefix, title, desc in SECTIONS)
-    home = read("docs/wiki/Home.md").decode("utf-8")
+    home = read("docs/wiki/Home.md.in").decode("utf-8")
     for key, value in {"PAGES": str(count), "SECTIONS": str(len(SECTIONS)), "FILES": str(len(paths)),
                        "WIKI": WIKI, "REPO": REPO, "SHA": sha, "SHORT_SHA": sha[:12],
                        "NAV_TABLE": nav}.items():

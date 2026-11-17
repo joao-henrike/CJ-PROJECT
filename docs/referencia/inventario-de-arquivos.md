@@ -460,7 +460,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`docs/seguranca/riscos-residuais.md`](../../docs/seguranca/riscos-residuais.md)
 - [`docs/seguranca/tls-e-certificados.md`](../../docs/seguranca/tls-e-certificados.md)
 - [`docs/validation-2026-10-29.md`](../../docs/validation-2026-10-29.md)
-- [`docs/wiki/Home.md`](../../docs/wiki/Home.md)
+- [`docs/wiki/Home.md.in`](../../docs/wiki/Home.md.in)
 - [`docs/wiki/README.md`](../../docs/wiki/README.md)
 - [`evidence/.gitkeep`](../../evidence/.gitkeep)
 - [`evidence/README.md`](../../evidence/README.md)
