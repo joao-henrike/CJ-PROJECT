@@ -6,7 +6,7 @@
 
 **Plataforma bancária de simulação, sistemas distribuídos e governança em cibersegurança.**
 
-[Documentação](docs/README.md) · [Instalação completa](docs/instalacao/instalacao-completa.md) · [Arquitetura](docs/arquitetura/README.md) · [Observabilidade](docs/observabilidade/README.md) · [Estrutura](#estrutura-completa-do-repositório) · [CI/CD](https://github.com/joao-henrike/CJ-PROJECT/actions)
+[Documentação](#central-de-documentação) · [Instalação completa](docs/instalacao/instalacao-completa.md) · [Arquitetura](docs/arquitetura/README.md) · [Observabilidade](docs/observabilidade/README.md) · [Estrutura](#estrutura-completa-do-repositório) · [CI/CD](https://github.com/joao-henrike/CJ-PROJECT/actions)
 
 Projeto acadêmico de um banco fictício que integra frontend web e aplicativo móvel, APIs Python/FastAPI, infraestrutura Docker, banco transacional MariaDB, segurança, observabilidade e escalabilidade. O objetivo é demonstrar o ciclo de vida de uma arquitetura de software: desenvolvimento, deploy, operação, testes e recuperação.
 
@@ -49,24 +49,43 @@ Para PQC experimental, após preparar o ambiente, consulte [criptografia pós-qu
 
 O endereço recomendado é https://cjbank.com no host local configurado pelo instalador. Acesso e portas dependem do modo ativo.
 
-## Documentação
+## Central de documentação
 
-| Área | Guia |
+A documentação é organizada por responsabilidade. O código, manifests, schema SQL e configurações versionadas prevalecem sobre textos datados. O CJ Bank é um laboratório acadêmico fictício, não um banco real. Diferencie declarado no repositório, implementado, testado em CI e observado em runtime.
+
+| Área | Conteúdo |
 | --- | --- |
-| Instalação | [Pré-requisitos, deploy, configuração e HTTPS](docs/instalacao/README.md) |
-| Arquitetura | [Serviços, redes e fluxos](docs/arquitetura/README.md) |
-| Aplicação | [Frontend, mobile e APIs](docs/aplicacao/README.md) |
-| Dados | [Schema, integridade, índices e persistência](docs/dados/README.md) |
-| Segurança | [Identidade, hardening e criptografia](docs/seguranca/README.md) |
-| Escalabilidade | [Concorrência, autoscaling, filas e cache](docs/escalabilidade/README.md) |
-| Observabilidade | [Métricas, alertas, logs e cinco dashboards](docs/observabilidade/README.md) |
-| Operação | [Manutenção e automações](docs/operacao/README.md) |
-| Runbooks | [Procedimentos operacionais](docs/runbooks/README.md) |
-| Playbooks | [Incidentes e diagnóstico](docs/playbooks/README.md) |
-| Qualidade | [CI, testes e matriz de validação](docs/qualidade/README.md) |
-| Referência | [APIs, módulos, inventário e dependências](docs/referencia/README.md) |
-| Histórico | [Decisões, migrações, auditorias e validações](docs/historico/README.md) |
-| Roadmap | [Evoluções e riscos pendentes](docs/roadmap/README.md) |
+| [Instalação](docs/instalacao/README.md) | requisitos; instalacao completa; configuracao env; novo computador; https local |
+| [Arquitetura](docs/arquitetura/README.md) | arquitetura geral; microsservicos; redes e portas; fluxo de requisicoes; dependencias |
+| [Aplicação](docs/aplicacao/README.md) | backend; contratos de servicos; frontend web; mobile; auth service |
+| [Dados](docs/dados/README.md) | mariadb; postgresql zabbix; modelo entidade relacionamento; dicionario de dados; integridade transacional |
+| [Segurança](docs/seguranca/README.md) | modelo de ameacas; hardening; firewall; autenticacao e autorizacao; mfa |
+| [Escalabilidade](docs/escalabilidade/README.md) | concorrencia; evolucao; paralelismo; load balancing; autoscaling |
+| [Observabilidade](docs/observabilidade/README.md) | arquitetura; manual; catalogo de telemetria; prometheus; grafana |
+| [Operação](docs/operacao/README.md) | manual operacional; inicializacao; atualizacao; manutencao; troubleshooting |
+| [Qualidade](docs/qualidade/README.md) | ci cd; testes unitarios; testes integracao; testes e2e; testes seguranca |
+| [Referência técnica](docs/referencia/README.md) | catalogo de apis; catalogo de modulos; inventario de arquivos; catalogo de configuracoes; versoes e dependencias |
+| [Histórico](docs/historico/README.md) | decisoes arquiteturais; changelog; decisoes / 2026 11 16 criptografia; decisoes / 2026 10 29 arquitetura; migracoes / backend python |
+| [Roadmap](docs/roadmap/README.md) | melhorias planejadas; alta disponibilidade; evolucao pos quantica; redesign frontend |
+| [Runbooks](docs/runbooks/README.md) | Procedimentos controlados de operação |
+| [Playbooks](docs/playbooks/README.md) | Diagnóstico e resposta a incidentes |
+| [Diagramas](docs/diagrams/README.md) | Diagramas editáveis e visuais |
+| [Evidências](evidence/README.md) | Resultados de execução e critérios de registro |
+| [GitHub Actions e Dependabot](.github/CI.md) | CI, qualidade e dependências |
+
+### Regras de manutenção
+
+- Manuais de componentes próximos ao código complementam a documentação central; não duplicar tutoriais extensos.
+- Documentos anteriores foram reorganizados, com páginas de encaminhamento e registro original preservado. Consulte [histórico](docs/historico/README.md).
+- Não versionar segredos, bancos, tokens, certificados privados ou evidências contendo dados pessoais.
+- Atualizar a árvore de arquivos com o gerador antes de publicar novas mudanças; a CI verifica inventário e links.
+
+### Acesso direto aos manuais principais
+
+- [Instalação completa](docs/instalacao/instalacao-completa.md) · [HTTPS local](docs/instalacao/https-local.md) · [Configuração de ambiente](docs/instalacao/configuracao-env.md)
+- [Arquitetura geral](docs/arquitetura/arquitetura-geral.md) · [Atlas de diagramas](docs/diagrams/README.md) · [APIs e dados](docs/referencia/catalogo-de-apis.md)
+- [Segurança pós-quântica](docs/seguranca/criptografia-pos-quantica.md) · [Concorrência e escalabilidade](docs/escalabilidade/README.md) · [Dashboards Grafana](docs/observabilidade/dashboards/README.md)
+- [Manual operacional](docs/operacao/manual-operacional.md) · [Matriz de validação](docs/qualidade/matriz-de-validacao.md) · [Inventário integral](docs/referencia/inventario-de-arquivos.md)
 
 ## Estrutura completa do repositório
 
@@ -82,7 +101,7 @@ O endereço recomendado é https://cjbank.com no host local configurado pelo ins
 - [.github/](.github/)
   - [workflows/](.github/workflows/)
     - [ci.yml](.github/workflows/ci.yml)
-  - [README.md](.github/README.md)
+  - [CI.md](.github/CI.md)
   - [dependabot.yml](.github/dependabot.yml)
 
 </details>

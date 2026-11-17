@@ -48,7 +48,7 @@
 | [`.github/dependabot.yml`](../../../.github/dependabot.yml) | Configuração de manutenção de dependências | 811 | `9aac9d15646e` |
 | [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) | Workflow GitHub Actions de CI | 27309 | `b39ebe27f4e7` |
 
-| [`.github/README.md`](../../../.github/README.md) | Documentação GitHub Actions e Dependabot | 3213 | `80a3656647f8` |
+| [`.github/README.md`](https://github.com/joao-henrike/CJ-PROJECT/blob/96ea8ab5cb453da3a569cdac5977caeaf1e63b42/.github/README.md) | Documentação GitHub Actions e Dependabot | 3213 | `80a3656647f8` |
 ## 02 · APIs Python e biblioteca compartilhada
 
 | Arquivo | Papel declarado no projeto | Bytes | Blob SHA (12) |
