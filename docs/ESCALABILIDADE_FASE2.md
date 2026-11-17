@@ -17,3 +17,16 @@ bash scripts/migrate-performance-indexes.sh --apply
 ~~~
 
 Use EXPLAIN nas consultas equivalentes com dados sintéticos e acompanhe P95, conexões, locks e custo de escrita antes/depois. Testes de concorrência devem usar a base descartável da CI; não execute carga em banco persistente. Não há promessa de RPS ou disponibilidade medida nesta fase.
+
+## Autoscaler no host (HTTPS/PQC)
+
+O novo controlador evita montar socket Docker dentro de container. Usa os mesmos overlays do deploy, confere o modo TLS ativo, métricas DNS por réplica, saúde, orçamento de pools frente a @@max_connections e memória disponível. Adiciona no máximo uma réplica a cada ciclo; não reduz réplicas automaticamente, não altera volumes, não faz build e não reinicia dependências. Por padrão apenas simula; após verificar a decisão, use --apply. O autoscaler antigo não pode estar ativo simultaneamente. A configuração Compose declarada continua sendo a fonte de verdade em futuros deploys; ajuste *_REPLICAS no .env se desejar tornar uma escala permanente.
+
+~~~bash
+sudo -v
+python3 scripts/autoscale-local.py --mode pqc --sudo
+# Depois de revisar, para escala automática em primeiro plano:
+python3 scripts/autoscale-local.py --mode pqc --sudo --apply --watch
+~~~
+
+Para HTTPS clássico use --mode https. Se o usuário já tem acesso autorizado ao Docker, omita --sudo. Ctrl+C encerra o controlador sem mexer nas réplicas. A concessão sudo pode expirar; não há instalação de sudoers nem serviço privilegiado persistente. Teste de decisão: python3 scripts/test-autoscale-local.py. Sem métricas suficientes ou espaço, não faz scale-out. Limites de CPU, conexões operacionais, concorrência entre operadores e comportamento real do Compose precisam ser monitorados; não é um orquestrador de produção.

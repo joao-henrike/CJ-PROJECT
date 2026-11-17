@@ -1,3 +1,5 @@
+> **Atualização:** para a stack HTTPS/PQC, prefira o [controlador no host](../../docs/ESCALABILIDADE_FASE2.md#autoscaler-no-host-httpspqc), com simulação padrão e sem socket montado. O componente abaixo é legado; não execute ambos ao mesmo tempo.
+
 # Auto-scaler — como funciona e limitações conhecidas
 
 > **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../../docs/README.md). Este guia histórico/especializado permanece disponível e foi preservado.
