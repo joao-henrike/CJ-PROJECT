@@ -55,7 +55,8 @@ def query(expr):
 
 
 class Controller:
-    def __init__(self, mode, sudo, maximum, threshold, reserve):
+    def __init__(self, mode, sudo, maximum, threshold, reserve, service=None):
+        self.service = service
         self.mode = mode
         self.maximum = maximum
         self.threshold = threshold
@@ -110,7 +111,7 @@ class Controller:
         if available_kib < 1024 * 1024:
             log("skip", reason="less than 1 GiB host memory available")
             return
-        for service in SERVICES:
+        for service in ((self.service,) if self.service else SERVICES):
             running, healthy, total = counts[service]
             if total != running:
                 log("skip", service=service, reason="stopped or restarting replica")
@@ -155,10 +156,11 @@ def main():
     parser.add_argument("--max-replicas", type=int, choices=range(2, 7), default=4)
     parser.add_argument("--rps-per-replica", type=float, default=20.0)
     parser.add_argument("--db-reserve", type=int, default=20)
+    parser.add_argument("--service", choices=SERVICES, help="optional single candidate; all dependency budgets still checked")
     args = parser.parse_args()
     if not math.isfinite(args.rps_per_replica) or args.rps_per_replica <= 0 or args.db_reserve < 10:
         parser.error("threshold must be positive and reserve at least 10")
-    ctl = Controller(args.mode, args.sudo, args.max_replicas, args.rps_per_replica, args.db_reserve)
+    ctl = Controller(args.mode, args.sudo, args.max_replicas, args.rps_per_replica, args.db_reserve, args.service)
     # Lock per user and clone; run only one controller per Compose project.
     lock_path = pathlib.Path(tempfile.gettempdir()) / f"cjbank-scale-{os.getuid()}.lock"
     fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)

@@ -51,6 +51,8 @@ jobs:
           python3 scripts/prepare-lan.py --check
           python3 -m py_compile scripts/test-pix-pqc-live.py scripts/test-pix-pqc-load.py
           python3 scripts/test-pix-pqc-load.py --check
+          python3 -m py_compile scripts/test-system-capacity.py
+          python3 scripts/test-system-capacity.py --check
 
       - name: Validate Nginx firewall and gateway configurations
         run: |

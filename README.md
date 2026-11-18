@@ -365,7 +365,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
 
 <!-- CJ-INVENTORY:BEGIN -->
 
-**578 arquivos versionados · 101 diretórios**
+**579 arquivos versionados · 101 diretórios**
 
 Árvore integral gerada a partir dos arquivos rastreados pelo Git. Expanda as áreas para navegar.
 
@@ -1105,6 +1105,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
   - [test-pix-pqc-load.py](scripts/test-pix-pqc-load.py)
   - [test-pqc-tls.sh](scripts/test-pqc-tls.sh)
   - [test-public-compose.py](scripts/test-public-compose.py)
+  - [test-system-capacity.py](scripts/test-system-capacity.py)
   - [trust-dev-ca.sh](scripts/trust-dev-ca.sh)
   - [up-cjbank-local.sh](scripts/up-cjbank-local.sh)
   - [up-https.sh](scripts/up-https.sh)
