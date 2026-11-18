@@ -64,7 +64,7 @@ case "${1:-status}" in
     dc build public-showcase
     dc run --rm --no-deps public-showcase python -B /app/scripts/serve-public-showcase.py --check
     # Real service lifecycle smoke without touching running publication.
-    smoke_project="cj-showcase-check-$-public"
+    smoke_project="cj-showcase-check-$$-public"
     smoke() {
       docker compose --env-file /dev/null -p "$smoke_project" \
         -f infra/docker-compose.public.yml "$@"
