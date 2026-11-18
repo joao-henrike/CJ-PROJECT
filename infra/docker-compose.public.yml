@@ -1,0 +1,76 @@
+# Isolated publication subproject. Never merge into the banking stack.
+# No host ports, private app networks, secrets, or Docker socket.
+name: cj-project-public
+services:
+  public-showcase:
+    image: python:3.12-alpine
+    command: ["python", "-B", "/app/scripts/serve-public-showcase.py", "--container", "--port", "8080"]
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    restart: unless-stopped
+    cpus: 0.5
+    mem_limit: 128m
+    pids_limit: 32
+    volumes:
+      - type: bind
+        source: ../scripts/serve-public-showcase.py
+        target: /app/scripts/serve-public-showcase.py
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../public-showcase/index.html
+        target: /app/public-showcase/index.html
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../assets/readme/cj-bank-master.svg
+        target: /app/assets/readme/cj-bank-master.svg
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../assets/readme/architecture.svg
+        target: /app/assets/readme/architecture.svg
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [showcase_net]
+    healthcheck:
+      test: ["CMD", "python", "-B", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging: &bounded_logs
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.1
+    command: ["tunnel", "--no-autoupdate", "--url", "http://public-showcase:8080"]
+    depends_on:
+      public-showcase:
+        condition: service_healthy
+    profiles: ["public"]
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    cpus: 0.5
+    mem_limit: 192m
+    pids_limit: 64
+    networks: [showcase_net, tunnel_egress]
+    logging: *bounded_logs
+networks:
+  showcase_net:
+    driver: bridge
+    internal: true
+  tunnel_egress:
+    driver: bridge

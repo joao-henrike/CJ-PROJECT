@@ -4,7 +4,7 @@
 
 Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclui arquivos rastreados, não volumes, segredos locais ou artefatos ignorados.
 
-**563 arquivos · 100 diretórios**
+**566 arquivos · 100 diretórios**
 
 - [`.github/CI.md`](../../.github/CI.md)
 - [`.github/dependabot.yml`](../../.github/dependabot.yml)
@@ -479,6 +479,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`infra/README.md`](../../infra/README.md)
 - [`infra/docker-compose.https.yml`](../../infra/docker-compose.https.yml)
 - [`infra/docker-compose.pqc.yml`](../../infra/docker-compose.pqc.yml)
+- [`infra/docker-compose.public.yml`](../../infra/docker-compose.public.yml)
 - [`infra/docker-compose.security.yml`](../../infra/docker-compose.security.yml)
 - [`infra/docker-compose.test.yml`](../../infra/docker-compose.test.yml)
 - [`infra/docker-compose.yml`](../../infra/docker-compose.yml)
@@ -549,6 +550,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`scripts/migrate-db.sh`](../../scripts/migrate-db.sh)
 - [`scripts/migrate-email-signup.sh`](../../scripts/migrate-email-signup.sh)
 - [`scripts/migrate-performance-indexes.sh`](../../scripts/migrate-performance-indexes.sh)
+- [`scripts/public-web.sh`](../../scripts/public-web.sh)
 - [`scripts/serve-public-showcase.py`](../../scripts/serve-public-showcase.py)
 - [`scripts/smoke-test.sh`](../../scripts/smoke-test.sh)
 - [`scripts/test-admin-console.cjs`](../../scripts/test-admin-console.cjs)
@@ -560,6 +562,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`scripts/test-https.sh`](../../scripts/test-https.sh)
 - [`scripts/test-network.sh`](../../scripts/test-network.sh)
 - [`scripts/test-pqc-tls.sh`](../../scripts/test-pqc-tls.sh)
+- [`scripts/test-public-compose.py`](../../scripts/test-public-compose.py)
 - [`scripts/trust-dev-ca.sh`](../../scripts/trust-dev-ca.sh)
 - [`scripts/up-cjbank-local.sh`](../../scripts/up-cjbank-local.sh)
 - [`scripts/up-https.sh`](../../scripts/up-https.sh)
