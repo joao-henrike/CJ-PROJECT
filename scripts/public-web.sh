@@ -25,7 +25,16 @@ get_url() {
 case "${1:-status}" in
   start)
     dc config --quiet
-    dc up -d public-showcase cloudflared
+    if ! dc up -d --build --wait --wait-timeout 90 public-showcase; then
+      dc ps -a
+      dc logs --tail 80 public-showcase >&2
+      cid="$(dc ps -a -q public-showcase)"
+      if [[ -n "$cid" ]]; then
+        docker inspect -f '{{json .State.Health}}' "$cid" >&2 || true
+      fi
+      exit 1
+    fi
+    dc up -d cloudflared
     for ((i=0; i<60; i++)); do
       if url="$(get_url)"; then
         printf 'URL HTTPS temporaria (valide em outra rede): %s\n' "$url"
@@ -52,7 +61,22 @@ case "${1:-status}" in
     ;;
   check)
     dc config --quiet
+    dc build public-showcase
     dc run --rm --no-deps public-showcase python -B /app/scripts/serve-public-showcase.py --check
+    # Real service lifecycle smoke without touching running publication.
+    smoke_project="cj-showcase-check-$-public"
+    smoke() {
+      docker compose --env-file /dev/null -p "$smoke_project" \
+        -f infra/docker-compose.public.yml "$@"
+    }
+    trap 'smoke down >/dev/null 2>&1 || true' EXIT
+    if ! smoke up -d --build --wait --wait-timeout 90 public-showcase; then
+      smoke ps -a
+      smoke logs --tail 100 public-showcase >&2
+      exit 1
+    fi
+    smoke exec -T public-showcase python -B -c 'import urllib.request; r=urllib.request.urlopen("http://127.0.0.1:8080/", timeout=5); assert r.status == 200 and b"fict" in r.read()'
+    echo "PASS: real showcase container startup (no public tunnel)"
     ;;
   *)
     echo "Uso: bash scripts/public-web.sh {start|stop|status|url|logs|check}" >&2

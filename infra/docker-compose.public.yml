@@ -3,7 +3,9 @@
 name: cj-project-public
 services:
   public-showcase:
-    image: python:3.12-alpine
+    build:
+      context: ..
+      dockerfile: public-showcase/Dockerfile
     command: ["python", "-B", "/app/scripts/serve-public-showcase.py", "--container", "--port", "8080"]
     user: "10001:10001"
     read_only: true
@@ -14,31 +16,6 @@ services:
     cpus: 0.5
     mem_limit: 128m
     pids_limit: 32
-    volumes:
-      - type: bind
-        source: ../scripts/serve-public-showcase.py
-        target: /app/scripts/serve-public-showcase.py
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ../public-showcase/index.html
-        target: /app/public-showcase/index.html
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ../assets/readme/cj-bank-master.svg
-        target: /app/assets/readme/cj-bank-master.svg
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ../assets/readme/architecture.svg
-        target: /app/assets/readme/architecture.svg
-        read_only: true
-        bind:
-          create_host_path: false
     networks: [showcase_net]
     healthcheck:
       test: ["CMD", "python", "-B", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/', timeout=3).close()"]

@@ -1,0 +1,11 @@
+**
+!scripts/
+!scripts/serve-public-showcase.py
+!public-showcase/
+!public-showcase/index.html
+!public-showcase/Dockerfile
+!public-showcase/Dockerfile.dockerignore
+!assets/
+!assets/readme/
+!assets/readme/cj-bank-master.svg
+!assets/readme/architecture.svg

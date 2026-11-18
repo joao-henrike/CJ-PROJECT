@@ -22,11 +22,8 @@ assert set(tunnel["networks"]) == {"showcase_net", "tunnel_egress"}
 assert not tunnel.get("volumes")
 assert tunnel["profiles"] == ["public"]
 assert tunnel["command"] == ["tunnel", "--no-autoupdate", "--url", "http://public-showcase:8080"]
-mounts = services["public-showcase"]["volumes"]
-allowed = {"/app/scripts/serve-public-showcase.py", "/app/public-showcase/index.html",
-           "/app/assets/readme/cj-bank-master.svg", "/app/assets/readme/architecture.svg"}
-assert len(mounts) == len(allowed)
-assert {m["target"] for m in mounts} == allowed
-assert all(m["type"] == "bind" and m["read_only"] and m["source"].endswith(m["target"][4:])
-           for m in mounts)
+showcase = services["public-showcase"]
+assert not showcase.get("volumes")
+assert showcase["build"]["dockerfile"] == "public-showcase/Dockerfile"
+assert showcase["command"] == ["python", "-B", "/app/scripts/serve-public-showcase.py", "--container", "--port", "8080"]
 print("PASS: isolated Compose publication contract")
