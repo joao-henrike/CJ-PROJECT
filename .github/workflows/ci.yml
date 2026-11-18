@@ -62,6 +62,11 @@ jobs:
         run: python3 scripts/generate-wiki.py --check
       - name: Test isolated read-only public showcase
         run: python3 scripts/serve-public-showcase.py --check
+      - name: Validate Docker public showcase isolation (no public tunnel)
+        run: |
+          bash -n scripts/public-web.sh
+          docker compose --env-file /dev/null -p cj-ci-public -f infra/docker-compose.public.yml --profile public config --format json | python3 scripts/test-public-compose.py
+          bash scripts/public-web.sh check
       - name: Validate Markdown documentation links
         run: python3 scripts/check-docs-links.py
 

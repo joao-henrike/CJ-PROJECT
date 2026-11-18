@@ -23,7 +23,7 @@ FILES = {
 }
 
 
-def make_server(port: int) -> HTTPServer:
+def make_server(port: int, bind: str = "127.0.0.1") -> HTTPServer:
     # Preload only explicitly approved files; no path construction from requests.
     resources = {}
     for route, (name, mime) in FILES.items():
@@ -74,7 +74,7 @@ def make_server(port: int) -> HTTPServer:
             self.reply(405, b"Method not allowed\n", "text/plain")
         do_POST = do_PUT = do_DELETE = do_PATCH = do_OPTIONS = do_CONNECT = do_TRACE = reject
 
-    return HTTPServer(("127.0.0.1", port), Handler)
+    return HTTPServer((bind, port), Handler)
 
 
 def check():
@@ -117,6 +117,8 @@ def main():
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--check", action="store_true")
     modes.add_argument("--local", action="store_true")
+    modes.add_argument("--container", action="store_true",
+                       help="serve on the isolated Docker network; never publish host ports")
     modes.add_argument("--publish", action="store_true",
                        help="publish ONLY the isolated showcase using cloudflared")
     parser.add_argument("--port", type=int, default=18787)
@@ -135,8 +137,9 @@ def main():
                             for name in ("config.yaml", "config.yml")):
         parser.error("existing Cloudflare config found; use a separately configured Quick Tunnel environment without changing your existing config")
     check()
-    with make_server(args.port) as server:
-        print(f"CJ BANK showcase: http://127.0.0.1:{server.server_port}", flush=True)
+    bind = "0.0.0.0" if args.container else "127.0.0.1"
+    with make_server(args.port, bind) as server:
+        print(f"CJ BANK showcase: http://{bind}:{server.server_port}", flush=True)
         print("Read-only academic site; no private services are forwarded.", flush=True)
         if not args.publish:
             try:

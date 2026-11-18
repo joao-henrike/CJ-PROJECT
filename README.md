@@ -310,7 +310,7 @@ O endereço recomendado é https://cjbank.com no host local configurado pelo ins
 
 ## Publicação web opcional
 
-[Vitrine acadêmica pública com HTTPS gratuito e sem domínio comprado](docs/instalacao/publicacao-web.md). Modo isolado de apresentação, sem acesso às APIs, login, dados ou monitoramento privados. A demonstração interativa remota permanece no roadmap.
+[Vitrine acadêmica pública com HTTPS gratuito e sem domínio comprado](docs/instalacao/publicacao-web.md). Modo Docker isolado de apresentação, com containers public-showcase e cloudflared; sem acesso às APIs, login, dados ou monitoramento privados. Execute `sudo bash scripts/public-web.sh start` na raiz do clone. A demonstração interativa remota permanece no roadmap.
 
 ## Central de documentação
 
@@ -361,7 +361,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
 
 <!-- CJ-INVENTORY:BEGIN -->
 
-**563 arquivos versionados · 100 diretórios**
+**566 arquivos versionados · 100 diretórios**
 
 Árvore integral gerada a partir dos arquivos rastreados pelo Git. Expanda as áreas para navegar.
 
@@ -949,6 +949,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
   - [README.md](infra/README.md)
   - [docker-compose.https.yml](infra/docker-compose.https.yml)
   - [docker-compose.pqc.yml](infra/docker-compose.pqc.yml)
+  - [docker-compose.public.yml](infra/docker-compose.public.yml)
   - [docker-compose.security.yml](infra/docker-compose.security.yml)
   - [docker-compose.test.yml](infra/docker-compose.test.yml)
   - [docker-compose.yml](infra/docker-compose.yml)
@@ -1074,6 +1075,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
   - [migrate-db.sh](scripts/migrate-db.sh)
   - [migrate-email-signup.sh](scripts/migrate-email-signup.sh)
   - [migrate-performance-indexes.sh](scripts/migrate-performance-indexes.sh)
+  - [public-web.sh](scripts/public-web.sh)
   - [serve-public-showcase.py](scripts/serve-public-showcase.py)
   - [smoke-test.sh](scripts/smoke-test.sh)
   - [test-admin-console.cjs](scripts/test-admin-console.cjs)
@@ -1085,6 +1087,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
   - [test-https.sh](scripts/test-https.sh)
   - [test-network.sh](scripts/test-network.sh)
   - [test-pqc-tls.sh](scripts/test-pqc-tls.sh)
+  - [test-public-compose.py](scripts/test-public-compose.py)
   - [trust-dev-ca.sh](scripts/trust-dev-ca.sh)
   - [up-cjbank-local.sh](scripts/up-cjbank-local.sh)
   - [up-https.sh](scripts/up-https.sh)
