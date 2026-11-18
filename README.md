@@ -308,6 +308,10 @@ Para PQC experimental, após preparar o ambiente, consulte [criptografia pós-qu
 
 O endereço recomendado é https://cjbank.com no host local configurado pelo instalador. Acesso e portas dependem do modo ativo.
 
+## Publicação web opcional
+
+[Vitrine acadêmica pública com HTTPS gratuito e sem domínio comprado](docs/instalacao/publicacao-web.md). Modo isolado de apresentação, sem acesso às APIs, login, dados ou monitoramento privados. A demonstração interativa remota permanece no roadmap.
+
 ## Central de documentação
 
 A documentação é organizada por responsabilidade. O código, manifests, schema SQL e configurações versionadas prevalecem sobre textos datados. O CJ Bank é um laboratório acadêmico fictício, não um banco real. Diferencie declarado no repositório, implementado, testado em CI e observado em runtime.
@@ -357,7 +361,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
 
 <!-- CJ-INVENTORY:BEGIN -->
 
-**560 arquivos versionados · 99 diretórios**
+**563 arquivos versionados · 100 diretórios**
 
 Árvore integral gerada a partir dos arquivos rastreados pelo Git. Expanda as áreas para navegar.
 
@@ -788,6 +792,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
     - [mobile.md](docs/instalacao/mobile.md)
     - [modos-de-deploy.md](docs/instalacao/modos-de-deploy.md)
     - [novo-computador.md](docs/instalacao/novo-computador.md)
+    - [publicacao-web.md](docs/instalacao/publicacao-web.md)
     - [requisitos.md](docs/instalacao/requisitos.md)
     - [smtp-e-google-oauth.md](docs/instalacao/smtp-e-google-oauth.md)
     - [smtp-e-verificacao-email.md](docs/instalacao/smtp-e-verificacao-email.md)
@@ -1042,6 +1047,14 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
 </details>
 
 <details>
+<summary><strong>public-showcase/</strong></summary>
+
+- [public-showcase/](public-showcase/)
+  - [index.html](public-showcase/index.html)
+
+</details>
+
+<details>
 <summary><strong>scripts/</strong></summary>
 
 - [scripts/](scripts/)
@@ -1061,6 +1074,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
   - [migrate-db.sh](scripts/migrate-db.sh)
   - [migrate-email-signup.sh](scripts/migrate-email-signup.sh)
   - [migrate-performance-indexes.sh](scripts/migrate-performance-indexes.sh)
+  - [serve-public-showcase.py](scripts/serve-public-showcase.py)
   - [smoke-test.sh](scripts/smoke-test.sh)
   - [test-admin-console.cjs](scripts/test-admin-console.cjs)
   - [test-autoscale-local.py](scripts/test-autoscale-local.py)
