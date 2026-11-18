@@ -183,8 +183,8 @@ def benchmark(label, folder):
     stop=threading.Event()
     thread=threading.Thread(target=sampled,args=(stop,samples),daemon=True)
     thread.start()
-    # No elevation above the existing 70-Pix / 4-parallel ceiling.
-    command=[sys.executable,str(ROOT/"scripts/test-pix-pqc-load.py"),"--apply"]
+    # Fixed longer local profile, maximum five simultaneous workflows.
+    command=[sys.executable,str(ROOT/"scripts/test-pix-pqc-load.py"),"--apply","--system-profile"]
     with (folder/(label+".log")).open("w",encoding="utf-8") as log:
         try:
             result=subprocess.run(command,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,timeout=240)
@@ -333,6 +333,7 @@ def main():
         assert not autoscale.choose_scale(running=2,healthy=1,scraped=2,rps=1,saturation=.1,
                                           maximum=3,threshold=.1,db_budget_ok=True)
         assert sum(n for _,n in load.STAGES)==70
+        assert sum(n for _,n in load.SYSTEM_STAGES)==240
         assert "DROP" not in SQL and "DELETE" not in SQL
         assert compare({"stages":[]},{"stages":[]})==[]
         print("PASS: system benchmark static contracts")

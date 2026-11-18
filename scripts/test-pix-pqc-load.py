@@ -18,8 +18,9 @@ spec = importlib.util.spec_from_file_location("live_pix", ROOT / "scripts/test-p
 live = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(live)
 
-# Each workflow makes 4 requests; upper bound 4 concurrent workflows, 70 Pix.
+# Fixed profiles; each workflow makes four requests.
 STAGES = ((1, 10), (2, 20), (4, 40))
+SYSTEM_STAGES = ((1, 20), (2, 40), (4, 80), (5, 100))
 
 def percentile(values, percent):
     if not values:
@@ -50,19 +51,24 @@ def docker_sample():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true", help="create a pair of synthetic accounts and capped Pix traffic")
+    parser.add_argument("--system-profile", action="store_true", help="fixed longer local benchmark")
     parser.add_argument("--check", action="store_true", help="test statistics and fixed workload without network")
     opt = parser.parse_args()
     if opt.check:
         assert summary([1, 2, 3, 4, 5])["p95_ms"] == 5
         assert sum(count for _, count in STAGES) == 70
         assert max(rate for rate, _ in STAGES) == 4
+        assert sum(n for _, n in SYSTEM_STAGES) == 240
+        assert max(rate for rate, _ in SYSTEM_STAGES) == 5
         print("PASS: benchmark statistics and fixed workload contract")
         return
     if not opt.apply:
         parser.error("Use --apply somente na instalacao academica local autorizada.")
+    stages = SYSTEM_STAGES if opt.system_profile else STAGES
+    total = sum(n for _, n in stages)
     report = {"schema": "cjbank.pix-load.v1", "status": "FAIL", "stages": [],
               "tls": "TLS1.3 X25519MLKEM768 exclusive", "scope": "loopback academic lab",
-              "limits": {"max_workflows": 70, "max_parallel": 4}}
+              "limits": {"max_workflows": total, "max_parallel": max(r for r, _ in stages)}}
     tokens = []
     rows = []
     records = []
@@ -125,7 +131,7 @@ def main():
                         "reason": str(exc) if isinstance(exc, RuntimeError) else "validation or connection failed",
                         "timings": timings, "elapsed_ms": (time.monotonic()-begin)*1000}
 
-        for rate, count in STAGES:
+        for rate, count in stages:
             start = time.monotonic()
             outcomes = []
             print(f"ETAPA: {rate} fluxos/s planejados, {count} Pix de R$ 0,01, max {rate} simultaneos", flush=True)
@@ -134,6 +140,10 @@ def main():
                 # Batches are separated by at least one second, no backlog or catch-up.
                 # If any workflow fails, drain only the current batch and stop ramping.
                 for offset in range(0, count, rate):
+                    if opt.system_profile:
+                        available_kib = next(int(line.split()[1]) for line in pathlib.Path('/proc/meminfo').read_text().splitlines() if line.startswith('MemAvailable:'))
+                        if available_kib < 1024 * 1024:
+                            break
                     tick = time.monotonic()
                     batch = list(pool.map(workflow, range(len(all_ids)+offset, len(all_ids)+offset+rate)))
                     outcomes.extend(batch)
@@ -175,11 +185,11 @@ def main():
             # Conservative laboratory guard, not an availability guarantee.
             if stage["http_latency"]["p95_ms"] > 1000:
                 raise RuntimeError("P95 HTTP acima de 1000 ms; escalada interrompida.")
-        assert len(all_ids) == len(records) == 70
+        assert len(all_ids) == len(records) == total
         report["status"] = "PASS"
         report["verified_receipts"] = len(records)
         report["final_balances_cents"] = balance()
-        print("PASS: 70 fluxos Pix, 280 requisicoes medidas, comprovantes verificados e ledger consistente.")
+        print(f"PASS: {total} fluxos Pix, {total*4} requisicoes medidas, comprovantes verificados e ledger consistente.")
     except (Exception, KeyboardInterrupt) as exc:
         report["status"] = "FAIL"
         report["failure"] = str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__
