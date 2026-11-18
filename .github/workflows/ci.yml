@@ -60,6 +60,8 @@ jobs:
         run: python3 scripts/generate-doc-inventory.py --check
       - name: Validate generated GitHub Wiki (no publication)
         run: python3 scripts/generate-wiki.py --check
+      - name: Test isolated read-only public showcase
+        run: python3 scripts/serve-public-showcase.py --check
       - name: Validate Markdown documentation links
         run: python3 scripts/check-docs-links.py
 

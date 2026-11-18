@@ -4,7 +4,7 @@
 
 Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclui arquivos rastreados, não volumes, segredos locais ou artefatos ignorados.
 
-**560 arquivos · 99 diretórios**
+**563 arquivos · 100 diretórios**
 
 - [`.github/CI.md`](../../.github/CI.md)
 - [`.github/dependabot.yml`](../../.github/dependabot.yml)
@@ -379,6 +379,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`docs/instalacao/mobile.md`](../../docs/instalacao/mobile.md)
 - [`docs/instalacao/modos-de-deploy.md`](../../docs/instalacao/modos-de-deploy.md)
 - [`docs/instalacao/novo-computador.md`](../../docs/instalacao/novo-computador.md)
+- [`docs/instalacao/publicacao-web.md`](../../docs/instalacao/publicacao-web.md)
 - [`docs/instalacao/requisitos.md`](../../docs/instalacao/requisitos.md)
 - [`docs/instalacao/smtp-e-google-oauth.md`](../../docs/instalacao/smtp-e-google-oauth.md)
 - [`docs/instalacao/smtp-e-verificacao-email.md`](../../docs/instalacao/smtp-e-verificacao-email.md)
@@ -532,6 +533,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`monitoring/zabbix/templates/template_db_mysql_agent2.yaml`](../../monitoring/zabbix/templates/template_db_mysql_agent2.yaml)
 - [`monitoring/zabbix/templates/template_db_postgresql_agent2.yaml`](../../monitoring/zabbix/templates/template_db_postgresql_agent2.yaml)
 - [`monitoring/zabbix/tests/test_bootstrap.py`](../../monitoring/zabbix/tests/test_bootstrap.py)
+- [`public-showcase/index.html`](../../public-showcase/index.html)
 - [`scripts/README.md`](../../scripts/README.md)
 - [`scripts/admin-grant-role.sh`](../../scripts/admin-grant-role.sh)
 - [`scripts/admin-revoke-role.sh`](../../scripts/admin-revoke-role.sh)
@@ -547,6 +549,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`scripts/migrate-db.sh`](../../scripts/migrate-db.sh)
 - [`scripts/migrate-email-signup.sh`](../../scripts/migrate-email-signup.sh)
 - [`scripts/migrate-performance-indexes.sh`](../../scripts/migrate-performance-indexes.sh)
+- [`scripts/serve-public-showcase.py`](../../scripts/serve-public-showcase.py)
 - [`scripts/smoke-test.sh`](../../scripts/smoke-test.sh)
 - [`scripts/test-admin-console.cjs`](../../scripts/test-admin-console.cjs)
 - [`scripts/test-autoscale-local.py`](../../scripts/test-autoscale-local.py)
