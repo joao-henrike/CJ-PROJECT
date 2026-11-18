@@ -46,6 +46,9 @@ jobs:
         run: |
           docker compose -f infra/docker-compose.yml config --quiet
           docker compose -f infra/docker-compose.yml -f infra/docker-compose.security.yml config --quiet
+          CJ_LAN_IP=192.168.100.50 CJ_LAN_CIDR=192.168.100.0/24 docker compose --profile https --profile lan -f infra/docker-compose.yml -f infra/docker-compose.https.yml -f infra/docker-compose.security.yml -f infra/docker-compose.lan.yml config --quiet
+          bash -n scripts/lan-web.sh
+          python3 scripts/prepare-lan.py --check
 
       - name: Validate Nginx firewall and gateway configurations
         run: |

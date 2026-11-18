@@ -4,7 +4,7 @@
 
 Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclui arquivos rastreados, não volumes, segredos locais ou artefatos ignorados.
 
-**568 arquivos · 100 diretórios**
+**574 arquivos · 101 diretórios**
 
 - [`.github/CI.md`](../../.github/CI.md)
 - [`.github/dependabot.yml`](../../.github/dependabot.yml)
@@ -202,6 +202,8 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`apps/frontend/server.js`](../../apps/frontend/server.js)
 - [`apps/gateway/README.md`](../../apps/gateway/README.md)
 - [`apps/gateway/nginx.conf`](../../apps/gateway/nginx.conf)
+- [`apps/lan-dns/Corefile`](../../apps/lan-dns/Corefile)
+- [`apps/lan-dns/Dockerfile`](../../apps/lan-dns/Dockerfile)
 - [`apps/load-generator/Dockerfile`](../../apps/load-generator/Dockerfile)
 - [`apps/load-generator/README.md`](../../apps/load-generator/README.md)
 - [`apps/load-generator/index.js`](../../apps/load-generator/index.js)
@@ -376,6 +378,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`docs/instalacao/configuracao-env.md`](../../docs/instalacao/configuracao-env.md)
 - [`docs/instalacao/https-local.md`](../../docs/instalacao/https-local.md)
 - [`docs/instalacao/instalacao-completa.md`](../../docs/instalacao/instalacao-completa.md)
+- [`docs/instalacao/lan-https.md`](../../docs/instalacao/lan-https.md)
 - [`docs/instalacao/mobile.md`](../../docs/instalacao/mobile.md)
 - [`docs/instalacao/modos-de-deploy.md`](../../docs/instalacao/modos-de-deploy.md)
 - [`docs/instalacao/novo-computador.md`](../../docs/instalacao/novo-computador.md)
@@ -478,6 +481,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`infra/.env.example`](../../infra/.env.example)
 - [`infra/README.md`](../../infra/README.md)
 - [`infra/docker-compose.https.yml`](../../infra/docker-compose.https.yml)
+- [`infra/docker-compose.lan.yml`](../../infra/docker-compose.lan.yml)
 - [`infra/docker-compose.pqc.yml`](../../infra/docker-compose.pqc.yml)
 - [`infra/docker-compose.public.yml`](../../infra/docker-compose.public.yml)
 - [`infra/docker-compose.security.yml`](../../infra/docker-compose.security.yml)
@@ -548,10 +552,12 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`scripts/generate-wiki.py`](../../scripts/generate-wiki.py)
 - [`scripts/golden/generate_golden_vectors.js`](../../scripts/golden/generate_golden_vectors.js)
 - [`scripts/init-pqc.sh`](../../scripts/init-pqc.sh)
+- [`scripts/lan-web.sh`](../../scripts/lan-web.sh)
 - [`scripts/migrate-admin.sh`](../../scripts/migrate-admin.sh)
 - [`scripts/migrate-db.sh`](../../scripts/migrate-db.sh)
 - [`scripts/migrate-email-signup.sh`](../../scripts/migrate-email-signup.sh)
 - [`scripts/migrate-performance-indexes.sh`](../../scripts/migrate-performance-indexes.sh)
+- [`scripts/prepare-lan.py`](../../scripts/prepare-lan.py)
 - [`scripts/public-web.sh`](../../scripts/public-web.sh)
 - [`scripts/serve-public-showcase.py`](../../scripts/serve-public-showcase.py)
 - [`scripts/smoke-test.sh`](../../scripts/smoke-test.sh)

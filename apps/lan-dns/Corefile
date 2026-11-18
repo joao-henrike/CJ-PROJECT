@@ -1,0 +1,21 @@
+# Authoritative lab alias only. Never recursively resolve or forward other domains.
+.:1053 {
+    errors
+    acl {
+        allow net {$CJ_LAN_CIDR}
+        block
+    }
+    template IN A cjbank.com {
+        match "^cjbank[.]com[.]$"
+        answer "cjbank.com. 30 IN A {$CJ_LAN_IP}"
+        fallthrough
+    }
+    template IN ANY cjbank.com {
+        match "^cjbank[.]com[.]$"
+        rcode NOERROR
+        fallthrough
+    }
+    template ANY ANY {
+        rcode REFUSED
+    }
+}

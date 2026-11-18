@@ -308,6 +308,10 @@ Para PQC experimental, após preparar o ambiente, consulte [criptografia pós-qu
 
 O endereço recomendado é https://cjbank.com no host local configurado pelo instalador. Acesso e portas dependem do modo ativo.
 
+## Acesso HTTPS em LAN autorizada
+
+[Modo LAN do frontend original com DNS dedicado](docs/instalacao/lan-https.md). Opt-in, apenas dispositivos de teste em rede isolada, sem alterar DNS geral ou expor serviços pela internet.
+
 ## Publicação web opcional
 
 [Vitrine acadêmica pública com HTTPS gratuito e sem domínio comprado](docs/instalacao/publicacao-web.md). Modo Docker isolado de apresentação, com containers public-showcase e cloudflared; sem acesso às APIs, login, dados ou monitoramento privados. Execute `sudo bash scripts/public-web.sh start` na raiz do clone. A demonstração interativa remota permanece no roadmap.
@@ -361,7 +365,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
 
 <!-- CJ-INVENTORY:BEGIN -->
 
-**568 arquivos versionados · 100 diretórios**
+**574 arquivos versionados · 101 diretórios**
 
 Árvore integral gerada a partir dos arquivos rastreados pelo Git. Expanda as áreas para navegar.
 
@@ -601,6 +605,9 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
   - [gateway/](apps/gateway/)
     - [README.md](apps/gateway/README.md)
     - [nginx.conf](apps/gateway/nginx.conf)
+  - [lan-dns/](apps/lan-dns/)
+    - [Corefile](apps/lan-dns/Corefile)
+    - [Dockerfile](apps/lan-dns/Dockerfile)
   - [load-generator/](apps/load-generator/)
     - [Dockerfile](apps/load-generator/Dockerfile)
     - [README.md](apps/load-generator/README.md)
@@ -789,6 +796,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
     - [configuracao-env.md](docs/instalacao/configuracao-env.md)
     - [https-local.md](docs/instalacao/https-local.md)
     - [instalacao-completa.md](docs/instalacao/instalacao-completa.md)
+    - [lan-https.md](docs/instalacao/lan-https.md)
     - [mobile.md](docs/instalacao/mobile.md)
     - [modos-de-deploy.md](docs/instalacao/modos-de-deploy.md)
     - [novo-computador.md](docs/instalacao/novo-computador.md)
@@ -948,6 +956,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
   - [.env.example](infra/.env.example)
   - [README.md](infra/README.md)
   - [docker-compose.https.yml](infra/docker-compose.https.yml)
+  - [docker-compose.lan.yml](infra/docker-compose.lan.yml)
   - [docker-compose.pqc.yml](infra/docker-compose.pqc.yml)
   - [docker-compose.public.yml](infra/docker-compose.public.yml)
   - [docker-compose.security.yml](infra/docker-compose.security.yml)
@@ -1073,10 +1082,12 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
   - [generate-doc-inventory.py](scripts/generate-doc-inventory.py)
   - [generate-wiki.py](scripts/generate-wiki.py)
   - [init-pqc.sh](scripts/init-pqc.sh)
+  - [lan-web.sh](scripts/lan-web.sh)
   - [migrate-admin.sh](scripts/migrate-admin.sh)
   - [migrate-db.sh](scripts/migrate-db.sh)
   - [migrate-email-signup.sh](scripts/migrate-email-signup.sh)
   - [migrate-performance-indexes.sh](scripts/migrate-performance-indexes.sh)
+  - [prepare-lan.py](scripts/prepare-lan.py)
   - [public-web.sh](scripts/public-web.sh)
   - [serve-public-showcase.py](scripts/serve-public-showcase.py)
   - [smoke-test.sh](scripts/smoke-test.sh)
