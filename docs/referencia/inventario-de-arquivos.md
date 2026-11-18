@@ -4,7 +4,7 @@
 
 Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclui arquivos rastreados, não volumes, segredos locais ou artefatos ignorados.
 
-**579 arquivos · 101 diretórios**
+**580 arquivos · 101 diretórios**
 
 - [`.github/CI.md`](../../.github/CI.md)
 - [`.github/dependabot.yml`](../../.github/dependabot.yml)
@@ -531,6 +531,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`monitoring/mitre/receiver/app.py`](../../monitoring/mitre/receiver/app.py)
 - [`monitoring/mitre/receiver/requirements.txt`](../../monitoring/mitre/receiver/requirements.txt)
 - [`monitoring/mitre/scripts/process_attack.py`](../../monitoring/mitre/scripts/process_attack.py)
+- [`monitoring/prometheus/Dockerfile`](../../monitoring/prometheus/Dockerfile)
 - [`monitoring/prometheus/README.md`](../../monitoring/prometheus/README.md)
 - [`monitoring/prometheus/alert-rules.yml`](../../monitoring/prometheus/alert-rules.yml)
 - [`monitoring/prometheus/prometheus.yml`](../../monitoring/prometheus/prometheus.yml)
