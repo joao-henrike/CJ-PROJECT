@@ -2,6 +2,10 @@
 
 > Registro incremental de decisões do usuário e de evidências técnicas, distinto de um changelog automático de commits. Não afirmar que testes foram executados quando apenas foram descritos.
 
+## 17/11/2026 — Backlog e acesso remoto
+
+**Decisão:** registrar pendências e preparar disponibilização web com execução local, sem alterar visibilidade do GitHub. A instalação atual permanece loopback até existir modo de demonstração isolado. Vitrine pública estática e aplicativo interativo inicialmente para convidados; domínio autorizado, túnel de saída, TLS verificado, dados sintéticos e rollback. [Backlog e critérios](../roadmap/melhorias-planejadas.md). Nenhuma publicação externa foi realizada.
+
 ## 14/11/2026 — HTTPS local, Firefox, domínio cjbank.com e Zabbix
 
 **Decisão:** o portal web do CJ-PROJECT deve abrir no próprio Debian em **`https://cjbank.com` sem `:8443`**, com HTTPS e CA confiável automaticamente, sem registro de domínio e sem acesso pela Internet. `/etc/hosts` aponta `cjbank.com` para `127.0.0.1`; `tls-edge` termina TLS em `127.0.0.1:443` e passa HTTP privado a `firewall:8082` e gateway. O domínio público real não é adquirido e fica encoberto no host.

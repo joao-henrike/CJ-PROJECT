@@ -1112,7 +1112,7 @@ O MariaDB é primário único; Redis, HA do banco, mTLS interno, E2EE e KMS/HSM 
 | mTLS, certificados PQC, rotação e KMS/HSM | Planejado |
 | Evolução visual e experiência mobile | Roadmap |
 
-[Roadmap completo](docs/roadmap/README.md)
+[Roadmap completo](docs/roadmap/README.md) · [Backlog de atualizações e publicação web](docs/roadmap/melhorias-planejadas.md)
 
 ## Contribuição
 
