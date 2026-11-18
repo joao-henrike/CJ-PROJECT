@@ -8,19 +8,17 @@ name: banco-aurora-tests
 
 services:
   test-db:
-    image: mariadb:11.4
+    build: ../db
     command: ["--default-time-zone=+00:00"]
     environment:
       MARIADB_ROOT_PASSWORD: apenas_para_testes
       MARIADB_DATABASE: banco_aurora_test
       DB_APP_PASSWORD: 0123456789abcdef0123456789abcdef
       ZABBIX_MARIADB_MONITOR_PASSWORD: abcdef0123456789abcdef0123456789
-    volumes:
-      - ../db/mariadb:/docker-entrypoint-initdb.d:ro
     tmpfs:
       - /var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "healthcheck.sh --connect --innodb_initialized"]
+      test: ["CMD", "sh", "/usr/local/bin/db-healthcheck.sh"]
       interval: 2s
       timeout: 3s
       retries: 30

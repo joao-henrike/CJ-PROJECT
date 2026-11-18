@@ -365,7 +365,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
 
 <!-- CJ-INVENTORY:BEGIN -->
 
-**574 arquivos versionados · 101 diretórios**
+**576 arquivos versionados · 101 diretórios**
 
 Árvore integral gerada a partir dos arquivos rastreados pelo Git. Expanda as áreas para navegar.
 
@@ -702,6 +702,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
     - [005_email_signup.sql](db/mariadb/005_email_signup.sql)
     - [006_performance_indexes.sql](db/mariadb/006_performance_indexes.sql)
     - [README.md](db/mariadb/README.md)
+  - [Dockerfile](db/Dockerfile)
   - [README.md](db/README.md)
   - [healthcheck.sh](db/healthcheck.sh)
 
@@ -1089,6 +1090,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
   - [migrate-performance-indexes.sh](scripts/migrate-performance-indexes.sh)
   - [prepare-lan.py](scripts/prepare-lan.py)
   - [public-web.sh](scripts/public-web.sh)
+  - [recover-empty-db.sh](scripts/recover-empty-db.sh)
   - [serve-public-showcase.py](scripts/serve-public-showcase.py)
   - [smoke-test.sh](scripts/smoke-test.sh)
   - [test-admin-console.cjs](scripts/test-admin-console.cjs)

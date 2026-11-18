@@ -30,7 +30,7 @@ jobs:
       - name: Test host autoscaler decisions and scripts
         run: |
           python3 scripts/test-autoscale-local.py
-          bash -n scripts/migrate-performance-indexes.sh
+          bash -n scripts/migrate-performance-indexes.sh scripts/recover-empty-db.sh
       - name: Validate Compose configuration
         env:
           MARIADB_ROOT_PASSWORD: f00d1234aabbccdd5678ef0099aabbcc
