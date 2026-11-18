@@ -100,7 +100,7 @@ def main():
         for token in tokens:
             assert live.request("GET", "/api/accounts/pqc/receipt-key", token=token) == key
         print("PASS: contas novas, TLS hibrido, login e chave de verificacao.", flush=True)
-        report["baseline_resources"] = docker_sample()
+        report["baseline_resources"] = [] if opt.system_profile else docker_sample()
 
         def workflow(index):
             src, dst = index % 2, 1 - index % 2
@@ -136,7 +136,7 @@ def main():
             outcomes = []
             print(f"ETAPA: {rate} fluxos/s planejados, {count} Pix de R$ 0,01, max {rate} simultaneos", flush=True)
             with cf.ThreadPoolExecutor(max_workers=rate) as pool, cf.ThreadPoolExecutor(max_workers=1) as sampler:
-                sample = sampler.submit(docker_sample)
+                sample = None if opt.system_profile else sampler.submit(docker_sample)
                 # Batches are separated by at least one second, no backlog or catch-up.
                 # If any workflow fails, drain only the current batch and stop ramping.
                 for offset in range(0, count, rate):
@@ -151,7 +151,7 @@ def main():
                         break
                     time.sleep(max(0.0, 1.0 - (time.monotonic()-tick)))
                 elapsed = time.monotonic()-start
-                resources = sample.result()
+                resources = sample.result() if sample is not None else []
             succeeded = [row for row in outcomes if row["ok"]]
             reqs = [ms for row in outcomes for ms in row["timings"].values()]
             stage = {"target_workflows_s": rate, "planned": count, "attempted": len(outcomes),

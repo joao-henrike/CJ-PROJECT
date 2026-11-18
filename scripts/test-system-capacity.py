@@ -102,7 +102,13 @@ def host():
         if k in ("MemTotal","MemAvailable","SwapTotal","SwapFree"):
             vals[k+"_kib"] = int(v.split()[0])
     usage = shutil.disk_usage(ROOT)
-    return {"cpu_count": os.cpu_count(), "load_average": list(os.getloadavg()),
+    pressure = {}
+    for resource in ("cpu", "io", "memory"):
+        try:
+            pressure[resource] = pathlib.Path(f"/proc/pressure/{resource}").read_text().strip()
+        except OSError:
+            pressure[resource] = None
+    return {"cpu_count": os.cpu_count(), "load_average": list(os.getloadavg()), "pressure": pressure,
             "memory": vals, "project_filesystem_free_bytes": usage.free,
             "project_filesystem_total_bytes": usage.total}
 
@@ -176,7 +182,7 @@ def sampled(stop, output):
                            "services":rows()})
         except Exception as exc:
             output.append({"sampling_error":type(exc).__name__})
-        stop.wait(5)
+        stop.wait(15)
 
 def benchmark(label, folder):
     samples=[]
@@ -300,7 +306,7 @@ def summary_file(report, folder):
             lines.append("| {} | {} | {} | {} | {} | {} |".format(s["target_workflows_s"],s["succeeded"],
                          s["http_attempts_s"],s["http_latency"]["p95_ms"],s["http_latency"]["p99_ms"],s["failed"]))
         lines.append("")
-    for name in ("scale","standby","optimization","comparison","telemetry_gaps","accounts_replica_activity","distribution_observed"):
+    for name in ("preflight_blockers","scale","standby","optimization","comparison","telemetry_gaps","accounts_replica_activity","distribution_observed"):
         lines.extend([f"## {name}","",json.dumps(report.get(name,{}),ensure_ascii=False),""])
     lines.extend(["## Limites","",
                   "A capacidade por segundo e observada, nao extrapolacao sustentada. Carga de fundo e cache afetam comparacao.",
@@ -350,6 +356,19 @@ def main():
         baseline=count_healthy(original,"accounts-api")[0]
         live.request("GET","/tls-health")
         report["before"]=snapshot("before")
+        initial=report["before"]
+        blockers=[]
+        for name in ("prometheus","loki"):
+            if not initial["probes"].get(name,{}).get("ok"):
+                blockers.append(name+" indisponivel")
+        if initial["metrics"]["up_by_job"]["status"]!="ok":
+            blockers.append("Prometheus sem metricas up")
+        current=host()
+        if current["load_average"][0] > 2 * (current["cpu_count"] or 1):
+            blockers.append("load average acima de duas vezes o numero de CPUs; investigar CPU/IO antes de medir")
+        report["preflight_blockers"]=blockers
+        if blockers:
+            raise RuntimeError("Preflight bloqueado: "+"; ".join(blockers))
         report["baseline"]=benchmark("baseline",folder)
         if report["baseline"].get("status")!="PASS":
             raise RuntimeError("benchmark baseline falhou; nao escalar")
