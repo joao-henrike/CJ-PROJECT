@@ -78,6 +78,8 @@ Circuit breaker/timeouts/retries seguros, OpenTelemetry/Tempo, Vault ou equivale
 
 ## Publicação web mantendo execução local
 
+**Modo LAN:** [DNS específico e borda HTTPS opcional](../instalacao/lan-https.md) versionados para dispositivos de laboratório autorizados, sem compra de domínio ou alteração do frontend. Validação em outro dispositivo pendente; não substitui a publicação pública.
+
 **Atualização:** optou-se por não adquirir domínio. [Modo de vitrine isolada via Quick Tunnel](../instalacao/publicacao-web.md) usa URL HTTPS temporária terminada em trycloudflare.com. PUB-01 possui implementação versionada com Compose complementar, vitrine e cloudflared dedicados; validação externa ainda pendente. Para PUB-02 a PUB-05 continua necessária a preparação e validação do ambiente interativo restrito; não publicar sistema privado diretamente.
 
 Decisão de 17/11/2026: disponibilizar CJ BANK remotamente, mantendo execução e dados locais. O domínio cjbank.com atualmente é um alias em /etc/hosts, não prova de controle do domínio público real. Utilizar somente domínio adquirido/autorizado. GitHub permanece privado.

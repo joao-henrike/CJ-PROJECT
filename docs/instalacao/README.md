@@ -14,3 +14,4 @@ Navegação por tema. Consulte os arquivos-fonte e as limitações antes de decl
 - [mobile](mobile.md)
 - [modos de deploy](modos-de-deploy.md)
 - [Publicação web sem comprar domínio](publicacao-web.md)
+- [Acesso HTTPS em LAN autorizada](lan-https.md)
