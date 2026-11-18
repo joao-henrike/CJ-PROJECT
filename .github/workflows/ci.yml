@@ -54,6 +54,12 @@ jobs:
           python3 -m py_compile scripts/test-system-capacity.py
           python3 scripts/test-system-capacity.py --check
 
+      - name: Verify packaged Prometheus configuration with upstream user
+        run: |
+          docker build -t cj-prometheus-config-ci monitoring/prometheus
+          docker run --rm --entrypoint /bin/promtool cj-prometheus-config-ci check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint /bin/sh cj-prometheus-config-ci -ec 'test "$(id -u)" != 0; test -r /etc/prometheus/prometheus.yml; test -r /etc/prometheus/alert-rules.yml'
+
       - name: Validate Nginx firewall and gateway configurations
         run: |
           docker run --rm -v "$PWD/apps/firewall/nginx.conf:/etc/nginx/nginx.conf:ro" nginx:1.30.6-alpine3.24-slim nginx -t
