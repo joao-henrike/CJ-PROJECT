@@ -4,7 +4,7 @@
 
 Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclui arquivos rastreados, não volumes, segredos locais ou artefatos ignorados.
 
-**566 arquivos · 100 diretórios**
+**568 arquivos · 100 diretórios**
 
 - [`.github/CI.md`](../../.github/CI.md)
 - [`.github/dependabot.yml`](../../.github/dependabot.yml)
@@ -534,6 +534,8 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`monitoring/zabbix/templates/template_db_mysql_agent2.yaml`](../../monitoring/zabbix/templates/template_db_mysql_agent2.yaml)
 - [`monitoring/zabbix/templates/template_db_postgresql_agent2.yaml`](../../monitoring/zabbix/templates/template_db_postgresql_agent2.yaml)
 - [`monitoring/zabbix/tests/test_bootstrap.py`](../../monitoring/zabbix/tests/test_bootstrap.py)
+- [`public-showcase/Dockerfile`](../../public-showcase/Dockerfile)
+- [`public-showcase/Dockerfile.dockerignore`](../../public-showcase/Dockerfile.dockerignore)
 - [`public-showcase/index.html`](../../public-showcase/index.html)
 - [`scripts/README.md`](../../scripts/README.md)
 - [`scripts/admin-grant-role.sh`](../../scripts/admin-grant-role.sh)

@@ -27,7 +27,7 @@ O comando check valida Compose e roda os testes HTTP em um container efêmero, s
 
 ## Arquitetura e limites
 
-Visitante HTTPS → Cloudflare → conexão de saída cloudflared → public-showcase por HTTP em rede Docker interna. Apenas o conector tem rede adicional de saída. Não há portas publicadas, acesso ao Docker socket, segredos ou montagem do repositório inteiro. A vitrine serve exclusivamente três recursos aprovados, rejeita métodos de escrita e não recebe credenciais ou dados pessoais.
+Visitante HTTPS → Cloudflare → conexão de saída cloudflared → public-showcase por HTTP em rede Docker interna. Apenas o conector tem rede adicional de saída. Não há portas publicadas, acesso ao Docker socket, segredos ou bind mounts de runtime. A imagem própria copia apenas quatro arquivos públicos com permissões fixas, e o contexto de build é restrito por Dockerfile.dockerignore. A vitrine serve exclusivamente três recursos aprovados, rejeita métodos de escrita e não recebe credenciais ou dados pessoais.
 
 O portal original continua em HTTPS local cjbank.com. HTTPS público termina na Cloudflare; o trecho final está limitado à rede interna do subprojeto. O conector usa imagem oficial com tag 2026.11.1; Python usa a série 3.12 Alpine. Tags não são digests imutáveis; revise versões e atualizações. A configuração mantém reinício unless-stopped, mas a URL pode mudar após reinício. Quick Tunnel não oferece SLA e destina-se a testes; não registrar o endereço como permanente.
 
@@ -35,6 +35,6 @@ A demonstração bancária interativa permanece privada até existir instância 
 
 ## Validação
 
-CI verifica o contrato Compose efetivo e as 16 verificações de rotas HTTP dentro do container; não cria túnel externo. A validação do conector em execução, origem e HTTPS real precisa ocorrer no host. O modo anterior Python no host continua disponível para desenvolvimento local, mas não é necessário neste fluxo Docker.
+CI verifica o contrato Compose efetivo, as 16 verificações de rotas HTTP e a subida real do container com healthcheck, em projeto temporário; não cria túnel externo. Em caso de falha, start imprime logs e estado de saúde. A validação do conector em execução, origem e HTTPS real precisa ocorrer no host. O modo anterior Python no host continua disponível para desenvolvimento local, mas não é necessário neste fluxo Docker.
 
 Fontes oficiais: [Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) · [Imagem cloudflared](https://hub.docker.com/r/cloudflare/cloudflared).

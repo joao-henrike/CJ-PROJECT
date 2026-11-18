@@ -361,7 +361,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
 
 <!-- CJ-INVENTORY:BEGIN -->
 
-**566 arquivos versionados · 100 diretórios**
+**568 arquivos versionados · 100 diretórios**
 
 Árvore integral gerada a partir dos arquivos rastreados pelo Git. Expanda as áreas para navegar.
 
@@ -1051,6 +1051,8 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
 <summary><strong>public-showcase/</strong></summary>
 
 - [public-showcase/](public-showcase/)
+  - [Dockerfile](public-showcase/Dockerfile)
+  - [Dockerfile.dockerignore](public-showcase/Dockerfile.dockerignore)
   - [index.html](public-showcase/index.html)
 
 </details>
