@@ -36,6 +36,7 @@ MONITOR = ("prometheus", "alertmanager", "node-exporter", "cadvisor", "grafana",
 QUERIES = {
     "up_by_job": 'sum by(job)(up)',
     "targets_by_job": 'count by(job)(up)',
+    "http_total_by_replica": 'sum by(job,instance)(bank_http_requests_total{rota!~"/health|/metrics"})',
     "http_rps_by_replica": 'sum by(job,instance)(rate(bank_http_requests_total{rota!~"/health|/metrics"}[2m]))',
     "http_5xx_rps_by_job": 'sum by(job)(rate(bank_http_requests_total{status=~"5.."}[2m]))',
     "http_p95_seconds_by_job": 'histogram_quantile(0.95,sum by(job,le)(rate(bank_http_request_duration_seconds_bucket[2m])))',
@@ -257,6 +258,33 @@ def scale_once(apply, baseline):
     result["after_counts"]=count_healthy(rows(),"accounts-api")
     return result
 
+def replica_activity(before, after):
+    # Counters include the existing lab load-generator; not proof of routing
+    # specific benchmark requests. Missing/new counters are reported explicitly.
+    def extract(snap):
+        rows = snap.get("metrics", {}).get("http_total_by_replica", {}).get("values", [])
+        return {r["labels"].get("instance"): r["value"] for r in rows
+                if r["labels"].get("job") == "accounts-api"}
+    old, new = extract(before), extract(after)
+    return [{"instance": i, "before": old.get(i), "after": value,
+             "increase": round(value-old[i], 2) if i in old and value >= old[i] else None}
+            for i, value in sorted(new.items())]
+
+
+def telemetry_gaps(snap):
+    missing = []
+    if not snap.get("docker_stats"):
+        missing.append("docker_stats")
+    for key in ("up_by_job","targets_by_job","http_total_by_replica",
+                "pqc_enabled_by_replica","host_cpu_busy_ratio","host_available_memory_bytes"):
+        if snap.get("metrics", {}).get(key, {}).get("status") != "ok":
+            missing.append(key)
+    for service in MONITOR:
+        if not any(r["Service"]==service and r["State"]=="running" for r in snap["services"]):
+            missing.append("service:" + service)
+    return missing
+
+
 def summary_file(report, folder):
     lines=["# CJ BANK — capacidade do laboratorio","",
            f"Resultado: {report['status']}","",
@@ -272,7 +300,7 @@ def summary_file(report, folder):
             lines.append("| {} | {} | {} | {} | {} | {} |".format(s["target_workflows_s"],s["succeeded"],
                          s["http_attempts_s"],s["http_latency"]["p95_ms"],s["http_latency"]["p99_ms"],s["failed"]))
         lines.append("")
-    for name in ("scale","standby","optimization"):
+    for name in ("scale","standby","optimization","comparison","telemetry_gaps","accounts_replica_activity","distribution_observed"):
         lines.extend([f"## {name}","",json.dumps(report.get(name,{}),ensure_ascii=False),""])
     lines.extend(["## Limites","",
                   "A capacidade por segundo e observada, nao extrapolacao sustentada. Carga de fundo e cache afetam comparacao.",
@@ -334,16 +362,26 @@ def main():
             raise RuntimeError("scale-out/discovery nao confirmado; nao aplicar nova carga")
         if report["scale"]["status"]=="PASS":
             guard()
+            report["before_scaled_load"]=snapshot("before_scaled_load")
             report["after_scale"]=benchmark("after_scale",folder)
             if report["after_scale"].get("status")!="PASS":
                 raise RuntimeError("benchmark apos escala falhou")
             report["comparison"]=compare(report["baseline"],report["after_scale"])
+            time.sleep(18)
         report["after"]=snapshot("after")
+        report["telemetry_gaps"]=telemetry_gaps(report["after"])
+        if "before_scaled_load" in report:
+            report["accounts_replica_activity"]=replica_activity(report["before_scaled_load"],report["after"])
+            observed = [r for r in report["accounts_replica_activity"] if r["increase"] is not None and r["increase"] > 0]
+            report["distribution_observed"]=len(observed)==baseline+1
+        else:
+            report["distribution_observed"]=False
         report["standby"]={"status":"route_check_only","probe":report["after"]["probes"]["manual_standby_route"]}
         report["optimization"]={"status":"read_only_explain","db_snapshot":report["after"]["db"]["status"]}
         report["monitoring"]={n:report["after"]["probes"].get(n,{"ok":None}) for n in ENDPOINTS}
         report["status"]="PASS" if report["scale"]["status"]=="PASS" else "PARTIAL"
-        if any(not v["ok"] for v in report["after"]["probes"].values()) or report["after"]["db"]["status"]!="ok":
+        if (any(not v["ok"] for v in report["after"]["probes"].values()) or report["after"]["db"]["status"]!="ok"
+                or report["telemetry_gaps"] or not report["distribution_observed"]):
             report["status"]="PARTIAL"
     except (Exception,KeyboardInterrupt) as exc:
         report["status"]="FAIL"
