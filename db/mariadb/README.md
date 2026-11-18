@@ -20,7 +20,7 @@ O banco transacional `db` atende **auth-service** e **accounts-api**; payments-s
 | Porta host | `127.0.0.1:3307:3306` (diagnóstico local) |
 | Volume | `mariadb_data:/var/lib/mysql` |
 | TZ padrão SQL | `--default-time-zone=+00:00` |
-| Inicialização de dados | `../db/mariadb:/docker-entrypoint-initdb.d:ro` |
+| Inicialização de dados | Imagem própria [db/Dockerfile](../Dockerfile), arquivos públicos root-owned 0444 |
 | Health | `db/healthcheck.sh` via `CMD sh` |
 | Segredos | `MARIADB_ROOT_PASSWORD`, `DB_APP_PASSWORD`, `ZABBIX_MARIADB_MONITOR_PASSWORD` no `infra/.env` |
 | Rede | `data_net`; apenas APIs e Zabbix Agent 2 recebem acesso |
@@ -53,6 +53,10 @@ dc exec -T db sh -ec \
 ```
 
 Para **conferir existência de tabelas**, use `SHOW TABLES` com o mesmo padrão de conexão, sem exportar dados dos clientes. Para backup lógico autorizado, consulte [runbook backup/restore](../../docs/runbooks/BACKUP_RESTAURACAO.md). Nunca coloque senha em argumentos de CLI, capturas ou logs públicos.
+
+## Recuperação de primeira inicialização interrompida
+
+Se os logs mostram `001_schema.sql: Permission denied` e criação incompleta do volume, a imagem própria resolve permissões do host. Em ambiente de laboratório, com volume novo e inicialização interrompida antes do schema, execute `bash scripts/recover-empty-db.sh --apply`. O comando recusa qualquer objeto do schema ou usuário de aplicação/monitoramento preexistente, não apaga volumes e aplica SQL somente se vazio. Se recusar, preserve dados e faça diagnóstico/backup; não force a seed. Depois execute `bash scripts/up-cjbank-local.sh`. Para instalações novas, a imagem faz a inicialização normal.
 
 ## Falhas comuns e procedimentos
 

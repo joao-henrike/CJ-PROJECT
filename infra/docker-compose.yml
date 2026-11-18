@@ -323,7 +323,7 @@ services:
     restart: unless-stopped
 
   db:
-    image: mariadb:11.4
+    build: ../db
     command: ["--default-time-zone=+00:00"]
     environment:
       MARIADB_ROOT_PASSWORD: "${MARIADB_ROOT_PASSWORD:?Defina MARIADB_ROOT_PASSWORD em infra/.env}"
@@ -333,8 +333,6 @@ services:
       ZABBIX_MARIADB_MONITOR_PASSWORD: "${ZABBIX_MARIADB_MONITOR_PASSWORD:?Defina ZABBIX_MARIADB_MONITOR_PASSWORD em infra/.env}"
     volumes:
       - mariadb_data:/var/lib/mysql
-      - ../db/mariadb:/docker-entrypoint-initdb.d:ro
-      - ../db/healthcheck.sh:/usr/local/bin/db-healthcheck.sh:ro
     ports:
       - "127.0.0.1:3307:3306"
     networks:

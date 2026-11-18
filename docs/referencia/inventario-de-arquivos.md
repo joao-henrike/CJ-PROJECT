@@ -4,7 +4,7 @@
 
 Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclui arquivos rastreados, não volumes, segredos locais ou artefatos ignorados.
 
-**574 arquivos · 101 diretórios**
+**576 arquivos · 101 diretórios**
 
 - [`.github/CI.md`](../../.github/CI.md)
 - [`.github/dependabot.yml`](../../.github/dependabot.yml)
@@ -263,6 +263,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`assets/readme/signal.gif`](../../assets/readme/signal.gif)
 - [`assets/readme/telemetry-flow.svg`](../../assets/readme/telemetry-flow.svg)
 - [`assets/readme/transaction-flow.svg`](../../assets/readme/transaction-flow.svg)
+- [`db/Dockerfile`](../../db/Dockerfile)
 - [`db/README.md`](../../db/README.md)
 - [`db/healthcheck.sh`](../../db/healthcheck.sh)
 - [`db/mariadb/001_schema.sql`](../../db/mariadb/001_schema.sql)
@@ -559,6 +560,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`scripts/migrate-performance-indexes.sh`](../../scripts/migrate-performance-indexes.sh)
 - [`scripts/prepare-lan.py`](../../scripts/prepare-lan.py)
 - [`scripts/public-web.sh`](../../scripts/public-web.sh)
+- [`scripts/recover-empty-db.sh`](../../scripts/recover-empty-db.sh)
 - [`scripts/serve-public-showcase.py`](../../scripts/serve-public-showcase.py)
 - [`scripts/smoke-test.sh`](../../scripts/smoke-test.sh)
 - [`scripts/test-admin-console.cjs`](../../scripts/test-admin-console.cjs)

@@ -22,7 +22,7 @@ case "$MARIADB_DATABASE" in
     ;;
 esac
 
-mariadb --protocol=socket -uroot --password="$MARIADB_ROOT_PASSWORD" <<SQL
+MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb --protocol=socket -uroot <<SQL
 CREATE USER IF NOT EXISTS 'bank_app'@'%' IDENTIFIED BY '$DB_APP_PASSWORD';
 ALTER USER 'bank_app'@'%' IDENTIFIED BY '$DB_APP_PASSWORD';
 GRANT SELECT, INSERT, UPDATE, DELETE ON $MARIADB_DATABASE.* TO 'bank_app'@'%';
