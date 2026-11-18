@@ -4,7 +4,8 @@
 
 Propostas e pendências; não representam funcionalidades entregues.
 
-- [melhorias planejadas](melhorias-planejadas.md)
+- [Backlog consolidado e prioridades](melhorias-planejadas.md)
+- [Publicação web com execução local](melhorias-planejadas.md#publicação-web-mantendo-execução-local)
 - [alta disponibilidade](alta-disponibilidade.md)
 - [evolucao pos quantica](evolucao-pos-quantica.md)
 - [redesign frontend](redesign-frontend.md)
