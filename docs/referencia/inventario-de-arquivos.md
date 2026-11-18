@@ -4,7 +4,7 @@
 
 Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclui arquivos rastreados, não volumes, segredos locais ou artefatos ignorados.
 
-**576 arquivos · 101 diretórios**
+**577 arquivos · 101 diretórios**
 
 - [`.github/CI.md`](../../.github/CI.md)
 - [`.github/dependabot.yml`](../../.github/dependabot.yml)
@@ -571,6 +571,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`scripts/test-frontend-motion.cjs`](../../scripts/test-frontend-motion.cjs)
 - [`scripts/test-https.sh`](../../scripts/test-https.sh)
 - [`scripts/test-network.sh`](../../scripts/test-network.sh)
+- [`scripts/test-pix-pqc-live.py`](../../scripts/test-pix-pqc-live.py)
 - [`scripts/test-pqc-tls.sh`](../../scripts/test-pqc-tls.sh)
 - [`scripts/test-public-compose.py`](../../scripts/test-public-compose.py)
 - [`scripts/trust-dev-ca.sh`](../../scripts/trust-dev-ca.sh)
