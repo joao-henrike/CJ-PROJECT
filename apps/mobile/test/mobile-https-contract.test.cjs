@@ -74,3 +74,12 @@ test("Compose HTTPS overlay removes host HTTP and mounts only server key", () =>
   assert.ok(proxy.includes("ssl_protocols TLSv1.2 TLSv1.3"));
   assert.ok(fs.readFileSync(path.join(root, ".gitignore"), "utf8").includes("infra/.local-ca/"));
 });
+
+test("Quick Tunnel keeps CJ BANK HTTPS local, without a domain or bypassing TLS", () => {
+  const start = fs.readFileSync(path.join(root, "scripts/start-cjbank-quick-tunnel.sh"), "utf8");
+  assert.ok(start.includes("cloudflared tunnel --url https://cjbank.com:443 --origin-ca-pool"));
+  assert.ok(start.includes("openssl verify -CAfile"));
+  assert.ok(start.includes("https://cjbank.com/tls-health"));
+  assert.ok(!start.includes("--no-tls-verify"));
+  assert.ok(!start.includes("docker compose down"));
+});
