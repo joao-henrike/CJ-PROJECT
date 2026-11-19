@@ -1,5 +1,6 @@
 """Fluxo de cadastro por email, telefone normalizado e limites de OTP (sem SMTP real)."""
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 
 from aurora_common.errors import AppError
@@ -52,6 +53,27 @@ class ValidationTests(unittest.TestCase):
             host="", port=587, username=None, password=None, from_email="naoresponder@cjbank.test"
         )
         self.assertFalse(sender.configured)
+
+    def test_smtp_rejects_partial_credentials(self):
+        sender = SMTPEmailSender(
+            host="smtp.example.test", port=587, username="user", password=None,
+            from_email="noreply@example.test",
+        )
+        self.assertFalse(sender.configured)
+
+    @patch("auth_service.email_verification.smtplib.SMTP")
+    def test_smtp_starttls_before_auth_and_send(self, smtp_factory):
+        sender = SMTPEmailSender(
+            host="smtp.example.test", port=587, username="user", password="test-only",
+            from_email="noreply@example.test",
+        )
+        smtp = smtp_factory.return_value
+        smtp.send_message.return_value = {}
+        sender._send("recipient@example.test", "123456")
+        calls = [call[0] for call in smtp.method_calls]
+        self.assertLess(calls.index("starttls"), calls.index("login"))
+        self.assertLess(calls.index("login"), calls.index("send_message"))
+        self.assertIn("123456", smtp.send_message.call_args.args[0].get_content())
 
 
 class EmailSignupFlowTests(unittest.IsolatedAsyncioTestCase):
