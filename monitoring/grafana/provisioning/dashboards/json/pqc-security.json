@@ -1,86 +1,154 @@
 {
   "id": null,
   "uid": "cjbank-pqc-security",
-  "title": "Banco Aurora — Segurança Pós-Quântica",
+  "title": "CJ BANK — Segurança Pós-Quântica",
+  "description": "Central PQC experimental: operação do assinador ML-DSA-65, réplicas, métricas HTTP e eventos Loki. Não mede a negociação TLS.",
   "tags": [
     "cjbank",
     "pqc",
-    "security"
+    "security",
+    "ml-dsa",
+    "observability"
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
-  "refresh": "15s",
+  "version": 2,
+  "refresh": "30s",
   "time": {
     "from": "now-1h",
     "to": "now"
   },
+  "editable": true,
+  "graphTooltip": 1,
+  "templating": {
+    "list": [
+      {
+        "name": "replica",
+        "label": "Réplica Accounts API",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(up{job=\"accounts-api\"}, instance)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "definition": "label_values(up{job=\"accounts-api\"}, instance)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all",
+          "selected": true
+        },
+        "options": [],
+        "hide": 0
+      }
+    ]
+  },
   "panels": [
     {
       "id": 1,
-      "title": "Assinatura habilitada (alvos coletados)",
-      "description": "1 indica assinatura habilitada nos alvos coletados; não mede negociação TLS.",
-      "type": "stat",
+      "title": "CJ BANK | QUANTUM SECURITY CENTER",
+      "description": "Contexto operacional do dashboard.",
+      "type": "text",
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 8,
-        "h": 5
+        "w": 24,
+        "h": 4
       },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "min(cjbank_pqc_receipt_enabled{job=\"accounts-api\"})",
-          "legendFormat": "{{result}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
+      "transparent": true,
+      "pluginVersion": "13.2.4",
       "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "none",
-        "graphMode": "none"
+        "mode": "markdown",
+        "content": "## CJ BANK · QUANTUM SECURITY CENTER\n**Atestação de comprovantes • ML-DSA-65** &nbsp; | &nbsp; Transporte híbrido configurável: X25519 + ML-KEM-768\n\nTelemetria do Accounts API. O painel não mede handshakes TLS nem indica proteção integral do ledger."
       }
     },
     {
       "id": 2,
-      "title": "Comprovantes assinados (1 h)",
-      "description": "Consultas assinadas; não equivale ao número de transferências.",
+      "title": "Cobertura do assinador",
+      "description": "Percentual dos alvos atualmente descobertos que estão coletáveis e apresentam assinador habilitado. Não comprova réplicas ausentes da descoberta.",
       "type": "stat",
       "gridPos": {
-        "x": 8,
-        "y": 0,
-        "w": 8,
-        "h": 5
+        "x": 0,
+        "y": 4,
+        "w": 4,
+        "h": 4
       },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
       "targets": [
         {
+          "expr": "100 * ( (sum((cjbank_pqc_receipt_enabled{job=\"accounts-api\",instance=~\"${replica:regex}\"} == 1) and on(job,instance) (up{job=\"accounts-api\",instance=~\"${replica:regex}\"} == 1))) or (0 * count(up{job=\"accounts-api\",instance=~\"${replica:regex}\"})) ) / count(up{job=\"accounts-api\",instance=~\"${replica:regex}\"})",
           "refId": "A",
-          "expr": "sum(increase(cjbank_pqc_receipts_total{result=\"signed\"}[1h]))",
-          "legendFormat": "{{result}}"
+          "legendFormat": "",
+          "editorMode": "code",
+          "range": false,
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "Sem dados",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Sem dados",
+                  "color": "#8996AA"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Sem eventos",
+                  "color": "#8996AA"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#F2495C"
+              },
+              {
+                "value": 95,
+                "color": "#FFB357"
+              },
+              {
+                "value": 100,
+                "color": "#56B88A"
+              }
+            ]
+          },
+          "min": 0,
+          "max": 100
         },
         "overrides": []
       },
@@ -92,35 +160,94 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "none",
-        "graphMode": "none"
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true
       }
     },
     {
       "id": 3,
-      "title": "Falhas de assinatura (1 h)",
-      "description": "Falhas do assinador; ausência de série não equivale a zero.",
+      "title": "Coleta disponível",
+      "description": "Percentual dos alvos de Accounts API descobertos que respondem ao scrape.",
       "type": "stat",
       "gridPos": {
-        "x": 16,
-        "y": 0,
-        "w": 8,
-        "h": 5
+        "x": 4,
+        "y": 4,
+        "w": 4,
+        "h": 4
       },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
       "targets": [
         {
+          "expr": "100 * sum(up{job=\"accounts-api\",instance=~\"${replica:regex}\"}) / count(up{job=\"accounts-api\",instance=~\"${replica:regex}\"})",
           "refId": "A",
-          "expr": "sum(increase(cjbank_pqc_receipts_total{result=\"error\"}[1h]))",
-          "legendFormat": "{{result}}"
+          "legendFormat": "",
+          "editorMode": "code",
+          "range": false,
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "Sem dados",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Sem dados",
+                  "color": "#8996AA"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Sem eventos",
+                  "color": "#8996AA"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#F2495C"
+              },
+              {
+                "value": 95,
+                "color": "#FFB357"
+              },
+              {
+                "value": 100,
+                "color": "#56B88A"
+              }
+            ]
+          },
+          "min": 0,
+          "max": 100
         },
         "overrides": []
       },
@@ -132,80 +259,1821 @@
           "fields": "",
           "values": false
         },
-        "colorMode": "none",
-        "graphMode": "none"
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true
       }
     },
     {
       "id": 4,
-      "title": "Requisições PQC por resultado (5 min)",
-      "description": "Contadores agregados por resultado; sem identificadores bancários.",
-      "type": "timeseries",
+      "title": "Comprovantes assinados",
+      "description": "Aumento estimado do contador no intervalo selecionado. Consultas assinadas, não transações únicas.",
+      "type": "stat",
       "gridPos": {
-        "x": 0,
-        "y": 5,
-        "w": 12,
-        "h": 8
+        "x": 8,
+        "y": 4,
+        "w": 4,
+        "h": 4
       },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
       "targets": [
         {
+          "expr": "sum(increase(cjbank_pqc_receipts_total{job=\"accounts-api\",instance=~\"${replica:regex}\",result=\"signed\"}[$__range]))",
           "refId": "A",
-          "expr": "sum by (result) (rate(cjbank_pqc_receipts_total[5m]))",
-          "legendFormat": "{{result}}"
+          "legendFormat": "",
+          "editorMode": "code",
+          "range": false,
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps"
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "Sem dados",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Sem dados",
+                  "color": "#8996AA"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Sem eventos",
+                  "color": "#8996AA"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#56C7E8"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#56C7E8"
+              }
+            ]
+          }
         },
         "overrides": []
       },
       "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        }
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true
       }
     },
     {
       "id": 5,
-      "title": "Disponibilidade do Accounts API",
-      "description": "Scrape atual do alvo; não prova que todas as réplicas ou clientes TLS estão protegidos.",
-      "type": "timeseries",
+      "title": "Erros de assinatura",
+      "description": "Aumento estimado do contador de erros internos do assinador no intervalo.",
+      "type": "stat",
       "gridPos": {
         "x": 12,
-        "y": 5,
-        "w": 12,
+        "y": 4,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
+      "targets": [
+        {
+          "expr": "sum(increase(cjbank_pqc_receipts_total{job=\"accounts-api\",instance=~\"${replica:regex}\",result=\"error\"}[$__range]))",
+          "refId": "A",
+          "legendFormat": "",
+          "editorMode": "code",
+          "range": false,
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "Sem dados",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Sem dados",
+                  "color": "#8996AA"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Sem eventos",
+                  "color": "#8996AA"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#56B88A"
+              },
+              {
+                "value": 0.01,
+                "color": "#F2495C"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 6,
+      "title": "Assinador desabilitado",
+      "description": "Consultas autorizadas que encontraram assinador desabilitado no período.",
+      "type": "stat",
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
+      "targets": [
+        {
+          "expr": "sum(increase(cjbank_pqc_receipts_total{job=\"accounts-api\",instance=~\"${replica:regex}\",result=\"disabled\"}[$__range]))",
+          "refId": "A",
+          "legendFormat": "",
+          "editorMode": "code",
+          "range": false,
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "Sem dados",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Sem dados",
+                  "color": "#8996AA"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Sem eventos",
+                  "color": "#8996AA"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#56B88A"
+              },
+              {
+                "value": 0.01,
+                "color": "#FFB357"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 7,
+      "title": "Sucesso na assinatura",
+      "description": "Signed dividido por signed + error + disabled. Sem eventos significa taxa indefinida, não 100%.",
+      "type": "stat",
+      "gridPos": {
+        "x": 20,
+        "y": 4,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
+      "targets": [
+        {
+          "expr": "100 * sum(increase(cjbank_pqc_receipts_total{job=\"accounts-api\",instance=~\"${replica:regex}\",result=\"signed\"}[$__range])) / sum(increase(cjbank_pqc_receipts_total{job=\"accounts-api\",instance=~\"${replica:regex}\"}[$__range]))",
+          "refId": "A",
+          "legendFormat": "",
+          "editorMode": "code",
+          "range": false,
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "Sem dados",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Sem dados",
+                  "color": "#8996AA"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Sem eventos",
+                  "color": "#8996AA"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#F2495C"
+              },
+              {
+                "value": 95,
+                "color": "#FFB357"
+              },
+              {
+                "value": 99,
+                "color": "#56B88A"
+              }
+            ]
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 8,
+      "title": "Operações criptográficas · por resultado",
+      "description": "Taxa por segundo dos contadores internos, agregando somente réplicas selecionadas.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 15,
         "h": 8
       },
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
       "targets": [
         {
+          "expr": "sum by (result) (rate(cjbank_pqc_receipts_total{job=\"accounts-api\",instance=~\"${replica:regex}\"}[$__rate_interval]))",
           "refId": "A",
-          "expr": "up{job=\"accounts-api\"}",
-          "legendFormat": "{{result}}"
+          "legendFormat": "{{result}}",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short"
+          "unit": "ops",
+          "noValue": "Sem dados",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "pointSize": 4,
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "signed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56C7E8"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "error"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "disabled"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FFB357"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "title": "Cobertura e coleta · histórico",
+      "description": "O denominador utiliza apenas alvos conhecidos pelo Prometheus naquele instante.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 15,
+        "y": 8,
+        "w": 9,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
+      "targets": [
+        {
+          "expr": "100 * ( (sum((cjbank_pqc_receipt_enabled{job=\"accounts-api\",instance=~\"${replica:regex}\"} == 1) and on(job,instance) (up{job=\"accounts-api\",instance=~\"${replica:regex}\"} == 1))) or (0 * count(up{job=\"accounts-api\",instance=~\"${replica:regex}\"})) ) / count(up{job=\"accounts-api\",instance=~\"${replica:regex}\"})",
+          "refId": "A",
+          "legendFormat": "Assinador ativo",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "expr": "100 * sum(up{job=\"accounts-api\",instance=~\"${replica:regex}\"}) / count(up{job=\"accounts-api\",instance=~\"${replica:regex}\"})",
+          "refId": "B",
+          "legendFormat": "Coleta ativa",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "Sem dados",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "pointSize": 4,
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Assinador ativo"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56C7E8"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Coleta ativa"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56B88A"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "title": "01 · Estado criptográfico",
+      "description": "Contexto operacional do dashboard.",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 2
+      },
+      "transparent": true,
+      "pluginVersion": "13.2.4",
+      "options": {
+        "mode": "markdown",
+        "content": "### 01 — Estado criptográfico e réplicas\nCores: verde = ativo; vermelho = inativo; ausência de amostra = lacuna. O filtro de réplica afeta os painéis Prometheus."
+      }
+    },
+    {
+      "id": 11,
+      "title": "ML-DSA-65 · estado por réplica",
+      "description": "Série do gauge do assinador. Ausência de amostra não significa desabilitação.",
+      "type": "state-timeline",
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
+      "targets": [
+        {
+          "expr": "cjbank_pqc_receipt_enabled{job=\"accounts-api\",instance=~\"${replica:regex}\"}",
+          "refId": "A",
+          "legendFormat": "{{instance}}",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "INATIVO",
+                  "color": "#F2495C"
+                },
+                "1": {
+                  "text": "ATIVO",
+                  "color": "#56B88A"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Sem dados",
+                  "color": "#8996AA"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Sem eventos",
+                  "color": "#8996AA"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#F2495C"
+              },
+              {
+                "value": 1,
+                "color": "#56B88A"
+              }
+            ]
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "spanNulls": false,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "auto",
+        "alignValue": "center",
+        "rowHeight": 0.7,
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "title": "Scrape · estado por réplica",
+      "description": "Histórico de up. Inativo indica falha de coleta, não necessariamente indisponibilidade de toda API.",
+      "type": "state-timeline",
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
+      "targets": [
+        {
+          "expr": "up{job=\"accounts-api\",instance=~\"${replica:regex}\"}",
+          "refId": "A",
+          "legendFormat": "{{instance}}",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "INATIVO",
+                  "color": "#F2495C"
+                },
+                "1": {
+                  "text": "ATIVO",
+                  "color": "#56B88A"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "Sem dados",
+                  "color": "#8996AA"
+                }
+              }
+            },
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "Sem eventos",
+                  "color": "#8996AA"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#F2495C"
+              },
+              {
+                "value": 1,
+                "color": "#56B88A"
+              }
+            ]
+          },
+          "custom": {
+            "fillOpacity": 80,
+            "spanNulls": false,
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "auto",
+        "alignValue": "center",
+        "rowHeight": 0.7,
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "title": "Assinaturas por réplica",
+      "description": "Taxa de recibos assinados por instância, para detectar distribuição desigual.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
+      "targets": [
+        {
+          "expr": "sum by (instance) (rate(cjbank_pqc_receipts_total{job=\"accounts-api\",instance=~\"${replica:regex}\",result=\"signed\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{instance}}",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "noValue": "Sem dados",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "pointSize": 4,
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
         },
         "overrides": []
       },
       "options": {
         "legend": {
-          "displayMode": "list",
+          "displayMode": "table",
           "placement": "bottom",
-          "showLegend": true
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
         }
+      }
+    },
+    {
+      "id": 14,
+      "title": "Falhas e desabilitação por réplica",
+      "description": "Taxa de eventos internos não assinados; legenda identifica alvo e resultado.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
+      "targets": [
+        {
+          "expr": "sum by (instance,result) (rate(cjbank_pqc_receipts_total{job=\"accounts-api\",instance=~\"${replica:regex}\",result=~\"error|disabled\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{instance}} · {{result}}",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "noValue": "Sem dados",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "pointSize": 4,
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "title": "02 · Desempenho",
+      "description": "Contexto operacional do dashboard.",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 2
+      },
+      "transparent": true,
+      "pluginVersion": "13.2.4",
+      "options": {
+        "mode": "markdown",
+        "content": "### 02 — Desempenho dos endpoints PQC\nLatência HTTP inclui autorização, leitura do banco e assinatura quando aplicável; não representa benchmark isolado do algoritmo."
+      }
+    },
+    {
+      "id": 16,
+      "title": "Latência HTTP · P50 / P95 / P99",
+      "description": "Quantis aproximados dos histogramas HTTP das duas rotas PQC, incluindo respostas com erro.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 14,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(bank_http_request_duration_seconds_bucket{job=\"accounts-api\",instance=~\"${replica:regex}\",rota=~\".*(signed-receipt|/pqc/receipt-key)$\"}[$__rate_interval])))",
+          "refId": "A",
+          "legendFormat": "P50",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(bank_http_request_duration_seconds_bucket{job=\"accounts-api\",instance=~\"${replica:regex}\",rota=~\".*(signed-receipt|/pqc/receipt-key)$\"}[$__rate_interval])))",
+          "refId": "B",
+          "legendFormat": "P95",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(bank_http_request_duration_seconds_bucket{job=\"accounts-api\",instance=~\"${replica:regex}\",rota=~\".*(signed-receipt|/pqc/receipt-key)$\"}[$__rate_interval])))",
+          "refId": "C",
+          "legendFormat": "P99",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Sem dados",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "pointSize": 4,
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "P50"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56C7E8"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "P95"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FFB357"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "P99"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "title": "Tráfego HTTP por rota",
+      "description": "Métricas HTTP do Accounts API com rótulos normalizados, sem identificadores de transação.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 14,
+        "y": 33,
+        "w": 10,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
+      "targets": [
+        {
+          "expr": "sum by (rota) (rate(bank_http_requests_total{job=\"accounts-api\",instance=~\"${replica:regex}\",rota=~\".*(signed-receipt|/pqc/receipt-key)$\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{rota}}",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "noValue": "Sem dados",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "pointSize": 4,
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 18,
+      "title": "Respostas HTTP · códigos de status",
+      "description": "Inclui 401, 403, 404, 503 e outros quando realmente observados; não equivale a eventos do assinador.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
+      "targets": [
+        {
+          "expr": "sum by (status) (rate(bank_http_requests_total{job=\"accounts-api\",instance=~\"${replica:regex}\",rota=~\".*(signed-receipt|/pqc/receipt-key)$\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "HTTP {{status}}",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "noValue": "Sem dados",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "pointSize": 4,
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "HTTP 200"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#56B88A"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "HTTP 401"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FFB357"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "HTTP 403"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FFB357"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "HTTP 404"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FFB357"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "HTTP 503"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "HTTP 500"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "title": "P95 HTTP por réplica",
+      "description": "Latência aproximada por instância para as rotas PQC.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 41,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le,instance) (rate(bank_http_request_duration_seconds_bucket{job=\"accounts-api\",instance=~\"${replica:regex}\",rota=~\".*(signed-receipt|/pqc/receipt-key)$\"}[$__rate_interval])))",
+          "refId": "A",
+          "legendFormat": "{{instance}}",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Sem dados",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "pointSize": 4,
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "title": "03 · Eventos e alertas",
+      "description": "Contexto operacional do dashboard.",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 24,
+        "h": 2
+      },
+      "transparent": true,
+      "pluginVersion": "13.2.4",
+      "options": {
+        "mode": "markdown",
+        "content": "### 03 — Eventos, falhas e diagnóstico\nAs consultas Loki abrangem os Accounts API dos projetos Compose coletados; não seguem o filtro de réplica Prometheus. O alerta é global."
+      }
+    },
+    {
+      "id": 21,
+      "title": "Erros internos · sinal operacional",
+      "description": "Contadores de erro e desabilitação no período móvel de 5 minutos. Alertas são avaliados separadamente pelo Prometheus.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 50,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
+      "targets": [
+        {
+          "expr": "sum(increase(cjbank_pqc_receipts_total{job=\"accounts-api\",instance=~\"${replica:regex}\",result=\"error\"}[5m]))",
+          "refId": "A",
+          "legendFormat": "Erros",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "expr": "sum(increase(cjbank_pqc_receipts_total{job=\"accounts-api\",instance=~\"${replica:regex}\",result=\"disabled\"}[5m]))",
+          "refId": "B",
+          "legendFormat": "Desabilitado",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Sem dados",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "pointSize": 4,
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Erros"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Desabilitado"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FFB357"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 22,
+      "title": "Alerta global · PQCReceiptSigningErrors",
+      "description": "ALERTS mostra a regra existente apenas quando pending/firing; lacuna significa ausência de série, não verificação de entrega de alertas.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 50,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
+      "targets": [
+        {
+          "expr": "ALERTS{alertname=\"PQCReceiptSigningErrors\"}",
+          "refId": "A",
+          "legendFormat": "{{alertstate}}",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Sem dados",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "pointSize": 4,
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "firing"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "pending"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FFB357"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 23,
+      "title": "Registro de falhas do assinador",
+      "description": "Loki: apenas evento explícito pqc_receipt_error, que não inclui conteúdo do comprovante ou chave.",
+      "type": "logs",
+      "gridPos": {
+        "x": 0,
+        "y": 57,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "transparent": false,
+      "pluginVersion": "13.2.4",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{job=\"containers\",container=\"accounts-api\"} |= \"pqc_receipt_error\" | json | event=\"pqc_receipt_error\" | __error__=\"\"",
+          "queryType": "range",
+          "editorMode": "code",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          }
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 24,
+      "title": "04 · Escopo e evidências",
+      "description": "Contexto operacional do dashboard.",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 65,
+        "w": 24,
+        "h": 5
+      },
+      "transparent": true,
+      "pluginVersion": "13.2.4",
+      "options": {
+        "mode": "markdown",
+        "content": "### 04 — Escopo e evidências de segurança\n**Implementado:** ML-DSA-65 em comprovantes autorizados sob demanda; overlay TLS 1.3 com preferência híbrida e fallback clássico. **Não monitorado continuamente:** grupo TLS negociado, selftest ML-KEM, validade criptográfica independente do recibo, tempo isolado de assinatura e custódia/rotação das chaves.\n\nValidação local: `bash scripts/test-pqc-tls.sh` e `python3 -u scripts/test-pix-pqc-live.py --apply` (o segundo cria contas e transações fictícias). Ausência de dados não equivale a ausência de falhas; contadores não substituem os registros SQL."
       }
     }
   ]

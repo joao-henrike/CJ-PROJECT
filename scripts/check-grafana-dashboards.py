@@ -14,7 +14,7 @@ EXPECTED_TITLES = {
     "Banco Aurora — Visao Geral (v0.1)",
     "Banco Aurora — Disponibilidade dos Serviços",
     "Banco Aurora — Transações Bancárias",
-    "Banco Aurora — Segurança Pós-Quântica",
+    "CJ BANK — Segurança Pós-Quântica",
     "Banco Aurora — Capacidade e Concorrência",
 }
 

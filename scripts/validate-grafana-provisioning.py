@@ -14,7 +14,7 @@ EXPECTED = {
     "overview.json": ("Banco Aurora — Visao Geral (v0.1)", 9),
     "disponibilidade-servicos.json": ("Banco Aurora — Disponibilidade dos Serviços", 10),
     "transacoes-bancarias.json": ("Banco Aurora — Transações Bancárias", 8),
-    "pqc-security.json": ("Banco Aurora — Segurança Pós-Quântica", 5),
+    "pqc-security.json": ("CJ BANK — Segurança Pós-Quântica", 24),
     "capacity.json": ("Banco Aurora — Capacidade e Concorrência", 10),
 }
 
@@ -50,6 +50,11 @@ def check():
             panels = dashboard["panels"]
             queries = [t for p in panels for t in p.get("targets", [])]
             for p in panels:
+                if filename == "pqc-security.json" and p.get("type") == "text":
+                    require(p.get("options", {}).get("mode") == "markdown"
+                            and bool(p["options"].get("content"))
+                            and not p.get("targets"), "invalid PQC contextual panel")
+                    continue
                 require(p.get("datasource", {}).get("uid") in {"prometheus", "loki"},
                         f"overview datasource UID invalid: {p.get('title')}")
         else:
@@ -88,8 +93,8 @@ def check():
         seen_ids.add(uid)
         seen_titles.add(actual_title)
         print(f"OK: {filename}: {panel_count} panels, {len(queries)} queries, uid={uid}")
-    require(sum(EXPECTED[n][1] for n in EXPECTED) == 42, "expected 42 provisioned panels")
-    print("OK: 5 dashboards, 42 panels, automatic provisioning mount and datasource names validated")
+    require(sum(EXPECTED[n][1] for n in EXPECTED) == 61, "expected 61 provisioned panels")
+    print("OK: 5 dashboards, 61 panels, automatic provisioning mount and datasource names validated")
 
 
 if __name__ == "__main__":
