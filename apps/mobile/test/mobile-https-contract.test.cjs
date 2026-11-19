@@ -75,11 +75,28 @@ test("Compose HTTPS overlay removes host HTTP and mounts only server key", () =>
   assert.ok(fs.readFileSync(path.join(root, ".gitignore"), "utf8").includes("infra/.local-ca/"));
 });
 
-test("Quick Tunnel keeps CJ BANK HTTPS local, without a domain or bypassing TLS", () => {
+test("WAN Quick Tunnel and Expo live entirely inside the Compose project", () => {
+  const overlay = fs.readFileSync(path.join(root, "infra/docker-compose.wan.yml"), "utf8");
+  assert.match(overlay, /cloudflared:/);
+  assert.match(overlay, /image: cloudflare\/cloudflared:/);
+  assert.match(overlay, /profiles: \["wan"\]/);
+  assert.match(overlay, /https:\/\/tls-edge:443/);
+  assert.match(overlay, /--origin-server-name\s*\n\s*- cjbank\.com/);
+  assert.match(overlay, /--origin-ca-pool/);
+  assert.match(overlay, /\.local-ca\/ca\.crt:/);
+  assert.match(overlay, /ports: \[\]/);
+  assert.ok(!overlay.includes("no-tls-verify"));
+  assert.ok(!overlay.includes("server.key"));
+  assert.ok(!overlay.includes("ca.key"));
   const start = fs.readFileSync(path.join(root, "scripts/start-cjbank-quick-tunnel.sh"), "utf8");
-  assert.ok(start.includes("cloudflared tunnel --url https://cjbank.com:443 --origin-ca-pool"));
+  assert.ok(start.includes("up -d --no-deps cloudflared"));
+  assert.ok(!start.includes("command -v cloudflared"));
   assert.ok(start.includes("openssl verify -CAfile"));
-  assert.ok(start.includes("https://cjbank.com/tls-health"));
-  assert.ok(!start.includes("--no-tls-verify"));
-  assert.ok(!start.includes("docker compose down"));
+  const mobileStart = fs.readFileSync(path.join(root, "scripts/start-cjbank-mobile-wan.sh"), "utf8");
+  assert.ok(mobileStart.includes("EXPO_PUBLIC_API_URL"));
+  assert.ok(mobileStart.includes("up -d --no-deps --force-recreate mobile"));
+  assert.ok(fs.readFileSync(path.join(mobile, "start-expo.sh"), "utf8").includes("CJ_MOBILE_TUNNEL"));
+  const stop = fs.readFileSync(path.join(root, "scripts/stop-cjbank-quick-tunnel.sh"), "utf8");
+  assert.ok(stop.includes("stop cloudflared"));
+  assert.ok(!stop.includes("down -v"));
 });

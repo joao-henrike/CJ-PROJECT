@@ -1,0 +1,50 @@
+# CJ BANK — Quick Tunnel opcional. Todo o software executa em containers do projeto.
+# Requer -f docker-compose.yml -f docker-compose.https.yml
+#        -f docker-compose.security.yml -f docker-compose.pqc.yml
+#        -f docker-compose.wan.yml e os profiles https, wan.
+# O túnel publica SOMENTE o TLS edge; banco e observabilidade não são expostos.
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["wan"]
+    depends_on:
+      tls-edge:
+        condition: service_healthy
+    command:
+      - tunnel
+      - --no-autoupdate
+      - --url
+      - https://tls-edge:443
+      - --origin-server-name
+      - cjbank.com
+      - --origin-ca-pool
+      - /etc/cjbank-ca/ca.crt
+    volumes:
+      - ./.local-ca/ca.crt:/etc/cjbank-ca/ca.crt:ro
+    networks:
+      - edge_net
+    # Sem ports: o túnel se conecta à Cloudflare por conexões de saída.
+    # Métricas, Docker socket, chaves do servidor e banco não são montados.
+    ports: []
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    mem_limit: 256m
+    restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Expo também roda no Compose. Em WAN o Metro usa o túnel de desenvolvimento,
+  # sem publicar 8081 no host. A API é injetada pelo script do próprio projeto.
+  mobile:
+    environment:
+      CJ_MOBILE_TUNNEL: "1"
+    ports: !override []
