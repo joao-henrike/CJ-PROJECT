@@ -26,3 +26,17 @@ assert.match(motionJs, /IntersectionObserver/);
 assert.match(motionJs, /requestAnimationFrame/);
 assert.doesNotMatch(motionJs, /fetch\(|localStorage|sessionStorage|XMLHttpRequest/);
 console.log('PASS: motion layer ligada a 10 páginas; acessibilidade e isolamento verificados.');
+
+const loginCss = fs.readFileSync(path.join(root, 'assets/css/login.css'), 'utf8');
+const loginMotion = loginCss.split('CJ BANK — MICROINTERAÇÕES DO LOGIN')[1]
+  ?.split('ACESSIBILIDADE / REDUÇÃO DE MOVIMENTO')[0];
+assert.ok(loginMotion, 'Login-specific motion must remain isolated');
+assert.match(loginMotion, /prefers-reduced-motion:\s*no-preference/);
+assert.match(loginMotion, /prefers-reduced-motion:\s*reduce/);
+assert.match(loginMotion, /@keyframes cj-login-enter/);
+assert.match(loginMotion, /@keyframes cj-login-banner-enter/);
+assert.match(loginMotion, /@keyframes cj-login-ring-settle/);
+assert.match(loginMotion, /#loginButton:disabled #loginSpinner:not\(\[hidden\]\)/);
+assert.doesNotMatch(loginMotion, /\binfinite\b|\bwill-change\s*:/);
+assert.match(loginMotion, /\.login-container\.motion-reveal\s*\{\s*opacity:\s*1;/);
+console.log('PASS: login motion finite, accessible and isolated from authentication.');

@@ -1269,6 +1269,131 @@ button {
 
 
 /* =========================================================
+   CJ BANK — MICROINTERAÇÕES DO LOGIN
+========================================================= */
+
+/* The shared reveal must not hide or move the complete authentication panel.
+   Local, finite CSS animations keep controls usable even without JavaScript. */
+html.motion-enabled .login-page .login-container.motion-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+}
+
+.login-page #loginButton:disabled #loginSpinner:not([hidden]) {
+    display: block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .login-page {
+        --cj-login-ease: cubic-bezier(.22, 1, .36, 1);
+    }
+
+    .login-page .login-container :is(.logo-container, .login-header, .login-form, .divider, .first-access-button, .login-footer) {
+        animation: cj-login-enter 480ms var(--cj-login-ease) backwards;
+    }
+
+    .login-page .login-header { animation-delay: 45ms; }
+    .login-page .login-form { animation-delay: 85ms; }
+    .login-page .divider { animation-delay: 125ms; }
+    .login-page .first-access-button { animation-delay: 155ms; }
+    .login-page .login-footer { animation-delay: 185ms; }
+
+    .login-page .login-container :is(.logo-container, .login-form, .first-access-button, .login-footer):focus-within {
+        animation: none;
+    }
+
+    .login-page .banner-content :is(.banner-icon, h2, p, li) {
+        animation: cj-login-banner-enter 570ms var(--cj-login-ease) backwards;
+    }
+
+    .login-page .banner-content h2 { animation-delay: 50ms; }
+    .login-page .banner-content > p { animation-delay: 95ms; }
+    .login-page .banner-content li:nth-child(1) { animation-delay: 135ms; }
+    .login-page .banner-content li:nth-child(2) { animation-delay: 175ms; }
+    .login-page .banner-content li:nth-child(3) { animation-delay: 215ms; }
+    .login-page .banner-content li:nth-child(4) { animation-delay: 255ms; }
+
+    /* Existing graphic rings settle once, then remain static. */
+    .login-page .login-banner::before,
+    .login-page .login-banner::after {
+        animation: cj-login-ring-settle 1050ms var(--cj-login-ease) backwards;
+    }
+
+    .login-page .login-container .form-group label {
+        transition: color 180ms ease;
+    }
+
+    .login-page .login-container .form-group:focus-within label {
+        color: #0756a6;
+    }
+
+    html[data-motion-page="banking"] .login-page .login-container :is(.login-button, .first-access-button) {
+        transition: background-color 180ms ease, border-color 180ms ease,
+                    color 180ms ease, box-shadow 220ms ease,
+                    transform 200ms var(--cj-login-ease), filter 180ms ease;
+    }
+
+    .login-page .login-container #loginButton {
+        isolation: isolate;
+        overflow: hidden;
+    }
+
+    .login-page .login-container #loginButton::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: -1;
+        background: linear-gradient(110deg, transparent 24%, rgba(255, 255, 255, .16) 50%, transparent 76%);
+        transform: translateX(-125%);
+        transition: transform 620ms var(--cj-login-ease);
+    }
+
+    .login-page .login-container #loginButton:focus-visible:not(:disabled)::after {
+        transform: translateX(125%);
+    }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .login-page .login-container :is(.login-button, .first-access-button):not(:disabled):hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(7, 59, 122, .12);
+    }
+
+    .login-page .login-container :is(.login-button, .first-access-button):not(:disabled):active {
+        transform: translateY(0);
+    }
+
+    .login-page .login-container #loginButton:hover:not(:disabled)::after {
+        transform: translateX(125%);
+    }
+}
+
+@keyframes cj-login-enter {
+    from { opacity: .82; transform: translate3d(0, 7px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes cj-login-banner-enter {
+    from { opacity: .68; transform: translate3d(0, 11px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes cj-login-ring-settle {
+    from { opacity: .65; transform: translate3d(8px, -5px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .login-page .login-container :is(.login-button, .first-access-button):hover,
+    .login-page .login-container :is(.login-button, .first-access-button):active {
+        transform: none;
+    }
+}
+
+
+/* =========================================================
    ACESSIBILIDADE / REDUÇÃO DE MOVIMENTO
 ========================================================= */
 
