@@ -4,7 +4,7 @@
 
 Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclui arquivos rastreados, não volumes, segredos locais ou artefatos ignorados.
 
-**580 arquivos · 101 diretórios**
+**587 arquivos · 101 diretórios**
 
 - [`.github/CI.md`](../../.github/CI.md)
 - [`.github/dependabot.yml`](../../.github/dependabot.yml)
@@ -85,6 +85,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`apps/backend/auth-service/auth_service/routes.py`](../../apps/backend/auth-service/auth_service/routes.py)
 - [`apps/backend/auth-service/auth_service/services.py`](../../apps/backend/auth-service/auth_service/services.py)
 - [`apps/backend/auth-service/auth_service/settings.py`](../../apps/backend/auth-service/auth_service/settings.py)
+- [`apps/backend/auth-service/auth_service/smtp_check.py`](../../apps/backend/auth-service/auth_service/smtp_check.py)
 - [`apps/backend/auth-service/pyproject.toml`](../../apps/backend/auth-service/pyproject.toml)
 - [`apps/backend/auth-service/requirements-dev.txt`](../../apps/backend/auth-service/requirements-dev.txt)
 - [`apps/backend/auth-service/requirements.txt`](../../apps/backend/auth-service/requirements.txt)
@@ -487,6 +488,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`infra/docker-compose.public.yml`](../../infra/docker-compose.public.yml)
 - [`infra/docker-compose.security.yml`](../../infra/docker-compose.security.yml)
 - [`infra/docker-compose.test.yml`](../../infra/docker-compose.test.yml)
+- [`infra/docker-compose.wan.yml`](../../infra/docker-compose.wan.yml)
 - [`infra/docker-compose.yml`](../../infra/docker-compose.yml)
 - [`k8s/00-namespace.yaml`](../../k8s/00-namespace.yaml)
 - [`k8s/01-secrets.example.yaml`](../../k8s/01-secrets.example.yaml)
@@ -548,6 +550,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`scripts/admin-revoke-role.sh`](../../scripts/admin-revoke-role.sh)
 - [`scripts/autoscale-local.py`](../../scripts/autoscale-local.py)
 - [`scripts/check-docs-links.py`](../../scripts/check-docs-links.py)
+- [`scripts/check-email-smtp.sh`](../../scripts/check-email-smtp.sh)
 - [`scripts/check-grafana-dashboards.py`](../../scripts/check-grafana-dashboards.py)
 - [`scripts/dev-ca.sh`](../../scripts/dev-ca.sh)
 - [`scripts/generate-doc-inventory.py`](../../scripts/generate-doc-inventory.py)
@@ -564,9 +567,13 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`scripts/recover-empty-db.sh`](../../scripts/recover-empty-db.sh)
 - [`scripts/serve-public-showcase.py`](../../scripts/serve-public-showcase.py)
 - [`scripts/smoke-test.sh`](../../scripts/smoke-test.sh)
+- [`scripts/start-cjbank-mobile-wan.sh`](../../scripts/start-cjbank-mobile-wan.sh)
+- [`scripts/start-cjbank-quick-tunnel.sh`](../../scripts/start-cjbank-quick-tunnel.sh)
+- [`scripts/stop-cjbank-quick-tunnel.sh`](../../scripts/stop-cjbank-quick-tunnel.sh)
 - [`scripts/test-admin-console.cjs`](../../scripts/test-admin-console.cjs)
 - [`scripts/test-autoscale-local.py`](../../scripts/test-autoscale-local.py)
 - [`scripts/test-cjbank-local.sh`](../../scripts/test-cjbank-local.sh)
+- [`scripts/test-cjbank-wan.sh`](../../scripts/test-cjbank-wan.sh)
 - [`scripts/test-firewall.sh`](../../scripts/test-firewall.sh)
 - [`scripts/test-frontend-integration.cjs`](../../scripts/test-frontend-integration.cjs)
 - [`scripts/test-frontend-motion.cjs`](../../scripts/test-frontend-motion.cjs)
