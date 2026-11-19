@@ -4,6 +4,7 @@ O código nunca é persistido ou logado em texto claro. A prova de posse do emai
 é vinculada a um challenge com expiração/tentativas limitadas no MariaDB.
 """
 import asyncio
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 import hashlib
@@ -81,7 +82,8 @@ class SMTPEmailSender:
 
     @property
     def configured(self) -> bool:
-        return bool(self.host and self.from_email and self.security in {"ssl", "starttls"})
+        return bool(self.host and self.from_email and self.security in {"ssl", "starttls"}
+                    and bool(self.username) == bool(self.password))
 
     async def send_code(self, to: str, code: str) -> None:
         if not self.configured:
@@ -98,20 +100,37 @@ class SMTPEmailSender:
             "Validade: 10 minutos. Se voce nao solicitou este cadastro, ignore.\n"
             "Nao compartilhe este codigo com ninguem.\n"
         )
+        self.send_message(message)
+
+    @contextmanager
+    def connection(self):
+        if not self.configured:
+            raise AppError(503, "envio de email nao configurado; contate o administrador")
         context = ssl.create_default_context()
-        if self.security == "ssl":
-            with smtplib.SMTP_SSL(self.host, self.port, timeout=10, context=context) as smtp:
-                if self.username:
-                    smtp.login(self.username, self.password or "")
-                smtp.send_message(message)
-        else:
-            with smtplib.SMTP(self.host, self.port, timeout=10) as smtp:
-                smtp.ehlo()
-                smtp.starttls(context=context)
-                smtp.ehlo()
-                if self.username:
-                    smtp.login(self.username, self.password or "")
-                smtp.send_message(message)
+        client = (smtplib.SMTP_SSL(self.host, self.port, timeout=10, context=context)
+                  if self.security == "ssl" else smtplib.SMTP(self.host, self.port, timeout=10))
+        try:
+            if self.security == "starttls":
+                client.ehlo()
+                client.starttls(context=context)
+                client.ehlo()
+            if self.username:
+                client.login(self.username, self.password or "")
+            yield client
+        finally:
+            # A falha de QUIT nao deve mascarar a resposta de DATA/NOOP.
+            try:
+                client.quit()
+            except (OSError, smtplib.SMTPException):
+                pass
+            finally:
+                client.close()
+
+    def send_message(self, message: EmailMessage) -> None:
+        with self.connection() as smtp:
+            refused = smtp.send_message(message)
+            if refused:
+                raise smtplib.SMTPRecipientsRefused(refused)
 
 
 class EmailSignupService:
@@ -183,26 +202,20 @@ class EmailSignupService:
         if not self.sender.configured:
             raise AppError(503, "envio de email indisponivel")
         code = self._new_code()
-        outcome = "missing"
-        email = None
         async with self.db.repository() as repo, repo.transaction():
             row = await repo.find_signup_challenge(challenge_id, for_update=True)
             now = datetime.now(timezone.utc).replace(tzinfo=None)
-            if row and row["expires_at"] > now and row["failed_attempts"] < MAX_ATTEMPTS:
-                if row["sent_at"] > now - RESEND_COOLDOWN:
-                    outcome = "cooldown"
-                else:
-                    await repo.reset_signup_code(challenge_id, self._digest(challenge_id, code), now + CHALLENGE_TTL)
-                    email, outcome = row["email"], "ok"
-        if outcome == "cooldown":
-            raise AppError(429, "aguarde antes de reenviar outro codigo")
-        if outcome != "ok":
-            raise AppError(400, "solicitacao de cadastro expirada ou invalida")
-        try:
-            await self.sender.send_code(email, code)
-        except Exception as exc:
-            log_event("email_delivery_failed", level="warn", reason=type(exc).__name__)
-            raise AppError(503, "nao foi possivel reenviar o email") from None
+            if not row or row["expires_at"] <= now or row["failed_attempts"] >= MAX_ATTEMPTS:
+                raise AppError(400, "solicitacao de cadastro expirada ou invalida")
+            if row["sent_at"] > now - RESEND_COOLDOWN:
+                raise AppError(429, "aguarde antes de reenviar outro codigo")
+            # Serializa reenvio/verify: rollback preserva o codigo anterior se SMTP falhar.
+            await repo.reset_signup_code(challenge_id, self._digest(challenge_id, code), now + CHALLENGE_TTL)
+            try:
+                await self.sender.send_code(row["email"], code)
+            except Exception as exc:
+                log_event("email_delivery_failed", level="warn", reason=type(exc).__name__)
+                raise AppError(503, "nao foi possivel reenviar o email") from None
         return {"status": "sent", "expiresInSeconds": 600, "resendAfterSeconds": 60}
 
     async def verify(
@@ -215,29 +228,27 @@ class EmailSignupService:
             raise AppError(400, "codigo de verificacao invalido")
         result = "invalid"
         created = None
-        async with self.db.repository() as repo, repo.transaction():
-            row = await repo.find_signup_challenge(challenge_id, for_update=True)
-            now = datetime.now(timezone.utc).replace(tzinfo=None)
-            if row and row["expires_at"] > now and row["failed_attempts"] < MAX_ATTEMPTS:
-                if not hmac.compare_digest(row["code_hmac"], self._digest(challenge_id, code)):
-                    await repo.increment_signup_failures(challenge_id)
-                else:
-                    try:
-                        created = await self.auth._provision(
-                            NewCustomer(
+        try:
+            async with self.db.repository() as repo, repo.transaction():
+                row = await repo.find_signup_challenge(challenge_id, for_update=True)
+                now = datetime.now(timezone.utc).replace(tzinfo=None)
+                if row and row["expires_at"] > now and row["failed_attempts"] < MAX_ATTEMPTS:
+                    if not hmac.compare_digest(row["code_hmac"], self._digest(challenge_id, code)):
+                        await repo.increment_signup_failures(challenge_id)
+                    else:
+                        created = await self.auth._provision_in_transaction(
+                            repo, NewCustomer(
                                 full_name=row["full_name"], auth_provider="local",
                                 document_id=row["document_id"], username=row["username"],
                                 password_hash=row["password_hash"], email=row["email"],
                                 email_verified=True, phone_e164=row["phone_e164"],
                             )
                         )
-                    except (DuplicateDocumentError, DuplicateUsernameError, DuplicateEmailError):
-                        result = "duplicate"
-                    else:
                         await repo.delete_signup_challenge(challenge_id)
                         result = "verified"
-        if result == "duplicate":
-            raise AppError(409, "dados do cadastro ja utilizados")
+        except (DuplicateDocumentError, DuplicateUsernameError, DuplicateEmailError):
+            # O rollback tambem desfaz qualquer customer inserido antes da colisao.
+            raise AppError(409, "dados do cadastro ja utilizados") from None
         if result != "verified" or created is None:
             raise AppError(400, "codigo expirado, incorreto ou sem tentativas restantes")
         token = await self.auth._issue_session_token(

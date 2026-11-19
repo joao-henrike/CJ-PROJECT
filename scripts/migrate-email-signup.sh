@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Idempotent additive migration, safe for existing MariaDB volumes.
-# Does NOT drop or alter existing customer/accounts/transaction tables.
+# Adds missing email columns/index only; never drops tables, accounts or transactions.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 test -s infra/.env || { echo "ERRO: configure infra/.env primeiro" >&2; exit 1; }

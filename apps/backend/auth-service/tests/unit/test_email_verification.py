@@ -167,6 +167,28 @@ class EmailSignupFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.store.users)
         self.assertFalse(self.store.challenges)
 
+    async def test_failed_resend_preserves_original_code(self):
+        pending = await self.flow.start(self.data)
+        challenge = pending["challengeId"]
+        old_code = self.sender.sent[-1][1]
+        self.store.challenges[challenge]["sent_at"] -= timedelta(seconds=61)
+        original = dict(self.store.challenges[challenge])
+        self.sender.fail = True
+        await self.expect_error(self.flow.resend(challenge), 503)
+        self.assertEqual(self.store.challenges[challenge], original)
+        result = await self.flow.verify(challenge, old_code, ip=None, user_agent=None)
+        self.assertTrue(result.token)
+
+    async def test_duplicate_during_verification_rolls_back_customer(self):
+        pending = await self.flow.start(self.data)
+        self.store.force_duplicate = "username"
+        await self.expect_error(self.flow.verify(
+            pending["challengeId"], self.sender.sent[-1][1], ip=None, user_agent=None), 409)
+        self.assertFalse(self.store.customers)
+        self.assertFalse(self.store.users)
+        self.assertFalse(self.store.accounts)
+        self.assertIn(pending["challengeId"], self.store.challenges)
+
     async def test_cannot_start_without_smtp(self):
         self.sender.configured = False
         await self.expect_error(self.flow.start(self.data), 503)

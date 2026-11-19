@@ -17,7 +17,7 @@ from auth_service.models import (
     SignupResult,
 )
 from auth_service.payloads import LoginData, SignupData
-from auth_service.ports import AuthDatabase, AuthMetrics, GoogleIdentityProvider, PasswordHasher
+from auth_service.ports import AuthDatabase, AuthMetrics, AuthRepository, GoogleIdentityProvider, PasswordHasher
 
 # Limites das colunas (varchar) — antes, valores maiores estouravam como 500.
 MAX_FULL_NAME_LENGTH = 120
@@ -203,24 +203,30 @@ class AuthService:
         return AppError(status_code, message)
 
     async def _provision(self, customer: NewCustomer) -> ProvisionedCustomer:
-        """Cria customer + user + account de forma atômica (signup local E 1º login Google)."""
+        """Cria customer + user + account atomicamente para cadastro e Google."""
         async with self._db.repository() as repo, repo.transaction():
-            customer_id = await repo.insert_customer(
-                customer.full_name, customer.document_id, customer.email, customer.phone_e164,
-            )
-            user_id = await repo.insert_user(
-                customer_id=customer_id,
-                username=customer.username,
-                password_hash=customer.password_hash,
-                auth_provider=customer.auth_provider,
-                google_sub=customer.google_sub,
-                email=customer.email,
-                email_verified=customer.email_verified,
-            )
-            account_number = format_account_number(await repo.next_account_sequence())
-            account_id = await repo.insert_account(customer_id, account_number)
-            if customer.document_id:
-                await repo.insert_pix_key(account_id, "cpf", customer.document_id)
+            return await self._provision_in_transaction(repo, customer)
+
+    async def _provision_in_transaction(
+        self, repo: AuthRepository, customer: NewCustomer,
+    ) -> ProvisionedCustomer:
+        """O chamador controla a transacao; nao adquire outra conexao."""
+        customer_id = await repo.insert_customer(
+            customer.full_name, customer.document_id, customer.email, customer.phone_e164,
+        )
+        user_id = await repo.insert_user(
+            customer_id=customer_id,
+            username=customer.username,
+            password_hash=customer.password_hash,
+            auth_provider=customer.auth_provider,
+            google_sub=customer.google_sub,
+            email=customer.email,
+            email_verified=customer.email_verified,
+        )
+        account_number = format_account_number(await repo.next_account_sequence())
+        account_id = await repo.insert_account(customer_id, account_number)
+        if customer.document_id:
+            await repo.insert_pix_key(account_id, "cpf", customer.document_id)
         return ProvisionedCustomer(
             user_id=user_id, customer_id=customer_id, full_name=customer.full_name, account_number=account_number
         )

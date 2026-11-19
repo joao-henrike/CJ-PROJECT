@@ -119,3 +119,7 @@ O serviço já tinha tabela `phone_verification_challenges` e integrações SMS 
 Conforme o [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b.html), SMS/PSTN é um autenticador **restrito** devido a portabilidade de número, SIM swap e riscos de interceptação; deve existir outra alternativa de autenticação. Para autenticação forte de transferências, preferir passkeys/WebAuthn ou TOTP já previsto no projeto. E-mail OTP aqui é **verificação de endereço**, não segundo fator para pagamentos.
 
 Links: [Backend Auth](../../apps/backend/auth-service/README.md), [Frontend](../../apps/frontend/PAGINAS_E_CONTRATOS.md), [Banco MariaDB](../../db/mariadb/README.md), [Runbooks](../runbooks/README.md).
+
+## Diagnóstico SMTP por réplica
+
+Depois de configurar o provedor e recriar o auth-service, execute `bash scripts/check-email-smtp.sh`. Todas as réplicas em execução testam configuração, conexão TLS, autenticação SMTP (quando configurada) e NOOP. Para um teste real de entrega, use `bash scripts/check-email-smtp.sh seu-email-de-teste@example.com` com uma caixa sob seu controle. Apenas a primeira réplica tenta enviar uma mensagem de diagnóstico sem OTP. O aceite SMTP não garante chegada à caixa de entrada; confira também o spam. Não são exibidos segredos nem códigos. A migração de cadastro agora adiciona colunas/índice ausentes em volumes antigos; a confirmação usa uma única transação para provisionar e consumir o challenge, e falhas de reenvio preservam o código anterior.

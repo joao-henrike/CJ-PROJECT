@@ -1,6 +1,16 @@
 -- Cadastro local com prova de posse de email, sem criar a conta antes do OTP.
 -- Aplicado automaticamente pelo entrypoint MariaDB APENAS em volume novo.
 -- Para bancos persistentes: executar scripts/migrate-email-signup.sh (idempotente).
+-- Volumes anteriores podem nao ter as colunas criadas pelo schema atual.
+ALTER TABLE customers
+  ADD COLUMN IF NOT EXISTS contact_email VARCHAR(160) NULL,
+  ADD COLUMN IF NOT EXISTS phone_e164 VARCHAR(16) NULL,
+  ADD COLUMN IF NOT EXISTS phone_verified BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS email VARCHAR(160) NULL,
+  ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD UNIQUE INDEX IF NOT EXISTS uq_users_email (email);
+
 CREATE TABLE IF NOT EXISTS email_signup_challenges (
   challenge_id VARCHAR(64) NOT NULL PRIMARY KEY,
   full_name VARCHAR(120) NOT NULL,

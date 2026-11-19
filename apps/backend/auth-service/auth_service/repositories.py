@@ -180,8 +180,8 @@ class MariaDBAuthRepository:
     ) -> None:
         await self._conn.execute(
             "INSERT INTO email_signup_challenges "
-            "(challenge_id, full_name, username, document_id, password_hash, email, phone_e164, code_hmac, expires_at) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            "(challenge_id, full_name, username, document_id, password_hash, email, phone_e164, code_hmac, expires_at, sent_at) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,UTC_TIMESTAMP(6))",
             (challenge_id, full_name, username, document_id, password_hash, email,
              phone_e164, code_hmac, expires_at),
         )
