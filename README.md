@@ -365,7 +365,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
 
 <!-- CJ-INVENTORY:BEGIN -->
 
-**580 arquivos versionados · 101 diretórios**
+**587 arquivos versionados · 101 diretórios**
 
 Árvore integral gerada a partir dos arquivos rastreados pelo Git. Expanda as áreas para navegar.
 
@@ -462,6 +462,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
         - [routes.py](apps/backend/auth-service/auth_service/routes.py)
         - [services.py](apps/backend/auth-service/auth_service/services.py)
         - [settings.py](apps/backend/auth-service/auth_service/settings.py)
+        - [smtp_check.py](apps/backend/auth-service/auth_service/smtp_check.py)
       - [tests/](apps/backend/auth-service/tests/)
         - [integration/](apps/backend/auth-service/tests/integration/)
           - [__init__.py](apps/backend/auth-service/tests/integration/__init__.py)
@@ -962,6 +963,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
   - [docker-compose.public.yml](infra/docker-compose.public.yml)
   - [docker-compose.security.yml](infra/docker-compose.security.yml)
   - [docker-compose.test.yml](infra/docker-compose.test.yml)
+  - [docker-compose.wan.yml](infra/docker-compose.wan.yml)
   - [docker-compose.yml](infra/docker-compose.yml)
 
 </details>
@@ -1079,6 +1081,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
   - [admin-revoke-role.sh](scripts/admin-revoke-role.sh)
   - [autoscale-local.py](scripts/autoscale-local.py)
   - [check-docs-links.py](scripts/check-docs-links.py)
+  - [check-email-smtp.sh](scripts/check-email-smtp.sh)
   - [check-grafana-dashboards.py](scripts/check-grafana-dashboards.py)
   - [dev-ca.sh](scripts/dev-ca.sh)
   - [generate-doc-inventory.py](scripts/generate-doc-inventory.py)
@@ -1094,9 +1097,13 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
   - [recover-empty-db.sh](scripts/recover-empty-db.sh)
   - [serve-public-showcase.py](scripts/serve-public-showcase.py)
   - [smoke-test.sh](scripts/smoke-test.sh)
+  - [start-cjbank-mobile-wan.sh](scripts/start-cjbank-mobile-wan.sh)
+  - [start-cjbank-quick-tunnel.sh](scripts/start-cjbank-quick-tunnel.sh)
+  - [stop-cjbank-quick-tunnel.sh](scripts/stop-cjbank-quick-tunnel.sh)
   - [test-admin-console.cjs](scripts/test-admin-console.cjs)
   - [test-autoscale-local.py](scripts/test-autoscale-local.py)
   - [test-cjbank-local.sh](scripts/test-cjbank-local.sh)
+  - [test-cjbank-wan.sh](scripts/test-cjbank-wan.sh)
   - [test-firewall.sh](scripts/test-firewall.sh)
   - [test-frontend-integration.cjs](scripts/test-frontend-integration.cjs)
   - [test-frontend-motion.cjs](scripts/test-frontend-motion.cjs)
