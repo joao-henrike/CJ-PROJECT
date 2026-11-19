@@ -50,52 +50,52 @@ Esses testes verificam contratos e HTTPS. A leitura/gravação NFC real e o paga
 
 O plugin de segurança produz uma configuração Android release que proíbe HTTP e uma sobreposição debug com HTTP disponível para Expo Metro/Hot Reload. **As APIs bancárias continuam HTTPS mesmo em debug**, impostas pelo validador de URL. NFC continua exigindo development build nativo em aparelho físico.
 
-## Teste WAN local sem domínio próprio (Cloudflare Quick Tunnel)
+## Acesso WAN — cloudflared 100% em Docker Compose (sem domínio próprio)
 
-**Decisão arquitetural:** o CJ BANK permanece hospedado integralmente no Kali Linux, com Docker, banco e observabilidade locais. A Cloudflare é apenas o intermediário de transporte público; não hospeda o backend nem persiste o banco. O tráfego passa pela rede Cloudflare e, portanto, **não** é uma conexão direta entre cliente e Kali.
+**Todos os processos da aplicação**, incluindo o cliente `cloudflared` e o Expo/Metro, rodam em containers do CJ-PROJECT. O script no Kali apenas executa `docker compose`; não é necessário instalar `cloudflared` ou Expo no sistema operacional. Nenhum serviço de banco, observabilidade ou API é hospedado na Cloudflare. A Cloudflare continua sendo a **rede de retransmissão** e termina o HTTPS público; o tráfego passa por ela.
 
-Não é necessário registrar, comprar ou configurar domínio próprio. A função Quick Tunnel gera um endereço HTTPS temporário `https://<nome-aleatorio>.trycloudflare.com` e cessa quando o `cloudflared` é interrompido. É próprio para **testes**, sem disponibilidade garantida, com limite de 200 requisições simultâneas em andamento; o endereço muda ao reiniciar o túnel. Fonte: https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/ .
+O overlay opt-in `infra/docker-compose.wan.yml` adiciona `cloudflared` ao `edge_net` e aponta exclusivamente para `https://tls-edge:443`. O CA local `infra/.local-ca/ca.crt` é montado read-only no túnel e o parâmetro `--origin-server-name=cjbank.com` preserva a verificação criptográfica da origem. Não altere para `--no-tls-verify`. Nenhuma porta do cloudflared é publicada no host. **Não é necessário domínio próprio, IP público nem port forwarding.** Quick Tunnels geram endereços `trycloudflare.com` temporários.
 
-**Pré-requisitos:** use somente dados/contas fictícios e um ambiente de homologação isolado; rotacione qualquer segredo exposto; mantenha firewall, autenticação e limites habilitados. Não publique MariaDB, Grafana, Prometheus, Zabbix, Docker ou Metro. O Quick Tunnel da API **não** requer abertura de portas no roteador.
+**Antes de usar a WAN**: execute somente em laboratório isolado com dados fictícios. Rotacione segredos expostos, não reutilize dados reais, mantenha JWT, firewall, limitação por IP e rede interna. Qualquer pessoa com o endereço público pode tentar acessar os endpoints expostos; não considere o Quick Tunnel uma autorização. Os containers MariaDB, Grafana, Zabbix, Docker e Prometheus não podem ser publicados.
 
-### 1. Origem local e Quick Tunnel
+### A. Subir o túnel do próprio projeto
 
-O instalador local configurou a resolução `cjbank.com -> 127.0.0.1` via `/etc/hosts`; esse nome é **apenas o hostname de origem local**, não o endereço público usado no app. O certificado foi assinado por `infra/.local-ca/ca.crt`, com SAN `cjbank.com`, e o TLS edge responde em `127.0.0.1:443`. O script a seguir verifica tudo isso **sem publicar segredos** e abre o túnel temporário mantendo validação do certificado de origem:
+Com a stack HTTPS do CJ BANK já saudável:
 
 ~~~bash
 cd ~/Projects/CJ-PROJECT
+git pull --ff-only origin main
 bash scripts/start-cjbank-quick-tunnel.sh
 ~~~
 
-O comando requer `cloudflared` instalado no **host Kali** e retorna um endereço `https://...trycloudflare.com` nos próprios logs. Mantém a conexão ativa no terminal. Referência de instalação: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/ .
+O Docker Compose baixa a imagem oficial `cloudflare/cloudflared` para rodar o container `cloudflared`; nenhum executável é instalado no Kali. O script verifica o certificado antes de subir o serviço e acompanha os logs. Copie a URL `https://...trycloudflare.com`. **Ctrl+C encerra apenas a visualização dos logs.**
 
-Use `--origin-ca-pool` para confiar na CA local; não use `--no-tls-verify`. A URL de origem é `https://cjbank.com:443` (resolvida **localmente** pelo `/etc/hosts`), o que permite validação do hostname do certificado; a URL pública é diferente. Se `/etc/hosts`, porta ou CA não corresponderem ao ambiente, o script para com erro. Referência: https://developers.cloudflare.com/tunnel/troubleshooting/ .
-
-### 2. Testar por uma rede externa
-
-Em outro terminal, substitua pela **URL exata** gerada (não o exemplo):
+### B. Validar pela WAN
 
 ~~~bash
-bash scripts/test-cjbank-wan.sh https://SEU-ENDERECO.trycloudflare.com
+bash scripts/test-cjbank-wan.sh https://SUA-URL.trycloudflare.com
 ~~~
 
-Faça o mesmo teste no navegador do telefone com Wi-Fi desligado, acessando `https://SEU-ENDERECO.trycloudflare.com/api/auth/health`. Verifique também `401` para conta sem JWT e `404` para métricas privadas.
+No telefone com Wi-Fi desligado, acesse `https://SUA-URL.trycloudflare.com/api/auth/health`. A checagem de `401` em uma rota privada e `404` em métricas não substitui teste completo de segurança.
 
-### 3. Iniciar Expo em modo túnel
-
-O app nativo precisa da API HTTPS externa. A URL `EXPO_PUBLIC_API_URL` fica no bundle de desenvolvimento, por isso **troque a variável e reinicie o Expo** a cada novo Quick Tunnel:
+### C. Subir o Expo no próprio projeto
 
 ~~~bash
-cd ~/Projects/CJ-PROJECT/apps/mobile
-npm ci
-EXPO_PUBLIC_API_URL=https://SEU-ENDERECO.trycloudflare.com \
-  npx expo start --dev-client --tunnel --port 8081
+bash scripts/start-cjbank-mobile-wan.sh https://SUA-URL.trycloudflare.com
 ~~~
 
-O Expo pode usar um serviço de retransmissão adicional **apenas para distribuir o bundle de desenvolvimento**, não para executar APIs ou armazenar dados bancários. NFC requer um development build com o módulo nativo. A API responde no endereço público HTTPS emitido pelo primeiro túnel, e o backend permanece no Kali. **Expo Web em outra origem** precisaria de CORS apropriado; priorize teste nativo (que não é restringido por CORS de navegador).
+O script injeta `EXPO_PUBLIC_API_URL` no serviço `mobile` do Compose e inicia o Metro no modo túnel do Expo. O QR e os logs aparecerão no terminal. O Expo Tunnel é independente do Quick Tunnel usado pela **API**; ambos são intermediários externos apenas de transporte. NFC requer um development build instalado no telefone, pois Expo Go não inclui o módulo. A URL da API faz parte do bundle de desenvolvimento, não pode ser segredo. O Expo Web tem restrições de CORS; priorize o app nativo para esta homologação.
 
-### 4. Escopo e limites
+### D. Parar o acesso externo
 
-Teste em 4G/5G e outra rede Wi-Fi: inicialização, login, cadastro com código SMTP, sessão, saldo/extrato, Pix/transferências e pagamentos **fictícios**, cartões e NFC físico. Verifique logs, painéis e alertas internos **sem publicar a interface de monitoramento**. Pare os túneis com Ctrl+C ao concluir. O Quick Tunnel não atende estabilidade de produção, IP fixo, URL permanente nem tráfego de alta carga. O recurso `--allowed-mail` exige navegador interativo e **não é compatível com requisições não interativas `fetch` do app nativo**; não habilite essa barreira no túnel da API esperando que o app funcione. Fonte: https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/ .
+~~~bash
+bash scripts/stop-cjbank-quick-tunnel.sh
+~~~
 
-O backend mobile exige `/api/auth/signup/start`, `/api/auth/signup/verify` e `/api/auth/signup/resend`; SMTP real permanece sujeito à configuração da conta remetente e políticas do provedor.
+O comando interrompe apenas o `cloudflared`, preservando backend, HTTPS local, banco e monitoramento. Para parar também o Expo, use `docker compose ... stop mobile` com os mesmos arquivos do overlay WAN. Não use `down -v`.
+
+### Restrições do Quick Tunnel
+
+Uso experimental, sem garantia de disponibilidade, até 200 requisições em andamento por túnel, e endereço regenerado quando o processo reinicia. Um novo endereço requer recriar `mobile` usando o novo URL; nenhum app já empacotado recebe a troca automaticamente. Não desabilite proteções para testes de carga públicos.
+
+Referências: https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/ e https://developers.cloudflare.com/tunnel/troubleshooting/ .

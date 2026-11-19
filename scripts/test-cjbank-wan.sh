@@ -4,7 +4,7 @@
 set -euo pipefail
 PUBLIC_BASE="${1:-}"
 if [[ -z "$PUBLIC_BASE" ]]; then
-  echo "Uso: bash scripts/test-cjbank-wan.sh https://api-staging.SEU-DOMINIO" >&2
+  echo "Uso: bash scripts/test-cjbank-wan.sh https://SUA-URL.trycloudflare.com" >&2
   exit 2
 fi
 python3 - "$PUBLIC_BASE" <<'PY'

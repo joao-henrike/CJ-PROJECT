@@ -1,36 +1,40 @@
 #!/usr/bin/env bash
-# CJ BANK: expose ONLY the local HTTPS tls-edge using a temporary Cloudflare Quick Tunnel.
-# Origin TLS validation stays enabled; never print local secrets.
+# CJ BANK: start cloudflared INSIDE Compose, never as host daemon.
+# Only tls-edge:443 is reachable through this on-demand public test tunnel.
 set -euo pipefail
-
 cd "$(git rev-parse --show-toplevel)"
-CA="$PWD/infra/.local-ca/ca.crt"
-CRT="$PWD/infra/.local-ca/server.crt"
-
-if ! command -v cloudflared >/dev/null 2>&1; then
-  echo "FAIL: cloudflared não instalado. Consulte https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/" >&2
-  exit 1
-fi
+CA="infra/.local-ca/ca.crt"
+CRT="infra/.local-ca/server.crt"
 if [[ ! -r "$CA" || ! -r "$CRT" ]]; then
-  echo "FAIL: CA ou certificado local não encontrado/ilegível." >&2
-  exit 1
-fi
-if ! getent ahostsv4 cjbank.com | awk '$1 == "127.0.0.1" { found=1 } END { exit !found }'; then
-  echo "FAIL: cjbank.com deve resolver localmente para 127.0.0.1 via /etc/hosts." >&2
+  echo "FAIL: certificados TLS locais não encontrados. Inicialize o HTTPS local." >&2
   exit 1
 fi
 if ! openssl verify -CAfile "$CA" -verify_hostname cjbank.com "$CRT" >/dev/null; then
-  echo "FAIL: certificado local não valida CA/hostname cjbank.com." >&2
-  exit 1
-fi
-if ! curl --noproxy '*' --fail --silent --show-error --max-time 10 \
-    https://cjbank.com/tls-health >/dev/null; then
-  echo "FAIL: origem HTTPS local não responde com certificado confiável." >&2
+  echo "FAIL: CA ou hostname do certificado local não validado." >&2
   exit 1
 fi
 
-echo "PASS: HTTPS local com CA e hostname verificados."
-echo "ATENÇÃO: Quick Tunnel é temporário e público. Use APENAS dados fictícios."
-echo "A API ficará acessível por uma URL HTTPS aleatória exibida abaixo."
-echo "Ctrl+C encerra o acesso remoto."
-exec cloudflared tunnel --url https://cjbank.com:443 --origin-ca-pool "$CA"
+dc() {
+  sudo docker compose --env-file infra/.env --profile https --profile wan \
+    -f infra/docker-compose.yml \
+    -f infra/docker-compose.https.yml \
+    -f infra/docker-compose.security.yml \
+    -f infra/docker-compose.pqc.yml \
+    -f infra/docker-compose.wan.yml "$@"
+}
+
+# O serviço cloudflared está desativado por padrão e nunca inicia o resto da stack.
+id="$(dc ps -q tls-edge)"
+if [[ -z "$id" || "$(sudo docker inspect -f '{{.State.Health.Status}}' "$id")" != "healthy" ]]; then
+  echo "FAIL: tls-edge não está healthy. Inicie o CJ BANK HTTPS antes de publicar o túnel." >&2
+  exit 1
+fi
+
+echo "PASS: certificado validado e TLS edge healthy."
+echo "ATENÇÃO: o endereço trycloudflare.com será público. Use APENAS dados fictícios."
+echo "O cloudflared roda no container CJ BANK, sem portas publicadas no host."
+dc up -d --no-deps cloudflared
+echo "A URL HTTPS temporária aparecerá nos logs abaixo."
+echo "Ctrl+C sai dos logs, mas NÃO desliga o túnel."
+echo "Para encerrar: bash scripts/stop-cjbank-quick-tunnel.sh"
+dc logs --follow --tail=60 cloudflared
