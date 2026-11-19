@@ -56,6 +56,13 @@ const loginHtml = readFileSync(path.join(root, 'apps/frontend/public/login.html'
 const loginCss = readFileSync(path.join(root, 'apps/frontend/public/assets/css/login.css'), 'utf8');
 const loginJs = readFileSync(path.join(root, 'apps/frontend/public/assets/js/login.js'), 'utf8');
 assert.ok(!/security-info|Ambiente seguro/.test(loginHtml), 'Removed security block must not return');
+const loginPanel = loginHtml.match(/<section\s+class="login-container"[\s\S]*?<\/section>/)?.[0];
+const loginBanner = loginHtml.match(/<aside\s+class="login-banner"[\s\S]*?<\/aside>/)?.[0];
+assert.ok(loginPanel && loginBanner, 'Login must preserve both panels');
+assert.ok(loginPanel.includes('class="login-wordmark"'), 'White panel uses the text wordmark');
+assert.ok(!/<img\b/i.test(loginPanel), 'White login panel must not contain a PNG or other image');
+assert.ok(loginBanner.includes('assets/images/logo.png'), 'Blue banner retains its original logo');
+assert.ok(loginPanel.includes('© 2026 CJ BANK'), 'Login footer retains the CJ BANK identity');
 for (const id of ['loginForm', 'cpf', 'senha', 'togglePassword', 'loginButton', 'firstAccess', 'mfaModal', 'messageModal']) {
   assert.ok(loginHtml.includes('id="' + id + '"'), 'Login must preserve ' + id);
 }
