@@ -50,16 +50,52 @@ Esses testes verificam contratos e HTTPS. A leitura/gravação NFC real e o paga
 
 O plugin de segurança produz uma configuração Android release que proíbe HTTP e uma sobreposição debug com HTTP disponível para Expo Metro/Hot Reload. **As APIs bancárias continuam HTTPS mesmo em debug**, impostas pelo validador de URL. NFC continua exigindo development build nativo em aparelho físico.
 
-## Teste WAN controlado (Expo + HTTPS público)
+## Teste WAN local sem domínio próprio (Cloudflare Quick Tunnel)
 
-O app exige uma URL HTTPS alcançável pelo telefone, independente do túnel do Expo. Não use `cjbank.com` do `/etc/hosts` como domínio público; use um subdomínio sob seu controle, por exemplo `api-staging.SEUDOMINIO` (exemplo, não configure literalmente). Não coloque senhas, tokens ou segredos em `EXPO_PUBLIC_*`: estas variáveis são públicas no bundle.
+**Decisão arquitetural:** o CJ BANK permanece hospedado integralmente no Kali Linux, com Docker, banco e observabilidade locais. A Cloudflare é apenas o intermediário de transporte público; não hospeda o backend nem persiste o banco. O tráfego passa pela rede Cloudflare e, portanto, **não** é uma conexão direta entre cliente e Kali.
 
-**Pré-requisitos de segurança:** ambiente de homologação com banco de dados isolado e dados fictícios, segredos diferentes dos locais e rotação dos segredos anteriormente expostos; autenticação e limites por IP ativos. Não publique Docker, MariaDB, Grafana, Prometheus, Zabbix, Expo Metro ou interfaces administrativas diretamente no roteador. Não desative verificação TLS para conseguir conectar.
+Não é necessário registrar, comprar ou configurar domínio próprio. A função Quick Tunnel gera um endereço HTTPS temporário `https://<nome-aleatorio>.trycloudflare.com` e cessa quando o `cloudflared` é interrompido. É próprio para **testes**, sem disponibilidade garantida, com limite de 200 requisições simultâneas em andamento; o endereço muda ao reiniciar o túnel. Fonte: https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/ .
 
-1. Provisionar Cloudflare Tunnel sob um domínio próprio e publicar somente a borda `tls-edge` usando um hostname de staging. Manter a porta de origem em loopback e, com CA privada, configurar `originServerName` igual ao nome do certificado local (`cjbank.com`) e `caPool` apontando para a CA local; nunca usar `noTLSVerify`. Referência: https://developers.cloudflare.com/tunnel/troubleshooting/https-origins/ . Um túnel acessível pela internet exige autenticação/limitação na aplicação; Cloudflare Access com login de navegador não é automaticamente compatível com `fetch` nativo do app.
-2. Rodar `bash scripts/test-cjbank-wan.sh https://api-staging.SEUDOMINIO` a partir de outra rede para verificar HTTPS, saúde das APIs, autenticação obrigatória e bloqueio de métricas. Confirmar a origem pelo celular em 4G/5G (Wi-Fi desligado): `https://api-staging.SEUDOMINIO/api/auth/health`. Verificar `401` em `/api/accounts/me` sem JWT e `404` em `/metrics`. `200` nos health checks comprova conectividade, não segurança completa.
-3. No Kali, em `apps/mobile`, executar `npm ci` e `EXPO_PUBLIC_API_URL=https://api-staging.SEUDOMINIO npx expo start --dev-client --tunnel --port 8081`. Instalar um **development build** do CJ BANK no dispositivo (Expo Go não tem o módulo nativo NFC) e escanear o QR. O túnel do Expo expõe apenas o bundle de desenvolvimento, e não a API.
-4. Testar login e logout, cadastro com código por e-mail, saldo/extrato, Pix e transferências fictícias, pagamentos e cartões virtuais; NFC precisa de aparelho e etiqueta NDEF compatíveis. Testar em 4G/5G, outra rede Wi-Fi e em redes diferentes; registrar status, latência e erros sem capturar JWT/OTP.
-5. Ao terminar, desabilitar a rota pública de staging (ou restringir acesso) e interromper o Expo Tunnel. Não executar testes de carga agressivos pela internet pública nem desativar os rate limits do firewall.
+**Pré-requisitos:** use somente dados/contas fictícios e um ambiente de homologação isolado; rotacione qualquer segredo exposto; mantenha firewall, autenticação e limites habilitados. Não publique MariaDB, Grafana, Prometheus, Zabbix, Docker ou Metro. O Quick Tunnel da API **não** requer abertura de portas no roteador.
 
-O backend expõe cadastro com `/api/auth/signup/start`, `/api/auth/signup/verify` e `/api/auth/signup/resend`, e a tela mobile foi atualizada para esse fluxo. O envio real SMTP depende de uma conta autorizada e funcional no ambiente de staging.
+### 1. Origem local e Quick Tunnel
+
+O instalador local configurou a resolução `cjbank.com -> 127.0.0.1` via `/etc/hosts`; esse nome é **apenas o hostname de origem local**, não o endereço público usado no app. O certificado foi assinado por `infra/.local-ca/ca.crt`, com SAN `cjbank.com`, e o TLS edge responde em `127.0.0.1:443`. O script a seguir verifica tudo isso **sem publicar segredos** e abre o túnel temporário mantendo validação do certificado de origem:
+
+~~~bash
+cd ~/Projects/CJ-PROJECT
+bash scripts/start-cjbank-quick-tunnel.sh
+~~~
+
+O comando requer `cloudflared` instalado no **host Kali** e retorna um endereço `https://...trycloudflare.com` nos próprios logs. Mantém a conexão ativa no terminal. Referência de instalação: https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/ .
+
+Use `--origin-ca-pool` para confiar na CA local; não use `--no-tls-verify`. A URL de origem é `https://cjbank.com:443` (resolvida **localmente** pelo `/etc/hosts`), o que permite validação do hostname do certificado; a URL pública é diferente. Se `/etc/hosts`, porta ou CA não corresponderem ao ambiente, o script para com erro. Referência: https://developers.cloudflare.com/tunnel/troubleshooting/ .
+
+### 2. Testar por uma rede externa
+
+Em outro terminal, substitua pela **URL exata** gerada (não o exemplo):
+
+~~~bash
+bash scripts/test-cjbank-wan.sh https://SEU-ENDERECO.trycloudflare.com
+~~~
+
+Faça o mesmo teste no navegador do telefone com Wi-Fi desligado, acessando `https://SEU-ENDERECO.trycloudflare.com/api/auth/health`. Verifique também `401` para conta sem JWT e `404` para métricas privadas.
+
+### 3. Iniciar Expo em modo túnel
+
+O app nativo precisa da API HTTPS externa. A URL `EXPO_PUBLIC_API_URL` fica no bundle de desenvolvimento, por isso **troque a variável e reinicie o Expo** a cada novo Quick Tunnel:
+
+~~~bash
+cd ~/Projects/CJ-PROJECT/apps/mobile
+npm ci
+EXPO_PUBLIC_API_URL=https://SEU-ENDERECO.trycloudflare.com \
+  npx expo start --dev-client --tunnel --port 8081
+~~~
+
+O Expo pode usar um serviço de retransmissão adicional **apenas para distribuir o bundle de desenvolvimento**, não para executar APIs ou armazenar dados bancários. NFC requer um development build com o módulo nativo. A API responde no endereço público HTTPS emitido pelo primeiro túnel, e o backend permanece no Kali. **Expo Web em outra origem** precisaria de CORS apropriado; priorize teste nativo (que não é restringido por CORS de navegador).
+
+### 4. Escopo e limites
+
+Teste em 4G/5G e outra rede Wi-Fi: inicialização, login, cadastro com código SMTP, sessão, saldo/extrato, Pix/transferências e pagamentos **fictícios**, cartões e NFC físico. Verifique logs, painéis e alertas internos **sem publicar a interface de monitoramento**. Pare os túneis com Ctrl+C ao concluir. O Quick Tunnel não atende estabilidade de produção, IP fixo, URL permanente nem tráfego de alta carga. O recurso `--allowed-mail` exige navegador interativo e **não é compatível com requisições não interativas `fetch` do app nativo**; não habilite essa barreira no túnel da API esperando que o app funcione. Fonte: https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/ .
+
+O backend mobile exige `/api/auth/signup/start`, `/api/auth/signup/verify` e `/api/auth/signup/resend`; SMTP real permanece sujeito à configuração da conta remetente e políticas do provedor.
