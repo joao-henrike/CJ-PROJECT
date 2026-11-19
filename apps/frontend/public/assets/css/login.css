@@ -711,6 +711,125 @@ button {
 }
 
 
+/* CJ BANK — refinamento apenas do painel de autenticação. */
+.login-container .logo-container {
+    margin-bottom: 30px;
+}
+
+.login-container .logo-link {
+    border-radius: 6px;
+}
+
+.login-wordmark {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 7px;
+    color: #082a52;
+    font-size: clamp(28px, 3vw, 34px);
+    line-height: 1.12;
+    font-weight: 800;
+    letter-spacing: -0.065em;
+}
+
+.login-wordmark > span {
+    color: #075eac;
+    font-size: 0.66em;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+}
+
+.login-container .login-header {
+    margin-bottom: 30px;
+}
+
+.login-container .login-header h1 {
+    color: #082a52;
+    letter-spacing: -0.035em;
+}
+
+.login-container .login-header p {
+    color: #586a7f;
+    line-height: 1.55;
+}
+
+.login-container .login-form .form-group {
+    margin-bottom: 20px;
+}
+
+.login-container .form-group label {
+    color: #18314c;
+}
+
+.login-container .form-group input {
+    border-color: #cbd6e2;
+    border-radius: 10px;
+    min-height: 52px;
+}
+
+.login-container .form-group input::placeholder {
+    color: #718196;
+}
+
+.login-container .form-group input:focus {
+    border-color: #0878d1;
+    box-shadow: 0 0 0 3px rgba(8, 120, 209, 0.12);
+}
+
+.login-container .form-group input:is(.input-error, [aria-invalid="true"]) {
+    border-color: var(--red);
+}
+
+.login-container .form-group input:is(.input-error, [aria-invalid="true"]):focus {
+    box-shadow: 0 0 0 3px rgba(198, 40, 40, 0.12);
+}
+
+.login-container .login-button,
+.login-container .first-access-button {
+    border-radius: 10px;
+}
+
+.login-container .login-form .login-button {
+    background: linear-gradient(135deg, #073b7a, #0878d1);
+    box-shadow: 0 5px 12px rgba(7, 59, 122, 0.13);
+}
+
+.login-container .first-access-button,
+.login-container .google-login-button {
+    border: 1px solid #b5c8dc;
+    background: var(--white);
+    color: #0756a6;
+    box-shadow: none;
+}
+
+.login-container .first-access-button:hover,
+.login-container .google-login-button:hover {
+    border-color: #0866c2;
+    background: var(--blue-50);
+    color: var(--blue-900);
+}
+
+.login-container .divider span,
+.login-container .login-footer {
+    color: #637589;
+}
+
+.login-container .login-footer {
+    margin-top: 26px;
+    padding-top: 18px;
+    border-top: 1px solid #e7ecf1;
+}
+
+@media (max-width: 500px) {
+    .login-container .logo-container {
+        margin-bottom: 24px;
+    }
+
+    .login-container .login-header {
+        margin-bottom: 24px;
+    }
+}
+
+
 /* =========================================================
    BANNER LATERAL
 ========================================================= */
