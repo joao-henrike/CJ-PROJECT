@@ -25,6 +25,12 @@ test("mobile retains every critical backend integration and confirmation", () =>
     "/api/pix/keys", "/api/pix/transfers", "/api/accounts/transfers"]) {
     assert.ok(src.includes(route), "Missing endpoint: " + route);
   }
+  for (const route of ["/api/auth/signup/start", "/api/auth/signup/verify", "/api/auth/signup/resend"]) {
+    assert.ok(src.includes(route), "Missing verified email signup route: " + route);
+  }
+  assert.ok(!src.includes('request("/api/auth/signup",'), "Legacy signup must not bypass email verification");
+  assert.ok(src.includes("signupChallengeId"));
+  assert.ok(src.includes('setSignupCode(v.replace(/\\D/g, "").slice(0, 6))'));
   assert.ok(src.includes("NfcManager.isSupported()"));
   assert.ok(src.includes("NfcManager.ndefHandler.writeNdefMessage(bytes)"));
   assert.ok(src.includes("Idempotency-Key"));

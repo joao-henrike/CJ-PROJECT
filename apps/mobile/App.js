@@ -47,6 +47,9 @@ function BankApp() {
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [cpf, setCpf] = useState("");
+  const [signupEmail, setSignupEmail] = useState("");
+  const [signupChallengeId, setSignupChallengeId] = useState(null);
+  const [signupCode, setSignupCode] = useState("");
   const [transferMode, setTransferMode] = useState("transfer");
   const [destination, setDestination] = useState("");
   const [amount, setAmount] = useState("");
@@ -147,20 +150,61 @@ function BankApp() {
         }, null);
         if (!result.token) throw new Error("O backend não retornou um token de sessão.");
         await finishLogin(result.token);
+      } else if (signupChallengeId) {
+        const code = signupCode.trim();
+        if (!/^\d{6}$/.test(code)) {
+          throw new Error("Informe o código de seis dígitos recebido por e-mail.");
+        }
+        const result = await request("/api/auth/signup/verify", {
+          method: "POST",
+          body: JSON.stringify({ challengeId: signupChallengeId, code })
+        }, null);
+        if (!result.token || !result.customer) {
+          throw new Error("O backend não retornou uma sessão válida.");
+        }
+        setSignupChallengeId(null);
+        setSignupCode("");
+        setPassword("");
+        await finishLogin(result.token);
       } else {
         const digits = cpf.replace(/\D/g, "");
-        if (!fullName.trim() || digits.length !== 11 || password.length < 8) {
-          throw new Error("Informe nome, CPF fictício com 11 dígitos e senha com pelo menos 8 caracteres.");
+        const email = signupEmail.trim();
+        if (!fullName.trim() || digits.length !== 11 || password.length < 8 ||
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          throw new Error("Informe nome, CPF fictício, e-mail válido e senha com pelo menos 8 caracteres.");
         }
-        const result = await request("/api/auth/signup", {
+        const result = await request("/api/auth/signup/start", {
           method: "POST",
-          body: JSON.stringify({ fullName: fullName.trim(), username: digits, documentId: digits, password: password })
+          body: JSON.stringify({
+            fullName: fullName.trim(), username: digits, documentId: digits,
+            password, email
+          })
         }, null);
-        if (!result.token) throw new Error("O backend não retornou um token de sessão.");
-        await finishLogin(result.token);
+        if (!result.challengeId) throw new Error("O backend não confirmou o envio do código.");
+        setSignupChallengeId(result.challengeId);
+        setPassword("");
+        setSignupCode("");
+        Alert.alert("Verifique seu e-mail", "Enviamos um código de seis dígitos. Ele expira em 10 minutos.");
       }
     } catch (error) {
       Alert.alert("Não foi possível entrar", error.message || "Tente novamente.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resendSignupCode() {
+    if (!signupChallengeId || busy) return;
+    setBusy(true);
+    try {
+      await request("/api/auth/signup/resend", {
+        method: "POST",
+        body: JSON.stringify({ challengeId: signupChallengeId })
+      }, null);
+      setSignupCode("");
+      Alert.alert("Código reenviado", "Confira sua caixa de entrada. Há um intervalo mínimo entre reenvios.");
+    } catch (error) {
+      Alert.alert("Reenvio indisponível", error.message || "Tente novamente.");
     } finally {
       setBusy(false);
     }
@@ -603,14 +647,17 @@ function BankApp() {
           </View>
           <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.authPanel} keyboardVerticalOffset={0}>
             <ScrollView contentContainerStyle={styles.authPanelContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            <Text style={styles.screenTitle}>{authMode === "login" ? "Bem-vindo de volta" : "Abra sua conta"}</Text>
-            <Text style={styles.bodyMuted}>{authMode === "login" ? "Entre para acessar seu painel." : "Use somente dados fictícios neste laboratório."}</Text>
-            {authMode === "signup" ? <Field label="Nome completo" value={fullName} onChangeText={setFullName} placeholder="Nome demonstrativo" autoCapitalize="words" /> : null}
-            {authMode === "signup" ? <Field label="CPF fictício" value={cpf} onChangeText={setCpf} placeholder="Somente números" keyboardType="number-pad" /> : null}
+            <Text style={styles.screenTitle}>{authMode === "login" ? "Bem-vindo de volta" : signupChallengeId ? "Confirme seu e-mail" : "Abra sua conta"}</Text>
+            <Text style={styles.bodyMuted}>{authMode === "login" ? "Entre para acessar seu painel." : signupChallengeId ? "Digite o código enviado para " + signupEmail.trim() + "." : "Use somente dados fictícios neste laboratório."}</Text>
+            {authMode === "signup" && !signupChallengeId ? <Field label="Nome completo" value={fullName} onChangeText={setFullName} placeholder="Nome demonstrativo" autoCapitalize="words" /> : null}
+            {authMode === "signup" && !signupChallengeId ? <Field label="CPF fictício" value={cpf} onChangeText={setCpf} placeholder="Somente números" keyboardType="number-pad" /> : null}
+            {authMode === "signup" && !signupChallengeId ? <Field label="E-mail" value={signupEmail} onChangeText={setSignupEmail} placeholder="voce@exemplo.com" keyboardType="email-address" autoCapitalize="none" /> : null}
             {authMode === "login" ? <Field label="Usuário" value={username} onChangeText={setUsername} placeholder="cliente1" /> : null}
-            <Field label="Senha" value={password} onChangeText={setPassword} placeholder="Sua senha" secureTextEntry />
-            <Button title={busy ? "Aguarde…" : authMode === "login" ? "Entrar na conta" : "Criar conta"} onPress={authenticate} disabled={busy} />
-            <Pressable style={styles.switchAuth} onPress={() => setAuthMode(authMode === "login" ? "signup" : "login")}>
+            {authMode === "signup" && signupChallengeId ? <Field label="Código do e-mail" value={signupCode} onChangeText={(v) => setSignupCode(v.replace(/\D/g, "").slice(0, 6))} placeholder="000000" keyboardType="number-pad" helper="O código expira em 10 minutos." /> : null}
+            {authMode !== "signup" || !signupChallengeId ? <Field label="Senha" value={password} onChangeText={setPassword} placeholder="Sua senha" secureTextEntry /> : null}
+            <Button title={busy ? "Aguarde…" : authMode === "login" ? "Entrar na conta" : signupChallengeId ? "Confirmar e-mail" : "Enviar código de verificação"} onPress={authenticate} disabled={busy} />
+            {authMode === "signup" && signupChallengeId ? <Button title="Reenviar código" onPress={resendSignupCode} disabled={busy} secondary /> : null}
+            <Pressable style={styles.switchAuth} onPress={() => { setAuthMode(authMode === "login" ? "signup" : "login"); setSignupChallengeId(null); setSignupCode(""); setPassword(""); }}>
               <Text style={styles.actionText}>{authMode === "login" ? "Ainda não tem conta? Cadastre-se" : "Já tem uma conta? Entrar"}</Text>
             </Pressable>
             {authMode === "login" ? <Text style={styles.demoHint}>Ambiente de demonstração • utilize somente credenciais de teste próprias.</Text> : null}
