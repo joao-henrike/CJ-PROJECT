@@ -79,7 +79,7 @@ Você precisa de uma conta SMTP **sob seu controle** e credenciais reais. Para b
 
 ## 5. Migração e reinicialização no Kali com dados persistentes
 
-Ao executar `bash scripts/up-cjbank-local.sh` **após git pull**, o `scripts/up-https.sh` executa automaticamente a migração aditiva `scripts/migrate-email-signup.sh` após subir a stack. A migração cria apenas a tabela `email_signup_challenges` com `CREATE TABLE IF NOT EXISTS`; não exclui clientes, contas, transações, backups ou volumes.
+Ao executar `bash scripts/up-cjbank-local.sh` **após git pull**, o `scripts/up-https.sh` executa automaticamente a migração aditiva `scripts/migrate-email-signup.sh` após subir a stack. A migração cria a tabela `email_signup_challenges` se ausente e adiciona as colunas/índice de verificação de e-mail ausentes em volumes antigos; não exclui clientes, contas, transações, backups ou volumes.
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" || exit 1
