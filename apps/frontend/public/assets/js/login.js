@@ -100,10 +100,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Mostra o login Google apenas se o backend confirmar que OAuth está configurado.
   const googleLink = document.createElement('a');
   googleLink.href = '/api/auth/google';
-  googleLink.className = 'login-button';
-  googleLink.style.display = 'block';
-  googleLink.style.marginTop = '12px';
-  googleLink.style.textAlign = 'center';
+  googleLink.className = 'login-button google-login-button';
   googleLink.textContent = 'Entrar com Google';
   googleLink.hidden = true;
   firstAccess?.before(googleLink);

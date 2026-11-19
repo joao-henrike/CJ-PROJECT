@@ -10,15 +10,14 @@ const root = process.cwd();
 // Git blob hashes from the source files in branch Tiago. This test makes
 // accidental visual edits to the *unchanged historical* screens or logo fail CI.
 // cadastro.html is intentionally excluded: the verified-email signup adds a third step.
+// login.html and login.css are intentionally revised: see the layout contracts below.
 const preservedFiles = {
-  'login.html': 'f2921e1aa54b2782ccc85d1ff2064fbd6b1bbf1a',
   'dashboard.html': 'fa8d775b35240c26b6ea6d80e3134908bf55c6a3',
   'conta.html': 'd76736bf8a5600702864046ea19b4d75d862e724',
   'transferencias.html': '0af1eff93e0b33bc7b9c216bc06a875458b83727',
   'pagamentos.html': 'f8b80ab338121bff64848cfe08908319388caebf',
   'pix.html': '5bdb6fed01a7e52cd10142c2e1dad698fecfef58',
   'perfil.html': '08084f342c2df7240e34057d31017a8d50e4a67e',
-  'assets/css/login.css': '8c5899d1b400bf6323eeca9094684602b4e29ac2',
   'assets/css/cadastro.css': '77d0e6d71780acdc60554395155098a207694174',
   'assets/css/dashboard.css': 'd0006d2c12b3eb97dcc2cc80a80ea1a0c7c0fc74',
   'assets/css/conta.css': '65cffc01c7cec260d31665ff261d0102366c6cf4',
@@ -52,6 +51,20 @@ for (const [relativePath, expectedSha] of Object.entries(preservedFiles)) {
   );
 }
 console.log(`OK: ${Object.keys(preservedFiles).length} original Tiago HTML/CSS/image files remain byte-identical.`);
+
+const loginHtml = readFileSync(path.join(root, 'apps/frontend/public/login.html'), 'utf8');
+const loginCss = readFileSync(path.join(root, 'apps/frontend/public/assets/css/login.css'), 'utf8');
+const loginJs = readFileSync(path.join(root, 'apps/frontend/public/assets/js/login.js'), 'utf8');
+assert.ok(!/security-info|Ambiente seguro/.test(loginHtml), 'Removed security block must not return');
+for (const id of ['loginForm', 'cpf', 'senha', 'togglePassword', 'loginButton', 'firstAccess', 'mfaModal', 'messageModal']) {
+  assert.ok(loginHtml.includes('id="' + id + '"'), 'Login must preserve ' + id);
+}
+assert.match(loginCss, /\.google-login-button\[hidden\]\s*\{\s*display:\s*none;/);
+assert.match(loginCss, /\.login-form \.field-error:empty/);
+assert.match(loginJs, /googleLink\.className = 'login-button google-login-button'/);
+assert.ok(!loginJs.includes('googleLink.style.display'), 'Google action must respect hidden state');
+assert.ok(loginJs.includes("googleLink.href = '/api/auth/google'"));
+console.log('OK: login layout retains existing controls, OAuth visibility and removes the security block.');
 
 const newSignupHtml = readFileSync(path.join(root, 'apps/frontend/public/cadastro.html'), 'utf8');
 for (const token of ['id="email"', 'id="phone"', 'id="stepEmailVerification"', 'id="emailCode"',
