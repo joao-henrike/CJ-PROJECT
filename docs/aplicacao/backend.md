@@ -1,4 +1,4 @@
-# Backend — Banco Aurora (Python)
+# Backend — CJ BANK (Python)
 
 > Manual técnico consolidado preservado. Para configuração atual de pools, réplicas, filas e PQC consulte [escalabilidade](../escalabilidade/README.md) e [PQC](../seguranca/criptografia-pos-quantica.md).
 > **Backend e contratos preservados. Atualização documental 14/11/2026:** entrada externa preferida do laboratório web é `https://cjbank.com` em 127.0.0.1:443 via TLS-edge → firewall:8082 → gateway; os comandos HTTP 8080 abaixo aplicam-se ao **modo Compose base sem HTTPS**. Consulte [guia HTTPS](../HTTPS_LOCAL_CJBANK.md).
