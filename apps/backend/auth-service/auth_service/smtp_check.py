@@ -48,8 +48,9 @@ def main() -> int:
                     print("FAIL: test recipient refused")
                     return 1
                 print("PASS: SMTP provider accepted test email; confirm inbox/spam manually")
-    except smtplib.SMTPAuthenticationError:
+    except smtplib.SMTPAuthenticationError as exc:
         print("FAIL: SMTP authentication rejected; verify provider username and SMTP-specific credential")
+        print("SMTP CODE:", exc.smtp_code)
         return 1
     except ssl.SSLError:
         print("FAIL: TLS or certificate validation; check mode, port and CA trust")

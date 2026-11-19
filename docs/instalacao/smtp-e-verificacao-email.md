@@ -123,3 +123,7 @@ Links: [Backend Auth](../../apps/backend/auth-service/README.md), [Frontend](../
 ## Diagnóstico SMTP por réplica
 
 Depois de configurar o provedor e recriar o auth-service, execute `bash scripts/check-email-smtp.sh`. Todas as réplicas em execução testam configuração, conexão TLS, autenticação SMTP (quando configurada) e NOOP. Para um teste real de entrega, use `bash scripts/check-email-smtp.sh seu-email-de-teste@example.com` com uma caixa sob seu controle. Apenas a primeira réplica tenta enviar uma mensagem de diagnóstico sem OTP. O aceite SMTP não garante chegada à caixa de entrada; confira também o spam. Não são exibidos segredos nem códigos. A migração de cadastro agora adiciona colunas/índice ausentes em volumes antigos; a confirmação usa uma única transação para provisionar e consumir o challenge, e falhas de reenvio preservam o código anterior.
+
+### Gmail SMTP
+
+Para `smtp.gmail.com`, o backend negocia TLS e utiliza explicitamente `AUTH LOGIN` sem resposta inicial, em vez da selecao automatica de mecanismos de `smtplib.login()`. Outros provedores preservam a negociacao anterior. A porta 465 com `SMTP_SECURITY=ssl` e a conta que gerou a senha de aplicativo devem corresponder ao teste local autorizado. O diagnostico informa o codigo numerico de rejeicao sem imprimir a resposta bruta nem credenciais.
