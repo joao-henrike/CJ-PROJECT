@@ -1,5 +1,6 @@
 """Fluxo de cadastro por email, telefone normalizado e limites de OTP (sem SMTP real)."""
 import unittest
+import smtplib
 from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 
@@ -74,6 +75,39 @@ class ValidationTests(unittest.TestCase):
         self.assertLess(calls.index("starttls"), calls.index("login"))
         self.assertLess(calls.index("login"), calls.index("send_message"))
         self.assertIn("123456", smtp.send_message.call_args.args[0].get_content())
+
+    @patch("auth_service.email_verification.smtplib.SMTP_SSL")
+    def test_gmail_uses_login_challenge_after_tls(self, smtp_factory):
+        sender = SMTPEmailSender(
+            host="smtp.gmail.com", port=465, username="user@example.test",
+            password="test-only", from_email="user@example.test", security="ssl",
+        )
+        smtp = smtp_factory.return_value
+        smtp.has_extn.return_value = True
+        smtp.esmtp_features = {"auth": "LOGIN PLAIN XOAUTH2"}
+        smtp.auth.return_value = (235, b"accepted")
+        smtp.send_message.return_value = {}
+        sender._send("recipient@example.test", "123456")
+        smtp.auth.assert_called_once_with("LOGIN", smtp.auth_login, initial_response_ok=False)
+        smtp.login.assert_not_called()
+        calls = [call[0] for call in smtp.method_calls]
+        self.assertLess(calls.index("ehlo_or_helo_if_needed"), calls.index("auth"))
+        self.assertLess(calls.index("auth"), calls.index("send_message"))
+
+    @patch("auth_service.email_verification.smtplib.SMTP_SSL")
+    def test_gmail_does_not_send_when_login_is_rejected(self, smtp_factory):
+        sender = SMTPEmailSender(
+            host="smtp.gmail.com", port=465, username="user@example.test",
+            password="test-only", from_email="user@example.test", security="ssl",
+        )
+        smtp = smtp_factory.return_value
+        smtp.has_extn.return_value = True
+        smtp.esmtp_features = {"auth": "LOGIN PLAIN"}
+        smtp.auth.side_effect = smtplib.SMTPAuthenticationError(535, b"rejected")
+        with self.assertRaises(smtplib.SMTPAuthenticationError):
+            sender._send("recipient@example.test", "123456")
+        smtp.send_message.assert_not_called()
+        smtp.login.assert_not_called()
 
 
 class EmailSignupFlowTests(unittest.IsolatedAsyncioTestCase):

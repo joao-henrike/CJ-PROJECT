@@ -115,7 +115,17 @@ class SMTPEmailSender:
                 client.starttls(context=context)
                 client.ehlo()
             if self.username:
-                client.login(self.username, self.password or "")
+                if self.host.lower().rstrip(".") == "smtp.gmail.com":
+                    # Gmail: reproduce the verified SSL/STARTTLS AUTH LOGIN exchange.
+                    # Avoid smtplib.login() trying AUTH PLAIN with an initial response.
+                    client.ehlo_or_helo_if_needed()
+                    if not client.has_extn("auth") or "LOGIN" not in client.esmtp_features.get("auth", "").upper().split():
+                        raise smtplib.SMTPNotSupportedError("Gmail AUTH LOGIN unavailable")
+                    client.user = self.username
+                    client.password = self.password or ""
+                    client.auth("LOGIN", client.auth_login, initial_response_ok=False)
+                else:
+                    client.login(self.username, self.password or "")
             yield client
         finally:
             # A falha de QUIT nao deve mascarar a resposta de DATA/NOOP.
