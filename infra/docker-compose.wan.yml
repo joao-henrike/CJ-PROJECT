@@ -42,9 +42,42 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # Expo também roda no Compose. Em WAN o Metro usa o túnel de desenvolvimento,
-  # sem publicar 8081 no host. A API é injetada pelo script do próprio projeto.
+  # Segundo Quick Tunnel, SOMENTE para o Metro/Expo (não para APIs bancárias).
+  # Desativado por padrão, não instala nada no host e não precisa de conta Expo.
+  cloudflared-metro:
+    image: cloudflare/cloudflared:latest
+    profiles: ["expo-wan"]
+    command:
+      - tunnel
+      - --no-autoupdate
+      - --url
+      - http://mobile:8081
+    # O serviço mobile usa a rede default do Compose. Não conectar ao data_net.
+    networks:
+      - default
+    ports: []
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    mem_limit: 256m
+    restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Expo roda no container, Metro usa LAN APENAS entre containers;
+  # a URL pública do Metro é transmitida por EXPO_PACKAGER_PROXY_URL.
+  # Nenhuma porta 8081 é publicada no host.
   mobile:
     environment:
-      CJ_MOBILE_TUNNEL: "1"
+      CJ_MOBILE_TUNNEL: "0"
+      CJ_MOBILE_CLOUDFLARE: "1"
+      EXPO_PACKAGER_PROXY_URL: "${EXPO_PACKAGER_PROXY_URL:-}"
     ports: !override []

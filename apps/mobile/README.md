@@ -50,17 +50,19 @@ Esses testes verificam contratos e HTTPS. A leitura/gravação NFC real e o paga
 
 O plugin de segurança produz uma configuração Android release que proíbe HTTP e uma sobreposição debug com HTTP disponível para Expo Metro/Hot Reload. **As APIs bancárias continuam HTTPS mesmo em debug**, impostas pelo validador de URL. NFC continua exigindo development build nativo em aparelho físico.
 
-## Acesso WAN — cloudflared 100% em Docker Compose (sem domínio próprio)
+## Teste WAN sem domínio, conta Expo ou ferramentas instaladas no Kali
 
-**Todos os processos da aplicação**, incluindo o cliente `cloudflared` e o Expo/Metro, rodam em containers do CJ-PROJECT. O script no Kali apenas executa `docker compose`; não é necessário instalar `cloudflared` ou Expo no sistema operacional. Nenhum serviço de banco, observabilidade ou API é hospedado na Cloudflare. A Cloudflare continua sendo a **rede de retransmissão** e termina o HTTPS público; o tráfego passa por ela.
+**Arquitetura:** o projeto continua integralmente no Docker local. Dois containers `cloudflared` criam **dois Quick Tunnels diferentes**:
 
-O overlay opt-in `infra/docker-compose.wan.yml` adiciona `cloudflared` ao `edge_net` e aponta exclusivamente para `https://tls-edge:443`. O CA local `infra/.local-ca/ca.crt` é montado read-only no túnel e o parâmetro `--origin-server-name=cjbank.com` preserva a verificação criptográfica da origem. Não altere para `--no-tls-verify`. Nenhuma porta do cloudflared é publicada no host. **Não é necessário domínio próprio, IP público nem port forwarding.** Quick Tunnels geram endereços `trycloudflare.com` temporários.
+- `cloudflared`: URL HTTPS pública da API e frontend, encaminha para `https://tls-edge:443` e valida o certificado emitido pela CA local.
+- `cloudflared-metro`: URL HTTPS pública **somente do servidor Expo/Metro** (`http://mobile:8081` na rede Docker `default`).
+- `mobile`: Expo SDK 58 em `--host lan` **dentro do container**, com `EXPO_PACKAGER_PROXY_URL` apontando para a URL pública de `cloudflared-metro`.
 
-**Antes de usar a WAN**: execute somente em laboratório isolado com dados fictícios. Rotacione segredos expostos, não reutilize dados reais, mantenha JWT, firewall, limitação por IP e rede interna. Qualquer pessoa com o endereço público pode tentar acessar os endpoints expostos; não considere o Quick Tunnel uma autorização. Os containers MariaDB, Grafana, Zabbix, Docker e Prometheus não podem ser publicados.
+Isso **não exige `expo login`**, nem `@expo/ngrok`, nem serviço de Expo/Cloudflare instalado no host. A Cloudflare continua sendo um retransmissor externo de tráfego — não hospeda o banco.
 
-### A. Subir o túnel do próprio projeto
+### Passo 1 — API pública (mantido)
 
-Com a stack HTTPS do CJ BANK já saudável:
+Com a stack HTTPS local iniciada:
 
 ~~~bash
 cd ~/Projects/CJ-PROJECT
@@ -68,34 +70,41 @@ git pull --ff-only origin main
 bash scripts/start-cjbank-quick-tunnel.sh
 ~~~
 
-O Docker Compose baixa a imagem oficial `cloudflare/cloudflared` para rodar o container `cloudflared`; nenhum executável é instalado no Kali. O script verifica o certificado antes de subir o serviço e acompanha os logs. Copie a URL `https://...trycloudflare.com`. **Ctrl+C encerra apenas a visualização dos logs.**
+Copie a URL `https://...trycloudflare.com` exibida. Ctrl+C sai apenas dos logs e o túnel continua ativo.
 
-### B. Validar pela WAN
+### Passo 2 — Metro externo + aplicativo dentro do Compose
 
-~~~bash
-bash scripts/test-cjbank-wan.sh https://SUA-URL.trycloudflare.com
-~~~
-
-No telefone com Wi-Fi desligado, acesse `https://SUA-URL.trycloudflare.com/api/auth/health`. A checagem de `401` em uma rota privada e `404` em métricas não substitui teste completo de segurança.
-
-### C. Subir o Expo no próprio projeto
+Em outro terminal, troque a URL pela gerada no passo 1:
 
 ~~~bash
-bash scripts/start-cjbank-mobile-wan.sh https://SUA-URL.trycloudflare.com
+cd ~/Projects/CJ-PROJECT
+bash scripts/start-cjbank-mobile-wan.sh https://URL-DA-API.trycloudflare.com
 ~~~
 
-O script injeta `EXPO_PUBLIC_API_URL` no serviço `mobile` do Compose e inicia o Metro no modo túnel do Expo. O QR e os logs aparecerão no terminal. O Expo Tunnel é independente do Quick Tunnel usado pela **API**; ambos são intermediários externos apenas de transporte. NFC requer um development build instalado no telefone, pois Expo Go não inclui o módulo. A URL da API faz parte do bundle de desenvolvimento, não pode ser segredo. O Expo Web tem restrições de CORS; priorize o app nativo para esta homologação.
+O script cria automaticamente **a segunda URL `trycloudflare.com`**, configura `EXPO_PUBLIC_API_URL` para a primeira (API) e `EXPO_PACKAGER_PROXY_URL` para a segunda (Metro), e inicia o container `mobile` com `npm run start:lan` — sem usar o `--tunnel` do Expo. Ele imprime o link `exp+cj-bank-mobile://?__expo_url=...` para um **Development Build** já instalado no telefone, e também a URL HTTPS do Metro para colar manualmente no launcher.
 
-### D. Parar o acesso externo
+Teste o celular em 4G/5G. Expo Go não contém o módulo NFC; a instalação de um Development Build do CJ BANK continua sendo um pré-requisito. A rota `/status` do Metro pode ser verificada pelo navegador na **segunda** URL. Não confunda as duas URLs: elas não são intercambiáveis.
+
+### Passo 3 — Diagnóstico
+
+~~~bash
+bash scripts/test-cjbank-wan.sh https://URL-DA-API.trycloudflare.com
+sudo docker compose --env-file infra/.env --profile https --profile wan --profile mobile --profile expo-wan \
+  -f infra/docker-compose.yml -f infra/docker-compose.https.yml \
+  -f infra/docker-compose.security.yml -f infra/docker-compose.pqc.yml \
+  -f infra/docker-compose.wan.yml logs --tail=100 mobile cloudflared-metro
+~~~
+
+Se a conexão do Metro ainda falhar, verifique o endereço `/status` na segunda URL e os logs, porque o túnel pode estar ativo enquanto o servidor Metro inicia. Não habilite `noTLSVerify`, não publique portas privadas ou serviços de monitoramento.
+
+### Encerrar os túneis
 
 ~~~bash
 bash scripts/stop-cjbank-quick-tunnel.sh
 ~~~
 
-O comando interrompe apenas o `cloudflared`, preservando backend, HTTPS local, banco e monitoramento. Para parar também o Expo, use `docker compose ... stop mobile` com os mesmos arquivos do overlay WAN. Não use `down -v`.
+Interrompe somente `cloudflared` e `cloudflared-metro`, preservando banco, serviços e volumes. O Expo pode continuar localmente, mas fica inacessível da WAN.
 
-### Restrições do Quick Tunnel
+**Segurança:** as duas URLs Quick Tunnel são públicas e mudam ao reiniciar os containers. O Metro fornece bundle, código e ferramentas de desenvolvimento a quem tiver a URL: utilize exclusivamente dados fictícios, não exponha segredos e encerre ao terminar. Não usar para produção nem testes de carga agressivos. Não há garantia de disponibilidade do Quick Tunnel. Uma URL externa funcional não prova que um dispositivo possui o Development Build instalado ou que NFC físico funciona.
 
-Uso experimental, sem garantia de disponibilidade, até 200 requisições em andamento por túnel, e endereço regenerado quando o processo reinicia. Um novo endereço requer recriar `mobile` usando o novo URL; nenhum app já empacotado recebe a troca automaticamente. Não desabilite proteções para testes de carga públicos.
-
-Referências: https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/ e https://developers.cloudflare.com/tunnel/troubleshooting/ .
+Referências: https://expo.dev/changelog/sdk-58 ; https://docs.expo.dev/more/expo-cli/ ; https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/ .
