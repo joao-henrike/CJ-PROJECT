@@ -294,6 +294,14 @@ O `--start` executa o inicializador HTTPS e pode alterar hosts/CA/URLs, construi
 
 **Artefatos:** [Script P0-01](../../scripts/validate-cjbank-baseline.sh) · [Manual de scripts](../../scripts/README.md).
 
+### Evidência adicional: Loki (23/11/2026)
+
+A primeira execução da P0-01 registrou **PASS 83 / FAIL 1 / WARN 1 / SKIP 2**. O único FAIL foi a sondagem `http://127.0.0.1:3100/ready` do Loki. O WARN era working tree modificada; os SKIPs foram Ruff indisponível e suite backend isolada não solicitada.
+
+Posteriormente, o operador forneceu diagnóstico de execução local mostrando `cj-project-loki-1`, `cj-project-alloy-1` e `cj-project-grafana-1` em execução. A requisição `/ready` retornou **HTTP 200 OK em 23/11/2026, 22:28:49 UTC**, e os logs do Loki exibidos naquele intervalo continham checkpoints e sincronização de tabelas, sem erro persistente identificado. Os logs do Alloy mostram inicialização e leitura de arquivos de logs Docker.
+
+**Interpretação:** falha anterior não se reproduziu nessa amostra. Causa raiz **não confirmada**; não declarar correção definitiva nem ingestão LogQL validada sem nova evidência. **Próximos aceites:** repetir `bash scripts/validate-cjbank-baseline.sh` sem `--start`; confirmar zero FAIL; executar consulta LogQL de eventos recentes; revisar WARN/SKIP. Não descartar volume `loki_data`.
+
 ## 14. Links de referência
 
 - [Backlog e prioridades histórico](melhorias-planejadas.md)
