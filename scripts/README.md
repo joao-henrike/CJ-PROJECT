@@ -29,11 +29,35 @@ O [guia de instalação do zero](../docs/INSTALL_HTTPS_NEW_PC.md) explica copiar
 | [`test-frontend-motion.cjs`](test-frontend-motion.cjs) | Animações e redução de movimento | Teste local Node |
 | [`test-admin-console.cjs`](test-admin-console.cjs) | Controles do console gerencial | Teste local Node |
 | [`validate-cjbank-total.sh`](validate-cjbank-total.sh) | Validador geral PASS/FAIL/WARN/SKIP | Modo `CJ_DEEP=1` amplia testes/builds |
+| [`validate-cjbank-baseline.sh`](validate-cjbank-baseline.sh) | P0-01: auditoria da stack, SHA e relatório privado; `--start` inicia via instalador oficial | Sem flags somente leitura; não substitui teste GUI ou restore |
 | [`validate-extreme.sh`](validate-extreme.sh) | Auditoria ampla de configuração, serviços, testes e segurança | Confirmar o escopo antes de rodar |
 | [`validate-e2e.sh`](validate-e2e.sh) | E2E de cadastro/login, pagamento recusado, Pix e cleanup SQL do usuário temporário | **Por padrão usa a stack principal, não o Compose isolado; só rodar em clone/Compose completo segregado** |
 | [`smoke-test.sh`](smoke-test.sh) | Transferência a partir do cliente seed, pagamento e novas tabelas/registros | **Altera saldo seed e não implementa cleanup; somente stack descartável isolada** |
 | [`validate-grafana-provisioning.py`](validate-grafana-provisioning.py) | Valida datasources, provider e JSON de dashboards | Estático |
 | [`check-grafana-dashboards.py`](check-grafana-dashboards.py) | Verifica dashboards pela API Grafana | Precisa de Grafana ativo/credenciais configuradas |
+
+
+## P0-01 — baseline automatizada da stack local
+
+A partir de um clone na `main`, com `infra/.env` configurado e Docker disponível:
+
+```bash
+# Opcional: atualize somente se seu working tree permitir um fast-forward seguro.
+git pull --ff-only origin main
+
+# Se os containers ja estiverem ativos: auditoria sem alterar dados/containers.
+bash scripts/validate-cjbank-baseline.sh
+
+# Se Docker foi limpo: sobe a stack HTTPS e depois executa a auditoria.
+bash scripts/validate-cjbank-baseline.sh --start
+
+# Opcional: inclui testes integrados de backend em Compose de teste isolado.
+bash scripts/validate-cjbank-baseline.sh --deep
+```
+
+O script usa `validate-cjbank-total.sh`, que agora resolve o nome efetivo do projeto pela configuração Compose, a menos que `CJ_PROJECT` seja definido intencionalmente. Os resultados são guardados com permissões restritas fora do repositório, em `~/.local/state/cjbank-baseline/auditoria-*/` por padrão. Arquivos: `resultado.md`, `auditoria.log` e, se disponível, `resultados.tsv`. O `--start` também cria `inicializacao.log`. **Não versionar nem publicar logs locais sem revisar dados sensíveis.**
+
+O `--start` pode ajustar `/etc/hosts`, confiança CA e URLs em `infra/.env`, construir imagens, iniciar containers e executar a migração aditiva de e-mail. **Não** executa prune, `down -v`, exclusão de volumes ou reset do banco. `PASS` com WARN/SKIP não é homologação de E2E de navegador, NFC ou restauração; esses itens são validações adicionais.
 
 ## Migrações e operações privilegiadas
 
