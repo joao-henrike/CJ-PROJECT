@@ -275,6 +275,25 @@ A ordem considera: (1) risco de perda/corrupção de dados, (2) bloqueio de jorn
 - **Escala:** réplicas e controlador supervisionado existem; o ausente é HA/scale-in/orquestração completa.
 - **Vitrine pública:** modo opcional já existe; não confundir com demo bancária interativa pública.
 
+## P0-01 — Registro de execução (23/11/2026)
+
+**Estado: automação preparada; validação da instalação Kali ainda não comprovada.**
+
+- O validador `scripts/validate-cjbank-total.sh` foi corrigido para identificar automaticamente o nome efetivo do projeto Docker Compose, em vez de assumir `cj-project-main-local`.
+- O novo `scripts/validate-cjbank-baseline.sh` implementa `--start` (reconstrução supervisionada por scripts oficiais), `--deep` (testes de backend isolados) e modo padrão de auditoria somente leitura.
+- Cada execução local registra SHA, branch, alterações locais, resumo PASS/FAIL/WARN/SKIP e evidências sob diretório privado fora do checkout.
+- A sessão de análise no GitHub **não dispõe de acesso ao Docker ou à CA do computador Kali**. Portanto, **nenhum PASS de runtime foi atribuído**. O estado só muda para concluído quando houver resultado real e análise dos WARN/SKIP.
+
+Comando de aceite no Kali, depois de configurar `infra/.env` e atualizar o clone:
+
+```bash
+bash scripts/validate-cjbank-baseline.sh --start
+```
+
+O `--start` executa o inicializador HTTPS e pode alterar hosts/CA/URLs, construir containers e aplicar migração aditiva; não apaga volumes. Se a stack já estiver rodando, use `bash scripts/validate-cjbank-baseline.sh` sem flags.
+
+**Artefatos:** [Script P0-01](../../scripts/validate-cjbank-baseline.sh) · [Manual de scripts](../../scripts/README.md).
+
 ## 14. Links de referência
 
 - [Backlog e prioridades histórico](melhorias-planejadas.md)
