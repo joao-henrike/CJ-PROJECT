@@ -5,9 +5,10 @@
 set -o pipefail
 umask 077
 cd "$(dirname "$0")/.." || exit 2
-PROJECT="cj-project-main-local"
-if [[ -n "$CJ_PROJECT" ]]; then PROJECT="$CJ_PROJECT"; fi
-DEEP="$CJ_DEEP"
+# Detect the effective Compose project instead of assuming a fixed container prefix.
+# Explicit CJ_PROJECT is retained for supervised advanced use only.
+PROJECT="${CJ_PROJECT:-}"
+DEEP="${CJ_DEEP:-0}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 OUT="/tmp/cjbank-validacao-$STAMP-$$"
 mkdir -p "$OUT" || exit 2
@@ -57,7 +58,7 @@ local_status() {
 }
 
 printf 'CJ BANK — VALIDADOR TOTAL HTTPS LOCAL\n'
-printf 'Data: %s | Projeto Docker: %s\n' "$(date -Is)" "$PROJECT"
+printf 'Data: %s | Projeto Docker: %s\n' "$(date -Is)" "${PROJECT:-deteccao automatica}"
 printf 'Relatorio privado: %s\n' "$REPORT"
 printf 'Modo: leitura; DEEP=%s (somente a suite isolada usa containers temporarios)\n' "$DEEP"
 printf 'NAO executa down -v, prune, migracoes, cadastros ou pagamentos reais.\n'
@@ -76,6 +77,19 @@ else
   mark FAIL "Docker Engine indisponivel"
   exit 2
 fi
+
+if [[ -z "$PROJECT" ]]; then
+  # The JSON contains interpolated secrets: stream it only into Python;
+  # never print docker compose config or copy it to the report.
+  PROJECT="$(docker_cmd compose --profile https --env-file infra/.env \
+    -f infra/docker-compose.yml -f infra/docker-compose.https.yml \
+    -f infra/docker-compose.security.yml config --format json \
+    | python3 -c 'import json,sys; n=json.load(sys.stdin).get("name"); assert isinstance(n,str) and n.strip(); print(n)')" || {
+    mark FAIL "Nao foi possivel identificar o projeto Docker Compose"
+    exit 2
+  }
+fi
+printf 'Projeto Docker efetivo: %s\n' "$PROJECT"
 
 section "01/12 - Repositorio, integridade e segredos"
 run "Git: whitespace e diff" git diff --check
