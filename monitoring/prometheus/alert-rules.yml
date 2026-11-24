@@ -118,3 +118,32 @@ groups:
         annotations:
           summary: "Espera pelo pool MariaDB excedeu o prazo"
           description: "Revise conexoes, locks e capacidade do banco antes de escalar."
+
+  - name: observabilidade
+    rules:
+      - alert: ObservabilityScrapeUnavailable
+        expr: |
+          (up{job=~"alertmanager|grafana|loki|alloy"} == 0)
+          or absent(up{job="alertmanager"})
+          or absent(up{job="grafana"})
+          or absent(up{job="loki"})
+          or absent(up{job="alloy"})
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Coleta indisponivel: {{ $labels.job }}"
+          description: "Scrape falhou ou nenhuma serie up existe para o componente. Nao comprova indisponibilidade funcional do servico."
+
+      - alert: ApplicationTargetsMissing
+        expr: |
+          absent(up{job="frontend"})
+          or absent(up{job="auth-service"})
+          or absent(up{job="accounts-api"})
+          or absent(up{job="payments-service"})
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Nenhum target descoberto para {{ $labels.job }}"
+          description: "Nenhuma serie up para o job. Verifique DNS e replicas. A regra nao detecta perda parcial de replicas."
