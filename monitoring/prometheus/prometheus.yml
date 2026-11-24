@@ -73,3 +73,20 @@ scrape_configs:
     relabel_configs:
       - target_label: servico
         replacement: "payments-service"
+
+  # Native metrics, internal observability network only.
+  - job_name: "alertmanager"
+    static_configs:
+      - targets: ["alertmanager:9093"]
+
+  - job_name: "grafana"
+    static_configs:
+      - targets: ["grafana:3000"]
+
+  - job_name: "loki"
+    static_configs:
+      - targets: ["loki:3100"]
+
+  - job_name: "alloy"
+    static_configs:
+      - targets: ["alloy:12345"]
