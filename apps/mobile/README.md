@@ -27,7 +27,7 @@ NFC requer aparelho Android/iOS compatível e um development build contendo reac
 
 Em 14/11/2026, o frontend web foi validado com `https://cjbank.com` em **`127.0.0.1:443` no Debian**. Esse domínio **não é DNS público** e não resolve automaticamente para o servidor em um celular; não use `https://cjbank.com` como API mobile sem configuração específica de DNS, conectividade e confiança no dispositivo. O certificado local e a CA privada do Debian não devem ser distribuídos indiscriminadamente.
 
-O aplicativo Expo Go/NFC **não foi validado** neste ciclo de HTTPS. Expo Go não inclui módulos nativos NFC; testes nativos precisam de *development build*. A visão completa da CA e modos de rede está em [guia HTTPS/CA](../../docs/MOBILE_HTTPS_CA.md), e a execução web confirmada está em [HTTPS local cjbank.com](../../docs/HTTPS_LOCAL_CJBANK.md).
+O aplicativo Expo Go/NFC **não foi validado** no ciclo de HTTPS de 14/11/2026. A abertura posterior pelo Expo Go Android via WAN foi confirmada em 24/11/2026 no procedimento ao final deste documento; NFC físico permanece não validado. Expo Go não inclui módulos nativos NFC; testes nativos precisam de *development build*. A visão completa da CA e modos de rede está em [guia HTTPS/CA](../../docs/MOBILE_HTTPS_CA.md), e a execução web confirmada está em [HTTPS local cjbank.com](../../docs/HTTPS_LOCAL_CJBANK.md).
 
 ## HTTPS obrigatório
 
@@ -108,3 +108,92 @@ Interrompe somente `cloudflared` e `cloudflared-metro`, preservando banco, servi
 **Segurança:** as duas URLs Quick Tunnel são públicas e mudam ao reiniciar os containers. O Metro fornece bundle, código e ferramentas de desenvolvimento a quem tiver a URL: utilize exclusivamente dados fictícios, não exponha segredos e encerre ao terminar. Não usar para produção nem testes de carga agressivos. Não há garantia de disponibilidade do Quick Tunnel. Uma URL externa funcional não prova que um dispositivo possui o Development Build instalado ou que NFC físico funciona.
 
 Referências: https://expo.dev/changelog/sdk-58 ; https://docs.expo.dev/more/expo-cli/ ; https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/ .
+
+## Expo Go Android pela WAN — procedimento confirmado em 24/11/2026
+
+**Evidência:** no commit `f9228fc9176d6066a9fdb02ce5098d41f1173c82`, o operador confirmou que o aplicativo abriu no Expo Go Android após executar o procedimento abaixo. A primeira tentativa com `--dev-client` e deep link `exp+cj-bank-mobile://` não abriu no Expo Go, embora o Metro respondesse `packager-status:running`. A correção usa `--go`, deep link `exps://` e a implementação stub de NFC já existente (`nfc-api.web.js`) montada somente no container de desenvolvimento.
+
+Este resultado confirma a abertura do app pelo endereço WAN; não confirma ainda conexão exclusivamente por 4G/5G, todas as operações bancárias ou NFC físico. O modo Development Build acima continua sendo o modo nativo completo. O Expo Go instalado deve ser compatível com o SDK 58 do projeto.
+
+### Inicializar API, Metro e QR Code
+
+Pré-requisitos: stack HTTPS local saudável, certificados existentes, Docker Compose instalado, imagens acessíveis e Expo Go Android compatível. Execute na raiz do repositório, como usuário normal. O procedimento não instala pacotes no Kali, não altera arquivos versionados, não reinicia o backend e não abre portas no roteador. Ele recria os dois túneis e o container mobile, portanto os endereços anteriores deixam de valer.
+
+~~~bash
+cd ~/CJ-PROJECT
+
+bash -e <<'BASH'
+dc() {
+    sudo docker compose \
+        --env-file infra/.env \
+        --profile https --profile wan --profile mobile --profile expo-wan \
+        -f infra/docker-compose.yml \
+        -f infra/docker-compose.https.yml \
+        -f infra/docker-compose.security.yml \
+        -f infra/docker-compose.pqc.yml \
+        -f infra/docker-compose.wan.yml "$@"
+}
+
+get_url() {
+    for i in $(seq 1 40); do
+        url="$(dc logs --no-color "$1" 2>/dev/null |
+            grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' |
+            tail -n 1 || true)"
+        if [ -n "$url" ]; then
+            echo "$url"
+            return 0
+        fi
+        sleep 2
+    done
+    return 1
+}
+
+dc up -d --no-deps --force-recreate cloudflared cloudflared-metro
+API_URL="$(get_url cloudflared)"
+METRO_URL="$(get_url cloudflared-metro)"
+echo "API: $API_URL"
+echo "METRO: $METRO_URL"
+
+OVERRIDE="$(mktemp --suffix=.yml)"
+trap 'rm -f "$OVERRIDE"' EXIT
+
+cat > "$OVERRIDE" <<EOF
+services:
+  mobile:
+    environment:
+      EXPO_PUBLIC_API_URL: "$API_URL"
+      EXPO_PACKAGER_PROXY_URL: "$METRO_URL"
+    volumes:
+      - "$PWD/apps/mobile/nfc-api.web.js:/app/nfc-api.js:ro"
+    command: ["npx", "expo", "start", "--go", "--host", "lan", "--port", "8081", "--clear"]
+EOF
+
+dc -f "$OVERRIDE" up -d --no-deps --force-recreate mobile
+
+EXPO_URL="exps://${METRO_URL#https://}"
+echo "Expo Go: $EXPO_URL"
+
+sudo docker run --rm python:3.12-slim sh -ec '
+    pip install -q --no-cache-dir --root-user-action=ignore qrcode==8.2
+    python -c "import qrcode,sys; q=qrcode.QRCode(border=4); q.add_data(sys.argv[1]); q.make(fit=True); q.print_ascii(invert=True)" "$1"
+' sh "$EXPO_URL"
+
+curl --retry 10 --retry-all-errors --retry-delay 3 --max-time 10 \
+    -fsS "$METRO_URL/status"
+echo
+BASH
+~~~
+
+Abra Expo Go no Android e escaneie o QR Code. Esperado para o Metro: `packager-status:running`. O status sozinho não comprova o carregamento do aplicativo. Para acompanhar a execução:
+
+~~~bash
+sudo docker logs -f cj-project-mobile-1
+~~~
+
+Para confirmar WAN independente do Wi-Fi, teste em rede móvel com Wi-Fi desligado. Utilize somente contas e dados fictícios. Os dois Quick Tunnels são públicos e temporários; não publique dados pessoais, credenciais, endereços ativos de sessão ou ferramentas de monitoramento. Não desabilite a validação TLS. O stub de NFC não permite leitura/gravação física; nenhuma evidência de NFC deve ser atribuída a este teste.
+
+Ao finalizar, encerre os túneis com `bash scripts/stop-cjbank-quick-tunnel.sh`. Para encerrar também o Metro, use `sudo docker stop cj-project-mobile-1`. Para retornar ao Development Build com NFC original, use o fluxo WAN anterior, que recria o mobile sem o override temporário; é necessário ter o build nativo compatível instalado.
+
+### Limites e manutenção
+
+O comando foi confirmado manualmente pelo operador, não por CI nem por teste automatizado de dispositivo. A criação de um script dedicado e versionado de inicialização Expo Go continua como melhoria futura; nesta atualização somente a documentação é alterada. O QR Code deve ser regenerado a cada novo túnel, e a API deve permanecer HTTPS.
