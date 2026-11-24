@@ -63,6 +63,8 @@ volumes:
   alloy_data:
   zabbix_db_data:
   mobile_node_modules:
+  mitre_audit_events:
+  mitre_webhook_secret:
 
 services:
 
@@ -472,10 +474,68 @@ services:
       - observability_net
     restart: unless-stopped
 
+  # Generate a local credential once, without exposing it or using a network.
+  mitre-secret-init:
+    image: python:3.12-alpine
+    user: "0:0"
+    network_mode: none
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - mitre_webhook_secret:/secrets
+    entrypoint: ["python", "-c"]
+    command:
+      - |
+        import os, secrets, re
+        from pathlib import Path
+        root = Path("/secrets")
+        path = root / "mitre-token"
+        os.umask(0o077)
+        if not path.exists():
+            with path.open("x") as f:
+                f.write(secrets.token_hex(32))
+        if not re.fullmatch(r"[0-9a-f]{64}", path.read_text().strip()):
+            raise SystemExit("Invalid MITRE secret; inspect local volume")
+        os.chown(path, 0, 65534)
+        path.chmod(0o440)
+        os.chown(root, 0, 65534)
+        root.chmod(0o750)
+        print("MITRE webhook credential ready")
+    restart: "no"
+
+  mitre-receiver:
+    build:
+      context: ../monitoring/mitre/receiver
+    environment:
+      MITRE_WEBHOOK_TOKEN_FILE: /secrets/mitre-token
+      MITRE_EVENTS_FILE: /app/output/events.jsonl
+      MITRE_MAPPING_FILE: /app/alert-technique-mapping.yml
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - mitre_webhook_secret:/secrets:ro
+      - mitre_audit_events:/app/output
+      - ../monitoring/mitre/alert-technique-mapping.yml:/app/alert-technique-mapping.yml:ro
+    networks:
+      - observability_net
+    depends_on:
+      mitre-secret-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
+
   alertmanager:
     image: prom/alertmanager:v0.34.1
+    depends_on:
+      mitre-receiver:
+        condition: service_healthy
     volumes:
       - ../monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - mitre_webhook_secret:/etc/alertmanager/secrets:ro
     ports:
       - "127.0.0.1:9093:9093"
     networks:

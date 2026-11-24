@@ -1,59 +1,36 @@
-# MITRE ATT&CK — enriquecimento opcional de alertas operacionais
+# MITRE ATT&CK — enriquecimento de alertas operacionais
 
-> **Base local:** Enterprise ATT&CK `19.2` (STIX 2.1), declarada em [`data/version.txt`](data/version.txt). Versão do dataset **não** corresponde a versão de uma aplicação. Fonte: [`alert-technique-mapping.yml`](alert-technique-mapping.yml), [receptor](receiver/app.py), [Compose opcional](compose.mitre.yml), [inventário](inventory.yml).
+> **Base local:** Enterprise ATT&CK 19.2 (STIX 2.1), declarada em [data/version.txt](data/version.txt). O catálogo não é uma versão de aplicação. Fontes: [mapping](alert-technique-mapping.yml), [receptor](receiver/app.py), [Compose base](../../infra/docker-compose.yml).
 
-## Papel, limites e arquitetura
+## Papel e limites
 
-Este módulo correlaciona nomes de alertas Prometheus/Alertmanager ou triggers Zabbix com **hipóteses MITRE ATT&CK**; não detecta malware, invasão ou ataque por si próprio. Mapeamentos  `MAP-001` a `MAP-010` são **provisórios**, inclusive os de disponibilidade e CPU que têm diversas causas benignas.
+Correlaciona alertas Prometheus/Alertmanager e triggers Zabbix com hipóteses ATT&CK. Mapeamentos MAP-001 a MAP-010 são provisórios; não constituem prova de ataque. A entrega Zabbix ainda exige configuração e teste próprios.
 
-```text
-Prometheus alert-rules -> Alertmanager
-  -> webhook opcional /webhook/alertmanager (Bearer)
-Zabbix webhook opcional -> /webhook/zabbix (Bearer)
-  -> receptor FastAPI -> normalização + mapping YAML
-  -> monitoring/mitre/output/events.jsonl
-```
+Prometheus → Alertmanager → webhook autenticado → MITRE Receiver → volume JSONL.
 
-| Componente | Arquivo / valor | Aplicação |
-| --- | --- | --- |
-| Dataset ATT&CK | `data/enterprise-attack-19.2.json` | Catálogo STIX versionado, não API online |
-| Versão | `data/version.txt` | 19.2 STIX 2.1 |
-| Receptor | `receiver/app.py` | FastAPI Python 3.12 |
-| Dependências Python | `receiver/requirements.txt` | `fastapi`, `uvicorn[standard]`, `PyYAML` **sem pins** |
-| Endpoints | `GET /health`, `POST /webhook/alertmanager`, `POST /webhook/zabbix` | API interna |
-| Autorização | `MITRE_WEBHOOK_TOKEN` Bearer | Token ausente → 503; inválido → 401 |
-| Mapping | `alert-technique-mapping.yml` | Seleção por alertname/trigger e técnica |
-| Persistência | `output/events.jsonl` | JSON Lines, contém dados operacionais |
-| Bind host opcional | `127.0.0.1:8097:8000` | Somente se overlay incluído |
-| Rede | `observability_net` externa com nome **fixo** no overlay | Requer conciliação com `COMPOSE_PROJECT_NAME` real |
+## Provisionamento integrado
 
-## Como é aplicado — e o que NÃO está aplicado por padrão
+O Compose base inclui mitre-secret-init (one-shot, sem rede), mitre-receiver e Alertmanager. O init gera um token criptograficamente aleatório somente se não existir, no volume mitre_webhook_secret. O arquivo é 0440, diretório 0750, grupo 65534; ambos os consumidores montam o volume somente leitura. Não exibir o conteúdo. Reutilizar o volume preserva a credencial. Não executar o antigo overlay de auditoria local: o [overlay legado](compose.mitre.yml) tornou-se compatibilidade sem alterações.
 
-`infra/docker-compose.yml` **não inclui** `mitre-receiver`. `monitoring/mitre/compose.mitre.yml` é separado e referencia `../monitoring/mitre/.env`, `secrets/alertmanager-token` e nome estático `cj-project-joaoh-local_observability_net`. Em instalações com outros nomes de projeto (como `cjbank-main-kali`), esse nome da rede **não coincide**, portanto **não é correto executá-lo cegamente**. O token referenciado pela configuração do Alertmanager base também precisa existir/montar; valide os arquivos e a política de rede antes de ativar o overlay.
-
-**Não** invente tokens no documento, não copie valores do `infra/.env` e não exponha o webhook publicamente. Ativação requer revisão técnica específica do Compose e da rede do ambiente.
-
-## Diagnóstico do modo opcional
+O receiver usa DNS do projeto na observability_net, sem porta publicada. O volume mitre_audit_events mantém o JSONL em /app/output/events.jsonl (mesmo nome usado no teste anterior). Não remover volumes para atualizar. Nenhum evento operacional novo precisa ser gravado em arquivos rastreados pelo Git; os arquivos históricos versionados não foram alterados. A política de retenção, deduplicação e migração de registros históricos ainda precisa ser definida. Dependências Python ainda requerem pinagem/revisão.
 
 ```bash
-cd "$(git rev-parse --show-toplevel)" || exit 1
-# Conferir recursos versionados e hipótese do nome de rede
-grep -nE 'observability_net|external:|name:|mitre-receiver|alertmanager-token' \
-  monitoring/mitre/compose.mitre.yml
-test -f monitoring/mitre/receiver/app.py
-test -f monitoring/mitre/alert-technique-mapping.yml
-# Só faz sentido quando receptor e rede opcional estiverem de fato implantados:
-curl --noproxy '*' -fsS http://127.0.0.1:8097/health
+cd "$(git rev-parse --show-toplevel)"
+sudo docker compose --env-file infra/.env --profile https \
+  -f infra/docker-compose.yml -f infra/docker-compose.https.yml \
+  -f infra/docker-compose.security.yml -f infra/docker-compose.pqc.yml \
+  up -d --build mitre-secret-init mitre-receiver alertmanager
 ```
 
-A URL pode falhar legitimamente no modo base, pois MITRE é opcional. Depois de ativar com segurança: verificar auth 401 sem Bearer e aceite com Bearer *somente em laboratório*, correlacionar evento ao `output/events.jsonl` e validar classificação sem afirmar ataque.
+## Evidência de 24/11/2026
 
-## Critérios de aceite e evolução
+Antes da correção: 31 tentativas webhook, 31 falhas; receiver inexistente, token não montado. Em configuração local de auditoria, autenticação, leitura do token, rejeição HTTP 401, armazenamento gravável e ciclo completo foram comprovados. Regra temporária ObservabilityAudit_1795560877 observou a saúde do Prometheus principal; Alertmanager entregou e receiver persistiu firing e resolved. Nenhum serviço bancário foi interrompido. Eventos de diagnóstico não são incidentes de segurança. A configuração integrada versionada é uma evolução dessa configuração local e deve passar pela regressão após atualização.
 
-- Receiver saudável + token obrigatório funcionando; rede e segredo controlados.
-- Alertmanager entrega webhook no mesmo projeto; eventos normalizados preservam timestamp/asset/status.
-- Mapping usa nomes efetivos da regra/trigger; quando não houver correspondência, a classificação deve permanecer vazia.
-- Tratar `confidence` e `tactic` como **hipóteses** e registrar falsos positivos. Não há correlação temporal avançada implementada: o `MAP-010` explicitamente aponta isso.
-- Logs, tokens e JSONL precisam de política de retenção e permissão antes de uso fora do laboratório.
+## Critérios de aceite
 
-Ver [playbook de alertas](../../docs/playbooks/ALERTA_PROMETHEUS.md), [runbook de observabilidade](../../docs/runbooks/OBSERVABILIDADE.md) e [visão geral MITRE](../README.md).
+- Init concluído; receiver saudável, interno e autenticado.
+- Entrega real de firing e resolved com identificador de teste.
+- Eventos persistidos e classificação vazia quando não existe mapping.
+- Sem credenciais versionadas, sem exposição pública, sem alegação de ataque baseada apenas na associação ATT&CK.
+
+Ver [playbook de alertas](../../docs/playbooks/ALERTA_PROMETHEUS.md) e [runbook de observabilidade](../../docs/runbooks/OBSERVABILIDADE.md).
