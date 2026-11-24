@@ -12,5 +12,8 @@ class PrometheusTransferMetrics:
             registry=registry,
         )
 
+        for status in ("success", "failed"):
+            self._transfers.labels(status=status)
+
     def record_transfer(self, status: str) -> None:
         self._transfers.labels(status=status).inc()

@@ -12,5 +12,8 @@ class PrometheusPaymentMetrics:
             registry=registry,
         )
 
+        for status in ("success", "failed"):
+            self._payments.labels(status=status)
+
     def payment(self, status: str) -> None:
         self._payments.labels(status=status).inc()

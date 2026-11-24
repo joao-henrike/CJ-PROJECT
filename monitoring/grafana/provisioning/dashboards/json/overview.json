@@ -103,7 +103,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * sum(rate(bank_transfers_total{status=\"success\"}[5m])) / sum(rate(bank_transfers_total[5m]))"
+          "expr": "100 * sum(rate(bank_transfers_total{status=\"success\"}[5m])) / (sum(rate(bank_transfers_total[5m])) > 0)"
         }
       ],
       "fieldConfig": {
@@ -125,10 +125,12 @@
                 "value": 95
               }
             ]
-          }
+          },
+          "noValue": "Sem operações / dados"
         },
         "overrides": []
-      }
+      },
+      "description": "Taxa de eventos de transferência contabilizados na janela; sem eventos, taxa indefinida."
     },
     {
       "id": 4,
@@ -202,16 +204,18 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(bank_http_request_duration_seconds_sum{servico=\"accounts-api\"}[5m]) / rate(bank_http_request_duration_seconds_count{servico=\"accounts-api\"}[5m])",
+          "expr": "sum(rate(bank_http_request_duration_seconds_sum{job=\"accounts-api\"}[5m])) / (sum(rate(bank_http_request_duration_seconds_count{job=\"accounts-api\"}[5m])) > 0)",
           "legendFormat": "tempo medio (s)"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s"
+          "unit": "s",
+          "noValue": "Sem observações"
         },
         "overrides": []
-      }
+      },
+      "description": "Média ponderada pelas requisições de todas as réplicas. Sem requisições na janela, não há latência definida."
     },
     {
       "id": 7,
@@ -286,7 +290,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{job=\"containers\"}"
+          "expr": "{job=\"containers\",compose_project=\"cj-project\"}"
         }
       ]
     }

@@ -35,7 +35,7 @@
         "spec": {
           "id": 1,
           "title": "Total de transferências",
-          "description": "",
+          "description": "Soma dos contadores de eventos das réplicas atualmente coletadas. Reinicia com os processos; não representa total persistente no MariaDB.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -120,7 +120,7 @@
         "spec": {
           "id": 2,
           "title": "Transferências aprovadas",
-          "description": "",
+          "description": "Soma dos contadores de eventos das réplicas atualmente coletadas. Reinicia com os processos; não representa total persistente no MariaDB.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -204,7 +204,7 @@
         "spec": {
           "id": 3,
           "title": "Transferências rejeitadas",
-          "description": "",
+          "description": "Soma dos contadores de eventos das réplicas atualmente coletadas. Reinicia com os processos; não representa total persistente no MariaDB.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -288,7 +288,7 @@
         "spec": {
           "id": 4,
           "title": "Total de pagamentos",
-          "description": "",
+          "description": "Soma dos contadores de eventos das réplicas atualmente coletadas. Reinicia com os processos; não representa total persistente no MariaDB.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -373,7 +373,7 @@
         "spec": {
           "id": 5,
           "title": "Pagamentos rejeitados",
-          "description": "",
+          "description": "Soma dos contadores de eventos das réplicas atualmente coletadas. Reinicia com os processos; não representa total persistente no MariaDB.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -593,7 +593,7 @@
         "spec": {
           "id": 7,
           "title": "Evolução dos pagamentos",
-          "description": "",
+          "description": "Pagamentos aprovados e rejeitados registrados nos contadores; não é saldo nem total persistente do ledger.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -611,8 +611,8 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "sum(increase(bank_payments_total{status=\"failed\"}[5m]))",
-                        "legendFormat": "Pagamentos rejeitados",
+                        "expr": "sum by(status) (increase(bank_payments_total[5m]))",
+                        "legendFormat": "{{status}}",
                         "range": true
                       }
                     },
@@ -715,7 +715,7 @@
         "spec": {
           "id": 8,
           "title": "Taxa de sucesso das transferências (%)",
-          "description": "",
+          "description": "Sem operações na janela, taxa indefinida.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -733,7 +733,7 @@
                       },
                       "spec": {
                         "editorMode": "code",
-                        "expr": "100 *\nsum(rate(bank_transfers_total{status=\"success\"}[5m]))\n/\nsum(rate(bank_transfers_total[5m]))",
+                        "expr": "100 * sum(rate(bank_transfers_total{status=\"success\"}[5m])) / (sum(rate(bank_transfers_total[5m])) > 0)",
                         "legendFormat": "Taxa de sucesso",
                         "range": true
                       }

@@ -546,7 +546,7 @@
     {
       "id": 7,
       "title": "Sucesso na assinatura",
-      "description": "Signed dividido por signed + error + disabled. Sem eventos significa taxa indefinida, não 100%.",
+      "description": "Taxa apenas quando houve operações na janela. Consulte coleta e contadores para distinguir ausência de eventos de ausência de telemetria.",
       "type": "stat",
       "gridPos": {
         "x": 20,
@@ -562,7 +562,7 @@
       "pluginVersion": "13.2.4",
       "targets": [
         {
-          "expr": "100 * sum(increase(cjbank_pqc_receipts_total{job=\"accounts-api\",instance=~\"${replica:regex}\",result=\"signed\"}[$__range])) / sum(increase(cjbank_pqc_receipts_total{job=\"accounts-api\",instance=~\"${replica:regex}\"}[$__range]))",
+          "expr": "100 * sum(increase(cjbank_pqc_receipts_total{job=\"accounts-api\",instance=~\"${replica:regex}\",result=\"signed\"}[$__range])) / (sum(increase(cjbank_pqc_receipts_total{job=\"accounts-api\",instance=~\"${replica:regex}\"}[$__range])) > 0)",
           "refId": "A",
           "legendFormat": "",
           "editorMode": "code",
@@ -578,7 +578,7 @@
         "defaults": {
           "unit": "percent",
           "decimals": 1,
-          "noValue": "Sem dados",
+          "noValue": "Sem operações / dados",
           "mappings": [
             {
               "type": "special",
@@ -1296,7 +1296,7 @@
     {
       "id": 16,
       "title": "Latência HTTP · P50 / P95 / P99",
-      "description": "Quantis aproximados dos histogramas HTTP das duas rotas PQC, incluindo respostas com erro.",
+      "description": "Quantis aproximados dos histogramas HTTP das duas rotas PQC, incluindo respostas com erro. Lacunas quando não há observações na janela; zero não substitui latência indefinida.",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
@@ -1312,7 +1312,7 @@
       "pluginVersion": "13.2.4",
       "targets": [
         {
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(bank_http_request_duration_seconds_bucket{job=\"accounts-api\",instance=~\"${replica:regex}\",rota=~\".*(signed-receipt|/pqc/receipt-key)$\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(bank_http_request_duration_seconds_bucket{job=\"accounts-api\",instance=~\"${replica:regex}\",rota=~\".*(signed-receipt|/pqc/receipt-key)$\"}[$__rate_interval]))) and on() (sum (rate(bank_http_request_duration_seconds_count{job=\"accounts-api\",instance=~\"${replica:regex}\",rota=~\".*(signed-receipt|/pqc/receipt-key)$\"}[$__rate_interval])) > 0)",
           "refId": "A",
           "legendFormat": "P50",
           "editorMode": "code",
@@ -1324,7 +1324,7 @@
           }
         },
         {
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(bank_http_request_duration_seconds_bucket{job=\"accounts-api\",instance=~\"${replica:regex}\",rota=~\".*(signed-receipt|/pqc/receipt-key)$\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(bank_http_request_duration_seconds_bucket{job=\"accounts-api\",instance=~\"${replica:regex}\",rota=~\".*(signed-receipt|/pqc/receipt-key)$\"}[$__rate_interval]))) and on() (sum (rate(bank_http_request_duration_seconds_count{job=\"accounts-api\",instance=~\"${replica:regex}\",rota=~\".*(signed-receipt|/pqc/receipt-key)$\"}[$__rate_interval])) > 0)",
           "refId": "B",
           "legendFormat": "P95",
           "editorMode": "code",
@@ -1336,7 +1336,7 @@
           }
         },
         {
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(bank_http_request_duration_seconds_bucket{job=\"accounts-api\",instance=~\"${replica:regex}\",rota=~\".*(signed-receipt|/pqc/receipt-key)$\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(bank_http_request_duration_seconds_bucket{job=\"accounts-api\",instance=~\"${replica:regex}\",rota=~\".*(signed-receipt|/pqc/receipt-key)$\"}[$__rate_interval]))) and on() (sum (rate(bank_http_request_duration_seconds_count{job=\"accounts-api\",instance=~\"${replica:regex}\",rota=~\".*(signed-receipt|/pqc/receipt-key)$\"}[$__rate_interval])) > 0)",
           "refId": "C",
           "legendFormat": "P99",
           "editorMode": "code",
@@ -1691,7 +1691,7 @@
     {
       "id": 19,
       "title": "P95 HTTP por réplica",
-      "description": "Latência aproximada por instância para as rotas PQC.",
+      "description": "Latência aproximada por instância para as rotas PQC. Lacunas quando não há observações na janela; zero não substitui latência indefinida.",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
@@ -1707,7 +1707,7 @@
       "pluginVersion": "13.2.4",
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum by (le,instance) (rate(bank_http_request_duration_seconds_bucket{job=\"accounts-api\",instance=~\"${replica:regex}\",rota=~\".*(signed-receipt|/pqc/receipt-key)$\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le,instance) (rate(bank_http_request_duration_seconds_bucket{job=\"accounts-api\",instance=~\"${replica:regex}\",rota=~\".*(signed-receipt|/pqc/receipt-key)$\"}[$__rate_interval]))) and on(instance) (sum by (instance) (rate(bank_http_request_duration_seconds_count{job=\"accounts-api\",instance=~\"${replica:regex}\",rota=~\".*(signed-receipt|/pqc/receipt-key)$\"}[$__rate_interval])) > 0)",
           "refId": "A",
           "legendFormat": "{{instance}}",
           "editorMode": "code",
@@ -2034,7 +2034,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "{job=\"containers\",container=\"accounts-api\"} |= \"pqc_receipt_error\" | json | event=\"pqc_receipt_error\" | __error__=\"\"",
+          "expr": "{job=\"containers\",compose_project=\"cj-project\",container=\"accounts-api\"} |= \"pqc_receipt_error\" | json | event=\"pqc_receipt_error\" | __error__=\"\"",
           "queryType": "range",
           "editorMode": "code",
           "datasource": {

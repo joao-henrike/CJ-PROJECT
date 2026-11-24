@@ -85,7 +85,13 @@ def create_app(settings: AccountsSettings) -> FastAPI:
                 pass
             await pool.close()
 
-    app = build_app(service=SERVICE_NAME, lifespan=lifespan, http_metrics=HttpMetrics(SERVICE_NAME, registry), max_inflight_requests=settings.max_inflight_requests)
+    http_metrics = HttpMetrics(SERVICE_NAME, registry)
+    # Bounded route/status labels; expose actual zero counters before the first scrape.
+    # Do not observe artificial durations or increment request counters here.
+    for route in ("/pqc/receipt-key", "/transactions/:id/signed-receipt"):
+        for status in (200, 400, 401, 403, 404, 429, 500, 503):
+            http_metrics.initialize(route, "GET", status)
+    app = build_app(service=SERVICE_NAME, lifespan=lifespan, http_metrics=http_metrics, max_inflight_requests=settings.max_inflight_requests)
     app.state.tokens = TokenService(secret)
     app.state.receipt_signer = signer
     app.state.pqc_events = pqc_events

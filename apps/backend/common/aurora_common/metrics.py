@@ -58,6 +58,12 @@ class HttpMetrics:
             registry=registry,
         )
 
+    def initialize(self, route: str, method: str, status: int) -> None:
+        """Register a known bounded label set without recording any request."""
+        labels = {"servico": self._service, "rota": route, "metodo": method, "status": str(status)}
+        self._duration.labels(**labels)
+        self._total.labels(**labels)
+
     def observe(self, route: str, method: str, status: int, seconds: float) -> None:
         labels = {"servico": self._service, "rota": route, "metodo": method, "status": str(status)}
         self._duration.labels(**labels).observe(seconds)
