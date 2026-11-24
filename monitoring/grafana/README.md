@@ -43,7 +43,11 @@ O [provider](provisioning/dashboards/dashboards.yml) usa nome `Painel de Governa
 | [`disponibilidade-servicos.json`](provisioning/dashboards/json/disponibilidade-servicos.json) | Banco Aurora — Disponibilidade dos Serviços | 10 | `dashboard.grafana.app/v2` |
 | [`transacoes-bancarias.json`](provisioning/dashboards/json/transacoes-bancarias.json) | Banco Aurora — Transações Bancárias | 8 | `dashboard.grafana.app/v2` |
 
-**Total: 27 painéis declarados**, incluindo status de APIs, tráfego/erros/latência HTTP, CPU/memória cAdvisor, resultados de transações, login e logs Loki. **Atenção:** os dashboards em schema v2 diferem do JSON clássico do provisioning por arquivo; a importação efetiva e compatibilidade com Grafana 13 precisam ser comprovadas pelos scripts de validação e pela UI, não só pelo JSON.
+| [`pqc-security.json`](provisioning/dashboards/json/pqc-security.json) | CJ BANK — Segurança Pós-Quântica | 24 | Dashboard JSON legado |
+| [`capacity.json`](provisioning/dashboards/json/capacity.json) | Banco Aurora — Capacidade e Concorrência | 10 | Dashboard JSON legado |
+| [`observability-health.json`](provisioning/dashboards/json/observability-health.json) | CJ BANK — Saúde da Observabilidade | 18 | Dashboard JSON legado |
+
+**Total: 79 painéis declarados**, incluindo status de APIs, tráfego/erros/latência HTTP, CPU/memória cAdvisor, resultados de transações, login e logs Loki. **Atenção:** os dashboards em schema v2 diferem do JSON clássico do provisioning por arquivo; a importação efetiva e compatibilidade com Grafana 13 precisam ser comprovadas pelos scripts de validação e pela UI, não só pelo JSON.
 
 ## 4. Operação e verificação
 
@@ -62,7 +66,7 @@ python3 scripts/validate-grafana-provisioning.py
 # sem colocá-las em URL ou em argumentos de linha de comando.
 ```
 
-Abrir Grafana → **Connections → Data sources** e executar `Save & test` em cada fonte; depois **Dashboards → Banco Aurora** e abrir todos os 27 painéis, conferindo consultas retornando dados no período escolhido. A disponibilidade de `/api/health` não prova que o Zabbix bootstrap terminou.
+Abrir Grafana → **Connections → Data sources** e executar `Save & test` em cada fonte; depois **Dashboards → Banco Aurora** e abrir todos os 79 painéis, conferindo consultas retornando dados no período escolhido. A disponibilidade de `/api/health` não prova que o Zabbix bootstrap terminou.
 
 ## 5. Diagnóstico e boas práticas
 

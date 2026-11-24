@@ -365,7 +365,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
 
 <!-- CJ-INVENTORY:BEGIN -->
 
-**587 arquivos versionados · 101 diretórios**
+**590 arquivos versionados · 101 diretórios**
 
 Árvore integral gerada a partir dos arquivos rastreados pelo Git. Expanda as áreas para navegar.
 
@@ -868,6 +868,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
     - [variaveis-de-ambiente.md](docs/referencia/variaveis-de-ambiente.md)
     - [versoes-e-dependencias.md](docs/referencia/versoes-e-dependencias.md)
   - [roadmap/](docs/roadmap/)
+    - [AUDITORIA_FUNCIONALIDADES_2026-11-23.md](docs/roadmap/AUDITORIA_FUNCIONALIDADES_2026-11-23.md)
     - [README.md](docs/roadmap/README.md)
     - [alta-disponibilidade.md](docs/roadmap/alta-disponibilidade.md)
     - [evolucao-pos-quantica.md](docs/roadmap/evolucao-pos-quantica.md)
@@ -1014,6 +1015,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
         - [json/](monitoring/grafana/provisioning/dashboards/json/)
           - [capacity.json](monitoring/grafana/provisioning/dashboards/json/capacity.json)
           - [disponibilidade-servicos.json](monitoring/grafana/provisioning/dashboards/json/disponibilidade-servicos.json)
+          - [observability-health.json](monitoring/grafana/provisioning/dashboards/json/observability-health.json)
           - [overview.json](monitoring/grafana/provisioning/dashboards/json/overview.json)
           - [pqc-security.json](monitoring/grafana/provisioning/dashboards/json/pqc-security.json)
           - [transacoes-bancarias.json](monitoring/grafana/provisioning/dashboards/json/transacoes-bancarias.json)
@@ -1118,6 +1120,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
   - [up-cjbank-local.sh](scripts/up-cjbank-local.sh)
   - [up-https.sh](scripts/up-https.sh)
   - [up-pqc.sh](scripts/up-pqc.sh)
+  - [validate-cjbank-baseline.sh](scripts/validate-cjbank-baseline.sh)
   - [validate-cjbank-total.sh](scripts/validate-cjbank-total.sh)
   - [validate-e2e.sh](scripts/validate-e2e.sh)
   - [validate-extreme.sh](scripts/validate-extreme.sh)

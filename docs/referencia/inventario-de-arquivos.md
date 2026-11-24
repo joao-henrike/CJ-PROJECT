@@ -4,7 +4,7 @@
 
 Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclui arquivos rastreados, não volumes, segredos locais ou artefatos ignorados.
 
-**587 arquivos · 101 diretórios**
+**590 arquivos · 101 diretórios**
 
 - [`.github/CI.md`](../../.github/CI.md)
 - [`.github/dependabot.yml`](../../.github/dependabot.yml)
@@ -445,6 +445,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`docs/referencia/inventario-de-arquivos.md`](../../docs/referencia/inventario-de-arquivos.md)
 - [`docs/referencia/variaveis-de-ambiente.md`](../../docs/referencia/variaveis-de-ambiente.md)
 - [`docs/referencia/versoes-e-dependencias.md`](../../docs/referencia/versoes-e-dependencias.md)
+- [`docs/roadmap/AUDITORIA_FUNCIONALIDADES_2026-11-23.md`](../../docs/roadmap/AUDITORIA_FUNCIONALIDADES_2026-11-23.md)
 - [`docs/roadmap/README.md`](../../docs/roadmap/README.md)
 - [`docs/roadmap/alta-disponibilidade.md`](../../docs/roadmap/alta-disponibilidade.md)
 - [`docs/roadmap/evolucao-pos-quantica.md`](../../docs/roadmap/evolucao-pos-quantica.md)
@@ -513,6 +514,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`monitoring/grafana/provisioning/dashboards/dashboards.yml`](../../monitoring/grafana/provisioning/dashboards/dashboards.yml)
 - [`monitoring/grafana/provisioning/dashboards/json/capacity.json`](../../monitoring/grafana/provisioning/dashboards/json/capacity.json)
 - [`monitoring/grafana/provisioning/dashboards/json/disponibilidade-servicos.json`](../../monitoring/grafana/provisioning/dashboards/json/disponibilidade-servicos.json)
+- [`monitoring/grafana/provisioning/dashboards/json/observability-health.json`](../../monitoring/grafana/provisioning/dashboards/json/observability-health.json)
 - [`monitoring/grafana/provisioning/dashboards/json/overview.json`](../../monitoring/grafana/provisioning/dashboards/json/overview.json)
 - [`monitoring/grafana/provisioning/dashboards/json/pqc-security.json`](../../monitoring/grafana/provisioning/dashboards/json/pqc-security.json)
 - [`monitoring/grafana/provisioning/dashboards/json/transacoes-bancarias.json`](../../monitoring/grafana/provisioning/dashboards/json/transacoes-bancarias.json)
@@ -588,6 +590,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`scripts/up-cjbank-local.sh`](../../scripts/up-cjbank-local.sh)
 - [`scripts/up-https.sh`](../../scripts/up-https.sh)
 - [`scripts/up-pqc.sh`](../../scripts/up-pqc.sh)
+- [`scripts/validate-cjbank-baseline.sh`](../../scripts/validate-cjbank-baseline.sh)
 - [`scripts/validate-cjbank-total.sh`](../../scripts/validate-cjbank-total.sh)
 - [`scripts/validate-e2e.sh`](../../scripts/validate-e2e.sh)
 - [`scripts/validate-extreme.sh`](../../scripts/validate-extreme.sh)
