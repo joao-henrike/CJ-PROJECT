@@ -10,7 +10,17 @@ from fastapi import FastAPI, Header, HTTPException, Request
 
 app = FastAPI(title="MITRE Alert Receiver")
 
-TOKEN = os.environ.get("MITRE_WEBHOOK_TOKEN", "")
+def load_token():
+    token_file = os.environ.get("MITRE_WEBHOOK_TOKEN_FILE")
+    if token_file:
+        value = Path(token_file).read_text(encoding="utf-8").strip()
+        if len(value) < 32:
+            raise RuntimeError("MITRE webhook credential is invalid")
+        return value
+    return os.environ.get("MITRE_WEBHOOK_TOKEN", "")
+
+
+TOKEN = load_token()
 OUTPUT = Path(os.environ.get(
     "MITRE_EVENTS_FILE", "/app/output/events.jsonl"
 ))

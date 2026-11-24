@@ -1,27 +1,3 @@
-services:
-  mitre-receiver:
-    build:
-      context: ../monitoring/mitre/receiver
-    container_name: mitre-receiver
-    restart: unless-stopped
-    env_file:
-      - ../monitoring/mitre/.env
-    environment:
-      MITRE_EVENTS_FILE: /app/output/events.jsonl
-      MITRE_MAPPING_FILE: /app/alert-technique-mapping.yml
-    volumes:
-      - ../monitoring/mitre/output:/app/output
-      - ../monitoring/mitre/alert-technique-mapping.yml:/app/alert-technique-mapping.yml:ro
-    ports:
-      - "127.0.0.1:8097:8000"
-    networks:
-      - observability_net
-
-  alertmanager:
-    volumes:
-      - ../monitoring/mitre/secrets/alertmanager-token:/etc/alertmanager/secrets/mitre-token:ro
-
-networks:
-  observability_net:
-    external: true
-    name: cj-project-joaoh-local_observability_net
+# Compatibility overlay: MITRE is now provisioned by infra/docker-compose.yml.
+# Do not override the network, ports or credential and event volumes.
+services: {}

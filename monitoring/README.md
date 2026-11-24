@@ -1,6 +1,6 @@
 # Monitoramento — CJ Bank
 
-Configuração versionada de métricas, alertas, dashboards, monitoramento do banco e enriquecimento opcional. Logs ficam em [logging](../logging/README.md).
+Configuração versionada de métricas, alertas, dashboards, monitoramento do banco e enriquecimento de alertas. Logs ficam em [logging](../logging/README.md).
 
 | Diretório | Responsabilidade |
 | --- | --- |
@@ -9,6 +9,6 @@ Configuração versionada de métricas, alertas, dashboards, monitoramento do ba
 | [zabbix](zabbix/README.md) | Monitoramento de MariaDB e templates |
 | [alertmanager](alertmanager/README.md) | Agrupamento e roteamento de alertas |
 | [exporters](exporters/README.md) | Host e containers |
-| [mitre](mitre/README.md) | Enriquecimento opcional ATT&CK |
+| [mitre](mitre/README.md) | Enriquecimento ATT&CK integrado |
 
 [Central de observabilidade](../docs/observabilidade/README.md) · [Manual completo](../docs/observabilidade/manual.md) · [Dashboards](../docs/observabilidade/dashboards/README.md) · [Runbook](../docs/runbooks/OBSERVABILIDADE.md)

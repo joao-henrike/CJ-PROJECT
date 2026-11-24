@@ -1,6 +1,6 @@
 # Alertmanager — agrupamento e encaminhamento de alertas
 
-> **Versão Compose:** `prom/alertmanager:v0.34.1`. Fonte: [alertmanager.yml](alertmanager.yml), [serviço Compose](../../infra/docker-compose.yml) e [overlay MITRE](../mitre/compose.mitre.yml).
+> **Versão Compose:** `prom/alertmanager:v0.34.1`. Fonte: [alertmanager.yml](alertmanager.yml), [serviço Compose](../../infra/docker-compose.yml) e [componente MITRE](../mitre/README.md).
 
 ## Arquitetura e valores
 
@@ -21,7 +21,7 @@ Prometheus avalia [regras](../prometheus/alert-rules.yml) e envia alertas a `htt
 | Webhook MITRE | `http://mitre-receiver:8000/webhook/alertmanager` |
 | Credencial webhook | `/etc/alertmanager/secrets/mitre-token` |
 
-**Lacuna relevante:** no Compose base a pasta do token e o serviço `mitre-receiver` não são montados/instanciados; o [overlay MITRE](../mitre/compose.mitre.yml) é opcional, usa rede externa nomeada explicitamente e precisa de secrets locais. Por isso, a prontidão e a entrega do receiver devem ser **verificadas**, não assumidas. A presença de `default-log` não configura e-mail, Discord ou PagerDuty.
+O Compose base agora inclui o init de credenciais e o receptor MITRE interno. O Alertmanager usa o token do volume somente leitura e depende do receiver saudável. A presença de `default-log` não configura e-mail, Discord ou PagerDuty. A entrega diagnóstica firing/resolved foi comprovada com a configuração local de auditoria em 24/11/2026; a nova configuração integrada requer regressão.
 
 ## Diagnóstico não destrutivo
 
