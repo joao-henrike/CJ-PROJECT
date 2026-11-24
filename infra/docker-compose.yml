@@ -157,8 +157,6 @@ services:
       PORT: "3000"
     deploy:
       replicas: ${FRONTEND_REPLICAS:-2}
-      restart_policy:
-        condition: on-failure
     networks:
       - bank_net
     restart: unless-stopped
@@ -205,8 +203,6 @@ services:
         condition: service_healthy
     deploy:
       replicas: ${AUTH_REPLICAS:-2}
-      restart_policy:
-        condition: on-failure
     networks:
       - bank_net
       - data_net
@@ -243,8 +239,6 @@ services:
         condition: service_healthy
     deploy:
       replicas: ${ACCOUNTS_REPLICAS:-2}
-      restart_policy:
-        condition: on-failure
     networks:
       - bank_net
       - data_net
@@ -270,8 +264,6 @@ services:
         condition: service_healthy
     deploy:
       replicas: ${PAYMENTS_REPLICAS:-2}
-      restart_policy:
-        condition: on-failure
     networks:
       - bank_net
     restart: unless-stopped
@@ -529,6 +521,9 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?Defina GRAFANA_ADMIN_PASSWORD em infra/.env}"
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_PLUGINS_PREINSTALL_SYNC: "alexanderzobnin-zabbix-app@6.10.1"
+      # Bundled plugins cannot be replaced on the read-only root filesystem.
+      # Upgrade via reviewed image releases instead of startup auto-updates.
+      GF_PLUGINS_PREINSTALL_AUTO_UPDATE: "false"
       ZABBIX_GRAFANA_PASSWORD: "${ZABBIX_GRAFANA_PASSWORD:?Defina ZABBIX_GRAFANA_PASSWORD em infra/.env}"
     volumes:
       - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
