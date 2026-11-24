@@ -207,8 +207,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le, job) (rate(bank_db_pool_wait_seconds_bucket[5m])))",
-          "legendFormat": "{{job}} {{instance}}"
+          "expr": "histogram_quantile(0.95, sum by (le, job) (rate(bank_db_pool_wait_seconds_bucket[5m]))) and on(job) (sum by(job) (rate(bank_db_pool_wait_seconds_count[5m])) > 0)",
+          "legendFormat": "{{job}}"
         }
       ],
       "fieldConfig": {
@@ -223,7 +223,8 @@
           "placement": "bottom",
           "showLegend": true
         }
-      }
+      },
+      "description": "P95 da espera por pool, agregado por serviço. Lacunas indicam ausência de observações suficientes ou de coleta."
     },
     {
       "id": 7,

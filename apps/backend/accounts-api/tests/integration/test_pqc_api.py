@@ -160,3 +160,21 @@ def test_pix_duas_contas_pqc(monkeypatch):
     shared, ciphertext = kem.public_key().encapsulate()
     assert kem.decapsulate(ciphertext) == shared
     print("PASS: ML-KEM-768 encapsulamento/decapsulamento (primitiva isolada)")
+
+
+def test_http_metrics_initialization_does_not_record_requests():
+    from aurora_common.metrics import HttpMetrics, create_registry
+
+    registry = create_registry()
+    metrics = HttpMetrics("accounts-api", registry)
+    route = "/transactions/:id/signed-receipt"
+    labels = {"servico": "accounts-api", "rota": route, "metodo": "GET", "status": "200"}
+    metrics.initialize(route, "GET", 200)
+    assert registry.get_sample_value("bank_http_requests_total", labels) == 0
+    assert registry.get_sample_value("bank_http_request_duration_seconds_count", labels) == 0
+    assert registry.get_sample_value("bank_http_request_duration_seconds_sum", labels) == 0
+    metrics.observe(route, "GET", 200, 0.02)
+    metrics.initialize(route, "GET", 200)
+    assert registry.get_sample_value("bank_http_requests_total", labels) == 1
+    assert registry.get_sample_value("bank_http_request_duration_seconds_count", labels) == 1
+    assert registry.get_sample_value("bank_http_request_duration_seconds_sum", labels) == 0.02

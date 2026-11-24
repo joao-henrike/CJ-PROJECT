@@ -316,7 +316,7 @@
         "spec": {
           "id": 3,
           "title": "% de transferências com sucesso (15m)",
-          "description": "",
+          "description": "Taxa de eventos contabilizados; sem operações na janela, taxa indefinida.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -333,7 +333,7 @@
                         "name": "Prometheus"
                       },
                       "spec": {
-                        "expr": "100 * (sum(rate(bank_transfers_total{status=\"success\"}[15m])) or vector(0)) / sum(rate(bank_transfers_total[15m]))"
+                        "expr": "100 * sum(rate(bank_transfers_total{status=\"success\"}[15m])) / (sum(rate(bank_transfers_total[15m])) > 0)"
                       }
                     },
                     "refId": "A",
@@ -389,7 +389,8 @@
                       }
                     ]
                   },
-                  "decimals": 2
+                  "decimals": 2,
+                  "noValue": "Sem operações / dados"
                 },
                 "overrides": []
               }
@@ -615,7 +616,7 @@
                         "name": "Prometheus"
                       },
                       "spec": {
-                        "expr": "sum(rate(bank_http_request_duration_seconds_sum{servico=\"accounts-api\"}[5m])) / sum(rate(bank_http_request_duration_seconds_count{servico=\"accounts-api\"}[5m]))",
+                        "expr": "sum(rate(bank_http_request_duration_seconds_sum{job=\"accounts-api\"}[5m])) / (sum(rate(bank_http_request_duration_seconds_count{job=\"accounts-api\"}[5m])) > 0)",
                         "legendFormat": "tempo medio (s)"
                       }
                     },
@@ -955,7 +956,7 @@
                         "name": "Loki"
                       },
                       "spec": {
-                        "expr": "{job=\"containers\"}"
+                        "expr": "{job=\"containers\",compose_project=\"cj-project\"}"
                       }
                     },
                     "refId": "A",
