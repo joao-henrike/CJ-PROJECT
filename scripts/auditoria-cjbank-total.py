@@ -460,10 +460,13 @@ def active_test():
 def apply_zabbix_scope(rpc):
     """Local migration: changes only enabled flags, no deletes or restarts."""
     get_containers()
+    say('PRECHECK 1: cobertura independente de host e containers')
     for job, metric in [('node-exporter','node_cpu_seconds_total'),('cadvisor','container_last_seen')]:
         up=prom('up{job="'+job+'"}')
         if not up or any(float(r['value'][1])!=1 for r in up) or not prom(metric+'{job="'+job+'"}'):
             raise RuntimeError('Independent monitoring not available')
+        say('PASS: coleta '+job+' confirmada')
+    say('PRECHECK 2: host e templates Zabbix')
     hosts=rpc('host.get',{'filter':{'host':['Zabbix server']},'output':['hostid','host','status'],'selectParentTemplates':['templateid','name']})
     if len(hosts)!=1 or hosts[0]['status']!='0':
         raise RuntimeError('Unexpected Zabbix server host')
@@ -478,9 +481,32 @@ def apply_zabbix_scope(rpc):
             'StartVMwareCollectors':('vmware collector',),
             'StartReportWriters':('report writer','report manager'),
             'StartConnectors':('connector worker','connector manager')}
-    cfg=exec_service('zabbix-server','cat','/etc/zabbix/zabbix_server.conf').decode()
-    procs=docker('top',cname('zabbix-server'),'-eo','args').decode().lower()
-    if not any('zabbix_server: '+n in procs for n in ('history syncer','poller','trapper')):
+    say('PRECHECK 3: configuração local do servidor Zabbix')
+    name=cname('zabbix-server')
+    # Read only the fixed Zabbix configuration paths; never print contents.
+    cfg=None
+    probe='for p in /etc/zabbix/zabbix_server.conf /usr/local/etc/zabbix/zabbix_server.conf /usr/local/etc/zabbix_server.conf; do if [ -f "$p" ] && [ -r "$p" ]; then cat "$p"; exit $?; fi; done; exit 44'
+    for args in [('cat','/etc/zabbix/zabbix_server.conf'),('sh','-c',probe)]:
+        result=run(DOCKER+['exec',name,*args],check=False)
+        if result.returncode==0 and result.stdout.strip():
+            cfg=result.stdout.decode()
+            say('PASS: configuração legível')
+            break
+        say(f'REVIEW: leitura da configuração ({args[0]}) exit={result.returncode}')
+    if cfg is None:
+        raise RuntimeError('Zabbix configuration could not be read')
+    say('PRECHECK 4: processos efetivamente em execução')
+    procs=None
+    for args in [('top',name,'-eo','pid,args'),('top',name),('exec',name,'ps','-o','pid,args')]:
+        result=run(DOCKER+list(args),check=False)
+        if result.returncode==0:
+            candidate=result.stdout.decode(errors='replace').lower()
+            if any('zabbix_server: '+n in candidate for n in ('history syncer','poller','trapper')):
+                procs=candidate
+                say('PASS: processos confirmados via '+args[0])
+                break
+        say(f'REVIEW: processos não confirmados ({args[0]}) exit={result.returncode}')
+    if procs is None:
         raise RuntimeError('Cannot confirm process list')
     env=dict(x.split('=',1) for x in active('zabbix-server')[0]['Config']['Env'] if '=' in x)
     for param,names in groups.items():
@@ -489,6 +515,7 @@ def apply_zabbix_scope(rpc):
             say('Optional process configured or running: '+param)
             raise RuntimeError('Optional process is not out of scope')
         say('PASS: optional process absent from running list and no enabled setting found: '+param)
+    say('PRECHECK 5: itens, regras de descoberta e origem dos templates')
     keys={'zabbix[process,'+n+',avg,busy]' for names in groups.values() for n in names}
     keys.update({'zabbix[vmware,buffer,pused]','zabbix[connector_queue]'})
     items=rpc('item.get',{'hostids':[hid],'output':['itemid','templateid','interfaceid','key_','status','state','lastclock','master_itemid']})
@@ -512,6 +539,7 @@ def apply_zabbix_scope(rpc):
     rule_ids={r['itemid'] for r in lr}
     if any(i['status']=='0' and i['interfaceid']!='0' and i['itemid'] not in selected|rule_ids for i in items+rules):
         raise RuntimeError('Retained item uses agent interface')
+    say('PRECHECK 6: dependências das triggers')
     triggers=rpc('trigger.get',{'hostids':[hid],'output':['triggerid','status'],'selectItems':['itemid']})
     chosen=[]
     for t in triggers:
@@ -526,6 +554,7 @@ def apply_zabbix_scope(rpc):
     say(f'Scope: Linux={len(li)}, optional={len(op)}, discovery={len(lr)}, triggers={len(chosen)}; changes={len(plan)}')
     if not plan:
         status('PASS','Escopo Zabbix já aplicado');return
+    say('PRECHECK 7: snapshot antes das alterações')
     fd,filename=tempfile.mkstemp(prefix='cjbank-zabbix-scope-',suffix='.json')
     with os.fdopen(fd,'w') as f:json.dump({'hostid':hid,'host':h['host'],'changes':plan},f,indent=2)
     say('Snapshot de estados anteriores: '+filename)
