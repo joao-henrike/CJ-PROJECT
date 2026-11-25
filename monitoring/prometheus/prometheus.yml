@@ -26,10 +26,6 @@ scrape_configs:
     static_configs:
       - targets: ["cadvisor:8080"]
 
-  # Nota: o gateway (Nginx) ainda nao expoe metricas Prometheus neste MVP -
-  # isso exigiria o nginx-prometheus-exporter (ou o modulo stub_status +
-  # exporter dedicado). Fica como melhoria de Sprint 2/3 (ver docs/architecture.md).
-
   - job_name: "frontend"
     metrics_path: /metrics
     dns_sd_configs:
@@ -98,3 +94,26 @@ scrape_configs:
   - job_name: "postgres-exporter"
     static_configs:
       - targets: ["postgres-exporter:9187"]
+
+  - job_name: "nginx-exporter"
+    static_configs:
+      - targets: ["nginx-exporter-firewall:9113"]
+        labels:
+          component: firewall
+      - targets: ["nginx-exporter-gateway:9113"]
+        labels:
+          component: gateway
+      - targets: ["nginx-exporter-gateway-standby:9113"]
+        labels:
+          component: gateway-standby
+    # TLS edge is optional in plain HTTP deployments.
+    dns_sd_configs:
+      - names: ["nginx-exporter-tls-edge"]
+        type: A
+        port: 9113
+        refresh_interval: 10s
+    relabel_configs:
+      - source_labels: [__meta_dns_name]
+        regex: nginx-exporter-tls-edge
+        target_label: component
+        replacement: tls-edge

@@ -55,6 +55,15 @@ networks:
         - subnet: 172.30.60.0/24
           gateway: 172.30.60.1
 
+  # Isolated status traffic: no host port or application data network.
+  nginx_metrics_net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.70.0/24
+          gateway: 172.30.70.1
+
 volumes:
   mariadb_data:
   prometheus_data:
@@ -88,6 +97,7 @@ services:
     networks:
       - edge_net
       - client_net
+      - nginx_metrics_net
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/firewall-health"]
@@ -115,6 +125,7 @@ services:
     networks:
       - edge_net
       - bank_net
+      - nginx_metrics_net
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/gateway-health"]
@@ -141,6 +152,7 @@ services:
     networks:
       - edge_net
       - bank_net
+      - nginx_metrics_net
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/gateway-health"]
@@ -152,6 +164,45 @@ services:
   # ==========================================================================
   # FRONTEND — container proprio, isolado de qualquer logica de backend
   # ==========================================================================
+
+  nginx-exporter-firewall:
+    image: nginx/nginx-prometheus-exporter:1.5.1
+    user: "65534:65534"
+    command:
+      - "--nginx.scrape-uri=http://firewall:8083/stub_status"
+    networks:
+      - nginx_metrics_net
+      - observability_net
+    depends_on:
+      firewall:
+        condition: service_healthy
+    restart: unless-stopped
+
+  nginx-exporter-gateway:
+    image: nginx/nginx-prometheus-exporter:1.5.1
+    user: "65534:65534"
+    command:
+      - "--nginx.scrape-uri=http://gateway:8083/stub_status"
+    networks:
+      - nginx_metrics_net
+      - observability_net
+    depends_on:
+      gateway:
+        condition: service_healthy
+    restart: unless-stopped
+
+  nginx-exporter-gateway-standby:
+    image: nginx/nginx-prometheus-exporter:1.5.1
+    user: "65534:65534"
+    command:
+      - "--nginx.scrape-uri=http://gateway-standby:8083/stub_status"
+    networks:
+      - nginx_metrics_net
+      - observability_net
+    depends_on:
+      gateway-standby:
+        condition: service_healthy
+    restart: unless-stopped
 
   frontend:
     build: ../apps/frontend

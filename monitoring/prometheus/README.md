@@ -8,11 +8,11 @@
 - Imagem local baseada em `v3.13.5`; rede `bank_net` e `observability_net`; volume `prometheus_data:/prometheus` para TSDB.
 - Inicialização: `--config.file=/etc/prometheus/prometheus.yml`, `--storage.tsdb.path=/prometheus`, `--storage.tsdb.retention.time=15d`, `--web.enable-lifecycle`.
 - `global.scrape_interval: 15s`; `evaluation_interval: 15s`; `external_labels: projeto=painel-governanca-cibersegurança, cenario=banco`.
-- Jobs (em `scrape_configs`): `prometheus`, `node-exporter`, `cadvisor`, `frontend`, `auth-service`, `accounts-api`, `payments-service`, `alertmanager`, `grafana`, `loki`, `alloy`, `mitre-receiver`, `postgres-exporter`.
-- Aplicação exporta métricas HTTP `bank_http_requests_total`, `bank_http_request_duration_seconds`, e indicadores de login/transferência. O Nginx gateway **não** possui exporter Prometheus.
+- Jobs (em `scrape_configs`): `prometheus`, `node-exporter`, `cadvisor`, `frontend`, `auth-service`, `accounts-api`, `payments-service`, `alertmanager`, `grafana`, `loki`, `alloy`, `mitre-receiver`, `postgres-exporter`, `nginx-exporter`.
+- Aplicação exporta métricas HTTP `bank_http_requests_total`, `bank_http_request_duration_seconds`, e indicadores de login/transferência. Nginx usa exporter dedicado por componente (stub_status), coleta pendente de regressão.
 - Alertmanager é `alertmanager:9093`; regras carregadas em `/etc/prometheus/alert-rules.yml` (arquivos incorporados à imagem, 0444).
 
-## Treze regras declaradas
+## Quatorze regras declaradas
 
 | Grupo | Alerta | Expressão/limiar | Sustentação |
 | --- | --- | --- | --- |
@@ -30,6 +30,7 @@
 | observabilidade | `ObservabilityScrapeUnavailable` | scrape falho ou série up ausente de Alertmanager, Grafana, Loki, Alloy, MITRE ou PostgreSQL exporter | 1m |
 | observabilidade | `ApplicationTargetsMissing` | nenhum target descoberto para um job da aplicação | 1m |
 | observabilidade | `ZabbixPostgresUnavailable` | pg_up=0 ou série ausente | 1m |
+| observabilidade | `NginxStatusUnavailable` | exporter/status indisponível ou série obrigatória ausente | 1m |
 
 **Não confunda expressão declarada e alerta disparado.** Por exemplo, a expressão de erro de transferências divide contadores: se não existirem eventos no período, pode resultar em vetor vazio. Para réplicas, alvos por nome de serviço não garantem captura de cada réplica.
 
@@ -78,3 +79,8 @@ Expansão MITRE: 12 jobs, baseline local de 16 targets e 12 regras; coleta anter
 13 jobs, 17 targets esperados e 13 regras após implantação. `postgres-exporter` distingue saúde HTTP do exporter e conexão ao banco via `pg_up`; métricas de `pg_stat_database` são coletadas com conta dedicada. Nenhuma porta nova publicada. Ver documentação Zabbix. A coleta nova aguarda regressão local.
 
 Regressão 24/11/2026 21:40 (-03:00), commit 31f16cf: 13 jobs, 17 targets UP, 13 regras saudáveis; PostgreSQL pg_up=1 e quatro famílias pg_stat_database validadas para zabbix. O dashboard PostgreSQL usa essas famílias e aguarda validação de suas consultas derivadas.
+
+
+### Nginx — expansão de coleta
+
+Quatro exporters v1.5.1 no perfil HTTPS, três no HTTP. Cada instância coleta stub_status do firewall, gateway, standby ou TLS edge. Porta 8083 não publicada, allow somente 172.30.70.0/24 da rede interna nginx_metrics_net; demais origens negadas. Rota /stub_status nos listeners normais responde 404. Exporters sem portas publicadas e sem acesso direto às redes transacionais, ligados à rede dedicada e observability_net. A rede dedicada dá alcance aos listeners Nginx, não a serviços de banco. Não usar como rede de clientes. Verificar sobreposição de sub-redes antes da implantação. Prometheus: 14 jobs, 20 targets no HTTP ou 21 no HTTPS, 14 regras. TLS edge descoberto por DNS quando ativo; ausência total desse alvo opcional precisa ser verificada pelo auditor independente. Métricas: nginx_up, conexões aceitas/ativas/atendidas/lendo/escrevendo/aguardando e total de requisições. Contadores incluem healthchecks e scrapes; não equivalem a tráfego financeiro. Nginx OSS stub_status não fornece latências nem códigos HTTP por rota; logs e métricas de app continuam necessários. Não há mock. Implantação, isolamento e consultas ainda precisam de validação local. Upstream: https://github.com/nginx/nginx-prometheus-exporter/tree/v1.5.1.
