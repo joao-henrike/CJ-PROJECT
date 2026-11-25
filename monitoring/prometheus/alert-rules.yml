@@ -123,12 +123,13 @@ groups:
     rules:
       - alert: ObservabilityScrapeUnavailable
         expr: |
-          (up{job=~"alertmanager|grafana|loki|alloy|mitre-receiver"} == 0)
+          (up{job=~"alertmanager|grafana|loki|alloy|mitre-receiver|postgres-exporter"} == 0)
           or absent(up{job="alertmanager"})
           or absent(up{job="grafana"})
           or absent(up{job="loki"})
           or absent(up{job="alloy"})
           or absent(up{job="mitre-receiver"})
+          or absent(up{job="postgres-exporter"})
         for: 1m
         labels:
           severity: warning
@@ -148,3 +149,15 @@ groups:
         annotations:
           summary: "Nenhum target descoberto para {{ $labels.job }}"
           description: "Nenhuma serie up para o job. Verifique DNS e replicas. A regra nao detecta perda parcial de replicas."
+
+      - alert: ZabbixPostgresUnavailable
+        expr: |
+          (pg_up{job="postgres-exporter"} == 0)
+          or absent(pg_up{job="postgres-exporter"})
+        for: 1m
+        labels:
+          severity: warning
+          asset: zabbix-db
+        annotations:
+          summary: "PostgreSQL do Zabbix sem coleta funcional"
+          description: "Falha de conexao SQL ou ausencia da metrica pg_up. Verifique o exporter e o banco."

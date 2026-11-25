@@ -8,11 +8,11 @@
 - Imagem local baseada em `v3.13.5`; rede `bank_net` e `observability_net`; volume `prometheus_data:/prometheus` para TSDB.
 - Inicialização: `--config.file=/etc/prometheus/prometheus.yml`, `--storage.tsdb.path=/prometheus`, `--storage.tsdb.retention.time=15d`, `--web.enable-lifecycle`.
 - `global.scrape_interval: 15s`; `evaluation_interval: 15s`; `external_labels: projeto=painel-governanca-cibersegurança, cenario=banco`.
-- Jobs (em `scrape_configs`): `prometheus`, `node-exporter`, `cadvisor`, `frontend`, `auth-service`, `accounts-api`, `payments-service`, `alertmanager`, `grafana`, `loki`, `alloy`, `mitre-receiver`.
+- Jobs (em `scrape_configs`): `prometheus`, `node-exporter`, `cadvisor`, `frontend`, `auth-service`, `accounts-api`, `payments-service`, `alertmanager`, `grafana`, `loki`, `alloy`, `mitre-receiver`, `postgres-exporter`.
 - Aplicação exporta métricas HTTP `bank_http_requests_total`, `bank_http_request_duration_seconds`, e indicadores de login/transferência. O Nginx gateway **não** possui exporter Prometheus.
 - Alertmanager é `alertmanager:9093`; regras carregadas em `/etc/prometheus/alert-rules.yml` (arquivos incorporados à imagem, 0444).
 
-## Doze regras declaradas
+## Treze regras declaradas
 
 | Grupo | Alerta | Expressão/limiar | Sustentação |
 | --- | --- | --- | --- |
@@ -27,8 +27,9 @@
 | pqc | `PQCReceiptSigningErrors` | incremento de erros de assinatura em 5m > 0 | 30s |
 | capacidade | `BackendAdmissionSaturation` | requisições admitidas/capacidade > 85% | 2m |
 | capacidade | `BackendDatabasePoolTimeout` | incremento de timeouts do pool em 5m > 0 | 1m |
-| observabilidade | `ObservabilityScrapeUnavailable` | scrape falho ou série up ausente de Alertmanager, Grafana, Loki, Alloy ou MITRE | 1m |
+| observabilidade | `ObservabilityScrapeUnavailable` | scrape falho ou série up ausente de Alertmanager, Grafana, Loki, Alloy, MITRE ou PostgreSQL exporter | 1m |
 | observabilidade | `ApplicationTargetsMissing` | nenhum target descoberto para um job da aplicação | 1m |
+| observabilidade | `ZabbixPostgresUnavailable` | pg_up=0 ou série ausente | 1m |
 
 **Não confunda expressão declarada e alerta disparado.** Por exemplo, a expressão de erro de transferências divide contadores: se não existirem eventos no período, pode resultar em vetor vazio. Para réplicas, alvos por nome de serviço não garantem captura de cada réplica.
 
@@ -71,3 +72,7 @@ O Dockerfile copia exclusivamente os dois YAML versionados com proprietário roo
 Os endpoints nativos foram consultados pela rede interna: Alertmanager 120, Grafana 501, Loki 373 e Alloy 98 famílias. São 1092 famílias expostas, não contagem de séries armazenadas. A expansão para onze jobs requer rebuild e validação dos targets e regras em execução. As regras de ausência detectam a perda completa de um job; perda parcial de réplicas exige fonte independente de quantidade desejada. O Alertmanager não consegue entregar notificações enquanto ele próprio estiver indisponível; alertas locais não substituem monitoramento externo. Nenhuma porta nova foi publicada.
 
 Expansão MITRE: 12 jobs, baseline local de 16 targets e 12 regras; coleta anterior 11 jobs/15 targets aprovada. Novo job exige rebuild e regressão.
+
+### PostgreSQL do Zabbix
+
+13 jobs, 17 targets esperados e 13 regras após implantação. `postgres-exporter` distingue saúde HTTP do exporter e conexão ao banco via `pg_up`; métricas de `pg_stat_database` são coletadas com conta dedicada. Nenhuma porta nova publicada. Ver documentação Zabbix. A coleta nova aguarda regressão local.
