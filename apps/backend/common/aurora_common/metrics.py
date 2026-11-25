@@ -44,6 +44,12 @@ class HttpMetrics:
         self.inflight = Gauge("bank_http_inflight_requests", "Active admitted HTTP requests", ["servico"], registry=registry).labels(servico=service)
         self.rejected = Counter("bank_http_overload_rejections_total", "HTTP requests rejected by admission control", ["servico"], registry=registry).labels(servico=service)
         self.capacity = Gauge("bank_http_inflight_capacity", "Maximum admitted HTTP requests per replica", ["servico"], registry=registry).labels(servico=service)
+        self._workload = Counter(
+            "bank_http_workload_requests_total",
+            "Completed HTTP requests excluding health and metrics endpoints",
+            ["servico"],
+            registry=registry,
+        ).labels(servico=service)
         self._duration = Histogram(
             "bank_http_request_duration_seconds",
             "Duracao das requisicoes HTTP em segundos",
@@ -68,6 +74,8 @@ class HttpMetrics:
         labels = {"servico": self._service, "rota": route, "metodo": method, "status": str(status)}
         self._duration.labels(**labels).observe(seconds)
         self._total.labels(**labels).inc()
+        if route not in ("/health", "/metrics"):
+            self._workload.inc()
 
 
 def render_metrics(registry: CollectorRegistry) -> tuple[bytes, str]:

@@ -34,8 +34,8 @@ class HttpMetricsRecorder(Protocol):
 class HttpMetricsMiddleware:
     """Registra contagem e duração de TODA requisição HTTP (inclui /health e /metrics).
 
-    O autoscaler soma `bank_http_requests_total` de todas as rotas, então nada
-    pode ficar de fora da contagem.
+    As métricas HTTP gerais incluem todas as rotas. O contador de workload
+    separado exclui /health e /metrics para orientar o autoscaler.
     """
 
     def __init__(self, app: Any, recorder: HttpMetricsRecorder) -> None:
