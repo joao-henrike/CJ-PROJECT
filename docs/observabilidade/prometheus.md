@@ -11,3 +11,7 @@ O job postgres-exporter usa pg_monitor no PostgreSQL do Zabbix; validação loca
 O job nginx-exporter tem três alvos estáticos e um TLS edge opcional descoberto por DNS; esperado 21 targets no perfil HTTPS. Ver [detalhes](../../monitoring/prometheus/README.md). Implantação pendente de regressão. PostgreSQL já foi homologado na auditoria de 24/11/2026.
 
 Regressão 24/11/2026 21:50 (-03:00), commit a898688: 374 PASS, zero FAIL, 4 GAP; 14 jobs, 21 targets UP e 14 regras saudáveis/inativas; 8 famílias Nginx, cada uma com quatro séries e componentes identificados; 248 séries no job, quatro exporters sem portas publicadas, HTTPS tls-health OK e /stub_status HTTP 404 no listener HTTPS. Loki registrou quatro linhas por exporter. Os 92 painéis anteriores permaneceram importados e as 92 consultas sem erros de execução (20 resultados NO_DATA em duas rotas). O teste não comprova isolamento de todas as origens nem disparo efetivo da nova regra.
+
+Regressão 24/11/2026 21:53 (-03:00), commit fb3ecec: 395 PASS, zero FAIL, 4 GAP, 8 dashboards e 102 painéis sincronizados, 102 consultas por duas rotas. Nginx: 8 consultas PASS e 2 ZERO com amostras nas duas rotas; importação e expressões confirmadas. Inspeção visual pendente.
+
+Expansão HTTPS: três jobs opcionais Blackbox, total de 17 jobs/24 targets esperados no perfil HTTPS e 16 regras. Ver documentação do componente. Regressão pendente.

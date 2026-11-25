@@ -365,7 +365,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
 
 <!-- CJ-INVENTORY:BEGIN -->
 
-**594 arquivos versionados · 101 diretórios**
+**595 arquivos versionados · 101 diretórios**
 
 Árvore integral gerada a partir dos arquivos rastreados pelo Git. Expanda as áreas para navegar.
 
@@ -1051,6 +1051,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
     - [Dockerfile](monitoring/prometheus/Dockerfile)
     - [README.md](monitoring/prometheus/README.md)
     - [alert-rules.yml](monitoring/prometheus/alert-rules.yml)
+    - [blackbox.yml](monitoring/prometheus/blackbox.yml)
     - [prometheus.yml](monitoring/prometheus/prometheus.yml)
   - [zabbix/](monitoring/zabbix/)
     - [templates/](monitoring/zabbix/templates/)

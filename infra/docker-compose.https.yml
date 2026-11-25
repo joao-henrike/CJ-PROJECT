@@ -77,3 +77,40 @@ services:
     cpus: 0.5
     mem_limit: 64m
     pids_limit: 64
+
+  # Optional HTTPS monitoring; mount only public CA, never private keys.
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.27.0
+    profiles: ["https"]
+    user: "65534:65534"
+    command:
+      - "--config.file=/etc/blackbox_exporter/config.yml"
+    volumes:
+      - ../monitoring/prometheus/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+      - type: bind
+        source: ./.local-ca/ca.crt
+        target: /etc/blackbox_exporter/ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      - client_net
+      - observability_net
+    depends_on:
+      tls-edge:
+        condition: service_healthy
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    cpus: 0.5
+    mem_limit: 128m
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+        labels: "com.docker.compose.project,com.docker.compose.service"

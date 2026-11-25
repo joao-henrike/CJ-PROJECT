@@ -117,3 +117,46 @@ scrape_configs:
         regex: nginx-exporter-tls-edge
         target_label: component
         replacement: tls-edge
+
+  # Optional HTTPS profile: DNS discovery avoids false DOWN targets in HTTP-only mode.
+  - job_name: "blackbox-exporter"
+    dns_sd_configs:
+      - names: ["blackbox-exporter"]
+        type: A
+        port: 9115
+        refresh_interval: 10s
+    relabel_configs:
+      - target_label: instance
+        replacement: blackbox-exporter:9115
+
+  - job_name: "blackbox-tls"
+    metrics_path: /probe
+    scrape_timeout: 10s
+    params:
+      module: ["cjbank_tls_health"]
+    dns_sd_configs:
+      - names: ["blackbox-exporter"]
+        type: A
+        port: 9115
+        refresh_interval: 10s
+    relabel_configs:
+      - target_label: __param_target
+        replacement: "https://tls-edge/tls-health"
+      - target_label: instance
+        replacement: "https://tls-edge/tls-health"
+
+  - job_name: "blackbox-bank-https"
+    metrics_path: /probe
+    scrape_timeout: 10s
+    params:
+      module: ["cjbank_auth_health"]
+    dns_sd_configs:
+      - names: ["blackbox-exporter"]
+        type: A
+        port: 9115
+        refresh_interval: 10s
+    relabel_configs:
+      - target_label: __param_target
+        replacement: "https://tls-edge/api/auth/health"
+      - target_label: instance
+        replacement: "https://tls-edge/api/auth/health"
