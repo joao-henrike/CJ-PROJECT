@@ -26,12 +26,15 @@ PARSER.add_argument('--minutes', type=int, default=60, choices=range(15, 181), m
 PARSER.add_argument('--wait', type=int, default=90, help='limite de espera por scrapes')
 PARSER.add_argument('--active-alert-test', action='store_true', help='Prometheus temporário; gera firing/resolved diagnósticos reais, sem parar serviços')
 PARSER.add_argument('--report', default=None)
+PARSER.add_argument('--reload-grafana-provisioning', action='store_true', help='Recarregar explicitamente dashboards versionados pela API administrativa local antes da auditoria Grafana')
 PARSER.add_argument('--zabbix-only', action='store_true', help='Inventário detalhado do Zabbix sem repetir as demais verificações')
 PARSER.add_argument('--apply-zabbix-scope', action='store_true', help='Aplicar escopo local explícito; exige --zabbix-only')
 PARSER.add_argument('--zabbix-detail', action='store_true', help='Incluir IDs, herança, interfaces e dependências dos itens Zabbix')
 ARGS = PARSER.parse_args()
 if ARGS.apply_zabbix_scope and not ARGS.zabbix_only:
     PARSER.error('--apply-zabbix-scope exige --zabbix-only')
+if ARGS.zabbix_only and ARGS.reload_grafana_provisioning:
+    PARSER.error('--reload-grafana-provisioning não pode ser combinado com --zabbix-only')
 if ARGS.zabbix_only and ARGS.active_alert_test:
     PARSER.error('--zabbix-only não pode ser combinado com --active-alert-test')
 ROOT = Path(ARGS.root).expanduser().resolve()
@@ -312,6 +315,25 @@ def grafana_checks():
     global GRAFANA_HEADERS
     auth=base64.b64encode((ENV.get('GRAFANA_ADMIN_USER','admin')+':'+ENV['GRAFANA_ADMIN_PASSWORD']).encode()).decode()
     GRAFANA_HEADERS={'Authorization':'Basic '+auth}
+    if ARGS.reload_grafana_provisioning:
+        # Explicit mutation only; validate file inventory and verify mounted content first.
+        check=run([sys.executable,str(ROOT/'scripts/validate-grafana-provisioning.py')],check=False)
+        if check.returncode!=0:
+            raise RuntimeError('Dashboard structural validation failed')
+        for filename,d in DASHES:
+            local=ROOT/'monitoring/grafana/provisioning/dashboards/json'/Path(filename).name
+            remote='/etc/grafana/provisioning/dashboards/json/'+local.name
+            mounted=exec_service('grafana','cat',remote)
+            if json.loads(mounted)!=json.loads(local.read_text(encoding='utf-8')):
+                status('FAIL','Arquivo montado Grafana '+local.name,'conteúdo diferente do Git local; recarga não executada')
+                return
+        status('PASS','Arquivos montados Grafana','modelos JSON correspondem ao checkout')
+        try:
+            http(G,'/api/admin/provisioning/dashboards/reload',body={},headers=GRAFANA_HEADERS,timeout=90)
+            status('PASS','Recarga de provisionamento Grafana','API retornou sucesso; importação será verificada separadamente')
+        except Exception as e:
+            status('FAIL','Recarga de provisionamento Grafana',err(e))
+    # A successful API reload is not sufficient: verify every imported ID below.
     search=http(G,'/api/search',{'type':'dash-db'},headers=GRAFANA_HEADERS)
     imported={d.get('uid') for d in search}
     for ds in ['prometheus','loki','zabbix']:
@@ -326,9 +348,16 @@ def grafana_checks():
         say('\n--- '+title+' ---')
         status('PASS' if uid in imported else 'FAIL','Importação '+uid)
         try:
-            live=http(G,'/api/dashboards/uid/'+uid,headers=GRAFANA_HEADERS)
-            ld=live['dashboard'];_,_,lp=dashboard_model(ld)
-            ids={x[0] for x in panels};lids={x[0] for x in lp}
+            ids={x[0] for x in panels}
+            deadline=time.monotonic()+min(max(ARGS.wait,0),120)
+            while True:
+                live=http(G,'/api/dashboards/uid/'+uid,headers=GRAFANA_HEADERS)
+                ld=live['dashboard'];_,_,lp=dashboard_model(ld)
+                lids={x[0] for x in lp}
+                if ids==lids or time.monotonic()>=deadline:
+                    break
+                say(f'  Aguardando provisionamento {uid}: local={len(ids)} remoto={len(lids)}')
+                time.sleep(5)
             status('PASS' if ids==lids else 'FAIL','Painéis importados '+uid,f'local={len(ids)} remoto={len(lids)}')
             lq={(x[0],ref):t.get('expr','') for x in lp for ref,ds,t in x[3]}
             dq={(x[0],ref):t.get('expr','') for x in panels for ref,ds,t in x[3]}
@@ -726,7 +755,7 @@ def coverage_checks():
 
 say('CJ BANK — AUDITORIA TOTAL DE OBSERVABILIDADE')
 say('Data: '+dt.datetime.now().astimezone().isoformat());say('Janela Grafana: '+str(ARGS.minutes)+' min')
-say('Modo de aplicação explícita do escopo Zabbix, com snapshot.' if ARGS.apply_zabbix_scope else 'Somente leitura, exceto teste isolado explicitamente solicitado e sessão de login Zabbix.')
+say('Modo de aplicação explícita do escopo Zabbix, com snapshot.' if ARGS.apply_zabbix_scope else 'Recarga explícita do provisionamento Grafana; demais verificações somente leitura, exceto teste ativo opcional e sessão Zabbix.' if ARGS.reload_grafana_provisioning else 'Somente leitura, exceto teste isolado explicitamente solicitado e sessão de login Zabbix.')
 try:
     sections = [('Git, documentação e estrutura',static_checks),('Docker, serviços e hardening',docker_checks),('Prometheus, regras e exporters',prometheus_checks),('Alertmanager e MITRE',alert_checks),('Loki e Alloy',loki_checks),('Grafana: todas as consultas',grafana_checks),('Zabbix: hosts, itens e triggers',zabbix_checks),('Cobertura e lacunas restantes',coverage_checks)]
     if ARGS.zabbix_only:
