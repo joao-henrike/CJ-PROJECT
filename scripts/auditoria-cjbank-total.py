@@ -26,7 +26,11 @@ PARSER.add_argument('--minutes', type=int, default=60, choices=range(15, 181), m
 PARSER.add_argument('--wait', type=int, default=90, help='limite de espera por scrapes')
 PARSER.add_argument('--active-alert-test', action='store_true', help='Prometheus temporário; gera firing/resolved diagnósticos reais, sem parar serviços')
 PARSER.add_argument('--report', default=None)
+PARSER.add_argument('--zabbix-only', action='store_true', help='Inventário detalhado do Zabbix sem repetir as demais verificações')
+PARSER.add_argument('--zabbix-detail', action='store_true', help='Incluir IDs, herança, interfaces e dependências dos itens Zabbix')
 ARGS = PARSER.parse_args()
+if ARGS.zabbix_only and ARGS.active_alert_test:
+    PARSER.error('--zabbix-only não pode ser combinado com --active-alert-test')
 ROOT = Path(ARGS.root).expanduser().resolve()
 if not (ROOT / 'infra/docker-compose.yml').is_file():
     sys.exit('Execute na raiz do CJ-PROJECT ou use --root ~/CJ-PROJECT')
@@ -461,12 +465,30 @@ def zabbix_checks():
     version=rpc('apiinfo.version',[]);say('Versão Zabbix: '+version)
     token=rpc('user.login',{'username':'Admin','password':ENV['ZABBIX_ADMIN_PASSWORD']})
     try:
-        hosts=rpc('host.get',{'output':['hostid','host','status'],'selectInterfaces':['type','ip','dns','port','available','error'],'selectParentTemplates':['name']})
+        hosts=rpc('host.get',{'output':['hostid','host','status'],'selectInterfaces':['interfaceid','type','ip','dns','port','available','error'],'selectParentTemplates':['templateid','name']})
         for h in hosts:
             say('\nHost '+h['host']+' templates='+','.join(t['name'] for t in h.get('parentTemplates',[])))
             for i in h['interfaces']:
                 status('PASS' if i['available']=='1' else 'FAIL' if i['available']=='2' else 'REVIEW','Interface '+h['host'],f'available={i["available"]}')
-            items=rpc('item.get',{'hostids':[h['hostid']],'output':['key_','type','status','state','lastclock','history','delay','error'],'selectPreprocessing':['type','params']})
+            items=rpc('item.get',{'hostids':[h['hostid']],'output':['itemid','templateid','interfaceid','master_itemid','key_','type','status','state','lastclock','history','delay','error'],'selectPreprocessing':['type','params']})
+            if ARGS.zabbix_only or ARGS.zabbix_detail:
+                for t in h.get('parentTemplates', []):
+                    say(f'  Template {t["templateid"]}: {t["name"]}')
+                for interface in h['interfaces']:
+                    say(f'  Interface {interface["interfaceid"]}: tipo={interface["type"]} disponibilidade={interface["available"]}')
+                parent_ids = sorted({i['templateid'] for i in items if i.get('templateid') not in ('0', '', None)})
+                parents = rpc('item.get', {'itemids': parent_ids, 'output': ['itemid','hostid']}) if parent_ids else []
+                parent_hosts = {p['itemid']: p['hostid'] for p in parents}
+                for i in items:
+                    key = i['key_']
+                    # Only expose built-in internal process keys, never arbitrary connection arguments.
+                    safe_key = key if h['host']=='Zabbix server' and re.fullmatch(r'zabbix\[(?:process|vmware|connector_queue)(?:,[a-zA-Z0-9_ .-]+)*\]', key) else key.split('[')[0]
+                    error = i.get('error','').lower()
+                    error_kind = ('connection refused' if 'connection refused' in error else 'not enough data' if 'not enough data' in error else 'process not started' if 'not started' in error else 'other' if error else 'none')
+                    say(f'  ITEM id={i["itemid"]} key={safe_key} type={i["type"]} enabled={i["status"]=="0"} state={i["state"]} parent={i["templateid"]} parent_host={parent_hosts.get(i["templateid"],"-")} interface={i["interfaceid"]} master={i["master_itemid"]} history={i["history"]} lastclock={i["lastclock"]} error_kind={error_kind}')
+                discovery = rpc('discoveryrule.get', {'hostids':[h['hostid']], 'output':['itemid','templateid','interfaceid','type','status','state']})
+                for rule in discovery:
+                    say(f'  DISCOVERY id={rule["itemid"]} parent={rule["templateid"]} interface={rule["interfaceid"]} type={rule["type"]} status={rule["status"]} state={rule["state"]}')
             counts=collections.Counter()
             for i in items:
                 k=i['key_'].split('[')[0];key=i['key_'];age=time.time()-int(i.get('lastclock','0') or 0);history=i['history']
@@ -486,8 +508,10 @@ def zabbix_checks():
                 if kind!='PASS':status(kind,h['host']+' '+k,reason)
             say('Resumo itens '+h['host']+': '+str(dict(counts)))
             status('PASS' if items else 'FAIL','Inventário de itens '+h['host'],str(len(items)))
-        triggers=rpc('trigger.get',{'hostids':[h['hostid'] for h in hosts],'output':['description','status','state','value','priority']})
+        triggers=rpc('trigger.get',{'hostids':[h['hostid'] for h in hosts],'output':['triggerid','templateid','description','status','state','value','priority'],'selectItems':['itemid']})
         for t in triggers:
+            if (ARGS.zabbix_only or ARGS.zabbix_detail) and (t['state']!='0' or t['value']=='1'):
+                say(f'  TRIGGER id={t["triggerid"]} parent={t["templateid"]} status={t["status"]} state={t["state"]} items=' + ','.join(i['itemid'] for i in t.get('items',[])))
             if t['status']=='0' and (t['state']!='0' or t['value']=='1'):
                 status('FAIL' if t['state']!='0' else 'REVIEW','Trigger '+t['description'],f'state={t["state"]} value={t["value"]}')
         say(f'Triggers inventariadas: {len(triggers)}')
@@ -527,7 +551,10 @@ say('CJ BANK — AUDITORIA TOTAL DE OBSERVABILIDADE')
 say('Data: '+dt.datetime.now().astimezone().isoformat());say('Janela Grafana: '+str(ARGS.minutes)+' min')
 say('Somente leitura, exceto teste isolado explicitamente solicitado e sessão de login Zabbix.')
 try:
-    for title,fn in [('Git, documentação e estrutura',static_checks),('Docker, serviços e hardening',docker_checks),('Prometheus, regras e exporters',prometheus_checks),('Alertmanager e MITRE',alert_checks),('Loki e Alloy',loki_checks),('Grafana: todas as consultas',grafana_checks),('Zabbix: hosts, itens e triggers',zabbix_checks),('Cobertura e lacunas restantes',coverage_checks)]:
+    sections = [('Git, documentação e estrutura',static_checks),('Docker, serviços e hardening',docker_checks),('Prometheus, regras e exporters',prometheus_checks),('Alertmanager e MITRE',alert_checks),('Loki e Alloy',loki_checks),('Grafana: todas as consultas',grafana_checks),('Zabbix: hosts, itens e triggers',zabbix_checks),('Cobertura e lacunas restantes',coverage_checks)]
+    if ARGS.zabbix_only:
+        sections = [('Zabbix: hosts, itens e triggers', zabbix_checks)]
+    for title, fn in sections:
         section(title,fn)
     if ARGS.active_alert_test:section('Teste ativo isolado de entrega',active_test)
 finally:

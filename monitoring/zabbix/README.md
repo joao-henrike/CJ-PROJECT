@@ -70,3 +70,13 @@ Para verificar a coleta, abra **Monitoring → Hosts → Banco Aurora - MariaDB*
 - O PostgreSQL do serviço `zabbix-db` é independente do banco transacional MariaDB e não deve ser removido como parte da migração do banco do CJ Bank.
 
 Template oficial upstream: https://github.com/zabbix/zabbix/blob/release/7.4/templates/db/mysql_agent2/template_db_mysql_agent2.yaml
+
+## Diagnóstico detalhado da auditoria
+
+Para inventariar somente o Zabbix, sem repetir consultas Grafana ou executar testes ativos:
+
+```bash
+python3 scripts/auditoria-cjbank-total.py --zabbix-only
+```
+
+O modo registra IDs de itens, templates, interfaces, regras de descoberta e dependências das triggers problemáticas, sem imprimir credenciais nem argumentos arbitrários de conexão. Para incluir esses detalhes na auditoria completa, use `--zabbix-detail`. O diagnóstico não altera templates, itens, triggers, interfaces ou dados históricos. A classificação de recursos opcionais requer confirmação de escopo e configuração real; não desabilite triggers apenas para zerar a contagem de falhas.
