@@ -76,3 +76,5 @@ Expansão MITRE: 12 jobs, baseline local de 16 targets e 12 regras; coleta anter
 ### PostgreSQL do Zabbix
 
 13 jobs, 17 targets esperados e 13 regras após implantação. `postgres-exporter` distingue saúde HTTP do exporter e conexão ao banco via `pg_up`; métricas de `pg_stat_database` são coletadas com conta dedicada. Nenhuma porta nova publicada. Ver documentação Zabbix. A coleta nova aguarda regressão local.
+
+Regressão 24/11/2026 21:40 (-03:00), commit 31f16cf: 13 jobs, 17 targets UP, 13 regras saudáveis; PostgreSQL pg_up=1 e quatro famílias pg_stat_database validadas para zabbix. O dashboard PostgreSQL usa essas famílias e aguarda validação de suas consultas derivadas.
