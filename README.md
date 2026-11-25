@@ -365,7 +365,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
 
 <!-- CJ-INVENTORY:BEGIN -->
 
-**591 arquivos versionados · 101 diretórios**
+**592 arquivos versionados · 101 diretórios**
 
 Árvore integral gerada a partir dos arquivos rastreados pelo Git. Expanda as áreas para navegar.
 
@@ -1058,6 +1058,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
       - [test_bootstrap.py](monitoring/zabbix/tests/test_bootstrap.py)
     - [README.md](monitoring/zabbix/README.md)
     - [bootstrap.py](monitoring/zabbix/bootstrap.py)
+    - [postgres-monitor-init.sh](monitoring/zabbix/postgres-monitor-init.sh)
   - [README.md](monitoring/README.md)
 
 </details>
