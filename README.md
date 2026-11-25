@@ -365,7 +365,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
 
 <!-- CJ-INVENTORY:BEGIN -->
 
-**590 arquivos versionados · 101 diretórios**
+**591 arquivos versionados · 101 diretórios**
 
 Árvore integral gerada a partir dos arquivos rastreados pelo Git. Expanda as áreas para navegar.
 
@@ -1081,6 +1081,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
   - [README.md](scripts/README.md)
   - [admin-grant-role.sh](scripts/admin-grant-role.sh)
   - [admin-revoke-role.sh](scripts/admin-revoke-role.sh)
+  - [auditoria-cjbank-total.py](scripts/auditoria-cjbank-total.py)
   - [autoscale-local.py](scripts/autoscale-local.py)
   - [check-docs-links.py](scripts/check-docs-links.py)
   - [check-email-smtp.sh](scripts/check-email-smtp.sh)
