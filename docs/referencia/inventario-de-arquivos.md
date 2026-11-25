@@ -4,7 +4,7 @@
 
 Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclui arquivos rastreados, não volumes, segredos locais ou artefatos ignorados.
 
-**593 arquivos · 101 diretórios**
+**594 arquivos · 101 diretórios**
 
 - [`.github/CI.md`](../../.github/CI.md)
 - [`.github/dependabot.yml`](../../.github/dependabot.yml)
@@ -514,6 +514,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`monitoring/grafana/provisioning/dashboards/dashboards.yml`](../../monitoring/grafana/provisioning/dashboards/dashboards.yml)
 - [`monitoring/grafana/provisioning/dashboards/json/capacity.json`](../../monitoring/grafana/provisioning/dashboards/json/capacity.json)
 - [`monitoring/grafana/provisioning/dashboards/json/disponibilidade-servicos.json`](../../monitoring/grafana/provisioning/dashboards/json/disponibilidade-servicos.json)
+- [`monitoring/grafana/provisioning/dashboards/json/nginx-edge.json`](../../monitoring/grafana/provisioning/dashboards/json/nginx-edge.json)
 - [`monitoring/grafana/provisioning/dashboards/json/observability-health.json`](../../monitoring/grafana/provisioning/dashboards/json/observability-health.json)
 - [`monitoring/grafana/provisioning/dashboards/json/overview.json`](../../monitoring/grafana/provisioning/dashboards/json/overview.json)
 - [`monitoring/grafana/provisioning/dashboards/json/postgres-zabbix.json`](../../monitoring/grafana/provisioning/dashboards/json/postgres-zabbix.json)

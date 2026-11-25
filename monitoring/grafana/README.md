@@ -49,7 +49,9 @@ O [provider](provisioning/dashboards/dashboards.yml) usa nome `Painel de Governa
 
 | [`postgres-zabbix.json`](provisioning/dashboards/json/postgres-zabbix.json) | CJ BANK — PostgreSQL do Zabbix | 7 | Dashboard JSON legado |
 
-**Total: 92 painéis declarados**, incluindo status de APIs, tráfego/erros/latência HTTP, CPU/memória cAdvisor, resultados de transações, login e logs Loki. **Atenção:** os dashboards em schema v2 diferem do JSON clássico do provisioning por arquivo; a importação efetiva e compatibilidade com Grafana 13 precisam ser comprovadas pelos scripts de validação e pela UI, não só pelo JSON.
+| [`nginx-edge.json`](provisioning/dashboards/json/nginx-edge.json) | CJ BANK — Nginx e Borda HTTP | 10 | Dashboard JSON legado |
+
+**Total: 102 painéis declarados**, incluindo status de APIs, tráfego/erros/latência HTTP, CPU/memória cAdvisor, resultados de transações, login e logs Loki. **Atenção:** os dashboards em schema v2 diferem do JSON clássico do provisioning por arquivo; a importação efetiva e compatibilidade com Grafana 13 precisam ser comprovadas pelos scripts de validação e pela UI, não só pelo JSON.
 
 ## 4. Operação e verificação
 
@@ -68,7 +70,7 @@ python3 scripts/validate-grafana-provisioning.py
 # sem colocá-las em URL ou em argumentos de linha de comando.
 ```
 
-Abrir Grafana → **Connections → Data sources** e executar `Save & test` em cada fonte; depois **Dashboards → Banco Aurora** e abrir todos os 92 painéis, conferindo consultas retornando dados no período escolhido. A disponibilidade de `/api/health` não prova que o Zabbix bootstrap terminou.
+Abrir Grafana → **Connections → Data sources** e executar `Save & test` em cada fonte; depois **Dashboards → Banco Aurora** e abrir todos os 102 painéis, conferindo consultas retornando dados no período escolhido. A disponibilidade de `/api/health` não prova que o Zabbix bootstrap terminou.
 
 ## 5. Diagnóstico e boas práticas
 
@@ -92,3 +94,9 @@ A regressão do commit 8dc04ae (24/11/2026 21:34 -03:00) confirmou recarga admin
 O dashboard `cjbank-postgres-zabbix` contém sete painéis derivados de `up`, `pg_up`, `pg_stat_database_numbackends`, `pg_stat_database_xact_commit`, `pg_stat_database_blks_hit` e `pg_stat_database_blks_read`. As famílias foram comprovadas na auditoria de 24/11/2026 às 21:40 (-03:00). As consultas do novo dashboard ainda precisam de regressão, inclusive a razão de cache com denominador positivo. Não confundir commits do banco Zabbix com transações financeiras. Não há dados simulados.
 
 Regressão PostgreSQL dashboard 24/11/2026 21:44 (-03:00), commit 5fed7d6: 337 PASS, zero FAIL, 5 GAP; 7 dashboards, 92 painéis e 92 consultas por duas rotas; sete consultas PostgreSQL PASS em ambas, IDs e expressões importadas conferidos. Recarga Grafana PASS. Conferência visual e demais lacunas continuam pendentes.
+
+Regressão 24/11/2026 21:50 (-03:00), commit a898688: 374 PASS, zero FAIL, 4 GAP; 14 jobs, 21 targets UP e 14 regras saudáveis/inativas; 8 famílias Nginx, cada uma com quatro séries e componentes identificados; 248 séries no job, quatro exporters sem portas publicadas, HTTPS tls-health OK e /stub_status HTTP 404 no listener HTTPS. Loki registrou quatro linhas por exporter. Os 92 painéis anteriores permaneceram importados e as 92 consultas sem erros de execução (20 resultados NO_DATA em duas rotas). O teste não comprova isolamento de todas as origens nem disparo efetivo da nova regra.
+
+### Nginx e Borda HTTP
+
+O dashboard cjbank-nginx-edge usa dez consultas para disponibilidade de scrape/status, conexões ativas, ociosas, leitura, escrita, taxas de aceitação/atendimento e requisições HTTP (taxa e contador). Separa componentes; não soma saltos como tráfego único. Taxas incluem healthchecks e scrapes. Ausência de coleta não é substituída por zero. A coleta foi homologada; importação, consultas derivadas e renderização do novo dashboard aguardam regressão.
