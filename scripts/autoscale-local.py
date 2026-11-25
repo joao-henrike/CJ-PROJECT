@@ -17,6 +17,52 @@ SERVICES = ("frontend", "auth-service", "accounts-api", "payments-service")
 DB_SERVICES = ("auth-service", "accounts-api")
 PROM = "http://127.0.0.1:9090"
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+METRICS_DIR = ROOT / "infra/.autoscaler-metrics"
+METRIC_NAMES = {
+    "cycle_timestamp_seconds", "cycle_success", "dry_run",
+    "running_replicas", "healthy_replicas", "scraped_replicas",
+    "recommended_replicas", "maximum_replicas", "rps",
+    "rps_per_replica", "rps_threshold", "saturation", "db_budget_ok",
+    "evaluation_valid", "decision_scale_out", "host_available_memory_bytes",
+    "db_reserved_connections", "db_max_connections", "db_reserve_connections",
+}
+
+
+def record(metrics, name, value, service=None):
+    if name not in METRIC_NAMES or (service is not None and service not in SERVICES):
+        raise ValueError("unknown metric or service")
+    if not math.isfinite(value):
+        raise ValueError("nonfinite metric")
+    metrics[(name, service)] = float(value)
+
+
+def render_metrics(metrics):
+    lines = []
+    for name in sorted({key[0] for key in metrics}):
+        lines.append(f"# TYPE cjbank_autoscaler_{name} gauge")
+        for (metric, service), value in sorted(metrics.items(), key=lambda row: (row[0][0], row[0][1] or "")):
+            if metric == name:
+                label = f'{{service="{service}"}}' if service is not None else ""
+                lines.append(f"cjbank_autoscaler_{name}{label} {value:.17g}")
+    return "\n".join(lines) + "\n"
+
+
+def publish_metrics(metrics, directory=METRICS_DIR):
+    # Atomic rename: node_exporter never reads a partially written .prom file.
+    if directory.is_symlink() or not directory.is_dir():
+        raise RuntimeError("create the dedicated textfile directory first")
+    fd, temporary = tempfile.mkstemp(prefix=".autoscaler-", suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(render_metrics(metrics))
+            stream.flush()
+            os.fchmod(stream.fileno(), 0o644)
+            os.fsync(stream.fileno())
+        os.replace(temporary, directory / "autoscaler.prom")
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
 
 
 def log(event, **fields):
@@ -33,7 +79,8 @@ def parse_rows(raw):
 def choose_scale(*, running, healthy, scraped, rps, saturation, maximum, threshold, db_budget_ok):
     """No assumptions if metrics are absent; never scale in automatically."""
     if (running < 1 or running != healthy or running != scraped
-            or not math.isfinite(rps) or not math.isfinite(saturation)):
+            or not math.isfinite(rps) or not math.isfinite(saturation)
+            or rps < 0 or saturation < 0):
         return False
     return (running < maximum and db_budget_ok
             and (rps / running > threshold or saturation >= 0.8))
@@ -56,6 +103,7 @@ def query(expr):
 
 class Controller:
     def __init__(self, mode, sudo, maximum, threshold, reserve, service=None):
+        self.metrics = {}
         self.service = service
         self.mode = mode
         self.maximum = maximum
@@ -77,6 +125,8 @@ class Controller:
         return self.run(self.compose + list(args), timeout=timeout)
 
     def cycle(self, apply):
+        self.metrics = {}
+        record(self.metrics, 'dry_run', not apply)
         cfg = json.loads(self.dc("config", "--format", "json"))
         project = cfg["name"]
         rows = parse_rows(self.dc("ps", "--all", "--format", "json"))
@@ -97,6 +147,11 @@ class Controller:
             running = sum(r.get("State") == "running" for r in group)
             healthy = sum(r.get("State") == "running" and r.get("Health") == "healthy" for r in group)
             counts[service] = (running, healthy, len(group))
+            record(self.metrics, 'running_replicas', running, service)
+            record(self.metrics, 'healthy_replicas', healthy, service)
+            record(self.metrics, 'maximum_replicas', self.maximum, service)
+            record(self.metrics, 'rps_threshold', self.threshold, service)
+            record(self.metrics, 'evaluation_valid', 0, service)
         pools = {s: int(cfg["services"][s]["environment"]["DB_POOL_MAX_SIZE"]) for s in DB_SERVICES}
         capacity = int(self.dc("exec", "-T", "db", "sh", "-ec",
             'export MYSQL_PWD="$MARIADB_ROOT_PASSWORD"; exec mariadb --protocol=socket -uroot -N -e "SELECT @@max_connections"').strip())
@@ -108,6 +163,10 @@ class Controller:
         log("capacity", project=project, mode=self.mode, dry_run=not apply,
             reserved_db_connections=committed, db_max_connections=capacity,
             free_memory_mib=available_kib // 1024)
+        record(self.metrics, 'host_available_memory_bytes', available_kib * 1024)
+        record(self.metrics, 'db_reserved_connections', committed)
+        record(self.metrics, 'db_max_connections', capacity)
+        record(self.metrics, 'db_reserve_connections', self.reserve)
         if available_kib < 1024 * 1024:
             log("skip", reason="less than 1 GiB host memory available")
             return
@@ -120,7 +179,8 @@ class Controller:
                 scraped = query('count(up{job="' + service + '"} == 1)')
                 all_targets = query('count(up{job="' + service + '"})')
                 age = query('max(time() - timestamp(up{job="' + service + '"}))')
-                if scraped != all_targets or age > 45:
+                record(self.metrics, 'scraped_replicas', scraped, service)
+                if scraped != all_targets or age > 45 or age < 0 or scraped != running or healthy != running or running < 2:
                     raise RuntimeError("stale/unhealthy discovery")
                 rps = query('sum(rate(bank_http_requests_total{job="' + service +
                             '",rota!~"/health|/metrics"}[2m]))')
@@ -130,11 +190,24 @@ class Controller:
             except (OSError, ValueError, KeyError, RuntimeError):
                 log("skip", service=service, reason="metrics unavailable or incomplete")
                 continue
+            if rps < 0 or saturation < 0:
+                log("skip", service=service, reason="invalid negative metric")
+                continue
             desired = running + 1
             db_ok = committed + pools.get(service, 0) + self.reserve <= capacity
-            if not choose_scale(running=running, healthy=healthy, scraped=scraped,
-                                rps=rps, saturation=saturation, maximum=self.maximum,
-                                threshold=self.threshold, db_budget_ok=db_ok):
+            scale = choose_scale(running=running, healthy=healthy, scraped=scraped,
+                                 rps=rps, saturation=saturation, maximum=self.maximum,
+                                 threshold=self.threshold, db_budget_ok=db_ok)
+            record(self.metrics, 'rps', rps, service)
+            record(self.metrics, 'rps_per_replica', rps / running, service)
+            # Frontend has no admission saturation instrument; do not publish a synthetic zero.
+            if service != "frontend":
+                record(self.metrics, 'saturation', saturation, service)
+            record(self.metrics, 'db_budget_ok', db_ok, service)
+            record(self.metrics, 'evaluation_valid', 1, service)
+            record(self.metrics, 'decision_scale_out', scale, service)
+            record(self.metrics, 'recommended_replicas', desired if scale else running, service)
+            if not scale:
                 log("hold", service=service, replicas=running, rps=round(rps, 2))
                 continue
             log("scale_out", service=service, from_replicas=running, to_replicas=desired,
@@ -143,14 +216,16 @@ class Controller:
                 # No rebuild, no dependency recreation, no volume changes.
                 self.dc("up", "-d", "--no-deps", "--no-build", "--no-recreate",
                         "--scale", f"{service}={desired}", service, timeout=90)
-            # At most one change per cycle, then wait for discovery/health.
-            return
+                # At most one actual change per cycle, then wait for discovery/health.
+                return
+            # Dry-run evaluates all services without applying any change.
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("https", "pqc"), required=True)
     parser.add_argument("--apply", action="store_true", help="actually add replica; default is simulation")
+    parser.add_argument("--metrics", action="store_true", help="publish actual evaluation snapshot to Node Exporter textfile collector")
     parser.add_argument("--watch", action="store_true", help="run in foreground every 90 seconds")
     parser.add_argument("--sudo", action="store_true", help="use sudo -n docker; authenticate first")
     parser.add_argument("--max-replicas", type=int, choices=range(2, 7), default=4)
@@ -170,14 +245,25 @@ def main():
         except BlockingIOError:
             raise SystemExit("controller already running") from None
         while True:
+            success = False
             try:
                 ctl.cycle(args.apply)
+                success = True
             except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
                 # Do not print docker config, environment, command arguments or stderr.
                 log("cycle_error", reason=type(exc).__name__)
-                if not args.watch:
-                    raise SystemExit(1) from None
+            if args.metrics:
+                try:
+                    record(ctl.metrics, "cycle_success", success)
+                    record(ctl.metrics, "cycle_timestamp_seconds", time.time())
+                    publish_metrics(ctl.metrics)
+                    log("metrics_published", success=success, dry_run=not args.apply)
+                except (OSError, ValueError, RuntimeError) as exc:
+                    log("metrics_error", reason=type(exc).__name__)
+                    success = False
             if not args.watch:
+                if not success:
+                    raise SystemExit(1) from None
                 break
             time.sleep(90)
 

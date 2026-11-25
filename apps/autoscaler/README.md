@@ -42,3 +42,5 @@ segurança. Alternativa: rode este mesmo `index.js` **fora** de container,
 direto no host (`node apps/autoscaler/index.js`, com
 `COMPOSE_PROJECT_DIR` apontando para o caminho real do `infra/` no host) —
 a lógica é idêntica, só muda onde o processo roda.
+
+**Monitoramento atual:** use o controlador Python no host com `--metrics`, descrito em [Autoscaling](../../docs/escalabilidade/autoscaling.md). Não habilite o container legado: o novo monitoramento não depende de socket montado nem da sua execução.

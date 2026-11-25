@@ -30,3 +30,6 @@ infra/.local-ca/
 
 # Estado local de desenvolvimento Expo (não versionar)
 apps/mobile/.expo/
+
+# Local autoscaler metrics (real runtime snapshots)
+infra/.autoscaler-metrics/
