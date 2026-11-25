@@ -4,7 +4,7 @@
 
 Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclui arquivos rastreados, não volumes, segredos locais ou artefatos ignorados.
 
-**595 arquivos · 101 diretórios**
+**596 arquivos · 101 diretórios**
 
 - [`.github/CI.md`](../../.github/CI.md)
 - [`.github/dependabot.yml`](../../.github/dependabot.yml)
@@ -519,6 +519,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`monitoring/grafana/provisioning/dashboards/json/overview.json`](../../monitoring/grafana/provisioning/dashboards/json/overview.json)
 - [`monitoring/grafana/provisioning/dashboards/json/postgres-zabbix.json`](../../monitoring/grafana/provisioning/dashboards/json/postgres-zabbix.json)
 - [`monitoring/grafana/provisioning/dashboards/json/pqc-security.json`](../../monitoring/grafana/provisioning/dashboards/json/pqc-security.json)
+- [`monitoring/grafana/provisioning/dashboards/json/tls-blackbox.json`](../../monitoring/grafana/provisioning/dashboards/json/tls-blackbox.json)
 - [`monitoring/grafana/provisioning/dashboards/json/transacoes-bancarias.json`](../../monitoring/grafana/provisioning/dashboards/json/transacoes-bancarias.json)
 - [`monitoring/grafana/provisioning/datasources/datasources.yml`](../../monitoring/grafana/provisioning/datasources/datasources.yml)
 - [`monitoring/grafana/provisioning/plugins/zabbix.yml`](../../monitoring/grafana/provisioning/plugins/zabbix.yml)

@@ -51,7 +51,9 @@ O [provider](provisioning/dashboards/dashboards.yml) usa nome `Painel de Governa
 
 | [`nginx-edge.json`](provisioning/dashboards/json/nginx-edge.json) | CJ BANK — Nginx e Borda HTTP | 10 | Dashboard JSON legado |
 
-**Total: 102 painéis declarados**, incluindo status de APIs, tráfego/erros/latência HTTP, CPU/memória cAdvisor, resultados de transações, login e logs Loki. **Atenção:** os dashboards em schema v2 diferem do JSON clássico do provisioning por arquivo; a importação efetiva e compatibilidade com Grafana 13 precisam ser comprovadas pelos scripts de validação e pela UI, não só pelo JSON.
+| [`tls-blackbox.json`](provisioning/dashboards/json/tls-blackbox.json) | CJ BANK — HTTPS e Certificados | 7 | Dashboard JSON legado |
+
+**Total: 109 painéis declarados**, incluindo status de APIs, tráfego/erros/latência HTTP, CPU/memória cAdvisor, resultados de transações, login e logs Loki. **Atenção:** os dashboards em schema v2 diferem do JSON clássico do provisioning por arquivo; a importação efetiva e compatibilidade com Grafana 13 precisam ser comprovadas pelos scripts de validação e pela UI, não só pelo JSON.
 
 ## 4. Operação e verificação
 
@@ -70,7 +72,7 @@ python3 scripts/validate-grafana-provisioning.py
 # sem colocá-las em URL ou em argumentos de linha de comando.
 ```
 
-Abrir Grafana → **Connections → Data sources** e executar `Save & test` em cada fonte; depois **Dashboards → Banco Aurora** e abrir todos os 102 painéis, conferindo consultas retornando dados no período escolhido. A disponibilidade de `/api/health` não prova que o Zabbix bootstrap terminou.
+Abrir Grafana → **Connections → Data sources** e executar `Save & test` em cada fonte; depois **Dashboards → Banco Aurora** e abrir todos os 109 painéis, conferindo consultas retornando dados no período escolhido. A disponibilidade de `/api/health` não prova que o Zabbix bootstrap terminou.
 
 ## 5. Diagnóstico e boas práticas
 
@@ -102,3 +104,9 @@ Regressão 24/11/2026 21:50 (-03:00), commit a898688: 374 PASS, zero FAIL, 4 GAP
 O dashboard cjbank-nginx-edge usa dez consultas para disponibilidade de scrape/status, conexões ativas, ociosas, leitura, escrita, taxas de aceitação/atendimento e requisições HTTP (taxa e contador). Separa componentes; não soma saltos como tráfego único. Taxas incluem healthchecks e scrapes. Ausência de coleta não é substituída por zero. A coleta foi homologada; importação, consultas derivadas e renderização do novo dashboard aguardam regressão.
 
 Regressão 24/11/2026 21:53 (-03:00), commit fb3ecec: 395 PASS, zero FAIL, 4 GAP, 8 dashboards e 102 painéis sincronizados, 102 consultas por duas rotas. Nginx: 8 consultas PASS e 2 ZERO com amostras nas duas rotas; importação e expressões confirmadas. Inspeção visual pendente.
+
+Regressão 24/11/2026 22:01 (-03:00), commit abf20a0: 415 PASS, zero FAIL, 3 GAP; 17 jobs, 24 targets UP, 16 regras saudáveis/inativas. As duas sondas HTTPS retornaram probe_success=1, HTTP 200, probe_http_ssl=1, validade restante da cadeia 59,86 dias. Durações pontuais: 0,271927 s (tls-health) e 0,0102276 s (auth/health). Blackbox sem portas publicadas, cinco registros Loki em 30 minutos. Os 102 painéis anteriores permaneceram importados, com 102 consultas por duas rotas e 20 resultados NO_DATA. Teste independente OpenSSL híbrido PASS. Não demonstra disponibilidade externa, todas as réplicas auth, disparo efetivo dos alertas ou renderização visual.
+
+### HTTPS e Certificados
+
+Dashboard cjbank-tls-blackbox: sete painéis para scrape do exporter, sucesso das sondas, HTTPS, código HTTP, duração, dias restantes da cadeia apresentada e percentual de sucesso entre sondas coletadas em cinco minutos. O percentual não é SLA e não conta scrapes ausentes; a disponibilidade do exporter deve ser avaliada separadamente. Nenhuma métrica ausente é substituída por zero. Painéis usam famílias já verificadas; consultas derivadas, importação e renderização aguardam regressão. Em perfil HTTP puro, é esperado não haver séries Blackbox HTTPS.

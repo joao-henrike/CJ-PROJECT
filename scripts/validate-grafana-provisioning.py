@@ -19,6 +19,7 @@ EXPECTED = {
     "observability-health.json": ("CJ BANK — Saúde da Observabilidade", 24),
     "postgres-zabbix.json": ("CJ BANK — PostgreSQL do Zabbix", 7),
     "nginx-edge.json": ("CJ BANK — Nginx e Borda HTTP", 10),
+    "tls-blackbox.json": ("CJ BANK — HTTPS e Certificados", 7),
 }
 
 
@@ -46,7 +47,7 @@ def check():
     expected_query_types = {"prometheus", "loki"}
     for filename, (title, panel_count) in EXPECTED.items():
         dashboard = json.loads((DIRECTORY / filename).read_text(encoding="utf-8"))
-        if filename in ("overview.json", "pqc-security.json", "capacity.json", "observability-health.json", "postgres-zabbix.json", "nginx-edge.json"):
+        if filename in ("overview.json", "pqc-security.json", "capacity.json", "observability-health.json", "postgres-zabbix.json", "nginx-edge.json", "tls-blackbox.json"):
             require("apiVersion" not in dashboard, "overview should remain classic")
             require(dashboard.get("id") is None, "overview database id must be null")
             uid = dashboard["uid"]
@@ -88,7 +89,7 @@ def check():
                 require(definition["datasource"]["name"] == expected_name,
                         f"{filename}: datasource must match the provisioned name {expected_name}")
                 require(definition["spec"].get("expr"), f"{filename}: query without expression")
-        actual_title = dashboard.get("title") if filename in ("overview.json", "pqc-security.json", "capacity.json", "observability-health.json", "postgres-zabbix.json", "nginx-edge.json") else dashboard["spec"]["title"]
+        actual_title = dashboard.get("title") if filename in ("overview.json", "pqc-security.json", "capacity.json", "observability-health.json", "postgres-zabbix.json", "nginx-edge.json", "tls-blackbox.json") else dashboard["spec"]["title"]
         require(actual_title == title, f"{filename}: unexpected dashboard title {actual_title}")
         require(len(panels) == panel_count, f"{filename}: expected {panel_count} panels, got {len(panels)}")
         require(uid not in seen_ids and actual_title not in seen_titles,
@@ -96,8 +97,8 @@ def check():
         seen_ids.add(uid)
         seen_titles.add(actual_title)
         print(f"OK: {filename}: {panel_count} panels, {len(queries)} queries, uid={uid}")
-    require(sum(EXPECTED[n][1] for n in EXPECTED) == 102, "expected 102 provisioned panels")
-    print("OK: 8 dashboards, 102 panels, automatic provisioning mount and datasource names validated")
+    require(sum(EXPECTED[n][1] for n in EXPECTED) == 109, "expected 109 provisioned panels")
+    print("OK: 9 dashboards, 109 panels, automatic provisioning mount and datasource names validated")
 
 
 if __name__ == "__main__":
