@@ -197,7 +197,9 @@ def static_checks():
 
 def docker_checks():
     get_containers()
-    mandatory = 'frontend auth-service accounts-api payments-service db firewall gateway gateway-standby prometheus alertmanager grafana loki alloy node-exporter cadvisor zabbix-db zabbix-server zabbix-agent2 zabbix-web mitre-receiver postgres-exporter'.split()
+    mandatory = 'frontend auth-service accounts-api payments-service db firewall gateway gateway-standby prometheus alertmanager grafana loki alloy node-exporter cadvisor zabbix-db zabbix-server zabbix-agent2 zabbix-web mitre-receiver postgres-exporter nginx-exporter-firewall nginx-exporter-gateway nginx-exporter-gateway-standby'.split()
+    if active('tls-edge'):
+        mandatory.append('nginx-exporter-tls-edge')
     for s in mandatory:
         cs = active(s)
         status('PASS' if cs else 'FAIL', 'Serviço ' + s, f'{len(cs)} em execução')
@@ -231,13 +233,16 @@ def prometheus_checks():
     global TARGETS, RULES
     expected = {j: 1 for j in ['prometheus','node-exporter','cadvisor','alertmanager','grafana','loki','alloy','mitre-receiver','postgres-exporter']}
     expected.update({j: 2 for j in ['frontend','auth-service','accounts-api','payments-service']})
+    nginx_components={'firewall','gateway','gateway-standby'}
+    if active('tls-edge'):nginx_components.add('tls-edge')
+    expected['nginx-exporter']=len(nginx_components)
     stop = time.monotonic() + max(0, ARGS.wait)
     while True:
         TARGETS = api(P, '/api/v1/targets')['activeTargets']
         RULES = [r for g in api(P, '/api/v1/rules')['groups'] for r in g['rules']]
         healthy = collections.Counter(t['labels']['job'] for t in TARGETS if t['health']=='up')
-        new = prom('count_over_time(up{job=~"alertmanager|grafana|loki|alloy|mitre-receiver|postgres-exporter"}[2m])')
-        ready = all(healthy[j] >= n for j,n in expected.items()) and len(RULES)>=13 and all(r['health']=='ok' for r in RULES) and len(new)>=6 and all(float(r['value'][1])>=3 for r in new)
+        new = prom('count_over_time(up{job=~"alertmanager|grafana|loki|alloy|mitre-receiver|postgres-exporter|nginx-exporter"}[2m])')
+        ready = all(healthy[j] >= n for j,n in expected.items()) and len(RULES)>=14 and all(r['health']=='ok' for r in RULES) and len(new)>=6+len(nginx_components) and all(float(r['value'][1])>=3 for r in new)
         if ready or time.monotonic() >= stop:
             break
         time.sleep(5)
@@ -245,7 +250,7 @@ def prometheus_checks():
         status('PASS' if healthy[j]>=n else 'FAIL', f'Prometheus {j}', f'{healthy[j]}/{n} UP')
     for t in TARGETS:
         status('PASS' if t['health']=='up' else 'FAIL', 'Target '+t['labels']['job']+' '+t['labels']['instance'], t['health'])
-    status('PASS' if len(RULES)>=13 else 'FAIL', 'Quantidade de regras', str(len(RULES)))
+    status('PASS' if len(RULES)>=14 else 'FAIL', 'Quantidade de regras', str(len(RULES)))
     for r in RULES:
         status('PASS' if r['health']=='ok' else 'FAIL', 'Regra '+r['name'], str(r.get('state')))
     am = api(P, '/api/v1/alertmanagers')['activeAlertmanagers']
@@ -721,8 +726,20 @@ def zabbix_checks():
 
 def coverage_checks():
     jobs={t['labels']['job'] for t in TARGETS}
-    for label,pattern in [('Nginx exporter',r'nginx'),('TLS/blackbox',r'blackbox|tls'),('Autoscaler métricas',r'autoscal')]:
+    for label,pattern in [('TLS/blackbox',r'blackbox|tls'),('Autoscaler métricas',r'autoscal')]:
         status('REVIEW' if any(re.search(pattern,j,re.I) for j in jobs) else 'GAP',label,'job presente; requer validar métrica' if any(re.search(pattern,j,re.I) for j in jobs) else 'nenhum job especializado identificado')
+    nginx_components={'firewall','gateway','gateway-standby'}
+    if active('tls-edge'):nginx_components.add('tls-edge')
+    for metric in ('nginx_up','nginx_connections_active','nginx_connections_accepted','nginx_connections_handled','nginx_connections_reading','nginx_connections_writing','nginx_connections_waiting','nginx_http_requests_total'):
+        rows=prom(metric+'{job="nginx-exporter"}')
+        observed={r['metric'].get('component') for r in rows}
+        valid=observed==nginx_components and len(rows)==len(nginx_components) and all(math.isfinite(float(r['value'][1])) for r in rows)
+        if metric=='nginx_up':valid=valid and all(float(r['value'][1])==1 for r in rows)
+        status('PASS' if valid else 'FAIL','Nginx '+metric,f'{len(rows)}/{len(nginx_components)} séries; componentes={",".join(sorted(c for c in observed if c))}')
+    for name in nginx_components:
+        cs=active('nginx-exporter-'+name)
+        private=bool(cs) and all(not any((c['NetworkSettings'].get('Ports') or {}).values()) for c in cs)
+        status('PASS' if private else 'FAIL','Nginx exporter '+name+' sem portas publicadas')
     for metric in ('pg_up','pg_stat_database_numbackends','pg_stat_database_xact_commit','pg_stat_database_blks_hit','pg_stat_database_blks_read'):
         selector='{job="postgres-exporter"}' if metric=='pg_up' else '{job="postgres-exporter",datname="zabbix"}'
         rows=prom(metric+selector)

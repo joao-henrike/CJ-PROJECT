@@ -45,6 +45,36 @@ services:
       - /tmp:rw,nosuid,nodev,size=64m
       - /var/cache/nginx:rw,nosuid,nodev,size=64m
       - /var/run:rw,nosuid,nodev,size=16m
+  nginx-exporter-firewall:
+    logging: *cj-log
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: 0.5
+    mem_limit: 64m
+    pids_limit: 64
+  nginx-exporter-gateway:
+    logging: *cj-log
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: 0.5
+    mem_limit: 64m
+    pids_limit: 64
+  nginx-exporter-gateway-standby:
+    logging: *cj-log
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: 0.5
+    mem_limit: 64m
+    pids_limit: 64
   frontend:
     logging: *cj-log
     cpus: 1

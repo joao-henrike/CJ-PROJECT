@@ -161,3 +161,18 @@ groups:
         annotations:
           summary: "PostgreSQL do Zabbix sem coleta funcional"
           description: "Falha de conexao SQL ou ausencia da metrica pg_up. Verifique o exporter e o banco."
+
+      - alert: NginxStatusUnavailable
+        expr: |
+          (up{job="nginx-exporter"} == 0)
+          or (nginx_up{job="nginx-exporter"} == 0)
+          or (up{job="nginx-exporter"} unless on(job,instance,component) nginx_up{job="nginx-exporter"})
+          or absent(nginx_up{job="nginx-exporter",component="firewall"})
+          or absent(nginx_up{job="nginx-exporter",component="gateway"})
+          or absent(nginx_up{job="nginx-exporter",component="gateway-standby"})
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Coleta Nginx indisponivel: {{ $labels.component }}"
+          description: "Exporter ou stub_status sem coleta. Nao comprova indisponibilidade da aplicacao. TLS edge opcional: perda total do alvo DNS exige auditoria independente."

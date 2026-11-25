@@ -22,6 +22,7 @@ services:
     networks:
       - client_net
       - edge_net
+      - nginx_metrics_net
     # Same hardening contract as the rest of the CJ Bank Compose services.
     logging:
       driver: json-file
@@ -47,3 +48,32 @@ services:
       timeout: 5s
       retries: 3
       start_period: 5s
+
+  nginx-exporter-tls-edge:
+    image: nginx/nginx-prometheus-exporter:1.5.1
+    user: "65534:65534"
+    profiles: ["https"]
+    command:
+      - "--nginx.scrape-uri=http://tls-edge:8083/stub_status"
+    networks:
+      - nginx_metrics_net
+      - observability_net
+    depends_on:
+      tls-edge:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+        labels: "com.docker.compose.project,com.docker.compose.service"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: 0.5
+    mem_limit: 64m
+    pids_limit: 64

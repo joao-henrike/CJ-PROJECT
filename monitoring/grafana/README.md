@@ -90,3 +90,5 @@ A regressão do commit 8dc04ae (24/11/2026 21:34 -03:00) confirmou recarga admin
 ### PostgreSQL do Zabbix
 
 O dashboard `cjbank-postgres-zabbix` contém sete painéis derivados de `up`, `pg_up`, `pg_stat_database_numbackends`, `pg_stat_database_xact_commit`, `pg_stat_database_blks_hit` e `pg_stat_database_blks_read`. As famílias foram comprovadas na auditoria de 24/11/2026 às 21:40 (-03:00). As consultas do novo dashboard ainda precisam de regressão, inclusive a razão de cache com denominador positivo. Não confundir commits do banco Zabbix com transações financeiras. Não há dados simulados.
+
+Regressão PostgreSQL dashboard 24/11/2026 21:44 (-03:00), commit 5fed7d6: 337 PASS, zero FAIL, 5 GAP; 7 dashboards, 92 painéis e 92 consultas por duas rotas; sete consultas PostgreSQL PASS em ambas, IDs e expressões importadas conferidos. Recarga Grafana PASS. Conferência visual e demais lacunas continuam pendentes.
