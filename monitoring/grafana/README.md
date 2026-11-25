@@ -77,3 +77,7 @@ Abrir Grafana → **Connections → Data sources** e executar `Save & test` em c
 - Não apagar `grafana_data`; o volume inclui estado/provisionamento persistente, usuários e configurações.
 
 Ver [runbook de observabilidade](../../docs/runbooks/OBSERVABILIDADE.md) e [playbook de dashboard indisponível](../../docs/playbooks/GRAFANA_SEM_DADOS.md).
+
+### Regressão de provisionamento (24/11/2026)
+
+O commit ce5504a contém 85 painéis. Na auditoria local, as seis novas consultas MITRE passaram por Prometheus e Grafana API, mas o dashboard importado ainda tinha 18 de 24 painéis. O auditor espera a convergência dos IDs e aceita `--reload-grafana-provisioning` para recarregar explicitamente apenas o provisionamento de dashboards pela API de administração local. Antes da recarga, confere a validação estrutural e os arquivos JSON vistos dentro do container. A opção não reinicia serviços e não modifica volumes diretamente; o provisionamento pode substituir edições de UI não versionadas conforme a política do provider. A contagem de IDs e expressões continua obrigatória. A recarga ainda requer teste local.
