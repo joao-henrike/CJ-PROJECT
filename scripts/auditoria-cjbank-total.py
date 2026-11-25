@@ -376,13 +376,18 @@ def loki_checks():
 
 
 def mitre_events():
-    code='import os,json; from pathlib import Path; p=Path(os.environ["MITRE_EVENTS_FILE"]); print(p.read_text() if p.exists() else "")'
+    code='import os,sys; from pathlib import Path; p=Path(os.environ["MITRE_EVENTS_FILE"]); sys.stdout.write(p.read_text() if p.exists() else "")'
     # Process locally in memory; only aggregated states and counts are printed.
     raw=exec_service('mitre-receiver','python','-c',code).decode()
     result=[];invalid=0
     for line in raw.splitlines():
-        try:result.append(json.loads(line))
-        except ValueError:invalid+=1
+        try:
+            event = json.loads(line)
+            if not isinstance(event, dict):
+                raise ValueError('JSONL event is not an object')
+            result.append(event)
+        except ValueError:
+            invalid += 1
     return result,invalid
 
 
