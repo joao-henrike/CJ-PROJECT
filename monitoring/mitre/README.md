@@ -34,3 +34,7 @@ Antes da correção: 31 tentativas webhook, 31 falhas; receiver inexistente, tok
 - Sem credenciais versionadas, sem exposição pública, sem alegação de ataque baseada apenas na associação ATT&CK.
 
 Ver [playbook de alertas](../../docs/playbooks/ALERTA_PROMETHEUS.md) e [runbook de observabilidade](../../docs/runbooks/OBSERVABILIDADE.md).
+
+## Métricas próprias
+
+O endpoint interno /metrics expõe eventos gravados por origem, estado e finalidade (diagnostic/operational), falhas de escrita e disponibilidade baseada em permissões do armazenamento. Contadores iniciam em zero em cada processo; não representam o histórico JSONL nem incidentes únicos. O healthcheck verifica token, arquivo de mapeamento legível e permissões de escrita. O scraper mitre-receiver usa a rede interna e não publica portas. A auditoria ativa valida a finalidade diagnóstica e a coleta dos contadores após firing/resolved. A retenção, deduplicação, durabilidade diante de perda de energia e entrega Zabbix continuam pendentes. A configuração anterior permanente já foi homologada (dois ciclos diagnósticos, quatro registros íntegros); a instrumentação nova aguarda regressão.

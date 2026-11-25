@@ -226,15 +226,15 @@ def docker_checks():
 
 def prometheus_checks():
     global TARGETS, RULES
-    expected = {j: 1 for j in ['prometheus','node-exporter','cadvisor','alertmanager','grafana','loki','alloy']}
+    expected = {j: 1 for j in ['prometheus','node-exporter','cadvisor','alertmanager','grafana','loki','alloy','mitre-receiver']}
     expected.update({j: 2 for j in ['frontend','auth-service','accounts-api','payments-service']})
     stop = time.monotonic() + max(0, ARGS.wait)
     while True:
         TARGETS = api(P, '/api/v1/targets')['activeTargets']
         RULES = [r for g in api(P, '/api/v1/rules')['groups'] for r in g['rules']]
         healthy = collections.Counter(t['labels']['job'] for t in TARGETS if t['health']=='up')
-        new = prom('count_over_time(up{job=~"alertmanager|grafana|loki|alloy"}[2m])')
-        ready = all(healthy[j] >= n for j,n in expected.items()) and len(RULES)>=12 and all(r['health']=='ok' for r in RULES) and len(new)>=4 and all(float(r['value'][1])>=3 for r in new)
+        new = prom('count_over_time(up{job=~"alertmanager|grafana|loki|alloy|mitre-receiver"}[2m])')
+        ready = all(healthy[j] >= n for j,n in expected.items()) and len(RULES)>=12 and all(r['health']=='ok' for r in RULES) and len(new)>=5 and all(float(r['value'][1])>=3 for r in new)
         if ready or time.monotonic() >= stop:
             break
         time.sleep(5)
@@ -450,7 +450,18 @@ def active_test():
             while time.monotonic()<deadline:
                 ev,_=mitre_events();seen={e.get('status') for e in ev if e.get('alert_name')==name and e.get('origin')=='alertmanager'}
                 if {'firing','resolved'}<=seen:
-                    status('PASS','Regressão ponta a ponta MITRE','firing e resolved persistidos');return
+                    status('PASS','Regressão ponta a ponta MITRE','firing e resolved persistidos')
+                    matched=[e for e in ev if e.get('alert_name')==name and e.get('origin')=='alertmanager']
+                    status('PASS' if all(e.get('purpose')=='diagnostic-test' for e in matched) else 'FAIL','MITRE classificação explícita de diagnóstico')
+                    # Allow the production Prometheus to scrape the new counters.
+                    for _ in range(12):
+                        rows=prom('cjbank_mitre_events_persisted_total{job="mitre-receiver",origin="alertmanager",kind="diagnostic"}')
+                        states={r['metric'].get('status') for r in rows if float(r['value'][1])>=1}
+                        if {'firing','resolved'}<=states:
+                            status('PASS','Métricas MITRE após entrega','firing e resolved contabilizados');break
+                        time.sleep(5)
+                    else:status('FAIL','Métricas MITRE após entrega','contadores diagnósticos ausentes')
+                    return
                 time.sleep(5)
             status('FAIL','Regressão ponta a ponta MITRE','ciclo incompleto')
         finally:
@@ -619,6 +630,28 @@ def zabbix_checks():
                     say(f'  ITEM id={i["itemid"]} key={safe_key} type={i["type"]} enabled={i["status"]=="0"} state={i["state"]} parent={i["templateid"]} parent_host={parent_hosts.get(i["templateid"],"-")} interface={i["interfaceid"]} master={i["master_itemid"]} history={i["history"]} lastclock={i["lastclock"]} error_kind={error_kind}')
                 for rule in discovery:
                     say(f'  DISCOVERY id={rule["itemid"]} parent={rule["templateid"]} interface={rule["interfaceid"]} type={rule["type"]} status={rule["status"]} state={rule["state"]}')
+            if h['host']=='bank-db-mariadb':
+                keys=['mysql.buffer_pool_utilization','mysql.buffer_pool_efficiency','mysql.innodb_buffer_pool_pages_total','mysql.innodb_buffer_pool_pages_free','mysql.innodb_buffer_pool_wait_free','mysql.queries.rate','mysql.uptime']
+                rows=rpc('item.get',{'hostids':[h['hostid']],'filter':{'key_':keys},'output':['key_','lastvalue','lastclock','state','units']})
+                say('--- Diagnóstico numérico do buffer pool (somente leitura) ---')
+                for row in rows:
+                    try:
+                        val=float(row['lastvalue'])
+                        if int(row['lastclock'])>0 and math.isfinite(val):
+                            say(f'  {row["key_"]}: {val:g} {row["units"]}; idade={int(time.time())-int(row["lastclock"])}s; state={row["state"]}')
+                    except (ValueError,TypeError):pass
+                # Read-only status; no raw output or replication credentials are printed.
+                try:
+                    if not CONTAINERS:get_containers()
+                    cmd='MYSQL_PWD="$ZABBIX_MARIADB_MONITOR_PASSWORD" mariadb --protocol=tcp -h 127.0.0.1 -u zbx_monitor --batch --skip-column-names -e "SHOW ALL SLAVES STATUS"'
+                    result=run(DOCKER+['exec',cname('db'),'sh','-c',cmd],check=False)
+                    if result.returncode==0:
+                        n=len(result.stdout.splitlines())
+                        say(f'  MariaDB canais de replicação (consulta read-only): {n}')
+                        if n==0:say('  Sem canais de réplica configurados; discovery continua em revisão até confirmar escopo.')
+                    else:
+                        say(f'  REVIEW: consulta de replicação com usuário monitor exit={result.returncode}; não implica ausência de replicação.')
+                except Exception as e:say('  REVIEW: verificação de replicação não concluída: '+err(e))
             counts=collections.Counter()
             for i in items:
                 k=i['key_'].split('[')[0];key=i['key_'];age=time.time()-int(i.get('lastclock','0') or 0);history=i['history']
@@ -651,8 +684,14 @@ def zabbix_checks():
 
 def coverage_checks():
     jobs={t['labels']['job'] for t in TARGETS}
-    for label,pattern in [('PostgreSQL exporter',r'postgres'),('Nginx exporter',r'nginx'),('TLS/blackbox',r'blackbox|tls'),('MITRE métricas próprias',r'mitre'),('Autoscaler métricas',r'autoscal')]:
+    for label,pattern in [('PostgreSQL exporter',r'postgres'),('Nginx exporter',r'nginx'),('TLS/blackbox',r'blackbox|tls'),('Autoscaler métricas',r'autoscal')]:
         status('REVIEW' if any(re.search(pattern,j,re.I) for j in jobs) else 'GAP',label,'job presente; requer validar métrica' if any(re.search(pattern,j,re.I) for j in jobs) else 'nenhum job especializado identificado')
+    for metric, count in [('cjbank_mitre_events_persisted_total',12),('cjbank_mitre_write_failures_total',1),('cjbank_mitre_storage_writable',1)]:
+        rows=prom(metric+'{job="mitre-receiver"}')
+        valid=len(rows)==count and all(math.isfinite(float(r['value'][1])) for r in rows)
+        if metric=='cjbank_mitre_storage_writable':valid=valid and all(float(r['value'][1])==1 for r in rows)
+        if metric=='cjbank_mitre_write_failures_total':valid=valid and all(float(r['value'][1])==0 for r in rows)
+        status('PASS' if valid else 'FAIL','Instrumentação '+metric,f'{len(rows)}/{count} séries')
     for m in ['cjbank_pqc_receipt_enabled','cjbank_pqc_receipts_total','bank_http_request_duration_seconds_count','bank_transfers_total','bank_payments_total','bank_db_pool_capacity']:
         r=prom(m);status('PASS' if r else 'FAIL','Instrumentação '+m,f'{len(r)} séries')
     r=prom('cjbank_pqc_receipt_enabled{job="accounts-api"}');status('PASS' if len(r)>=2 and all(float(x['value'][1])==1 for x in r) else 'FAIL','Assinador habilitado nas réplicas coletadas')

@@ -6,7 +6,7 @@ from pathlib import Path
 from threading import Lock
 
 import yaml
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Request, Response
 
 app = FastAPI(title="MITRE Alert Receiver")
 
@@ -29,6 +29,22 @@ MAPPING_FILE = Path(os.environ.get(
 ))
 
 write_lock = Lock()
+# Bounded labels; counters reflect this process lifetime, not historical JSONL.
+EVENT_COUNTS = {
+    (origin, state, kind): 0
+    for origin in ("alertmanager", "zabbix")
+    for state in ("firing", "resolved", "other")
+    for kind in ("diagnostic", "operational")
+}
+WRITE_FAILURES = 0
+
+
+def storage_ready():
+    return (OUTPUT.parent.is_dir()
+            and os.access(OUTPUT.parent, os.W_OK | os.X_OK)
+            and (not OUTPUT.exists() or
+                 (OUTPUT.is_file() and os.access(OUTPUT, os.W_OK))))
+
 
 
 def authenticate(authorization):
@@ -78,6 +94,7 @@ def normalize(
     confidence=None,
     link=None,
     fingerprint=None,
+    purpose=None,
 ):
     mapping = find_mapping(
         alert_name=alert_name if origin == "alertmanager" else None,
@@ -102,20 +119,51 @@ def normalize(
         "status": status,
         "alert_name": alert_name,
         "fingerprint": fingerprint,
+        "purpose": "diagnostic-test" if purpose == "diagnostic-test" else "operational",
     }
 
 
 def save_event(event):
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-
+    global WRITE_FAILURES
     with write_lock:
-        with OUTPUT.open("a", encoding="utf-8") as file:
-            file.write(json.dumps(event, ensure_ascii=False) + "\n")
+        try:
+            OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+            with OUTPUT.open("a", encoding="utf-8") as file:
+                file.write(json.dumps(event, ensure_ascii=False) + "\n")
+        except OSError:
+            WRITE_FAILURES += 1
+            raise
+        state = event.get("status")
+        state = state if state in ("firing", "resolved") else "other"
+        kind = "diagnostic" if event["purpose"] == "diagnostic-test" else "operational"
+        EVENT_COUNTS[(event["origin"], state, kind)] += 1
 
 
 @app.get("/health")
 def health():
+    if not TOKEN or not storage_ready() or not MAPPING_FILE.is_file() or not os.access(MAPPING_FILE, os.R_OK):
+        raise HTTPException(503, "Receiver prerequisites unavailable")
     return {"status": "ok"}
+
+
+@app.get("/metrics")
+def metrics():
+    with write_lock:
+        lines = [
+            "# HELP cjbank_mitre_events_persisted_total Events appended successfully by this process.",
+            "# TYPE cjbank_mitre_events_persisted_total counter",
+        ]
+        for (origin, state, kind), count in sorted(EVENT_COUNTS.items()):
+            lines.append(f'cjbank_mitre_events_persisted_total{{origin="{origin}",status="{state}",kind="{kind}"}} {count}')
+        lines += [
+            "# HELP cjbank_mitre_write_failures_total Failed event append operations.",
+            "# TYPE cjbank_mitre_write_failures_total counter",
+            f"cjbank_mitre_write_failures_total {WRITE_FAILURES}",
+            "# HELP cjbank_mitre_storage_writable Current permission-based storage readiness.",
+            "# TYPE cjbank_mitre_storage_writable gauge",
+            f"cjbank_mitre_storage_writable {int(storage_ready())}",
+        ]
+    return Response("\n".join(lines) + "\n", media_type="text/plain; version=0.0.4")
 
 
 @app.post("/webhook/alertmanager")
@@ -142,12 +190,13 @@ async def receive_alertmanager(
             alert_name=labels.get("alertname"),
             severity=labels.get("severity"),
             status=alert.get("status", payload.get("status")),
-            timestamp=alert.get("startsAt"),
+            timestamp=(alert.get("endsAt") if alert.get("status", payload.get("status")) == "resolved" else alert.get("startsAt")),
             technique_id=labels.get("mitre_technique"),
             tactic=labels.get("mitre_tactic"),
             confidence=labels.get("confidence"),
             link=alert.get("generatorURL"),
             fingerprint=alert.get("fingerprint"),
+            purpose=labels.get("purpose"),
         )
 
         save_event(event)

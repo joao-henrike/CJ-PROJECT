@@ -90,3 +90,7 @@ scrape_configs:
   - job_name: "alloy"
     static_configs:
       - targets: ["alloy:12345"]
+
+  - job_name: "mitre-receiver"
+    static_configs:
+      - targets: ["mitre-receiver:8000"]
