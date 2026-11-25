@@ -89,3 +89,7 @@ Inventário: 43 itens do template Linux no Zabbix server (41 sem histórico), 11
 sudo -v
 python3 scripts/auditoria-cjbank-total.py --zabbix-only --apply-zabbix-scope
 ```
+
+### Resultado aplicado no ambiente local
+
+A auditoria de 24/11/2026 às 21:23 (-03:00) registrou os sete prechecks aprovados e 82 estados alterados: 43 itens Linux, 11 itens opcionais, 3 LLD e 25 triggers. Nenhum objeto excluído. Zabbix Server: 63 itens com PASS, 4 masters sem histórico por design e 54 desabilitados. MariaDB: 56 PASS, 1 master sem histórico. Resultado especializado sem FAIL, dois REVIEW (replication discovery e buffer pool baixo). A interface do servidor permanece cadastrada e indisponível, porém sem consumidores habilitados. Snapshot local deve ser preservado. O escopo não é automaticamente aplicado a novos volumes. Auditor acrescenta valores numéricos do buffer pool e consulta read-only de canais de replicação com o usuário monitor; não altera memória, privilégios ou replicação.

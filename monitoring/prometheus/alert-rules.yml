@@ -123,11 +123,12 @@ groups:
     rules:
       - alert: ObservabilityScrapeUnavailable
         expr: |
-          (up{job=~"alertmanager|grafana|loki|alloy"} == 0)
+          (up{job=~"alertmanager|grafana|loki|alloy|mitre-receiver"} == 0)
           or absent(up{job="alertmanager"})
           or absent(up{job="grafana"})
           or absent(up{job="loki"})
           or absent(up{job="alloy"})
+          or absent(up{job="mitre-receiver"})
         for: 1m
         labels:
           severity: warning
