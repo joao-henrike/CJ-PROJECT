@@ -1,0 +1,536 @@
+#!/usr/bin/env python3
+"""CJ BANK — auditoria local, stdlib only. No changes to the stack by default."""
+import argparse
+import base64
+import collections
+import datetime as dt
+import hmac
+import json
+import math
+import os
+import re
+import shutil
+import ssl
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+PARSER = argparse.ArgumentParser(description=__doc__)
+PARSER.add_argument('--root', default='.', help='raiz do CJ-PROJECT')
+PARSER.add_argument('--minutes', type=int, default=60, choices=range(15, 181), metavar='15..180')
+PARSER.add_argument('--wait', type=int, default=90, help='limite de espera por scrapes')
+PARSER.add_argument('--active-alert-test', action='store_true', help='Prometheus temporário; gera firing/resolved diagnósticos reais, sem parar serviços')
+PARSER.add_argument('--report', default=None)
+ARGS = PARSER.parse_args()
+ROOT = Path(ARGS.root).expanduser().resolve()
+if not (ROOT / 'infra/docker-compose.yml').is_file():
+    sys.exit('Execute na raiz do CJ-PROJECT ou use --root ~/CJ-PROJECT')
+os.chdir(ROOT)
+REPORT = Path(ARGS.report or f'/tmp/cjbank-audit-{dt.datetime.now():%Y%m%d-%H%M%S}.txt').expanduser()
+fd = os.open(REPORT, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+OUT = os.fdopen(fd, 'w', encoding='utf-8', buffering=1)
+COUNTS = collections.Counter()
+ISSUES = []
+ENV = {}
+for line in (ROOT / 'infra/.env').read_text().splitlines():
+    if '=' in line and not line.lstrip().startswith('#'):
+        k, v = line.split('=', 1)
+        ENV[k.strip()] = v.strip().strip('"\'')
+PROJECT = ENV.get('COMPOSE_PROJECT_NAME') or 'cj-project'
+P = 'http://127.0.0.1:9090'
+G = 'http://127.0.0.1:3001'
+L = 'http://127.0.0.1:3100'
+A = 'http://127.0.0.1:9093'
+Z = 'http://127.0.0.1:8082/api_jsonrpc.php'
+HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+DOCKER = ['docker']
+
+
+def say(msg=''):
+    print(msg, flush=True)
+    OUT.write(str(msg) + '\n')
+
+
+def status(kind, label, detail=''):
+    COUNTS[kind] += 1
+    say(f'[{kind}] {label}' + (f' | {detail}' if detail else ''))
+    if kind in ('FAIL', 'REVIEW', 'GAP', 'SKIP'):
+        ISSUES.append((kind, label))
+
+
+def section(title, fn):
+    say('\n===== ' + title + ' =====')
+    try:
+        fn()
+    except Exception as e:
+        status('FAIL', title, err(e))
+
+
+def err(e):
+    # Deliberately never emit HTTP bodies, command stderr, tokens, or raw logs.
+    if isinstance(e, urllib.error.HTTPError):
+        return f'HTTP {e.code}'
+    if isinstance(e, subprocess.CalledProcessError):
+        return f'process exit={e.returncode}'
+    return type(e).__name__
+
+
+def run(cmd, timeout=40, check=True, **kwargs):
+    return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          timeout=timeout, check=check, **kwargs)
+
+
+def docker(*args, timeout=40, check=True):
+    return run(DOCKER + list(args), timeout=timeout, check=check).stdout
+
+
+def http(base, path='', params=None, body=None, headers=None, raw=False, timeout=25):
+    url = base + path
+    if params:
+        url += '?' + urllib.parse.urlencode(params)
+    hs = dict(headers or {})
+    data = None
+    if body is not None:
+        data = json.dumps(body).encode()
+        hs['Content-Type'] = 'application/json'
+    req = urllib.request.Request(url, data=data, headers=hs)
+    with HTTP.open(req, timeout=timeout) as r:
+        b = r.read()
+    return b if raw else json.loads(b)
+
+
+def api(base, path, params=None):
+    d = http(base, path, params)
+    if d.get('status') != 'success':
+        raise RuntimeError('API status')
+    return d['data']
+
+
+def prom(expr, start=None, end=None):
+    if start is None:
+        return api(P, '/api/v1/query', {'query': expr, 'time': end or time.time()})['result']
+    return api(P, '/api/v1/query_range', {'query': expr, 'start': start, 'end': end, 'step': 30})['result']
+
+
+def values(rows):
+    return [float(x[1]) for r in rows for x in (r.get('values') or [r['value']])]
+
+
+def classify(v):
+    if not v:
+        return 'NO_DATA'
+    f = [x for x in v if math.isfinite(x)]
+    if not f:
+        return 'UNDEFINED'
+    if len(f) != len(v):
+        return 'REVIEW'
+    return 'ZERO' if all(x == 0 for x in f) else 'PASS'
+
+
+CONTAINERS = {}
+TARGETS = []
+RULES = []
+GRAFANA_HEADERS = {}
+DASHES = []
+
+
+def get_containers():
+    global DOCKER, CONTAINERS
+    if run(['docker', 'info', '--format', '{{.ServerVersion}}'], check=False).returncode:
+        DOCKER = ['sudo', '-n', 'docker']
+    ids = docker('ps', '-aq', '--filter', f'label=com.docker.compose.project={PROJECT}').decode().split()
+    if not ids:
+        raise RuntimeError('no containers')
+    for c in json.loads(docker('inspect', *ids)):
+        service = c['Config']['Labels'].get('com.docker.compose.service', '?')
+        CONTAINERS.setdefault(service, []).append(c)
+    status('PASS', 'Docker acessível', f'projeto={PROJECT}')
+
+
+def active(service):
+    return [c for c in CONTAINERS.get(service, []) if c['State']['Running']]
+
+
+def cname(service):
+    cs = active(service)
+    if not cs:
+        raise RuntimeError('service inactive')
+    return cs[0]['Name'].lstrip('/')
+
+
+def exec_service(service, *args, timeout=25):
+    return docker('exec', cname(service), *args, timeout=timeout)
+
+
+def static_checks():
+    head = run(['git', 'rev-parse', 'HEAD']).stdout.decode().strip()
+    say('HEAD: ' + head)
+    remote = run(['git', 'rev-parse', 'origin/main'], check=False)
+    status('PASS' if remote.returncode == 0 and remote.stdout.decode().strip() == head else 'REVIEW', 'HEAD corresponde ao origin/main local', 'sem git fetch')
+    dirty = run(['git', 'status', '--porcelain']).stdout.splitlines()
+    status('PASS' if not dirty else 'REVIEW', 'Árvore de trabalho', f'{len(dirty)} alterações locais')
+    for script in ['validate-grafana-provisioning.py', 'generate-doc-inventory.py']:
+        cmd = [sys.executable, 'scripts/' + script] + (['--check'] if 'inventory' in script else [])
+        r = run(cmd, check=False)
+        status('PASS' if r.returncode == 0 else 'FAIL', script, f'exit={r.returncode}')
+    for p in sorted((ROOT/'monitoring/grafana/provisioning/dashboards/json').glob('*.json')):
+        DASHES.append((p.name, json.loads(p.read_text())))
+    status('PASS', 'Dashboards locais lidos', f'{len(DASHES)} arquivos')
+    if PROJECT != 'cj-project':
+        status('REVIEW', 'Nome personalizado do projeto', 'painéis podem conter filtro fixo cj-project')
+
+
+def docker_checks():
+    get_containers()
+    mandatory = 'frontend auth-service accounts-api payments-service db firewall gateway gateway-standby prometheus alertmanager grafana loki alloy node-exporter cadvisor zabbix-db zabbix-server zabbix-agent2 zabbix-web mitre-receiver'.split()
+    for s in mandatory:
+        cs = active(s)
+        status('PASS' if cs else 'FAIL', 'Serviço ' + s, f'{len(cs)} em execução')
+    for s in ['frontend','auth-service','accounts-api','payments-service']:
+        status('PASS' if len(active(s)) >= 2 else 'FAIL', 'Baseline local de réplicas ' + s, f'{len(active(s))}/2 mínimo; não é estado desejado dinâmico')
+    for s, cs in sorted(CONTAINERS.items()):
+        for c in cs:
+            state = c['State']; name = c['Name'].lstrip('/')
+            if state['Running']:
+                health = state.get('Health', {}).get('Status', 'none')
+                kind = 'FAIL' if state.get('OOMKilled') or health == 'unhealthy' else 'REVIEW' if health == 'starting' or c.get('RestartCount', 0) else 'PASS'
+                status(kind, name, f'health={health} restarts={c.get("RestartCount",0)} OOM={state.get("OOMKilled")}')
+                if s in ['frontend','auth-service','accounts-api','payments-service']:
+                    pol = c['HostConfig']['RestartPolicy']['Name']
+                    status('PASS' if pol == 'unless-stopped' else 'REVIEW', name+' restart policy', pol)
+            elif s in ['mitre-secret-init','zabbix-bootstrap','zabbix-db-monitor-setup']:
+                status('PASS' if state['ExitCode'] == 0 else 'FAIL', name+' one-shot', f'exit={state["ExitCode"]}')
+            else:
+                status('REVIEW', name+' parado', f'exit={state["ExitCode"]}; pode ser perfil opcional')
+    for s in ['load-generator','mobile','autoscaler','cloudflared','cloudflared-metro']:
+        status('INFO', 'Perfil '+s, 'ativo' if active(s) else 'inativo/ausente')
+    # image comparison against Compose tag, no rebuild
+    c = active('prometheus')[0]
+    img = json.loads(docker('image','inspect',c['Config']['Image']))[0]['Id']
+    status('PASS' if img == c['Image'] else 'FAIL', 'Prometheus imagem ativa corresponde à tag local')
+    exec_service('prometheus','/bin/promtool','check','config','/etc/prometheus/prometheus.yml')
+    status('PASS','promtool configuração e regras ativas')
+
+
+def prometheus_checks():
+    global TARGETS, RULES
+    expected = {j: 1 for j in ['prometheus','node-exporter','cadvisor','alertmanager','grafana','loki','alloy']}
+    expected.update({j: 2 for j in ['frontend','auth-service','accounts-api','payments-service']})
+    stop = time.monotonic() + max(0, ARGS.wait)
+    while True:
+        TARGETS = api(P, '/api/v1/targets')['activeTargets']
+        RULES = [r for g in api(P, '/api/v1/rules')['groups'] for r in g['rules']]
+        healthy = collections.Counter(t['labels']['job'] for t in TARGETS if t['health']=='up')
+        new = prom('count_over_time(up{job=~"alertmanager|grafana|loki|alloy"}[2m])')
+        ready = all(healthy[j] >= n for j,n in expected.items()) and len(RULES)>=12 and all(r['health']=='ok' for r in RULES) and len(new)>=4 and all(float(r['value'][1])>=3 for r in new)
+        if ready or time.monotonic() >= stop:
+            break
+        time.sleep(5)
+    for j,n in expected.items():
+        status('PASS' if healthy[j]>=n else 'FAIL', f'Prometheus {j}', f'{healthy[j]}/{n} UP')
+    for t in TARGETS:
+        status('PASS' if t['health']=='up' else 'FAIL', 'Target '+t['labels']['job']+' '+t['labels']['instance'], t['health'])
+    status('PASS' if len(RULES)>=12 else 'FAIL', 'Quantidade de regras', str(len(RULES)))
+    for r in RULES:
+        status('PASS' if r['health']=='ok' else 'FAIL', 'Regra '+r['name'], str(r.get('state')))
+    am = api(P, '/api/v1/alertmanagers')['activeAlertmanagers']
+    status('PASS' if am else 'FAIL', 'Alertmanager descoberto pelo Prometheus', str(len(am)))
+    for row in prom('count by(job) ({__name__=~".+"})'):
+        say(f'  Séries {row["metric"].get("job")}: {row["value"][1]}')
+    for metric in ['node_cpu_seconds_total','node_memory_MemAvailable_bytes','node_filesystem_avail_bytes','node_disk_read_bytes_total','node_network_receive_bytes_total','node_boot_time_seconds','container_cpu_usage_seconds_total','container_memory_working_set_bytes','container_last_seen']:
+        rows = prom(metric)
+        status('PASS' if rows else 'GAP', 'Métrica '+metric, f'{len(rows)} séries')
+    rows = prom('container_last_seen{container_label_com_docker_compose_project="'+PROJECT+'"}')
+    seen = {r['metric'].get('name','').lstrip('/') for r in rows if time.time()-float(r['value'][1])<120}
+    if rows:
+        for c in [x for cs in CONTAINERS.values() for x in cs if x['State']['Running']]:
+            name=c['Name'].lstrip('/')
+            status('PASS' if name in seen else 'REVIEW', 'cAdvisor '+name, 'presença recente')
+    else:
+        status('REVIEW','cAdvisor labels Compose','ausentes; não é prova de falta de métricas')
+
+
+def dashboard_model(d):
+    if 'panels' in d:
+        return d['uid'], d['title'], [(p['id'],p.get('title',''),p['type'],[(t.get('refId','A'),t.get('datasource',p.get('datasource',{})).get('uid','prometheus'),t) for t in p.get('targets',[]) if not t.get('hide')]) for p in d['panels']]
+    return d['metadata']['name'], d['spec']['title'], [(p['spec']['id'],p['spec']['title'],p['spec']['vizConfig']['group'],[(q['spec']['refId'],q['spec']['query']['group'],q['spec']['query']['spec']) for q in p['spec']['data']['spec']['queries'] if not q['spec'].get('hidden')]) for p in d['spec']['elements'].values() if p['kind']=='Panel']
+
+
+def expr_sub(expr):
+    for a,b in [('${replica:regex}','.*'),('${replica}','.*'),('$__rate_interval','1m'),('$__range_ms',str(ARGS.minutes*60000)),('$__range_s',str(ARGS.minutes*60)),('$__range',f'{ARGS.minutes}m'),('$__interval_ms','30000'),('$__interval','30s')]:
+        expr=expr.replace(a,b)
+    return expr
+
+
+def direct_query(ds, expr, instant, start, end):
+    if ds=='prometheus':
+        rows=prom(expr, None if instant else start,end)
+        return classify(values(rows)), sum(len(r.get('values') or [r.get('value')]) for r in rows)
+    if ds=='loki':
+        data=api(L,'/loki/api/v1/query_range',{'query':expr,'start':int(start*1e9),'end':int(end*1e9),'limit':100,'step':30})
+        rows=data['result']
+        if data['resultType']=='streams':
+            n=sum(len(r['values']) for r in rows)
+            return ('PASS' if n else 'NO_DATA'),n
+        v=values(rows);return classify(v),len(v)
+    return 'SKIP',0
+
+
+def frame_result(result, ds):
+    if result.get('error') or int(result.get('status',200))>=400:
+        return 'FAIL',0
+    nums=[]; logs=0; null=0
+    for frame in result.get('frames',[]):
+        fields=frame.get('schema',{}).get('fields',[])
+        for field,col in zip(fields,frame.get('data',{}).get('values',[])):
+            if field.get('type')=='number':
+                for v in col:
+                    if v is None: null+=1
+                    elif isinstance(v,(int,float)): nums.append(float(v))
+            elif ds=='loki' and field.get('type')=='string' and field.get('name','').lower() in ('line','message','body'):
+                logs+=sum(v is not None for v in col)
+    if logs:return 'PASS',logs
+    kind=classify(nums)
+    if null and nums and kind in ('PASS','ZERO'):kind='REVIEW'
+    if null and not nums:kind='UNDEFINED'
+    return kind,len(nums)
+
+
+def grafana_checks():
+    global GRAFANA_HEADERS
+    auth=base64.b64encode((ENV.get('GRAFANA_ADMIN_USER','admin')+':'+ENV['GRAFANA_ADMIN_PASSWORD']).encode()).decode()
+    GRAFANA_HEADERS={'Authorization':'Basic '+auth}
+    search=http(G,'/api/search',{'type':'dash-db'},headers=GRAFANA_HEADERS)
+    imported={d.get('uid') for d in search}
+    for ds in ['prometheus','loki','zabbix']:
+        try:
+            r=http(G,f'/api/datasources/uid/{ds}/health',headers=GRAFANA_HEADERS)
+            status('PASS' if str(r.get('status','')).upper()=='OK' else 'REVIEW','Datasource '+ds)
+        except Exception as e: status('FAIL','Datasource '+ds,err(e))
+    end=int(time.time());start=end-ARGS.minutes*60
+    total=0;queries=0
+    for filename,d in DASHES:
+        uid,title,panels=dashboard_model(d);total+=len(panels)
+        say('\n--- '+title+' ---')
+        status('PASS' if uid in imported else 'FAIL','Importação '+uid)
+        try:
+            live=http(G,'/api/dashboards/uid/'+uid,headers=GRAFANA_HEADERS)
+            ld=live['dashboard'];_,_,lp=dashboard_model(ld)
+            ids={x[0] for x in panels};lids={x[0] for x in lp}
+            status('PASS' if ids==lids else 'FAIL','Painéis importados '+uid,f'local={len(ids)} remoto={len(lids)}')
+            lq={(x[0],ref):t.get('expr','') for x in lp for ref,ds,t in x[3]}
+            dq={(x[0],ref):t.get('expr','') for x in panels for ref,ds,t in x[3]}
+            norm=lambda e: re.sub(r'\s+','',e)
+            same=set(lq)==set(dq) and all(norm(lq[k])==norm(v) for k,v in dq.items())
+            status('PASS' if same else 'REVIEW','Expressões importadas vs Git '+uid,'conversão de schema pode alterar modelo')
+            status('PASS' if live.get('meta',{}).get('provisioned') else 'REVIEW','Provisionamento '+uid)
+        except Exception as e:status('REVIEW','Comparação do modelo importado '+uid,err(e))
+        for pid,ptitle,typ,targets in sorted(panels):
+            if not targets:
+                status('INFO',f'{uid} #{pid} {ptitle}','painel contextual/sem consulta');continue
+            for ref,ds,t in targets:
+                queries+=1;label=f'{uid} #{pid}/{ref} {ptitle}'
+                expr=expr_sub(t.get('expr',''))
+                # A dollar at the end of a regex is legitimate.
+                if not expr or re.search(r'\$(?:\{|__|replica)',expr):
+                    status('SKIP',label,'variável não resolvida');continue
+                instant=ds=='prometheus' and bool(t.get('instant',False))
+                try:
+                    kind,n=direct_query(ds,expr,instant,start,end)
+                    status(kind,'Direto '+label,f'amostras/linhas={n}')
+                except Exception as e:status('FAIL','Direto '+label,err(e))
+                try:
+                    q=dict(t);q.update({'refId':'A','expr':expr,'datasource':{'type':ds,'uid':ds},'intervalMs':30000,'maxDataPoints':500})
+                    if ds=='prometheus':q.update({'instant':instant,'range':not instant})
+                    if ds=='loki':q.update({'queryType':'range','maxLines':100})
+                    result=http(G,'/api/ds/query',body={'from':str(start*1000),'to':str(end*1000),'queries':[q]},headers=GRAFANA_HEADERS,timeout=35)['results']['A']
+                    kind,n=frame_result(result,ds)
+                    status(kind,'Grafana '+label,f'amostras/linhas={n}')
+                except Exception as e:status('FAIL','Grafana '+label,err(e))
+    say(f'Dashboards={len(DASHES)} painéis={total} consultas individuais={queries}; cada consulta testada por duas rotas quando suportada.')
+    status('REVIEW','Conferência visual no navegador','API não verifica renderização, unidades, legendas e layout')
+
+
+def loki_checks():
+    http(L,'/ready',raw=True);status('PASS','Loki readiness')
+    data=api(L,'/loki/api/v1/query',{'query':f'sum by(container)(count_over_time({{compose_project="{PROJECT}"}}[30m]))','time':int(time.time()*1e9)})
+    observed={r['metric'].get('container'):float(r['value'][1]) for r in data['result']}
+    for s in sorted(CONTAINERS):
+        if active(s):status('PASS' if observed.get(s,0)>0 else 'REVIEW','Loki '+s,f'{int(observed.get(s,0))} registros/30min; silêncio pode ser normal')
+    for s in sorted(set(observed)-set(k for k in CONTAINERS if active(k))):say(f'  Histórico de serviço inativo: {s}: {int(observed[s])}')
+    # Docker may write logs to stderr: capture both, never print content.
+    r=run(DOCKER+['logs','--since','30m',cname('alloy')],check=False)
+    logs=r.stdout+r.stderr
+    warnings=len(re.findall(rb'\blevel=(?:warn|warning)\b',logs));errors=len(re.findall(rb'\blevel=error\b',logs))
+    status('REVIEW' if warnings or errors else 'PASS','Alloy logs internos',f'warnings={warnings} errors={errors}')
+    for m in ['loki_write_sent_entries_total','loki_write_dropped_entries_total','loki_distributor_lines_received_total','loki_ingester_chunks_flush_failures_total','loki_ingester_wal_disk_full_failures_total']:
+        rows=prom(f'sum by(job)(increase({m}[30m]))')
+        bad=any(float(r['value'][1])>0 for r in rows) and any(w in m for w in ('dropped','failures'))
+        status('REVIEW' if not rows or bad else 'PASS','Loki/Alloy '+m,', '.join(f'{r["metric"].get("job")}={r["value"][1]}' for r in rows))
+    status('REVIEW','Retenção e perda por réplica','configuração e contadores não provam retenção ao longo de 7 dias nem correspondência 1:1')
+
+
+def mitre_events():
+    code='import os,json; from pathlib import Path; p=Path(os.environ["MITRE_EVENTS_FILE"]); print(p.read_text() if p.exists() else "")'
+    # Process locally in memory; only aggregated states and counts are printed.
+    raw=exec_service('mitre-receiver','python','-c',code).decode()
+    result=[];invalid=0
+    for line in raw.splitlines():
+        try:result.append(json.loads(line))
+        except ValueError:invalid+=1
+    return result,invalid
+
+
+def alert_checks():
+    http(A,'/-/ready',raw=True);status('PASS','Alertmanager readiness')
+    cfg=http(A,'/api/v2/status');original=cfg.get('config',{}).get('original','')
+    status('PASS' if 'mitre-correlator' in original else 'FAIL','Rota MITRE carregada')
+    alerts=http(A,'/api/v2/alerts');say(f'Alertas atuais: {len(alerts)}')
+    for m in ['alertmanager_notifications_total','alertmanager_notifications_failed_total','alertmanager_alerts_received_total']:
+        rows=prom(m+'{job="alertmanager"}');sel=[r for r in rows if r['metric'].get('integration','webhook')=='webhook']
+        total=sum(float(r['value'][1]) for r in sel)
+        kind='REVIEW' if not rows or (m.endswith('_failed_total') and total>0) else 'PASS'
+        status(kind,m, f'valor acumulado webhook/recepção={total:g}')
+    a=exec_service('alertmanager','cat','/etc/alertmanager/secrets/mitre-token').strip();b=exec_service('mitre-receiver','cat','/secrets/mitre-token').strip()
+    status('PASS' if len(a)==64 and hmac.compare_digest(a,b) else 'FAIL','Credenciais MITRE correspondentes')
+    exec_service('alertmanager','wget','-qO-','http://mitre-receiver:8000/health');status('PASS','Alertmanager → MITRE health')
+    code='''import json,os,urllib.request,urllib.error
+from pathlib import Path
+p=Path(os.environ['MITRE_WEBHOOK_TOKEN_FILE']); token=p.read_text().strip()
+url='http://127.0.0.1:8000/webhook/alertmanager'
+for auth in (False, True):
+ h={'Content-Type':'application/json'}
+ if auth:h['Authorization']='Bearer '+token
+ try:
+  with urllib.request.urlopen(urllib.request.Request(url,data=b'{"alerts":[]}',headers=h),timeout=5) as r:
+   assert auth and json.load(r)['processed']==0
+ except urllib.error.HTTPError as e:assert not auth and e.code==401
+print('OK')'''
+    exec_service('mitre-receiver','python','-c',code);status('PASS','Webhook rejeita sem token e aceita token correto','nenhum evento criado')
+    cs=active('mitre-receiver')[0];ports=cs['NetworkSettings'].get('Ports') or {};status('PASS' if not any(ports.values()) else 'FAIL','MITRE sem portas publicadas')
+    events,invalid=mitre_events();status('PASS' if not invalid else 'FAIL','JSONL MITRE íntegro',f'{len(events)} válidos; {invalid} inválidos')
+    states={x.get('status') for x in events if x.get('alert_name')=='ObservabilityAudit_1795560877'}
+    status('PASS' if {'firing','resolved'}<=states else 'REVIEW','Histórico do teste anterior preservado')
+    status('REVIEW','Retenção e deduplicação MITRE','não homologadas')
+    if not ARGS.active_alert_test:status('SKIP','Regressão completa firing/resolved após configuração permanente','use --active-alert-test para teste isolado')
+
+
+def active_test():
+    # Explicit opt-in: isolated diagnostic, not a security incident or a mock metric.
+    name='ObservabilityAudit_'+str(time.time_ns()); container='cj-audit-'+str(time.time_ns()); end=int(time.time())+100
+    am=active('alertmanager')[0];pr=active('prometheus')[0];net=next(iter(set(am['NetworkSettings']['Networks']) & set(pr['NetworkSettings']['Networks'])))
+    image=pr['Image'];started=False
+    with tempfile.TemporaryDirectory(prefix='cj-audit-') as tmp:
+        p=Path(tmp);p.chmod(0o755)
+        (p/'prometheus.yml').write_text('global:\n  scrape_interval: 5s\n  evaluation_interval: 5s\nalerting:\n  alertmanagers:\n    - static_configs:\n        - targets: ["alertmanager:9093"]\nrule_files: ["/audit/rules.yml"]\nscrape_configs:\n  - job_name: audit-prometheus\n    static_configs:\n      - targets: ["prometheus:9090"]\n')
+        (p/'rules.yml').write_text(f'groups:\n  - name: observability-audit\n    rules:\n      - alert: {name}\n        expr: up{{job="audit-prometheus"}} == 1 and on() (vector(time()) < {end})\n        for: 5s\n        labels:\n          severity: info\n          asset: monitoring-audit\n          purpose: diagnostic-test\n')
+        for f in p.iterdir():f.chmod(0o644)
+        try:
+            docker('run','--rm','--network','none','--entrypoint','/bin/promtool','-v',tmp+':/audit:ro',image,'check','config','/audit/prometheus.yml')
+            docker('run','-d','--rm','--name',container,'--network',net,'--memory','256m','--cpus','0.5','--entrypoint','/bin/prometheus','-v',tmp+':/audit:ro',image,'--config.file=/audit/prometheus.yml','--storage.tsdb.path=/prometheus');started=True
+            say('Teste diagnóstico: '+name)
+            deadline=time.monotonic()+200
+            while time.monotonic()<deadline:
+                ev,_=mitre_events();seen={e.get('status') for e in ev if e.get('alert_name')==name and e.get('origin')=='alertmanager'}
+                if {'firing','resolved'}<=seen:
+                    status('PASS','Regressão ponta a ponta MITRE','firing e resolved persistidos');return
+                time.sleep(5)
+            status('FAIL','Regressão ponta a ponta MITRE','ciclo incompleto')
+        finally:
+            if started:docker('stop',container,timeout=20,check=False)
+
+
+def zabbix_checks():
+    seq=0;token=None
+    def rpc(method,params):
+        nonlocal seq
+        seq+=1;headers={'Authorization':'Bearer '+token} if token else {}
+        r=http(Z,body={'jsonrpc':'2.0','method':method,'params':params,'id':seq},headers=headers)
+        if 'error' in r:raise RuntimeError('Zabbix RPC')
+        return r['result']
+    version=rpc('apiinfo.version',[]);say('Versão Zabbix: '+version)
+    token=rpc('user.login',{'username':'Admin','password':ENV['ZABBIX_ADMIN_PASSWORD']})
+    try:
+        hosts=rpc('host.get',{'output':['hostid','host','status'],'selectInterfaces':['type','ip','dns','port','available','error'],'selectParentTemplates':['name']})
+        for h in hosts:
+            say('\nHost '+h['host']+' templates='+','.join(t['name'] for t in h.get('parentTemplates',[])))
+            for i in h['interfaces']:
+                status('PASS' if i['available']=='1' else 'FAIL' if i['available']=='2' else 'REVIEW','Interface '+h['host'],f'available={i["available"]}')
+            items=rpc('item.get',{'hostids':[h['hostid']],'output':['key_','type','status','state','lastclock','history','delay','error'],'selectPreprocessing':['type','params']})
+            counts=collections.Counter()
+            for i in items:
+                k=i['key_'].split('[')[0];key=i['key_'];age=time.time()-int(i.get('lastclock','0') or 0);history=i['history']
+                optional=key.startswith(('zabbix[process,ipmi','zabbix[process,java','zabbix[process,snmp trapper','zabbix[process,vmware','zabbix[vmware,','zabbix[process,report','zabbix[connector_queue','zabbix[process,connector'))
+                if i['status']!='0':kind='INFO';reason='desabilitado'
+                elif i['state']!='0':kind='REVIEW' if optional or (key=='mysql.innodb_log_file_size' and 'not enough data' in i['error']) else 'FAIL';reason='recurso opcional sem suporte' if optional else 'item não suportado'
+                elif history=='0':kind='INFO';reason='history=0 por design; não comprova coleta'
+                elif age>1e9:kind='FAIL';reason='sem histórico'
+                else:
+                    def duration(s):
+                        m=re.fullmatch(r'(\d+)([smhdw]?)',s.strip())
+                        return int(m[1])*{'':1,'s':1,'m':60,'h':3600,'d':86400,'w':604800}[m[2]] if m else 0
+                    hb=max([duration(p['params']) for p in i.get('preprocessing',[]) if str(p['type'])=='20']+[0]);delay=duration(i['delay']);limit=max(180,2*max(hb,delay))
+                    kind='PASS' if age<=limit else 'REVIEW';reason=f'idade={int(age)}s limite={limit}s'
+                counts[kind]+=1
+                # Keys can contain macros/connection arguments; print only prefix.
+                if kind!='PASS':status(kind,h['host']+' '+k,reason)
+            say('Resumo itens '+h['host']+': '+str(dict(counts)))
+            status('PASS' if items else 'FAIL','Inventário de itens '+h['host'],str(len(items)))
+        triggers=rpc('trigger.get',{'hostids':[h['hostid'] for h in hosts],'output':['description','status','state','value','priority']})
+        for t in triggers:
+            if t['status']=='0' and (t['state']!='0' or t['value']=='1'):
+                status('FAIL' if t['state']!='0' else 'REVIEW','Trigger '+t['description'],f'state={t["state"]} value={t["value"]}')
+        say(f'Triggers inventariadas: {len(triggers)}')
+    finally:
+        rpc('user.logout',[])
+
+
+def coverage_checks():
+    jobs={t['labels']['job'] for t in TARGETS}
+    for label,pattern in [('PostgreSQL exporter',r'postgres'),('Nginx exporter',r'nginx'),('TLS/blackbox',r'blackbox|tls'),('MITRE métricas próprias',r'mitre'),('Autoscaler métricas',r'autoscal')]:
+        status('REVIEW' if any(re.search(pattern,j,re.I) for j in jobs) else 'GAP',label,'job presente; requer validar métrica' if any(re.search(pattern,j,re.I) for j in jobs) else 'nenhum job especializado identificado')
+    for m in ['cjbank_pqc_receipt_enabled','cjbank_pqc_receipts_total','bank_http_request_duration_seconds_count','bank_transfers_total','bank_payments_total','bank_db_pool_capacity']:
+        r=prom(m);status('PASS' if r else 'FAIL','Instrumentação '+m,f'{len(r)} séries')
+    r=prom('cjbank_pqc_receipt_enabled{job="accounts-api"}');status('PASS' if len(r)>=2 and all(float(x['value'][1])==1 for x in r) else 'FAIL','Assinador habilitado nas réplicas coletadas')
+    # HTTPS local, CA validation and hostname SNI. No network requests to public domain.
+    ca=ROOT/'infra/.local-ca/ca.crt'
+    if ca.exists() and shutil.which('openssl'):
+        port=ENV.get('HTTPS_PORT','443')
+        r=run(['openssl','s_client','-connect','127.0.0.1:'+port,'-servername','cjbank.com','-verify_hostname','cjbank.com','-verify_return_error','-CAfile',str(ca),'-tls1_3','-groups','X25519MLKEM768','-brief'],input=b'',timeout=12,check=False)
+        status('PASS' if r.returncode==0 else 'REVIEW','TLS 1.3 híbrido local','verificação de CA/hostname; OpenSSL local pode não suportar grupo')
+    else:status('SKIP','TLS híbrido','CA ou openssl ausente')
+    status('SKIP','Pix/PQC transacional','teste anterior comprovado; auditoria atual não movimenta contas')
+    status('GAP','Backup e recuperação','requer restore controlado em ambiente isolado; não executado')
+    status('GAP','Load generator','validar cenário e sucesso/falha com contas fictícias dedicadas antes de ativar')
+    # Review candidate files only, not proof of mocks. Exclude tests/docs/dependencies.
+    r=run(['git','grep','-ilE',r'\b(mock|mocked|fake|placeholder|dummy|simulated)\b','--','apps','monitoring','logging'],check=False)
+    candidates=[]
+    for p in r.stdout.decode(errors='replace').splitlines():
+        if not re.search(r'(^|/)(tests?|__tests__|fixtures|node_modules|output|data|\.venv)(/|$)|\.(md|lock)$|package-lock\.json$|\.bak$',p,re.I):candidates.append(p)
+    status('REVIEW','Auditoria de mocks — candidatos textuais',f'{len(candidates)} arquivos; ocorrência não prova mock')
+    for p in candidates[:100]:say('  candidato: '+p)
+    if len(candidates)>100:say('  lista limitada a 100 arquivos')
+    status('REVIEW','Auditoria semântica de mocks','requer inspeção de código e rastreabilidade de cada métrica')
+
+
+say('CJ BANK — AUDITORIA TOTAL DE OBSERVABILIDADE')
+say('Data: '+dt.datetime.now().astimezone().isoformat());say('Janela Grafana: '+str(ARGS.minutes)+' min')
+say('Somente leitura, exceto teste isolado explicitamente solicitado e sessão de login Zabbix.')
+try:
+    for title,fn in [('Git, documentação e estrutura',static_checks),('Docker, serviços e hardening',docker_checks),('Prometheus, regras e exporters',prometheus_checks),('Alertmanager e MITRE',alert_checks),('Loki e Alloy',loki_checks),('Grafana: todas as consultas',grafana_checks),('Zabbix: hosts, itens e triggers',zabbix_checks),('Cobertura e lacunas restantes',coverage_checks)]:
+        section(title,fn)
+    if ARGS.active_alert_test:section('Teste ativo isolado de entrega',active_test)
+finally:
+    say('\n===== RESUMO GLOBAL =====')
+    for k,n in sorted(COUNTS.items()):say(f'{k}: {n}')
+    say('NO_DATA/UNDEFINED/ZERO não são automaticamente defeitos; verificar contexto e janela.')
+    say('GAP = cobertura não demonstrada ou ainda não implementada; REVIEW = exige análise; SKIP = não executado.')
+    say('Não é homologação visual, teste de restauração, teste de carga nem prova de inexistência de mocks.')
+    say('Relatório: '+str(REPORT))
+    OUT.close()
+sys.exit(1 if COUNTS['FAIL'] else 0)

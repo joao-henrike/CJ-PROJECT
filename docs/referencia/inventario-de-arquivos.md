@@ -4,7 +4,7 @@
 
 Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclui arquivos rastreados, não volumes, segredos locais ou artefatos ignorados.
 
-**590 arquivos · 101 diretórios**
+**591 arquivos · 101 diretórios**
 
 - [`.github/CI.md`](../../.github/CI.md)
 - [`.github/dependabot.yml`](../../.github/dependabot.yml)
@@ -550,6 +550,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`scripts/README.md`](../../scripts/README.md)
 - [`scripts/admin-grant-role.sh`](../../scripts/admin-grant-role.sh)
 - [`scripts/admin-revoke-role.sh`](../../scripts/admin-revoke-role.sh)
+- [`scripts/auditoria-cjbank-total.py`](../../scripts/auditoria-cjbank-total.py)
 - [`scripts/autoscale-local.py`](../../scripts/autoscale-local.py)
 - [`scripts/check-docs-links.py`](../../scripts/check-docs-links.py)
 - [`scripts/check-email-smtp.sh`](../../scripts/check-email-smtp.sh)
