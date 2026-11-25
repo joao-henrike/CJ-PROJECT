@@ -197,7 +197,7 @@ def static_checks():
 
 def docker_checks():
     get_containers()
-    mandatory = 'frontend auth-service accounts-api payments-service db firewall gateway gateway-standby prometheus alertmanager grafana loki alloy node-exporter cadvisor zabbix-db zabbix-server zabbix-agent2 zabbix-web mitre-receiver'.split()
+    mandatory = 'frontend auth-service accounts-api payments-service db firewall gateway gateway-standby prometheus alertmanager grafana loki alloy node-exporter cadvisor zabbix-db zabbix-server zabbix-agent2 zabbix-web mitre-receiver postgres-exporter'.split()
     for s in mandatory:
         cs = active(s)
         status('PASS' if cs else 'FAIL', 'Serviço ' + s, f'{len(cs)} em execução')
@@ -213,7 +213,7 @@ def docker_checks():
                 if s in ['frontend','auth-service','accounts-api','payments-service']:
                     pol = c['HostConfig']['RestartPolicy']['Name']
                     status('PASS' if pol == 'unless-stopped' else 'REVIEW', name+' restart policy', pol)
-            elif s in ['mitre-secret-init','zabbix-bootstrap','zabbix-db-monitor-setup']:
+            elif s in ['mitre-secret-init','zabbix-bootstrap','zabbix-db-monitor-setup','postgres-monitor-init']:
                 status('PASS' if state['ExitCode'] == 0 else 'FAIL', name+' one-shot', f'exit={state["ExitCode"]}')
             else:
                 status('REVIEW', name+' parado', f'exit={state["ExitCode"]}; pode ser perfil opcional')
@@ -229,15 +229,15 @@ def docker_checks():
 
 def prometheus_checks():
     global TARGETS, RULES
-    expected = {j: 1 for j in ['prometheus','node-exporter','cadvisor','alertmanager','grafana','loki','alloy','mitre-receiver']}
+    expected = {j: 1 for j in ['prometheus','node-exporter','cadvisor','alertmanager','grafana','loki','alloy','mitre-receiver','postgres-exporter']}
     expected.update({j: 2 for j in ['frontend','auth-service','accounts-api','payments-service']})
     stop = time.monotonic() + max(0, ARGS.wait)
     while True:
         TARGETS = api(P, '/api/v1/targets')['activeTargets']
         RULES = [r for g in api(P, '/api/v1/rules')['groups'] for r in g['rules']]
         healthy = collections.Counter(t['labels']['job'] for t in TARGETS if t['health']=='up')
-        new = prom('count_over_time(up{job=~"alertmanager|grafana|loki|alloy|mitre-receiver"}[2m])')
-        ready = all(healthy[j] >= n for j,n in expected.items()) and len(RULES)>=12 and all(r['health']=='ok' for r in RULES) and len(new)>=5 and all(float(r['value'][1])>=3 for r in new)
+        new = prom('count_over_time(up{job=~"alertmanager|grafana|loki|alloy|mitre-receiver|postgres-exporter"}[2m])')
+        ready = all(healthy[j] >= n for j,n in expected.items()) and len(RULES)>=13 and all(r['health']=='ok' for r in RULES) and len(new)>=6 and all(float(r['value'][1])>=3 for r in new)
         if ready or time.monotonic() >= stop:
             break
         time.sleep(5)
@@ -245,7 +245,7 @@ def prometheus_checks():
         status('PASS' if healthy[j]>=n else 'FAIL', f'Prometheus {j}', f'{healthy[j]}/{n} UP')
     for t in TARGETS:
         status('PASS' if t['health']=='up' else 'FAIL', 'Target '+t['labels']['job']+' '+t['labels']['instance'], t['health'])
-    status('PASS' if len(RULES)>=12 else 'FAIL', 'Quantidade de regras', str(len(RULES)))
+    status('PASS' if len(RULES)>=13 else 'FAIL', 'Quantidade de regras', str(len(RULES)))
     for r in RULES:
         status('PASS' if r['health']=='ok' else 'FAIL', 'Regra '+r['name'], str(r.get('state')))
     am = api(P, '/api/v1/alertmanagers')['activeAlertmanagers']
@@ -721,8 +721,15 @@ def zabbix_checks():
 
 def coverage_checks():
     jobs={t['labels']['job'] for t in TARGETS}
-    for label,pattern in [('PostgreSQL exporter',r'postgres'),('Nginx exporter',r'nginx'),('TLS/blackbox',r'blackbox|tls'),('Autoscaler métricas',r'autoscal')]:
+    for label,pattern in [('Nginx exporter',r'nginx'),('TLS/blackbox',r'blackbox|tls'),('Autoscaler métricas',r'autoscal')]:
         status('REVIEW' if any(re.search(pattern,j,re.I) for j in jobs) else 'GAP',label,'job presente; requer validar métrica' if any(re.search(pattern,j,re.I) for j in jobs) else 'nenhum job especializado identificado')
+    for metric in ('pg_up','pg_stat_database_numbackends','pg_stat_database_xact_commit','pg_stat_database_blks_hit','pg_stat_database_blks_read'):
+        selector='{job="postgres-exporter"}' if metric=='pg_up' else '{job="postgres-exporter",datname="zabbix"}'
+        rows=prom(metric+selector)
+        valid=bool(rows) and all(math.isfinite(float(r['value'][1])) for r in rows)
+        if metric=='pg_up':
+            valid=valid and len(rows)==1 and all(float(r['value'][1])==1 for r in rows)
+        status('PASS' if valid else 'FAIL','PostgreSQL '+metric,f'{len(rows)} séries')
     for metric, count in [('cjbank_mitre_events_persisted_total',12),('cjbank_mitre_write_failures_total',1),('cjbank_mitre_storage_writable',1)]:
         rows=prom(metric+'{job="mitre-receiver"}')
         valid=len(rows)==count and all(math.isfinite(float(r['value'][1])) for r in rows)

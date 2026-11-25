@@ -81,3 +81,5 @@ Ver [runbook de observabilidade](../../docs/runbooks/OBSERVABILIDADE.md) e [play
 ### Regressão de provisionamento (24/11/2026)
 
 O commit ce5504a contém 85 painéis. Na auditoria local, as seis novas consultas MITRE passaram por Prometheus e Grafana API, mas o dashboard importado ainda tinha 18 de 24 painéis. O auditor espera a convergência dos IDs e aceita `--reload-grafana-provisioning` para recarregar explicitamente apenas o provisionamento de dashboards pela API de administração local. Antes da recarga, confere a validação estrutural e os arquivos JSON vistos dentro do container. A opção não reinicia serviços e não modifica volumes diretamente; o provisionamento pode substituir edições de UI não versionadas conforme a política do provider. A contagem de IDs e expressões continua obrigatória. A recarga ainda requer teste local.
+
+A regressão do commit 8dc04ae (24/11/2026 21:34 -03:00) confirmou recarga administrativa, 6 dashboards, 85 painéis e correspondência de expressões; 85 consultas por duas rotas sem erros de execução, 20 resultados NO_DATA na janela. Conferência visual pendente.
