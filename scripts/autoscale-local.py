@@ -101,6 +101,28 @@ def query(expr):
     return value
 
 
+def workload_rps(service, running):
+    selector = '{job="' + service + '"}'
+    counter = 'bank_http_workload_requests_total' + selector
+    healthy = '(up' + selector + ' == 1)'
+    rates = 'rate(' + counter + '[2m]) and on(job,instance) ' + healthy
+    # Every healthy replica must expose a fresh counter and enough samples for rate().
+    fresh = '((time() - timestamp(' + counter + ')) <= 45) and on(job,instance) ' + healthy
+    if query('count(' + fresh + ')') != running or query('count(' + rates + ')') != running:
+        raise RuntimeError("workload counter incomplete")
+    return query('sum(' + rates + ')')
+
+
+def backend_saturation(service, running):
+    selector = '{job="' + service + '"}'
+    healthy = '(up' + selector + ' == 1)'
+    ratio = '(bank_http_inflight_requests' + selector + ' / bank_http_inflight_capacity' + selector + ')'
+    valid = '(' + ratio + ' >= 0) and on(job,instance) ' + healthy
+    if query('count(' + valid + ')') != running:
+        raise RuntimeError("admission metrics incomplete")
+    return query('max(' + valid + ')')
+
+
 class Controller:
     def __init__(self, mode, sudo, maximum, threshold, reserve, service=None):
         self.metrics = {}
@@ -118,7 +140,7 @@ class Controller:
 
     def run(self, args, *, timeout=25):
         result = subprocess.run(args, cwd=ROOT, check=True, text=True,
-                                capture_output=True, timeout=timeout)
+                                capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout)
         return result.stdout
 
     def dc(self, *args, timeout=25):
@@ -175,6 +197,7 @@ class Controller:
             if total != running:
                 log("skip", service=service, reason="stopped or restarting replica")
                 continue
+            stage = "discovery"
             try:
                 scraped = query('count(up{job="' + service + '"} == 1)')
                 all_targets = query('count(up{job="' + service + '"})')
@@ -182,13 +205,13 @@ class Controller:
                 record(self.metrics, 'scraped_replicas', scraped, service)
                 if scraped != all_targets or age > 45 or age < 0 or scraped != running or healthy != running or running < 2:
                     raise RuntimeError("stale/unhealthy discovery")
-                rps = query('sum(rate(bank_http_requests_total{job="' + service +
-                            '",rota!~"/health|/metrics"}[2m]))')
-                saturation = 0.0 if service == "frontend" else query(
-                    'max(bank_http_inflight_requests{job="' + service +
-                    '"} / bank_http_inflight_capacity{job="' + service + '"})')
-            except (OSError, ValueError, KeyError, RuntimeError):
-                log("skip", service=service, reason="metrics unavailable or incomplete")
+                stage = "workload_rps"
+                rps = workload_rps(service, running)
+                stage = "admission_saturation"
+                saturation = 0.0 if service == "frontend" else backend_saturation(service, running)
+            except (OSError, ValueError, KeyError, RuntimeError) as exc:
+                log("skip", service=service, reason="metrics unavailable or incomplete",
+                    stage=stage, error_type=type(exc).__name__)
                 continue
             if rps < 0 or saturation < 0:
                 log("skip", service=service, reason="invalid negative metric")

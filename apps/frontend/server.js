@@ -35,6 +35,15 @@ const httpRequestsTotal = new client.Counter({
   registers: [register],
 });
 
+// One initialized series per process, without recording a synthetic request.
+const workloadRequestsTotal = new client.Counter({
+  name: 'bank_http_workload_requests_total',
+  help: 'Completed HTTP requests excluding health and metrics endpoints',
+  labelNames: ['servico'],
+  registers: [register],
+});
+workloadRequestsTotal.labels(SERVICE_NAME).inc(0);
+
 function metricsMiddleware(req, res, next) {
   const start = process.hrtime.bigint();
   res.on('finish', () => {
@@ -43,6 +52,7 @@ function metricsMiddleware(req, res, next) {
     const labels = { servico: SERVICE_NAME, rota, metodo: req.method, status: String(res.statusCode) };
     httpRequestDuration.observe(labels, durationSec);
     httpRequestsTotal.inc(labels);
+    if (rota !== '/health' && rota !== '/metrics') workloadRequestsTotal.labels(SERVICE_NAME).inc();
   });
   next();
 }
