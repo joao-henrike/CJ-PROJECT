@@ -365,7 +365,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
 
 <!-- CJ-INVENTORY:BEGIN -->
 
-**593 arquivos versionados · 101 diretórios**
+**594 arquivos versionados · 101 diretórios**
 
 Árvore integral gerada a partir dos arquivos rastreados pelo Git. Expanda as áreas para navegar.
 
@@ -1015,6 +1015,7 @@ A documentação oficial está na pasta `docs/`. A geração da Wiki nativa perm
         - [json/](monitoring/grafana/provisioning/dashboards/json/)
           - [capacity.json](monitoring/grafana/provisioning/dashboards/json/capacity.json)
           - [disponibilidade-servicos.json](monitoring/grafana/provisioning/dashboards/json/disponibilidade-servicos.json)
+          - [nginx-edge.json](monitoring/grafana/provisioning/dashboards/json/nginx-edge.json)
           - [observability-health.json](monitoring/grafana/provisioning/dashboards/json/observability-health.json)
           - [overview.json](monitoring/grafana/provisioning/dashboards/json/overview.json)
           - [postgres-zabbix.json](monitoring/grafana/provisioning/dashboards/json/postgres-zabbix.json)

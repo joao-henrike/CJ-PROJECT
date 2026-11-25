@@ -9,3 +9,5 @@ Os YAML de configuração e regras são incorporados à imagem pelo [Dockerfile]
 O job postgres-exporter usa pg_monitor no PostgreSQL do Zabbix; validação local pendente. O alerta ZabbixPostgresUnavailable verifica a existência e o estado de pg_up.
 
 O job nginx-exporter tem três alvos estáticos e um TLS edge opcional descoberto por DNS; esperado 21 targets no perfil HTTPS. Ver [detalhes](../../monitoring/prometheus/README.md). Implantação pendente de regressão. PostgreSQL já foi homologado na auditoria de 24/11/2026.
+
+Regressão 24/11/2026 21:50 (-03:00), commit a898688: 374 PASS, zero FAIL, 4 GAP; 14 jobs, 21 targets UP e 14 regras saudáveis/inativas; 8 famílias Nginx, cada uma com quatro séries e componentes identificados; 248 séries no job, quatro exporters sem portas publicadas, HTTPS tls-health OK e /stub_status HTTP 404 no listener HTTPS. Loki registrou quatro linhas por exporter. Os 92 painéis anteriores permaneceram importados e as 92 consultas sem erros de execução (20 resultados NO_DATA em duas rotas). O teste não comprova isolamento de todas as origens nem disparo efetivo da nova regra.
