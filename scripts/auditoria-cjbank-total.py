@@ -27,8 +27,11 @@ PARSER.add_argument('--wait', type=int, default=90, help='limite de espera por s
 PARSER.add_argument('--active-alert-test', action='store_true', help='Prometheus temporário; gera firing/resolved diagnósticos reais, sem parar serviços')
 PARSER.add_argument('--report', default=None)
 PARSER.add_argument('--zabbix-only', action='store_true', help='Inventário detalhado do Zabbix sem repetir as demais verificações')
+PARSER.add_argument('--apply-zabbix-scope', action='store_true', help='Aplicar escopo local explícito; exige --zabbix-only')
 PARSER.add_argument('--zabbix-detail', action='store_true', help='Incluir IDs, herança, interfaces e dependências dos itens Zabbix')
 ARGS = PARSER.parse_args()
+if ARGS.apply_zabbix_scope and not ARGS.zabbix_only:
+    PARSER.error('--apply-zabbix-scope exige --zabbix-only')
 if ARGS.zabbix_only and ARGS.active_alert_test:
     PARSER.error('--zabbix-only não pode ser combinado com --active-alert-test')
 ROOT = Path(ARGS.root).expanduser().resolve()
@@ -454,6 +457,93 @@ def active_test():
             if started:docker('stop',container,timeout=20,check=False)
 
 
+def apply_zabbix_scope(rpc):
+    """Local migration: changes only enabled flags, no deletes or restarts."""
+    get_containers()
+    for job, metric in [('node-exporter','node_cpu_seconds_total'),('cadvisor','container_last_seen')]:
+        up=prom('up{job="'+job+'"}')
+        if not up or any(float(r['value'][1])!=1 for r in up) or not prom(metric+'{job="'+job+'"}'):
+            raise RuntimeError('Independent monitoring not available')
+    hosts=rpc('host.get',{'filter':{'host':['Zabbix server']},'output':['hostid','host','status'],'selectParentTemplates':['templateid','name']})
+    if len(hosts)!=1 or hosts[0]['status']!='0':
+        raise RuntimeError('Unexpected Zabbix server host')
+    h=hosts[0];hid=h['hostid']
+    templates={t['name']:t['templateid'] for t in h['parentTemplates']}
+    if set(templates)!={'Linux by Zabbix agent','Zabbix server health'}:
+        raise RuntimeError('Unexpected templates')
+    linux=templates['Linux by Zabbix agent'];health=templates['Zabbix server health']
+    groups={'StartIPMIPollers':('ipmi poller','ipmi manager'),
+            'StartJavaPollers':('java poller',),
+            'StartSNMPTrapper':('snmp trapper',),
+            'StartVMwareCollectors':('vmware collector',),
+            'StartReportWriters':('report writer','report manager'),
+            'StartConnectors':('connector worker','connector manager')}
+    cfg=exec_service('zabbix-server','cat','/etc/zabbix/zabbix_server.conf').decode()
+    procs=docker('top',cname('zabbix-server'),'-eo','args').decode().lower()
+    if not any('zabbix_server: '+n in procs for n in ('history syncer','poller','trapper')):
+        raise RuntimeError('Cannot confirm process list')
+    env=dict(x.split('=',1) for x in active('zabbix-server')[0]['Config']['Env'] if '=' in x)
+    for param,names in groups.items():
+        vals=re.findall(r'(?m)^\s*'+param+r'\s*=\s*(\d+)\s*(?:#.*)?$',cfg)
+        if any(int(v)!=0 for v in vals) or env.get('ZBX_'+param.upper(),'0').strip() not in ('','0') or any('zabbix_server: '+n in procs for n in names):
+            say('Optional process configured or running: '+param)
+            raise RuntimeError('Optional process is not out of scope')
+        say('PASS: optional process absent from running list and no enabled setting found: '+param)
+    keys={'zabbix[process,'+n+',avg,busy]' for names in groups.values() for n in names}
+    keys.update({'zabbix[vmware,buffer,pused]','zabbix[connector_queue]'})
+    items=rpc('item.get',{'hostids':[hid],'output':['itemid','templateid','interfaceid','key_','status','state','lastclock','master_itemid']})
+    rules=rpc('discoveryrule.get',{'hostids':[hid],'output':['itemid','templateid','interfaceid','status']})
+    linux_parents={i['itemid'] for i in rpc('item.get',{'templateids':[linux],'output':['itemid']})}
+    health_parents={i['itemid'] for i in rpc('item.get',{'templateids':[health],'output':['itemid']})}
+    lld_parents={i['itemid'] for i in rpc('discoveryrule.get',{'hostids':[linux],'output':['itemid']})}
+    li=[i for i in items if i['templateid'] in linux_parents]
+    op=[i for i in items if i['templateid'] in health_parents and i['key_'] in keys]
+    lr=[i for i in rules if i['templateid'] in lld_parents]
+    if (len(li),len(op),len(lr))!=(43,11,3):
+        say(f'Observed scope: Linux={len(li)}, optional={len(op)}, discovery={len(lr)}')
+        raise RuntimeError('Inventory differs from reviewed installation')
+    if any(i['status']=='0' and (i['state']!='1' or i['lastclock']!='0') for i in op):
+        raise RuntimeError('Optional item now supported or has history')
+    if any(i['status']=='0' and i['interfaceid']!='0' and i['lastclock']!='0' for i in li):
+        raise RuntimeError('Linux agent now has history')
+    selected={i['itemid'] for i in li+op}
+    if any(i['status']=='0' and i['itemid'] not in selected and i['master_itemid'] in selected for i in items):
+        raise RuntimeError('Retained item depends on selected item')
+    rule_ids={r['itemid'] for r in lr}
+    if any(i['status']=='0' and i['interfaceid']!='0' and i['itemid'] not in selected|rule_ids for i in items+rules):
+        raise RuntimeError('Retained item uses agent interface')
+    triggers=rpc('trigger.get',{'hostids':[hid],'output':['triggerid','status'],'selectItems':['itemid']})
+    chosen=[]
+    for t in triggers:
+        deps={i['itemid'] for i in t.get('items',[])}
+        if deps & selected:
+            if not deps <= selected:raise RuntimeError('Cross-scope trigger')
+            chosen.append(t)
+    if not chosen:raise RuntimeError('No matching triggers')
+    plan=[{'method':m,'field':f,'id':r[f],'previous_status':0,'new_status':1}
+          for m,f,rows in [('trigger.update','triggerid',chosen),('discoveryrule.update','itemid',lr),('item.update','itemid',li+op)]
+          for r in rows if r['status']=='0']
+    say(f'Scope: Linux={len(li)}, optional={len(op)}, discovery={len(lr)}, triggers={len(chosen)}; changes={len(plan)}')
+    if not plan:
+        status('PASS','Escopo Zabbix já aplicado');return
+    fd,filename=tempfile.mkstemp(prefix='cjbank-zabbix-scope-',suffix='.json')
+    with os.fdopen(fd,'w') as f:json.dump({'hostid':hid,'host':h['host'],'changes':plan},f,indent=2)
+    say('Snapshot de estados anteriores: '+filename)
+    done=[]
+    try:
+        for c in plan:
+            rpc(c['method'],{c['field']:c['id'],'status':c['new_status']})
+            done.append(c)
+    except Exception:
+        failed=0
+        for c in reversed(done):
+            try:rpc(c['method'],{c['field']:c['id'],'status':c['previous_status']})
+            except Exception:failed+=1
+        say(f'Rollback confirmado: {len(done)-failed}/{len(done)}; conferir snapshot e estado atual')
+        raise
+    status('PASS','Escopo local Zabbix aplicado',f'{len(done)} estados alterados; sem exclusões')
+
+
 def zabbix_checks():
     seq=0;token=None
     def rpc(method,params):
@@ -465,12 +555,24 @@ def zabbix_checks():
     version=rpc('apiinfo.version',[]);say('Versão Zabbix: '+version)
     token=rpc('user.login',{'username':'Admin','password':ENV['ZABBIX_ADMIN_PASSWORD']})
     try:
+        if ARGS.apply_zabbix_scope:
+            apply_zabbix_scope(rpc)
         hosts=rpc('host.get',{'output':['hostid','host','status'],'selectInterfaces':['interfaceid','type','ip','dns','port','available','error'],'selectParentTemplates':['templateid','name']})
         for h in hosts:
             say('\nHost '+h['host']+' templates='+','.join(t['name'] for t in h.get('parentTemplates',[])))
-            for i in h['interfaces']:
-                status('PASS' if i['available']=='1' else 'FAIL' if i['available']=='2' else 'REVIEW','Interface '+h['host'],f'available={i["available"]}')
             items=rpc('item.get',{'hostids':[h['hostid']],'output':['itemid','templateid','interfaceid','master_itemid','key_','type','status','state','lastclock','history','delay','error'],'selectPreprocessing':['type','params']})
+            discovery=rpc('discoveryrule.get',{'hostids':[h['hostid']],'output':['itemid','templateid','interfaceid','type','status','state','key_','error']})
+            used={i['interfaceid'] for i in items+discovery if i['status']=='0' and i['interfaceid']!='0'}
+            for i in h['interfaces']:
+                if i['interfaceid'] not in used:
+                    status('INFO','Interface '+h['host'],f'sem consumidores habilitados; available={i["available"]}; não prova disponibilidade')
+                else:
+                    status('PASS' if i['available']=='1' else 'FAIL' if i['available']=='2' else 'REVIEW','Interface '+h['host'],f'available={i["available"]}')
+            for rule in discovery:
+                if rule['status']=='0' and rule['state']!='0':
+                    e=rule.get('error','').lower()
+                    category='replication' if 'replic' in e or 'slave' in e else 'connection' if 'connect' in e else 'unsupported' if 'support' in e else 'other'
+                    status('REVIEW','Descoberta '+h['host']+' '+rule['key_'].split('[')[0],f'id={rule["itemid"]} não suportada; categoria={category}')
             if ARGS.zabbix_only or ARGS.zabbix_detail:
                 for t in h.get('parentTemplates', []):
                     say(f'  Template {t["templateid"]}: {t["name"]}')
@@ -486,7 +588,6 @@ def zabbix_checks():
                     error = i.get('error','').lower()
                     error_kind = ('connection refused' if 'connection refused' in error else 'not enough data' if 'not enough data' in error else 'process not started' if 'not started' in error else 'other' if error else 'none')
                     say(f'  ITEM id={i["itemid"]} key={safe_key} type={i["type"]} enabled={i["status"]=="0"} state={i["state"]} parent={i["templateid"]} parent_host={parent_hosts.get(i["templateid"],"-")} interface={i["interfaceid"]} master={i["master_itemid"]} history={i["history"]} lastclock={i["lastclock"]} error_kind={error_kind}')
-                discovery = rpc('discoveryrule.get', {'hostids':[h['hostid']], 'output':['itemid','templateid','interfaceid','type','status','state']})
                 for rule in discovery:
                     say(f'  DISCOVERY id={rule["itemid"]} parent={rule["templateid"]} interface={rule["interfaceid"]} type={rule["type"]} status={rule["status"]} state={rule["state"]}')
             counts=collections.Counter()
@@ -514,7 +615,7 @@ def zabbix_checks():
                 say(f'  TRIGGER id={t["triggerid"]} parent={t["templateid"]} status={t["status"]} state={t["state"]} items=' + ','.join(i['itemid'] for i in t.get('items',[])))
             if t['status']=='0' and (t['state']!='0' or t['value']=='1'):
                 status('FAIL' if t['state']!='0' else 'REVIEW','Trigger '+t['description'],f'state={t["state"]} value={t["value"]}')
-        say(f'Triggers inventariadas: {len(triggers)}')
+        say(f'Triggers inventariadas: {len(triggers)}; desabilitadas={sum(t["status"]!="0" for t in triggers)}')
     finally:
         rpc('user.logout',[])
 
@@ -549,7 +650,7 @@ def coverage_checks():
 
 say('CJ BANK — AUDITORIA TOTAL DE OBSERVABILIDADE')
 say('Data: '+dt.datetime.now().astimezone().isoformat());say('Janela Grafana: '+str(ARGS.minutes)+' min')
-say('Somente leitura, exceto teste isolado explicitamente solicitado e sessão de login Zabbix.')
+say('Modo de aplicação explícita do escopo Zabbix, com snapshot.' if ARGS.apply_zabbix_scope else 'Somente leitura, exceto teste isolado explicitamente solicitado e sessão de login Zabbix.')
 try:
     sections = [('Git, documentação e estrutura',static_checks),('Docker, serviços e hardening',docker_checks),('Prometheus, regras e exporters',prometheus_checks),('Alertmanager e MITRE',alert_checks),('Loki e Alloy',loki_checks),('Grafana: todas as consultas',grafana_checks),('Zabbix: hosts, itens e triggers',zabbix_checks),('Cobertura e lacunas restantes',coverage_checks)]
     if ARGS.zabbix_only:
