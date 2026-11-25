@@ -16,7 +16,7 @@ EXPECTED = {
     "transacoes-bancarias.json": ("Banco Aurora — Transações Bancárias", 8),
     "pqc-security.json": ("CJ BANK — Segurança Pós-Quântica", 24),
     "capacity.json": ("Banco Aurora — Capacidade e Concorrência", 10),
-    "observability-health.json": ("CJ BANK — Saúde da Observabilidade", 18),
+    "observability-health.json": ("CJ BANK — Saúde da Observabilidade", 24),
 }
 
 
@@ -94,8 +94,8 @@ def check():
         seen_ids.add(uid)
         seen_titles.add(actual_title)
         print(f"OK: {filename}: {panel_count} panels, {len(queries)} queries, uid={uid}")
-    require(sum(EXPECTED[n][1] for n in EXPECTED) == 79, "expected 79 provisioned panels")
-    print("OK: 6 dashboards, 79 panels, automatic provisioning mount and datasource names validated")
+    require(sum(EXPECTED[n][1] for n in EXPECTED) == 85, "expected 85 provisioned panels")
+    print("OK: 6 dashboards, 85 panels, automatic provisioning mount and datasource names validated")
 
 
 if __name__ == "__main__":
