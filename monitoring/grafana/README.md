@@ -100,3 +100,5 @@ Regressão 24/11/2026 21:50 (-03:00), commit a898688: 374 PASS, zero FAIL, 4 GAP
 ### Nginx e Borda HTTP
 
 O dashboard cjbank-nginx-edge usa dez consultas para disponibilidade de scrape/status, conexões ativas, ociosas, leitura, escrita, taxas de aceitação/atendimento e requisições HTTP (taxa e contador). Separa componentes; não soma saltos como tráfego único. Taxas incluem healthchecks e scrapes. Ausência de coleta não é substituída por zero. A coleta foi homologada; importação, consultas derivadas e renderização do novo dashboard aguardam regressão.
+
+Regressão 24/11/2026 21:53 (-03:00), commit fb3ecec: 395 PASS, zero FAIL, 4 GAP, 8 dashboards e 102 painéis sincronizados, 102 consultas por duas rotas. Nginx: 8 consultas PASS e 2 ZERO com amostras nas duas rotas; importação e expressões confirmadas. Inspeção visual pendente.

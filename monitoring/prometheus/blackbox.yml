@@ -1,0 +1,40 @@
+# Only the local HTTPS profile with a trusted CJ BANK CA is supported.
+modules:
+  cjbank_tls_health:
+    prober: http
+    timeout: 8s
+    http:
+      method: GET
+      valid_status_codes: [200]
+      follow_redirects: false
+      fail_if_not_ssl: true
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+      body_size_limit: 64KB
+      headers:
+        Host: cjbank.com
+      tls_config:
+        ca_file: /etc/blackbox_exporter/ca.crt
+        server_name: cjbank.com
+        insecure_skip_verify: false
+        min_version: TLS12
+      fail_if_body_not_matches_regexp:
+        - '^tls-ok\s*$'
+  cjbank_auth_health:
+    prober: http
+    timeout: 8s
+    http:
+      method: GET
+      valid_status_codes: [200]
+      follow_redirects: false
+      fail_if_not_ssl: true
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+      body_size_limit: 64KB
+      headers:
+        Host: cjbank.com
+      tls_config:
+        ca_file: /etc/blackbox_exporter/ca.crt
+        server_name: cjbank.com
+        insecure_skip_verify: false
+        min_version: TLS12

@@ -176,3 +176,28 @@ groups:
         annotations:
           summary: "Coleta Nginx indisponivel: {{ $labels.component }}"
           description: "Exporter ou stub_status sem coleta. Nao comprova indisponibilidade da aplicacao. TLS edge opcional: perda total do alvo DNS exige auditoria independente."
+
+      - alert: TLSProbeUnavailable
+        expr: |
+          (up{job=~"blackbox-exporter|blackbox-tls|blackbox-bank-https"} == 0)
+          or (probe_success{job=~"blackbox-tls|blackbox-bank-https"} == 0)
+          or (up{job=~"blackbox-tls|blackbox-bank-https"} unless on(job,instance) probe_success{job=~"blackbox-tls|blackbox-bank-https"})
+          or (absent(up{job="blackbox-exporter"}) and on() nginx_up{job="nginx-exporter",component="tls-edge"})
+          or (absent(probe_success{job="blackbox-tls"}) and on() nginx_up{job="nginx-exporter",component="tls-edge"})
+          or (absent(probe_success{job="blackbox-bank-https"}) and on() nginx_up{job="nginx-exporter",component="tls-edge"})
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Sonda HTTPS indisponivel: {{ $labels.job }}"
+          description: "Falha na coleta, resposta HTTP, CA, hostname ou sonda ausente enquanto TLS edge e observado."
+      - alert: TLSCertificateExpiring
+        expr: |
+          (probe_ssl_earliest_cert_expiry{job="blackbox-tls"} - time()) < 30 * 86400
+          and probe_success{job="blackbox-tls"} == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Certificado da borda HTTPS expira em menos de 30 dias"
+          description: "A sonda validada observou expiracao proxima na cadeia apresentada. Renove a cadeia e confirme a CA."
