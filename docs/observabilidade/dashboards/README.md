@@ -16,7 +16,9 @@
 
 | [CJ BANK — Nginx e Borda HTTP](../../../monitoring/grafana/provisioning/dashboards/json/nginx-edge.json) | cjbank-nginx-edge | 10 |
 
-Total: **8 dashboards, 102 painéis versionados**. Fonte: [provisionamento](../../../monitoring/grafana/provisioning/dashboards/dashboards.yml). O resultado de importação é distinto de evidência de métricas reais.
+| [CJ BANK — HTTPS e Certificados](../../../monitoring/grafana/provisioning/dashboards/json/tls-blackbox.json) | cjbank-tls-blackbox | 7 |
+
+Total: **9 dashboards, 109 painéis versionados**. Fonte: [provisionamento](../../../monitoring/grafana/provisioning/dashboards/dashboards.yml). O resultado de importação é distinto de evidência de métricas reais.
 
 Os 79 painéis anteriores foram validados via API em 24/11/2026. Os seis novos painéis MITRE usam métricas coletadas e validadas na auditoria de 21:26 (-03:00), mas a importação e consultas do dashboard ampliado ainda requerem regressão. Lacunas não são substituídas por zeros.
 
@@ -31,3 +33,9 @@ Regressão 24/11/2026 21:50 (-03:00), commit a898688: 374 PASS, zero FAIL, 4 GAP
 Novo dashboard Nginx: dez painéis aguardam regressão via API e UI. A coleta das famílias subjacentes está comprovada.
 
 Regressão 24/11/2026 21:53 (-03:00), commit fb3ecec: 395 PASS, zero FAIL, 4 GAP, 8 dashboards e 102 painéis sincronizados, 102 consultas por duas rotas. Nginx: 8 consultas PASS e 2 ZERO com amostras nas duas rotas; importação e expressões confirmadas. Inspeção visual pendente.
+
+Regressão 24/11/2026 22:01 (-03:00), commit abf20a0: 415 PASS, zero FAIL, 3 GAP; 17 jobs, 24 targets UP, 16 regras saudáveis/inativas. As duas sondas HTTPS retornaram probe_success=1, HTTP 200, probe_http_ssl=1, validade restante da cadeia 59,86 dias. Durações pontuais: 0,271927 s (tls-health) e 0,0102276 s (auth/health). Blackbox sem portas publicadas, cinco registros Loki em 30 minutos. Os 102 painéis anteriores permaneceram importados, com 102 consultas por duas rotas e 20 resultados NO_DATA. Teste independente OpenSSL híbrido PASS. Não demonstra disponibilidade externa, todas as réplicas auth, disparo efetivo dos alertas ou renderização visual.
+
+### HTTPS e Certificados
+
+Dashboard cjbank-tls-blackbox: sete painéis para scrape do exporter, sucesso das sondas, HTTPS, código HTTP, duração, dias restantes da cadeia apresentada e percentual de sucesso entre sondas coletadas em cinco minutos. O percentual não é SLA e não conta scrapes ausentes; a disponibilidade do exporter deve ser avaliada separadamente. Nenhuma métrica ausente é substituída por zero. Painéis usam famílias já verificadas; consultas derivadas, importação e renderização aguardam regressão. Em perfil HTTP puro, é esperado não haver séries Blackbox HTTPS.

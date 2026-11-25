@@ -19,6 +19,7 @@ EXPECTED_TITLES = {
     "CJ BANK — Saúde da Observabilidade",
     "CJ BANK — PostgreSQL do Zabbix",
     "CJ BANK — Nginx e Borda HTTP",
+    "CJ BANK — HTTPS e Certificados",
 }
 
 
@@ -41,7 +42,7 @@ def main():
                 raise ValueError("Grafana search returned unexpected data")
             seen = {item.get("title") for item in data if item.get("type") == "dash-db"}
             if EXPECTED_TITLES <= seen:
-                print("OK: Grafana API confirms all 8 dashboards were provisioned:")
+                print("OK: Grafana API confirms all 9 dashboards were provisioned:")
                 for title in sorted(EXPECTED_TITLES):
                     print(" - " + title)
                 return
