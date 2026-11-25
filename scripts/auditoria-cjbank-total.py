@@ -728,8 +728,49 @@ def zabbix_checks():
 
 def coverage_checks():
     jobs={t['labels']['job'] for t in TARGETS}
-    for label,pattern in [('Autoscaler métricas',r'autoscal')]:
-        status('REVIEW' if any(re.search(pattern,j,re.I) for j in jobs) else 'GAP',label,'job presente; requer validar métrica' if any(re.search(pattern,j,re.I) for j in jobs) else 'nenhum job especializado identificado')
+    # The host controller publishes through node_exporter's textfile collector.
+    def scale_values(metric):
+        rows=prom('cjbank_autoscaler_'+metric+'{job="node-exporter"}')
+        pairs=[(r['metric'].get('service'),float(r['value'][1])) for r in rows]
+        return dict(pairs) if len({k for k,v in pairs})==len(pairs) and all(math.isfinite(v) for k,v in pairs) else {}
+    stamp=scale_values('cycle_timestamp_seconds')
+    if not stamp:
+        status('GAP','Autoscaler métricas','snapshot do controlador no host ausente')
+    elif set(stamp)!={None} or not 0<=time.time()-stamp[None]<=300:
+        status('GAP','Autoscaler métricas','snapshot inválido ou mais antigo que 300s; execute novo ciclo')
+    else:
+        services={'frontend','auth-service','accounts-api','payments-service'}
+        status('PASS' if scale_values('cycle_success')=={None:1} else 'FAIL','Autoscaler ciclo concluído')
+        status('PASS' if scale_values('dry_run')=={None:1} else 'REVIEW','Autoscaler modo observação','dry-run esperado nesta fase')
+        scrape=prom('node_textfile_scrape_error{job="node-exporter"}')
+        status('PASS' if len(scrape)==1 and float(scrape[0]['value'][1])==0 else 'FAIL','Autoscaler textfile collector')
+        data={m:scale_values(m) for m in ('running_replicas','healthy_replicas','scraped_replicas','recommended_replicas','maximum_replicas','evaluation_valid','decision_scale_out','db_budget_ok','rps','rps_per_replica','rps_threshold','saturation')}
+        for m,rows in data.items():
+            expected=services-{'frontend'} if m=='saturation' else services
+            status('PASS' if set(rows)==expected else 'REVIEW','Autoscaler '+m,f'{len(rows)}/{len(expected)} séries')
+        for m in ('host_available_memory_bytes','db_reserved_connections','db_max_connections','db_reserve_connections'):
+            row=scale_values(m)
+            status('PASS' if set(row)=={None} and row[None]>=0 else 'FAIL','Autoscaler '+m,str(row.get(None,'ausente')))
+        all_valid=True
+        for service in sorted(services):
+            running=len(active(service))
+            healthy=sum(c['State'].get('Health',{}).get('Status')=='healthy' for c in active(service))
+            observed=data['running_replicas'].get(service)
+            ok=(observed==running and data['healthy_replicas'].get(service)==healthy
+                and data['scraped_replicas'].get(service)==running
+                and data['evaluation_valid'].get(service)==1 and running>=2)
+            recommendation=data['recommended_replicas'].get(service)
+            decision=data['decision_scale_out'].get(service)
+            maximum=data['maximum_replicas'].get(service)
+            ok=ok and recommendation in (running,running+1) and decision in (0,1) and recommendation==running+decision and maximum is not None and recommendation<=max(running,maximum)
+            if decision==1:ok=ok and data['db_budget_ok'].get(service)==1
+            all_valid=all_valid and ok
+            status('PASS' if ok else 'REVIEW','Autoscaler decisão '+service,f'atuais={running}; recomendadas={recommendation}; scale_out={decision}')
+        if not all_valid:
+            status('GAP','Autoscaler cobertura','nem todas as decisões estão válidas; não aplicar escala')
+        else:
+            status('PASS','Autoscaler cobertura de decisões','4/4 serviços observados; scale-out real não executado')
+        status('REVIEW','Autoscaler atuação','teste real de expansão e convergência ainda pendente')
     nginx_components={'firewall','gateway','gateway-standby'}
     if active('tls-edge'):nginx_components.add('tls-edge')
     for metric in ('nginx_up','nginx_connections_active','nginx_connections_accepted','nginx_connections_handled','nginx_connections_reading','nginx_connections_writing','nginx_connections_waiting','nginx_http_requests_total'):

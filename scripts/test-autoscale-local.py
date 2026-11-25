@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 import unittest
+import tempfile
 
 spec = importlib.util.spec_from_file_location("autoscale", Path(__file__).with_name("autoscale-local.py"))
 module = importlib.util.module_from_spec(spec)
@@ -16,6 +17,27 @@ class ScaleTests(unittest.TestCase):
                           dict(maximum=2), dict(rps=float("nan")), dict(rps=5)):
             self.assertFalse(module.choose_scale(**(defaults | overrides)))
         self.assertTrue(module.choose_scale(**(defaults | dict(rps=5, saturation=0.85))))
+
+    def test_textfile_snapshot(self):
+        metrics = {}
+        module.record(metrics, "running_replicas", 2, "frontend")
+        module.record(metrics, "cycle_success", True)
+        module.record(metrics, "evaluation_valid", 0, "auth-service")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            module.publish_metrics(metrics, path)
+            result = (path / "autoscaler.prom").read_text()
+            self.assertIn('cjbank_autoscaler_running_replicas{service="frontend"} 2', result)
+            self.assertIn('cjbank_autoscaler_cycle_success 1', result)
+            self.assertIn('cjbank_autoscaler_evaluation_valid{service="auth-service"} 0', result)
+            self.assertNotIn("recommended_replicas", result)
+            module.publish_metrics({("cycle_success", None): 0}, path)
+            self.assertNotIn("running_replicas", (path / "autoscaler.prom").read_text())
+            self.assertEqual([p.name for p in path.iterdir()], ["autoscaler.prom"])
+        with self.assertRaises(ValueError):
+            module.record(metrics, "rps", float("nan"), "frontend")
+        with self.assertRaises(ValueError):
+            module.record(metrics, "rps", 1, "unexpected")
 
     def test_compose_json_variants(self):
         self.assertEqual(module.parse_rows('[{"State":"running"}]'), [{"State":"running"}])
