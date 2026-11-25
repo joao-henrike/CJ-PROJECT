@@ -93,3 +93,7 @@ python3 scripts/auditoria-cjbank-total.py --zabbix-only --apply-zabbix-scope
 ### Resultado aplicado no ambiente local
 
 A auditoria de 24/11/2026 às 21:23 (-03:00) registrou os sete prechecks aprovados e 82 estados alterados: 43 itens Linux, 11 itens opcionais, 3 LLD e 25 triggers. Nenhum objeto excluído. Zabbix Server: 63 itens com PASS, 4 masters sem histórico por design e 54 desabilitados. MariaDB: 56 PASS, 1 master sem histórico. Resultado especializado sem FAIL, dois REVIEW (replication discovery e buffer pool baixo). A interface do servidor permanece cadastrada e indisponível, porém sem consumidores habilitados. Snapshot local deve ser preservado. O escopo não é automaticamente aplicado a novos volumes. Auditor acrescenta valores numéricos do buffer pool e consulta read-only de canais de replicação com o usuário monitor; não altera memória, privilégios ou replicação.
+
+### Regressão global de 24/11/2026 (21:26 -03:00)
+
+Commit e1395bc: zero FAIL, 302 PASS no auditor global; 56 itens MariaDB e 63 itens internos Zabbix com PASS. Escopo preservado após recriação de MITRE e Prometheus. Buffer pool: utilização 7,13757%, eficiência 99,3057%, 1,78361 consultas/s e contador de espera por página livre igual a zero. Baixa utilização permanece alerta real; nenhuma alteração de memória ou limiar. Consulta de replicação com usuário monitor retornou exit 1, não comprova ausência de canais. A próxima auditoria distingue falha de conexão e erro SQL mediante SELECT 1 e código numérico do MariaDB, sem imprimir credenciais nem conceder privilégios. 

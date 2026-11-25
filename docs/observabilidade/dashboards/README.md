@@ -10,8 +10,8 @@
 | [CJ BANK — Segurança Pós-Quântica](seguranca-pos-quantica.md) | cjbank-pqc-security | 24 |
 | [Banco Aurora — Capacidade e Concorrência](capacidade.md) | cjbank-capacity | 10 |
 
-| [CJ BANK — Saúde da Observabilidade](../../../monitoring/grafana/provisioning/dashboards/json/observability-health.json) | cjbank-observability-health | 18 |
+| [CJ BANK — Saúde da Observabilidade](../../../monitoring/grafana/provisioning/dashboards/json/observability-health.json) | cjbank-observability-health | 24 |
 
-Total: **6 dashboards, 79 painéis versionados**. Fonte: [provisionamento](../../../monitoring/grafana/provisioning/dashboards/dashboards.yml). O resultado de importação é distinto de evidência de métricas reais.
+Total: **6 dashboards, 85 painéis versionados**. Fonte: [provisionamento](../../../monitoring/grafana/provisioning/dashboards/dashboards.yml). O resultado de importação é distinto de evidência de métricas reais.
 
-O novo painel usa métricas nativas verificadas nos endpoints em 24/11/2026; coleta e consultas em execução ainda requerem validação. Lacunas não são substituídas por zeros.
+Os 79 painéis anteriores foram validados via API em 24/11/2026. Os seis novos painéis MITRE usam métricas coletadas e validadas na auditoria de 21:26 (-03:00), mas a importação e consultas do dashboard ampliado ainda requerem regressão. Lacunas não são substituídas por zeros.

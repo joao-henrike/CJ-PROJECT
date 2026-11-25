@@ -650,7 +650,15 @@ def zabbix_checks():
                         say(f'  MariaDB canais de replicação (consulta read-only): {n}')
                         if n==0:say('  Sem canais de réplica configurados; discovery continua em revisão até confirmar escopo.')
                     else:
-                        say(f'  REVIEW: consulta de replicação com usuário monitor exit={result.returncode}; não implica ausência de replicação.')
+                        # Emit only a numeric MariaDB error code, never stderr, credentials or hostnames.
+                        match=re.search(rb'\bERROR\s+(\d+)\b',result.stderr)
+                        code=match.group(1).decode() if match else 'indisponível'
+                        say(f'  REVIEW: consulta de replicação com usuário monitor exit={result.returncode}; código MariaDB={code}; não implica ausência de replicação.')
+                        login_cmd='MYSQL_PWD="$ZABBIX_MARIADB_MONITOR_PASSWORD" mariadb --protocol=tcp -h 127.0.0.1 -u zbx_monitor --batch --skip-column-names -e "SELECT 1"'
+                        login=run(DOCKER+['exec',cname('db'),'sh','-c',login_cmd],check=False)
+                        match=re.search(rb'\bERROR\s+(\d+)\b',login.stderr)
+                        code=match.group(1).decode() if match else 'indisponível'
+                        say('  PASS: conexão SQL do usuário monitor' if login.returncode==0 and login.stdout.strip()==b'1' else f'  REVIEW: conexão SQL do usuário monitor exit={login.returncode}; código MariaDB={code}')
                 except Exception as e:say('  REVIEW: verificação de replicação não concluída: '+err(e))
             counts=collections.Counter()
             for i in items:
