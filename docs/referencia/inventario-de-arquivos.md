@@ -4,7 +4,7 @@
 
 Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclui arquivos rastreados, não volumes, segredos locais ou artefatos ignorados.
 
-**591 arquivos · 101 diretórios**
+**592 arquivos · 101 diretórios**
 
 - [`.github/CI.md`](../../.github/CI.md)
 - [`.github/dependabot.yml`](../../.github/dependabot.yml)
@@ -541,6 +541,7 @@ Gerado por `scripts/generate-doc-inventory.py` a partir de `git ls-files`. Inclu
 - [`monitoring/prometheus/prometheus.yml`](../../monitoring/prometheus/prometheus.yml)
 - [`monitoring/zabbix/README.md`](../../monitoring/zabbix/README.md)
 - [`monitoring/zabbix/bootstrap.py`](../../monitoring/zabbix/bootstrap.py)
+- [`monitoring/zabbix/postgres-monitor-init.sh`](../../monitoring/zabbix/postgres-monitor-init.sh)
 - [`monitoring/zabbix/templates/template_db_mysql_agent2.yaml`](../../monitoring/zabbix/templates/template_db_mysql_agent2.yaml)
 - [`monitoring/zabbix/templates/template_db_postgresql_agent2.yaml`](../../monitoring/zabbix/templates/template_db_postgresql_agent2.yaml)
 - [`monitoring/zabbix/tests/test_bootstrap.py`](../../monitoring/zabbix/tests/test_bootstrap.py)
