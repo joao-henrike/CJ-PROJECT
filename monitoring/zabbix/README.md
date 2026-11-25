@@ -80,3 +80,12 @@ python3 scripts/auditoria-cjbank-total.py --zabbix-only
 ```
 
 O modo registra IDs de itens, templates, interfaces, regras de descoberta e dependências das triggers problemáticas, sem imprimir credenciais nem argumentos arbitrários de conexão. Para incluir esses detalhes na auditoria completa, use `--zabbix-detail`. O diagnóstico não altera templates, itens, triggers, interfaces ou dados históricos. A classificação de recursos opcionais requer confirmação de escopo e configuração real; não desabilite triggers apenas para zerar a contagem de falhas.
+
+## Migração explícita do escopo local (24/11/2026)
+
+Inventário: 43 itens do template Linux no Zabbix server (41 sem histórico), 11 itens internos opcionais sem suporte, dez triggers inválidas. Host Linux via Node Exporter, containers via cAdvisor, saúde interna via Zabbix. A migração desabilita apenas os itens, LLD e triggers locais fora do escopo, após validar cobertura independente, origem, dependências e processos/configuração. Não altera templates nem exclui histórico; retenção normal continua aplicável. Mantém SNMP poller (distinto de SNMP trapper). Interface sem consumidores é informativa, não saudável. LLD MariaDB não suportada continua em revisão. Snapshot local registra estados anteriores sem credenciais. Reavalie e reative os itens quando os respectivos recursos forem habilitados. Não é migração automática em novas instalações.
+
+```bash
+sudo -v
+python3 scripts/auditoria-cjbank-total.py --zabbix-only --apply-zabbix-scope
+```
