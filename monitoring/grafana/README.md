@@ -47,7 +47,9 @@ O [provider](provisioning/dashboards/dashboards.yml) usa nome `Painel de Governa
 | [`capacity.json`](provisioning/dashboards/json/capacity.json) | Banco Aurora — Capacidade e Concorrência | 10 | Dashboard JSON legado |
 | [`observability-health.json`](provisioning/dashboards/json/observability-health.json) | CJ BANK — Saúde da Observabilidade | 24 | Dashboard JSON legado |
 
-**Total: 85 painéis declarados**, incluindo status de APIs, tráfego/erros/latência HTTP, CPU/memória cAdvisor, resultados de transações, login e logs Loki. **Atenção:** os dashboards em schema v2 diferem do JSON clássico do provisioning por arquivo; a importação efetiva e compatibilidade com Grafana 13 precisam ser comprovadas pelos scripts de validação e pela UI, não só pelo JSON.
+| [`postgres-zabbix.json`](provisioning/dashboards/json/postgres-zabbix.json) | CJ BANK — PostgreSQL do Zabbix | 7 | Dashboard JSON legado |
+
+**Total: 92 painéis declarados**, incluindo status de APIs, tráfego/erros/latência HTTP, CPU/memória cAdvisor, resultados de transações, login e logs Loki. **Atenção:** os dashboards em schema v2 diferem do JSON clássico do provisioning por arquivo; a importação efetiva e compatibilidade com Grafana 13 precisam ser comprovadas pelos scripts de validação e pela UI, não só pelo JSON.
 
 ## 4. Operação e verificação
 
@@ -66,7 +68,7 @@ python3 scripts/validate-grafana-provisioning.py
 # sem colocá-las em URL ou em argumentos de linha de comando.
 ```
 
-Abrir Grafana → **Connections → Data sources** e executar `Save & test` em cada fonte; depois **Dashboards → Banco Aurora** e abrir todos os 85 painéis, conferindo consultas retornando dados no período escolhido. A disponibilidade de `/api/health` não prova que o Zabbix bootstrap terminou.
+Abrir Grafana → **Connections → Data sources** e executar `Save & test` em cada fonte; depois **Dashboards → Banco Aurora** e abrir todos os 92 painéis, conferindo consultas retornando dados no período escolhido. A disponibilidade de `/api/health` não prova que o Zabbix bootstrap terminou.
 
 ## 5. Diagnóstico e boas práticas
 
@@ -83,3 +85,8 @@ Ver [runbook de observabilidade](../../docs/runbooks/OBSERVABILIDADE.md) e [play
 O commit ce5504a contém 85 painéis. Na auditoria local, as seis novas consultas MITRE passaram por Prometheus e Grafana API, mas o dashboard importado ainda tinha 18 de 24 painéis. O auditor espera a convergência dos IDs e aceita `--reload-grafana-provisioning` para recarregar explicitamente apenas o provisionamento de dashboards pela API de administração local. Antes da recarga, confere a validação estrutural e os arquivos JSON vistos dentro do container. A opção não reinicia serviços e não modifica volumes diretamente; o provisionamento pode substituir edições de UI não versionadas conforme a política do provider. A contagem de IDs e expressões continua obrigatória. A recarga ainda requer teste local.
 
 A regressão do commit 8dc04ae (24/11/2026 21:34 -03:00) confirmou recarga administrativa, 6 dashboards, 85 painéis e correspondência de expressões; 85 consultas por duas rotas sem erros de execução, 20 resultados NO_DATA na janela. Conferência visual pendente.
+
+
+### PostgreSQL do Zabbix
+
+O dashboard `cjbank-postgres-zabbix` contém sete painéis derivados de `up`, `pg_up`, `pg_stat_database_numbackends`, `pg_stat_database_xact_commit`, `pg_stat_database_blks_hit` e `pg_stat_database_blks_read`. As famílias foram comprovadas na auditoria de 24/11/2026 às 21:40 (-03:00). As consultas do novo dashboard ainda precisam de regressão, inclusive a razão de cache com denominador positivo. Não confundir commits do banco Zabbix com transações financeiras. Não há dados simulados.

@@ -109,3 +109,7 @@ O PostgreSQL 16 exclusivo do Zabbix recebe o exporter upstream v0.21.1, fixado p
 ### Correção do bootstrap PostgreSQL
 
 Na primeira implantação de 41f90f4, o Compose interpretou as variáveis shell do comando YAML como variáveis do host e o init falhou antes de executar SQL, com `can't create : nonexistent directory`. O volume de credencial já foi criado e deve ser reutilizado. A lógica foi movida para [postgres-monitor-init.sh](postgres-monitor-init.sh), montada somente leitura e executada por /bin/sh, sem interpolação Compose. O init mantém os mesmos controles de privilégios e credencial; não recria o banco. Valide `sh -n monitoring/zabbix/postgres-monitor-init.sh` e `docker compose ... config --quiet` antes de executar. A implantação corrigida aguarda regressão local.
+
+### Homologação da coleta PostgreSQL (24/11/2026 21:40 -03:00)
+
+Commit 31f16cf: bootstrap exit 0, conta dedicada conectou, exporter 1/1 UP, pg_up=1, quatro famílias pg_stat_database com uma série cada para datname=zabbix, 6.569 séries inventariadas no job, 8 registros Loki. Prometheus 13 jobs/17 targets UP/13 regras saudáveis. Auditoria global 317 PASS, zero FAIL, 5 GAP. Não houve recriação do PostgreSQL nem alteração dos privilégios MariaDB. As cinco métricas essenciais foram aprovadas; demais famílias não foram verificadas individualmente. Novo dashboard PostgreSQL aguarda regressão.
