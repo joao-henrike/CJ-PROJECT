@@ -181,6 +181,8 @@ CJ-PROJECT - scripts/cjbank.sh
   lab-build                   cria lab com build do codigo (downloads podem ocorrer)
   lab-check NOME              health, isolamento, HTTP e ledger
   lab-pqc NOME                E2E Pix/recibos em lab descartavel
+  lab-pqc-replicas NOME       interoperabilidade ML-DSA 3x3 (apos lab-scale)
+  lab-all                     testes estaticos + lab cached + todos E2E
   lab-business NOME           MFA, cartoes, agendamentos e RBAC em lab descartavel
   lab-scale NOME              escala controlada 2->3 usando metricas reais (lab)
   lab-metrics NOME            inicia Prometheus dedicado (imagem local)
@@ -266,6 +268,54 @@ print(int(s["auth-service"]["environment"]["DB_POOL_MAX_SIZE"])+3*int(s["account
   scale_metric 3 max
   lab_verify; ledger
   note 'PASS: scale-out 2->3, regra real e descoberta; limiar de laboratorio, nao benchmark'
+  ;;
+lab-all)
+  bash "$ROOT/scripts/cjbank.sh" static
+  bash "$ROOT/scripts/cjbank.sh" lab-cached
+  p=$(cat "$STATE/last-lab")
+  for action in lab-check lab-pqc lab-business lab-scale lab-pqc-replicas lab-load; do
+    bash "$ROOT/scripts/cjbank.sh" "$action" "$p"
+  done
+  note "PASS: bateria lab-all concluida em $p; lab preservado para inspecao"
+  note "Pare somente este lab com: bash scripts/cjbank.sh lab-stop $p"
+  ;;
+lab-pqc-replicas)
+  lab_select "${2:?nome do lab}"; lab_verify
+  mapfile -t reps < <(lab ps -q accounts-api)
+  (( ${#reps[@]} == 3 )) || die 'requer tres replicas apos lab-scale'
+  samples=$(mktemp "$D/pqc-samples-XXXXXXXX")
+  for id in "${reps[@]}"; do
+    docker exec "$id" python -m accounts_api.pqc selftest
+    docker exec "$id" python -c '
+import json,os
+from accounts_api.pqc import configured_signer
+assert os.environ.get("CJBANK_DISPOSABLE_LAB")=="1"
+s=configured_signer();assert s is not None
+receipt={"id":1,"amountCents":100,"status":"success","synthetic":True}
+print(json.dumps({"key":s.public_record(),"receipt":receipt,"envelope":s.attest(receipt)}))' >> "$samples"
+  done
+  for id in "${reps[@]}"; do
+    docker exec -i "$id" python -c '
+import json,sys,base64,os
+from accounts_api.pqc import configured_signer,verify_attestation
+from cryptography.exceptions import InvalidSignature
+assert os.environ.get("CJBANK_DISPOSABLE_LAB")=="1"
+rows=[json.loads(line) for line in sys.stdin]
+assert len(rows)==3
+key=configured_signer().public_record()
+for row in rows:
+    assert row["key"]==key
+    e=row["envelope"]
+    assert verify_attestation(e,key)["receipt"]==row["receipt"]
+    altered=dict(e); body=json.loads(base64.b64decode(e["signedPayload"]))
+    body["receipt"]["amountCents"]+=1
+    altered["signedPayload"]=base64.b64encode(json.dumps(body).encode()).decode()
+    try: verify_attestation(altered,key)
+    except InvalidSignature: pass
+    else: raise RuntimeError("adulteracao aceita")
+print("PASS: 3 assinaturas verificadas e 3 adulteracoes rejeitadas na replica")' < "$samples"
+  done
+  note 'PASS: 9/9 verificacoes e 9/9 rejeicoes de adulteracao entre replicas'
   ;;
 lab-business)
   lab_select "${2:?nome do lab}"; lab_verify
