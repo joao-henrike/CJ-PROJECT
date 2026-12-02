@@ -234,8 +234,8 @@ backup(){
 mobile_check(){
   local img="$1"
   cached "$img"
-  docker run --rm --pull never --network none --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$img" -ec 'cd /app; npm ls --depth=0; ./node_modules/.bin/expo --version; node --test test/*.test.cjs; ./node_modules/.bin/expo config --type public --json >/dev/null'
-  note 'PASS: dependencias e testes da imagem Mobile; nao certifica APK nem NFC fisico'
+  docker run --rm --pull never --network none --cap-drop ALL --security-opt no-new-privileges -e EXPO_OFFLINE=1 -e EXPO_NO_TELEMETRY=1 --mount "type=bind,source=$ROOT,target=/src,readonly" --entrypoint sh "$img" -ec 'cd /app; npm ls --depth=0; ./node_modules/.bin/expo --version; node --test test/banking-logic.test.cjs; node --test /src/apps/mobile/test/mobile-https-contract.test.cjs; ./node_modules/.bin/expo config --type public --json >/dev/null'
+  note 'PASS: dependencias e logica da imagem Mobile + contratos do checkout; nao certifica APK nem NFC fisico'
 }
 usage(){ cat <<'EOF'
 CJ-PROJECT - scripts/cjbank.sh
