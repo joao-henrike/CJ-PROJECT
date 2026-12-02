@@ -131,6 +131,24 @@ print("PASS: isolamento e health do core verificados")' "$P"
   lab exec -T gateway wget -q -O /dev/null http://firewall/firewall-health
   lab exec -T frontend node -e 'Promise.all(["/","/api/auth/health","/api/accounts/health","/api/payments/health"].map(async p=>{let r=await fetch("http://gateway"+p,{signal:AbortSignal.timeout(10000)});console.log(p,r.status);if(r.status!==200)throw Error("HTTP inesperado")})).catch(()=>process.exit(1))'
 }
+# Generate fixture hashes only in Auth (bcrypt is not an Accounts dependency).
+# The generated values are streamed directly to the isolated test process.
+lab_scenario(){
+  local mode="$1"
+  case "$mode" in pqc|mfa|cards|admin|workload) ;; *) die 'cenario invalido';; esac
+  lab exec -T accounts-api python -c 'import os,asyncmy; from accounts_api.pqc import configured_signer; assert os.environ.get("CJBANK_DISPOSABLE_LAB")=="1" and os.environ.get("DB_HOST")=="db"; assert configured_signer() is not None'
+  lab exec -T auth-service python -c 'import bcrypt'
+  {
+    lab exec -T auth-service python -c '
+import bcrypt,secrets
+pairs=[]
+for i in range(4):
+    password=secrets.token_urlsafe(32)
+    pairs.append((password,bcrypt.hashpw(password.encode(),bcrypt.gensalt(10)).decode()))
+print("FIXTURE_CREDENTIALS = "+repr(pairs))' || return 1
+    cat scripts/consolidation/pqc-lab.py
+  } | lab exec -T accounts-api python - "$mode"
+}
 ledger(){
   lab exec -T db sh -ec 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb --protocol=socket -uroot --database="$MARIADB_DATABASE" --batch --skip-column-names' <<'SQL' | py -c 'import sys
 rows=[x.rstrip("\n").split("\t") for x in sys.stdin if x.strip()]
@@ -183,6 +201,7 @@ CJ-PROJECT - scripts/cjbank.sh
   lab-pqc NOME                E2E Pix/recibos em lab descartavel
   lab-pqc-replicas NOME       interoperabilidade ML-DSA 3x3 (apos lab-scale)
   lab-all                     testes estaticos + lab cached + todos E2E
+  lab-resume NOME             executa PQC e demais testes no lab existente
   lab-business NOME           MFA, cartoes, agendamentos e RBAC em lab descartavel
   lab-scale NOME              escala controlada 2->3 usando metricas reais (lab)
   lab-metrics NOME            inicia Prometheus dedicado (imagem local)
@@ -220,7 +239,7 @@ lab-build) lab_prepare build ;;
 lab-check) lab_select "${2:?nome do lab}"; lab_verify; ledger ;;
 lab-pqc)
   lab_select "${2:?nome do lab}"; lab_verify
-  lab exec -T accounts-api python - < scripts/consolidation/pqc-lab.py
+  lab_scenario pqc
   ledger ;;
 
 lab-scale)
@@ -262,12 +281,20 @@ raise SystemExit("FAIL: metricas/decisao nao convergiram")' "$1" "$2" < scripts/
 s=json.load(sys.stdin)["services"]
 print(int(s["auth-service"]["environment"]["DB_POOL_MAX_SIZE"])+3*int(s["accounts-api"]["environment"]["DB_POOL_MAX_SIZE"])+20)')
   (( cap >= budget )) || die 'orcamento DB insuficiente'
-  lab exec -T accounts-api python - workload < scripts/consolidation/pqc-lab.py
+  lab_scenario workload
   scale_metric 2 scale
   lab up -d --no-deps --no-build --pull never --no-recreate --scale accounts-api=3 --wait --wait-timeout 120 accounts-api
   scale_metric 3 max
   lab_verify; ledger
   note 'PASS: scale-out 2->3, regra real e descoberta; limiar de laboratorio, nao benchmark'
+  ;;
+lab-resume)
+  lab_select "${2:?nome do lab}"; lab_verify
+  p="$P"
+  for action in lab-check lab-pqc lab-business lab-scale lab-pqc-replicas lab-load; do
+    bash "$ROOT/scripts/cjbank.sh" "$action" "$p"
+  done
+  note "PASS: bateria retomada concluida em $p; lab preservado para inspecao"
   ;;
 lab-all)
   bash "$ROOT/scripts/cjbank.sh" static
@@ -320,7 +347,7 @@ print("PASS: 3 assinaturas verificadas e 3 adulteracoes rejeitadas na replica")'
 lab-business)
   lab_select "${2:?nome do lab}"; lab_verify
   for scenario in mfa cards admin; do
-    lab exec -T accounts-api python - "$scenario" < scripts/consolidation/pqc-lab.py
+    lab_scenario "$scenario"
   done
   ledger ;;
 lab-metrics)
