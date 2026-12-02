@@ -181,6 +181,8 @@ CJ-PROJECT - scripts/cjbank.sh
   lab-build                   cria lab com build do codigo (downloads podem ocorrer)
   lab-check NOME              health, isolamento, HTTP e ledger
   lab-pqc NOME                E2E Pix/recibos em lab descartavel
+  lab-business NOME           MFA, cartoes, agendamentos e RBAC em lab descartavel
+  lab-scale NOME              escala controlada 2->3 usando metricas reais (lab)
   lab-metrics NOME            inicia Prometheus dedicado (imagem local)
   lab-load NOME               carga sintetica limitada a 30 segundos
   lab-stop NOME               para somente lab; dados tmpfs serao perdidos
@@ -192,10 +194,11 @@ CJ-PROJECT - scripts/cjbank.sh
   mobile-build                constroi imagem Mobile a partir do fonte (build explicito)
   mobile-android IMAGEM       compila debug com toolchain Android local preparada
   init-env                    cria .env apenas se ausente, com segredos aleatorios
+  install-build              build e inicializacao somente de stack nova
   cert-init IMAGEM            executa dev-ca.sh em imagem local com bash/openssl
   status                      status do Compose principal HTTPS/PQC
-  start                       inicia Compose principal usando imagens locais
-  stop                        para Compose principal sem remover dados
+  start --confirm             inicia Compose principal usando imagens locais
+  stop --confirm              para Compose principal sem remover dados
   audit                       executa auditoria de portabilidade se versionada
   report                      lista lacunas que ainda exigem homologacao
 EOF
@@ -216,6 +219,59 @@ lab-check) lab_select "${2:?nome do lab}"; lab_verify; ledger ;;
 lab-pqc)
   lab_select "${2:?nome do lab}"; lab_verify
   lab exec -T accounts-api python - < scripts/consolidation/pqc-lab.py
+  ledger ;;
+
+lab-scale)
+  lab_select "${2:?nome do lab}"; lab_verify
+  cached prom/prometheus:v3.13.5
+  avail=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+  (( avail >= 1536*1024 )) || die 'memoria disponivel insuficiente para escala'
+  mapfile -t existing < <(lab ps -q accounts-api)
+  (( ${#existing[@]} <= 2 )) || die 'use lab novo com no maximo 2 replicas'
+  lab up -d --no-deps --no-build --pull never --no-recreate --scale accounts-api=2 --wait --wait-timeout 120 accounts-api
+  lab --profile metrics up -d --no-deps --no-build --pull never prometheus-lab
+  scale_metric(){
+    lab exec -T accounts-api python -c '
+import sys,types,time
+m=types.ModuleType("local_autoscaler");m.__file__="/tmp/autoscale-local.py"
+exec(compile(sys.stdin.read(),m.__file__,"exec"),m.__dict__)
+m.PROM="http://prometheus-lab:9090"
+n=int(sys.argv[1]);mode=sys.argv[2];end=time.monotonic()+150
+while time.monotonic()<end:
+    try:
+        scraped=m.query("count(up{job=\"accounts-api\"} == 1)")
+        all_targets=m.query("count(up{job=\"accounts-api\"})")
+        age=m.query("max(time()-timestamp(up{job=\"accounts-api\"}))")
+        if scraped!=n or all_targets!=n or not 0<=age<=45: raise RuntimeError("descoberta incompleta")
+        rps=m.workload_rps("accounts-api",n)
+        sat=m.backend_saturation("accounts-api",n)
+        decision=m.choose_scale(running=n,healthy=n,scraped=scraped,rps=rps,saturation=sat,maximum=3,threshold=0.05,db_budget_ok=True)
+        if (mode=="scale" and not decision) or (mode=="max" and decision): raise RuntimeError("decisao inesperada")
+        print("PASS: replicas",n,"rps",round(rps,4),"saturacao",round(sat,4),"scale_out",decision)
+        sys.exit(0)
+    except (RuntimeError,OSError,ValueError,KeyError):
+        time.sleep(5)
+raise SystemExit("FAIL: metricas/decisao nao convergiram")' "$1" "$2" < scripts/autoscale-local.py
+  }
+  scale_metric 2 ready
+  # Guard actual DB pool budget; defaults must match canonical Compose.
+  cap=$(lab exec -T db sh -ec 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -N -e "SELECT @@max_connections"')
+  budget=$(lab config --format json | py -c 'import json,sys
+s=json.load(sys.stdin)["services"]
+print(int(s["auth-service"]["environment"]["DB_POOL_MAX_SIZE"])+3*int(s["accounts-api"]["environment"]["DB_POOL_MAX_SIZE"])+20)')
+  (( cap >= budget )) || die 'orcamento DB insuficiente'
+  lab exec -T accounts-api python - workload < scripts/consolidation/pqc-lab.py
+  scale_metric 2 scale
+  lab up -d --no-deps --no-build --pull never --no-recreate --scale accounts-api=3 --wait --wait-timeout 120 accounts-api
+  scale_metric 3 max
+  lab_verify; ledger
+  note 'PASS: scale-out 2->3, regra real e descoberta; limiar de laboratorio, nao benchmark'
+  ;;
+lab-business)
+  lab_select "${2:?nome do lab}"; lab_verify
+  for scenario in mfa cards admin; do
+    lab exec -T accounts-api python - "$scenario" < scripts/consolidation/pqc-lab.py
+  done
   ledger ;;
 lab-metrics)
   lab_select "${2:?nome do lab}"; lab_verify; cached prom/prometheus:v3.13.5
@@ -274,7 +330,7 @@ mobile-android)
   img="${2:?imagem Android local com SDK/JDK e dependencias Expo}"
   cached "$img"
   d=$(mktemp -d "$STATE/android-build-XXXXXXXX")
-  docker run --rm --pull never --network none --security-opt no-new-privileges --mount "type=bind,source=$ROOT/apps/mobile,target=/source,readonly" --mount "type=bind,source=$d,target=/output" --user "$(id -u):$(id -g)" --entrypoint sh "$img" -ec 'command -v java; test -n "$ANDROID_HOME"; test -d /app/node_modules; cp -a /source/. /output/; rm -rf /output/node_modules /output/android /output/ios; cp -a /app/node_modules /output/; cd /output; export HOME=/output/.home EXPO_NO_TELEMETRY=1; mkdir -p "$HOME"; ./node_modules/.bin/expo prebuild --platform android --no-install; cd android; ./gradlew --offline --no-daemon --max-workers=2 assembleDebug; test -s app/build/outputs/apk/debug/app-debug.apk'
+  docker run --rm --pull never --network none --security-opt no-new-privileges --mount "type=bind,source=$ROOT/apps/mobile,target=/source,readonly" --mount "type=bind,source=$d,target=/output" --user "$(id -u):$(id -g)" --entrypoint sh "$img" -ec 'command -v java; test -n "$ANDROID_HOME"; test -d /app/node_modules; cd /source; tar --exclude=./node_modules --exclude=./.expo --exclude=./android --exclude=./ios --exclude=./dist -cf - . | tar -xf - -C /output; cp -a /app/node_modules /output/; cd /output; export HOME=/output/.home EXPO_NO_TELEMETRY=1; mkdir -p "$HOME"; ./node_modules/.bin/expo prebuild --platform android --no-install; cd android; ./gradlew --offline --no-daemon --max-workers=2 assembleDebug; test -s app/build/outputs/apk/debug/app-debug.apk'
   note "PASS: APK debug em $d/android/app/build/outputs/apk/debug/app-debug.apk"
   ;;
 init-env)
@@ -289,13 +345,25 @@ cert-init)
   [[ ! -L infra/.local-ca && ! -e infra/.local-ca/server.key && ! -e infra/.local-ca/server.crt ]] || die 'certificado existente; nao sobrescrever'
   docker run --rm --pull never --network none --user "$(id -u):$(id -g)" --mount "type=bind,source=$ROOT,target=/src" -w /src --entrypoint bash "$img" scripts/dev-ca.sh
   ;;
+install-build)
+  [[ -s infra/.local-ca/server.crt && -s infra/.local-ca/server.key && -s infra/.local-ca/ca.crt ]] || die 'CA/certificados ausentes'
+  project=$(main_dc config --format json | py -c 'import sys,json;print(json.load(sys.stdin)["name"])')
+  [[ -z $(docker ps -aq --filter "label=com.docker.compose.project=$project") ]] || die 'install-build exige projeto novo; nao altera instalacao existente'
+  [[ -z $(docker volume ls -q --filter "label=com.docker.compose.project=$project") ]] || die 'volumes existentes; use restauracao planejada'
+  mkdir -p infra/.autoscaler-metrics
+  mapfile -t services < <(main_dc config --services | grep -vxE 'load-generator|mobile|autoscaler')
+  (( ${#services[@]} > 0 )) || die 'config vazia'
+  main_dc up -d --build --wait --wait-timeout 240 "${services[@]}"
+  note 'Stack nova iniciada; validar CA, observabilidade, Mobile e testes antes de homologar'
+  ;;
 status) main_dc ps -a ;;
 start)
+  [[ "${2:-}" == --confirm ]] || die "use start --confirm somente apos consolidar overlays; pode recriar containers"
   note 'Iniciando stack declarada HTTPS/PQC; nao recupera overlays antigos nem habilita perfis WAN/Mobile'
   [[ -s infra/.local-ca/server.crt && -s infra/.local-ca/server.key && -s infra/.local-ca/ca.crt ]] || die 'CA/certificados ausentes'
   mkdir -p infra/.autoscaler-metrics
   main_dc config --quiet; main_dc up -d --no-build --pull never --wait --wait-timeout 180 ;;
-stop) main_dc stop ;;
+stop) [[ "${2:-}" == --confirm ]] || die "use stop --confirm para parar a stack principal"; main_dc stop ;;
 audit)
   if [[ -f scripts/audit-cjbank-portability.sh ]]; then bash scripts/audit-cjbank-portability.sh
   elif [[ -f audit-cjbank-portability.sh ]]; then bash audit-cjbank-portability.sh
@@ -304,7 +372,7 @@ report)
   cat <<'EOF'
 PENDENTE: incorporar commits locais e alteracoes Mobile, auditor original, script run-cj-bank-tests.
 PENDENTE: recuperar overlays temporarios Grafana/Mobile com inspect sanitizado.
-PENDENTE: E2E exato de MFA, RBAC, cartoes/agendamentos e escala 2->3; suite backend nao equivale a estes testes.
+PENDENTE: executar novos E2E de PQC, MFA, RBAC, cartoes/agendamentos e escala 2->3; nao homologados neste commit.
 PENDENTE: containerizar coletor de identidades e controlador autoscaler; nao montar socket em runners.
 PENDENTE: Android SDK/JDK/Gradle em imagem versionada, caches e build real; vulnerabilidades npm.
 PENDENTE: backup completo dos volumes e segredos, recuperacao integral, CI e clone limpo.
