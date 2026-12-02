@@ -1,0 +1,22 @@
+# Permanent local runtime overlay. No tunnel, Expo token or generated /tmp YAML.
+# Apply after base, HTTPS, security and PQC; do not combine with WAN.
+services:
+  grafana:
+    user: "472"
+    # Preserve the existing named volume and read-only provisioning.
+  mobile:
+    environment:
+      CJ_MOBILE_TUNNEL: "0"
+      CJ_MOBILE_CLOUDFLARE: "0"
+      EXPO_TOKEN: ""
+      EXPO_PACKAGER_PROXY_URL: ""
+      EXPO_OFFLINE: "1"
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_PUBLIC_API_URL: "https://localhost:${HTTPS_PORT:-8443}"
+      CI: "1"
+    command: ["sh", "-ec", "exec ./node_modules/.bin/expo start --dev-client --offline --host lan --port 8081"]
+    # Use the source and dependency lock actually built into the image.
+    # No mutable host node_modules, no native NFC stub.
+    volumes: !override []
+    ports: !override
+      - "127.0.0.1:8081:8081"
