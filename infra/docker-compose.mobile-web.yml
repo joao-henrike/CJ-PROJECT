@@ -1,0 +1,6 @@
+# Explicit web demonstration, no physical NFC support.
+# Apply after docker-compose.runtime.yml. Metro resolves .web.js modules.
+# Native source is never replaced with the stub on disk or by a mount.
+services:
+  mobile:
+    command: ["sh", "-ec", "exec ./node_modules/.bin/expo start --web --offline --host lan --port 8081 --no-open"]
