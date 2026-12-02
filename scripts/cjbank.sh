@@ -1,0 +1,316 @@
+#!/usr/bin/env bash
+# CJ Bank academic simulation. Orchestration only; workloads run in containers.
+# No implicit pull, push, prune, down -v, host package installation or public tunnel.
+set -Eeuo pipefail
+umask 077
+ROOT=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
+cd "$ROOT"
+GITDIR=$(git rev-parse --absolute-git-dir)
+STATE="$GITDIR/cjbank-ops"
+[[ ! -L "$STATE" ]] || exit 1
+mkdir -p -m 700 "$STATE"
+die(){ printf 'FAIL: %s\n' "$*" >&2; exit 1; }
+note(){ printf '%s\n' "$*"; }
+[[ -f infra/docker-compose.yml ]] || die 'clone CJ-PROJECT esperado'
+docker info >/dev/null 2>&1 || die 'Docker indisponivel ao usuario'
+docker compose version >/dev/null
+PY=python:3.12-slim
+NGINX=nginx:1.30.6-alpine3.24-slim
+cached(){ docker image inspect "$1" >/dev/null 2>&1 || die "imagem local ausente: $1 (nenhum pull automatico)"; }
+py(){ cached "$PY"; docker run --rm -i --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --entrypoint python "$PY" "$@"; }
+dc(){ env -i PATH="$PATH" HOME="$HOME" docker compose "$@"; }
+main_dc(){
+  [[ -f infra/.env && ! -L infra/.env ]] || die 'infra/.env ausente/invalido'
+  dc --env-file "$ROOT/infra/.env" -f "$ROOT/infra/docker-compose.yml" -f "$ROOT/infra/docker-compose.https.yml" -f "$ROOT/infra/docker-compose.security.yml" -f "$ROOT/infra/docker-compose.pqc.yml" --profile https "$@"
+}
+new_env(){
+  py -c 'import secrets,sys
+v={k:secrets.token_hex(32) for k in "MARIADB_ROOT_PASSWORD DB_APP_PASSWORD JWT_SECRET GRAFANA_ADMIN_PASSWORD ZABBIX_DB_PASSWORD ZABBIX_ADMIN_PASSWORD ZABBIX_GRAFANA_PASSWORD ZABBIX_MARIADB_MONITOR_PASSWORD MFA_ENCRYPTION_KEY PQC_RECEIPT_SEED".split()}
+v.update(COMPOSE_PROJECT_NAME=sys.argv[1],MARIADB_DATABASE="banco_aurora",GRAFANA_ADMIN_USER="admin",POSTGRES_DB="zabbix",POSTGRES_USER="zabbix",PQC_RECEIPT_ENABLED="true",PORTAL_BASE_URL="https://localhost:8443",EXPO_PUBLIC_API_URL="https://localhost:8443",GOOGLE_CALLBACK_URL="",API_BIND_ADDRESS="127.0.0.1",HTTPS_BIND_ADDRESS="127.0.0.1",HTTPS_PORT="8443",MOBILE_DEV_BIND_ADDRESS="127.0.0.1",FRONTEND_REPLICAS="1",AUTH_REPLICAS="1",ACCOUNTS_REPLICAS="1",PAYMENTS_REPLICAS="1")
+v.update({k:"" for k in "SMTP_HOST SMTP_USERNAME SMTP_PASSWORD SMTP_FROM_EMAIL GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET SMS_PROVIDER_URL SMS_PROVIDER_TOKEN EXPO_TOKEN".split()})
+for k,value in sorted(v.items()): print(k+"="+value)' "$1"
+}
+lab_prepare(){
+  local mode="$1"
+  local p="cjbank-lab-$(date +%Y%m%d%H%M%S)-$(printf '%05d' "$RANDOM")"
+  local d="$STATE/$p"
+  mkdir -m 700 "$d"
+  new_env "$p" > "$d/lab.env"
+  # Resolve solely against synthetic environment; no main .env imported.
+  dc -p "$p" --env-file "$d/lab.env" -f "$ROOT/infra/docker-compose.yml" -f "$ROOT/infra/docker-compose.security.yml" config --format json 2>"$d/resolve.log" |
+    py -c '
+import json,sys,pathlib
+root=pathlib.Path(sys.argv[1]); project=sys.argv[2]
+src=json.load(sys.stdin)["services"]
+builds={"db":("db","Dockerfile"),"frontend":("apps/frontend","Dockerfile"),"auth-service":("apps/backend","auth-service/Dockerfile"),"accounts-api":("apps/backend","accounts-api/Dockerfile"),"payments-service":("apps/backend","payments-service/Dockerfile"),"load-generator":("apps/load-generator","Dockerfile")}
+nets={"db":["data_net"],"frontend":["bank_net"],"auth-service":["bank_net","data_net"],"accounts-api":["bank_net","data_net"],"payments-service":["bank_net"],"gateway":["edge_net","bank_net","nginx_metrics_net"],"gateway-standby":["edge_net","bank_net","nginx_metrics_net"],"firewall":["edge_net","client_net","nginx_metrics_net"],"load-generator":["client_net"]}
+envkeys={"db":"MARIADB_ROOT_PASSWORD MARIADB_DATABASE DB_APP_PASSWORD ZABBIX_MARIADB_MONITOR_PASSWORD","frontend":"PORT","auth-service":"PORT MAX_INFLIGHT_REQUESTS JWT_SECRET JWT_EXPIRES_IN EMAIL_SIGNUP_REQUIRED SMTP_HOST SMTP_PORT SMTP_USERNAME SMTP_PASSWORD SMTP_FROM_EMAIL SMTP_SECURITY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_CALLBACK_URL PORTAL_BASE_URL DB_HOST DB_POOL_MAX_SIZE DB_POOL_WAIT_SECONDS DB_PORT DB_USER DB_PASSWORD DB_NAME MFA_ENCRYPTION_KEY SMS_PROVIDER_URL SMS_PROVIDER_TOKEN","accounts-api":"PORT MAX_INFLIGHT_REQUESTS SCHEDULE_BATCH_SIZE SCHEDULE_POLL_SECONDS JWT_SECRET PQC_RECEIPT_ENABLED PQC_RECEIPT_SEED BILLERS_ACCOUNT_NUMBER DB_HOST DB_POOL_MAX_SIZE DB_POOL_WAIT_SECONDS DB_PORT DB_USER DB_PASSWORD DB_NAME MFA_ENCRYPTION_KEY SMS_PROVIDER_URL SMS_PROVIDER_TOKEN","payments-service":"PORT MAX_INFLIGHT_REQUESTS ACCOUNTS_API_URL BILLERS_ACCOUNT_NUMBER","load-generator":"GATEWAY_URL REQUEST_INTERVAL_MS"}
+out={}
+for n,net in nets.items():
+    s=src[n]; e=s.get("environment",{})
+    if not set(e)<=set(envkeys.get(n,"").split()): raise SystemExit("variaveis novas exigem revisao: "+n)
+    e=dict(e)
+    if n in ("auth-service","accounts-api"):
+        if e.get("DB_HOST")!="db" or e.get("DB_NAME")!="banco_aurora": raise SystemExit("banco fora do lab")
+        for k in e:
+            if k.startswith(("SMTP_","GOOGLE_","SMS_")) and k not in ("SMTP_PORT","SMTP_SECURITY"): e[k]=""
+        if n=="auth-service": e["PORTAL_BASE_URL"]="http://firewall"
+        if n=="accounts-api":
+            if e.get("PQC_RECEIPT_ENABLED")!="true" or not e.get("PQC_RECEIPT_SEED"): raise SystemExit("PQC nao configurado")
+            e["CJBANK_DISPOSABLE_LAB"]="1"
+    if n=="payments-service" and e.get("ACCOUNTS_API_URL")!="http://accounts-api:3000": raise SystemExit("API externa")
+    if n=="load-generator": e.update(GATEWAY_URL="http://firewall",REQUEST_INTERVAL_MS="3000")
+    t={k:s[k] for k in ("command","entrypoint","healthcheck","cpus","mem_limit","pids_limit","read_only","cap_drop","tmpfs") if k in s}
+    t.update(networks=net,restart="no",security_opt=["no-new-privileges:true"],logging={"driver":"json-file","options":{"max-size":"5m","max-file":"2"}})
+    if e: t["environment"]=e
+    deps=s.get("depends_on",{})
+    if not set(deps)<=set(nets)-{"load-generator"}: raise SystemExit("dependencia fora do lab")
+    if deps: t["depends_on"]=deps
+    if n in builds:
+        ctx,df=builds[n]; b=s.get("build",{})
+        if pathlib.Path(b.get("context",""))!=root/ctx or b.get("dockerfile","Dockerfile")!=df: raise SystemExit("build divergente: "+n)
+        t.update(build={"context":str(root/ctx),"dockerfile":df},image=project+"-"+n+":local")
+    else:
+        if s.get("image")!="nginx:1.30.6-alpine3.24-slim": raise SystemExit("nginx divergente")
+        t["image"]=s["image"]
+        conf="firewall" if n=="firewall" else "gateway"
+        t["volumes"]=[{"type":"bind","source":str(root/"apps"/conf/"nginx.conf"),"target":"/etc/nginx/nginx.conf","read_only":True,"bind":{"create_host_path":False}}]
+    if n=="db": t["tmpfs"]=["/var/lib/mysql:rw,size=1g"]
+    if n=="load-generator": t["profiles"]=["load"]
+    out[n]=t
+out["prometheus-lab"]={"image":"prom/prometheus:v3.13.5","profiles":["metrics"],"networks":["bank_net"],"restart":"no","read_only":True,"cap_drop":["ALL"],"security_opt":["no-new-privileges:true"],"mem_limit":"512m","cpus":0.5,"tmpfs":["/prometheus:rw,size=256m,mode=1777","/tmp:rw,size=16m"],"volumes":[{"type":"bind","source":str(root/"scripts/consolidation/prometheus-lab.yml"),"target":"/etc/prometheus/prometheus.yml","read_only":True,"bind":{"create_host_path":False}}],"command":["--config.file=/etc/prometheus/prometheus.yml","--storage.tsdb.path=/prometheus","--storage.tsdb.retention.time=1h"]}
+print(json.dumps({"name":project,"services":out,"networks":{n:{"driver":"bridge","internal":True} for ns in nets.values() for n in ns}},indent=2))
+' "$ROOT" "$p" > "$d/compose.json"
+  dc -p "$p" --env-file "$d/lab.env" -f "$d/compose.json" --profile load --profile metrics config --quiet
+  printf '%s\n' "$p" > "$STATE/last-lab"
+  note "PASS: lab preparado $p; sem portas, volumes compartilhados ou redes externas"
+  [[ "$mode" == prepare ]] && return 0
+  lab_select "$p"
+  [[ -z $(docker ps -aq --filter "label=com.docker.compose.project=$p") ]] || die 'projeto ja existe'
+  cached "$NGINX"
+  if [[ "$mode" == cached ]]; then
+    for s in db frontend auth-service accounts-api payments-service load-generator; do cached "cj-project-$s:latest"; done
+    for s in db frontend auth-service accounts-api payments-service load-generator; do docker image tag "cj-project-$s:latest" "$p-$s:local"; done
+  else
+    # Explicit build may access package registries; not a hermetic offline build.
+    lab --profile load build
+  fi
+  lab up -d --no-build --pull never --wait --wait-timeout 180 db frontend auth-service accounts-api payments-service gateway gateway-standby firewall
+  lab_verify
+  note 'PASS: lab iniciado; imagens cached nao comprovam build do HEAD'
+}
+lab_select(){
+  P="$1"
+  [[ "$P" =~ ^cjbank-lab-[0-9]{14}-[0-9]{5}$ ]] || die 'nome de laboratorio invalido'
+  D="$STATE/$P"
+  [[ -d "$D" && ! -L "$D" && -f "$D/compose.json" && ! -L "$D/compose.json" && -f "$D/lab.env" && ! -L "$D/lab.env" ]] || die 'estado lab inexistente'
+}
+lab(){ dc -p "$P" --env-file "$D/lab.env" -f "$D/compose.json" "$@"; }
+lab_verify(){
+  local ids=()
+  mapfile -t ids < <(docker ps -q --filter "label=com.docker.compose.project=$P")
+  (( ${#ids[@]} >= 8 )) || die 'core incompleto'
+  docker inspect "${ids[@]}" | py -c '
+import json,sys
+p=sys.argv[1]; rows=json.load(sys.stdin)
+core={"db","frontend","auth-service","accounts-api","payments-service","gateway","gateway-standby","firewall"}
+seen=set()
+for r in rows:
+    c=r["Config"]["Labels"]; h=r["HostConfig"]; n=c.get("com.docker.compose.service"); seen.add(n)
+    assert c.get("com.docker.compose.project")==p
+    assert n in core|{"load-generator","prometheus-lab"}
+    assert r["State"]["Running"] and not h.get("Privileged") and not h.get("PortBindings")
+    assert h.get("NetworkMode")!="host" and h.get("PidMode")!="host"
+    assert all(net.startswith(p+"_") for net in r["NetworkSettings"]["Networks"])
+    if n in core: assert r["State"]["Health"]["Status"]=="healthy"
+    for m in r["Mounts"]:
+        assert m["Type"]=="tmpfs" or (m["Type"]=="bind" and not m["RW"] and n in {"gateway","gateway-standby","firewall","prometheus-lab"})
+    if n=="db": assert "/var/lib/mysql" in (h.get("Tmpfs") or {})
+assert core<=seen
+print("PASS: isolamento e health do core verificados")' "$P"
+  lab exec -T gateway wget -q -O /dev/null http://firewall/firewall-health
+  lab exec -T frontend node -e 'Promise.all(["/","/api/auth/health","/api/accounts/health","/api/payments/health"].map(async p=>{let r=await fetch("http://gateway"+p,{signal:AbortSignal.timeout(10000)});console.log(p,r.status);if(r.status!==200)throw Error("HTTP inesperado")})).catch(()=>process.exit(1))'
+}
+ledger(){
+  lab exec -T db sh -ec 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb --protocol=socket -uroot --database="$MARIADB_DATABASE" --batch --skip-column-names' <<'SQL' | py -c 'import sys
+rows=[x.rstrip("\n").split("\t") for x in sys.stdin if x.strip()]
+assert len(rows)==7
+for name,value in rows: print(name,value)
+assert all(int(v)==0 for _,v in rows)
+print("PASS: sete invariantes do ledger")'
+START TRANSACTION READ ONLY;
+SELECT 'negative',COUNT(*) FROM accounts WHERE balance_cents<0;
+SELECT 'invalid_reserved',COUNT(*) FROM accounts WHERE blocked_balance_cents<0 OR blocked_balance_cents>balance_cents;
+SELECT 'invalid_amount',COUNT(*) FROM transactions WHERE amount_cents<=0;
+SELECT 'same_source_dest',COUNT(*) FROM transactions WHERE source_account_id IS NOT NULL AND source_account_id=dest_account_id;
+SELECT 'orphan_source',COUNT(*) FROM transactions t LEFT JOIN accounts a ON a.id=t.source_account_id WHERE t.source_account_id IS NOT NULL AND a.id IS NULL;
+SELECT 'orphan_dest',COUNT(*) FROM transactions t LEFT JOIN accounts a ON a.id=t.dest_account_id WHERE t.dest_account_id IS NOT NULL AND a.id IS NULL;
+SELECT 'duplicate_idempotency',COUNT(*) FROM (SELECT source_account_id,idempotency_key FROM transactions WHERE source_account_id IS NOT NULL AND idempotency_key IS NOT NULL GROUP BY source_account_id,idempotency_key HAVING COUNT(*)>1) d;
+COMMIT;
+SQL
+}
+static_tests(){
+  local node=node:22-bookworm-slim
+  cached "$node"
+  docker run --rm --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --mount "type=bind,source=$ROOT,target=/src,readonly" -w /src --entrypoint sh "$node" -ec 'node scripts/test-frontend-integration.cjs; node scripts/test-frontend-motion.cjs; node scripts/test-admin-console.cjs; node --test apps/mobile/test/*.test.cjs'
+  for t in scripts/test-autoscale-local.py scripts/validate-grafana-provisioning.py; do
+    docker run --rm --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges -e PYTHONDONTWRITEBYTECODE=1 --user "$(id -u):$(id -g)" --tmpfs /tmp:rw,size=64m --mount "type=bind,source=$ROOT,target=/src,readonly" -w /src --entrypoint python "$PY" "$t"
+  done
+}
+backup(){
+  local d
+  d=$(mktemp -d "$STATE/backup-XXXXXXXX")
+  main_dc exec -T db sh -ec 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb-dump -uroot --single-transaction --quick --routines --events --triggers --databases "$MARIADB_DATABASE"' > "$d/mariadb.sql"
+  main_dc exec -T zabbix-db sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc --lock-wait-timeout=10s' > "$d/zabbix.dump"
+  [[ -s "$d/mariadb.sql" && -s "$d/zabbix.dump" ]] || die 'dump vazio'
+  git rev-parse HEAD > "$d/head.txt"
+  (cd "$d"; sha256sum mariadb.sql zabbix.dump head.txt > SHA256SUMS; sha256sum -c SHA256SUMS)
+  note "PASS: backups logicos privados $d (nao inclui volumes, CA ou segredos)"
+}
+mobile_check(){
+  local img="$1"
+  cached "$img"
+  docker run --rm --pull never --network none --cap-drop ALL --security-opt no-new-privileges --entrypoint sh "$img" -ec 'cd /app; npm ls --depth=0; ./node_modules/.bin/expo --version; node --test test/*.test.cjs; ./node_modules/.bin/expo config --type public --json >/dev/null'
+  note 'PASS: dependencias e testes da imagem Mobile; nao certifica APK nem NFC fisico'
+}
+usage(){ cat <<'EOF'
+CJ-PROJECT - scripts/cjbank.sh
+  doctor                      inventario sem alterar servicos
+  lab-prepare                 gera lab independente sem iniciar
+  lab-cached                  cria lab com imagens locais
+  lab-build                   cria lab com build do codigo (downloads podem ocorrer)
+  lab-check NOME              health, isolamento, HTTP e ledger
+  lab-pqc NOME                E2E Pix/recibos em lab descartavel
+  lab-metrics NOME            inicia Prometheus dedicado (imagem local)
+  lab-load NOME               carga sintetica limitada a 30 segundos
+  lab-stop NOME               para somente lab; dados tmpfs serao perdidos
+  static                      testes frontend, admin, mobile, autoscaler e Grafana
+  backend-build               pytest isolado via Compose de teste (build explicito)
+  backup                      dumps privados MariaDB e PostgreSQL
+  restore-check PASTA         restaura dumps em containers novos sem rede
+  mobile-check [IMAGEM]       valida imagem local, sem rede
+  mobile-build                constroi imagem Mobile a partir do fonte (build explicito)
+  mobile-android IMAGEM       compila debug com toolchain Android local preparada
+  init-env                    cria .env apenas se ausente, com segredos aleatorios
+  cert-init IMAGEM            executa dev-ca.sh em imagem local com bash/openssl
+  status                      status do Compose principal HTTPS/PQC
+  start                       inicia Compose principal usando imagens locais
+  stop                        para Compose principal sem remover dados
+  audit                       executa auditoria de portabilidade se versionada
+  report                      lista lacunas que ainda exigem homologacao
+EOF
+}
+cmd=${1:-doctor}
+case "$cmd" in
+help|-h|--help) usage ;;
+doctor)
+  git status -sb; git log -2 --oneline
+  docker compose version
+  docker ps -a --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}' --filter label=com.docker.compose.project
+  note 'Somente inventario; nao certifica funcionamento.'
+  ;;
+lab-prepare) lab_prepare prepare ;;
+lab-cached) lab_prepare cached ;;
+lab-build) lab_prepare build ;;
+lab-check) lab_select "${2:?nome do lab}"; lab_verify; ledger ;;
+lab-pqc)
+  lab_select "${2:?nome do lab}"; lab_verify
+  lab exec -T accounts-api python - < scripts/consolidation/pqc-lab.py
+  ledger ;;
+lab-metrics)
+  lab_select "${2:?nome do lab}"; lab_verify; cached prom/prometheus:v3.13.5
+  lab --profile metrics up -d --no-deps --no-build --pull never prometheus-lab ;;
+lab-load)
+  lab_select "${2:?nome do lab}"; lab_verify
+  cached "$P-load-generator:local"
+  trap 'lab --profile load stop load-generator >/dev/null 2>&1 || true' EXIT
+  lab --profile load up -d --no-deps --no-build --pull never load-generator
+  sleep 30
+  lab --profile load stop load-generator
+  trap - EXIT
+  ledger ;;
+lab-stop)
+  lab_select "${2:?nome do lab}"
+  lab --profile load --profile metrics stop ;;
+static) cached "$PY"; static_tests ;;
+backend-build)
+  p="cjbank-suite-$(date +%Y%m%d%H%M%S)-$RANDOM"
+  suite(){ dc -p "$p" -f "$ROOT/infra/docker-compose.test.yml" "$@"; }
+  [[ -z $(docker ps -aq --filter "label=com.docker.compose.project=$p") ]] || die 'suite ja existe'
+  trap 'suite down >/dev/null 2>&1 || true' EXIT
+  suite up --build --abort-on-container-exit --exit-code-from backend-tests
+  ;;
+backup) backup ;;
+restore-check)
+  # Only check our own backup directory; never restore into the principal.
+  d=$(realpath -e "${2:?pasta backup}")
+  [[ "$d" == "$STATE"/backup-* && -d "$d" ]] || die 'backup fora do estado privado'
+  (cd "$d"; sha256sum -c SHA256SUMS)
+  m=$(main_dc images -q db | head -n1); p=$(main_dc images -q zabbix-db | head -n1)
+  [[ -n "$m" && -n "$p" ]] || die 'imagens de banco indisponiveis'
+  cached "$m"; cached "$p"
+  a="cjbank-restore-maria-$RANDOM-$RANDOM"; b="cjbank-restore-pg-$RANDOM-$RANDOM"
+  docker container inspect "$a" >/dev/null 2>&1 && die 'colisao' || true
+  docker container inspect "$b" >/dev/null 2>&1 && die 'colisao' || true
+  password=$(py -c 'import secrets;print(secrets.token_hex(32))')
+  envf=$(mktemp "$STATE/restore-env-XXXXXXXX")
+  printf 'MARIADB_ROOT_PASSWORD=%s\nPOSTGRES_PASSWORD=%s\nPOSTGRES_USER=restore_lab\nPOSTGRES_DB=restore_lab\n' "$password" "$password" > "$envf"
+  trap 'docker rm -f "$a" "$b" >/dev/null 2>&1 || true; rm -f "$envf"' EXIT
+  docker run -d --pull never --network none --name "$a" --memory 1536m --tmpfs /var/lib/mysql:rw,size=1g --tmpfs /docker-entrypoint-initdb.d:rw,size=1m --env-file "$envf" "$m" --event-scheduler=OFF >/dev/null
+  for i in {1..90}; do docker exec "$a" sh -ec 'test "$(cat /proc/1/comm)" = mariadbd && MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -uroot -e "SELECT 1"' >/dev/null 2>&1 && break; sleep 2; done
+  docker exec -i "$a" sh -ec 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot' < "$d/mariadb.sql"
+  docker exec "$a" sh -ec 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb-check -uroot --all-databases'
+  docker run -d --pull never --network none --name "$b" --memory 768m --tmpfs /var/lib/postgresql/data:rw,size=1g --env-file "$envf" "$p" >/dev/null
+  for i in {1..90}; do docker exec "$b" sh -ec 'test "$(cat /proc/1/comm)" = postgres && pg_isready -U restore_lab -d restore_lab' >/dev/null 2>&1 && break; sleep 2; done
+  docker exec -i "$b" pg_restore -U restore_lab -d restore_lab --exit-on-error --single-transaction --no-owner --no-privileges < "$d/zabbix.dump"
+  docker exec "$b" psql -U restore_lab -d restore_lab -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'"
+  note 'PASS: restore logico isolado; nao certifica RPO/RTO ou recuperacao de volumes'
+  ;;
+mobile-check) mobile_check "${2:-cj-project-mobile:latest}" ;;
+mobile-build)
+  docker build --pull=false -t cjbank-mobile-consolidation:local "$ROOT/apps/mobile"
+  mobile_check cjbank-mobile-consolidation:local ;;
+mobile-android)
+  img="${2:?imagem Android local com SDK/JDK e dependencias Expo}"
+  cached "$img"
+  d=$(mktemp -d "$STATE/android-build-XXXXXXXX")
+  docker run --rm --pull never --network none --security-opt no-new-privileges --mount "type=bind,source=$ROOT/apps/mobile,target=/source,readonly" --mount "type=bind,source=$d,target=/output" --user "$(id -u):$(id -g)" --entrypoint sh "$img" -ec 'command -v java; test -n "$ANDROID_HOME"; test -d /app/node_modules; cp -a /source/. /output/; rm -rf /output/node_modules /output/android /output/ios; cp -a /app/node_modules /output/; cd /output; export HOME=/output/.home EXPO_NO_TELEMETRY=1; mkdir -p "$HOME"; ./node_modules/.bin/expo prebuild --platform android --no-install; cd android; ./gradlew --offline --no-daemon --max-workers=2 assembleDebug; test -s app/build/outputs/apk/debug/app-debug.apk'
+  note "PASS: APK debug em $d/android/app/build/outputs/apk/debug/app-debug.apk"
+  ;;
+init-env)
+  git check-ignore -q infra/.env || die 'infra/.env deve ser ignorado'
+  [[ ! -e infra/.env && ! -L infra/.env ]] || die 'infra/.env existente; nao sobrescrever'
+  f=$(mktemp "$STATE/env-XXXXXXXX"); new_env cj-project > "$f"
+  (set -o noclobber; cat "$f" > infra/.env)
+  rm -f "$f"; chmod 600 infra/.env; note 'PASS: .env gerado; integracoes externas permanecem opcionais' ;;
+cert-init)
+  img="${2:?imagem local com bash e openssl}"
+  cached "$img"; git check-ignore -q infra/.local-ca/ca.key || die 'CA deve ser ignorada'
+  [[ ! -L infra/.local-ca && ! -e infra/.local-ca/server.key && ! -e infra/.local-ca/server.crt ]] || die 'certificado existente; nao sobrescrever'
+  docker run --rm --pull never --network none --user "$(id -u):$(id -g)" --mount "type=bind,source=$ROOT,target=/src" -w /src --entrypoint bash "$img" scripts/dev-ca.sh
+  ;;
+status) main_dc ps -a ;;
+start)
+  note 'Iniciando stack declarada HTTPS/PQC; nao recupera overlays antigos nem habilita perfis WAN/Mobile'
+  [[ -s infra/.local-ca/server.crt && -s infra/.local-ca/server.key && -s infra/.local-ca/ca.crt ]] || die 'CA/certificados ausentes'
+  mkdir -p infra/.autoscaler-metrics
+  main_dc config --quiet; main_dc up -d --no-build --pull never --wait --wait-timeout 180 ;;
+stop) main_dc stop ;;
+audit)
+  if [[ -f scripts/audit-cjbank-portability.sh ]]; then bash scripts/audit-cjbank-portability.sh
+  elif [[ -f audit-cjbank-portability.sh ]]; then bash audit-cjbank-portability.sh
+  else die 'auditor ainda precisa ser incorporado do checkpoint local'; fi ;;
+report)
+  cat <<'EOF'
+PENDENTE: incorporar commits locais e alteracoes Mobile, auditor original, script run-cj-bank-tests.
+PENDENTE: recuperar overlays temporarios Grafana/Mobile com inspect sanitizado.
+PENDENTE: E2E exato de MFA, RBAC, cartoes/agendamentos e escala 2->3; suite backend nao equivale a estes testes.
+PENDENTE: containerizar coletor de identidades e controlador autoscaler; nao montar socket em runners.
+PENDENTE: Android SDK/JDK/Gradle em imagem versionada, caches e build real; vulnerabilidades npm.
+PENDENTE: backup completo dos volumes e segredos, recuperacao integral, CI e clone limpo.
+PENDENTE: confianca de CA no navegador/dispositivo (fronteira do host), SMTP/OAuth/SMS opcionais.
+Nenhum PASS de portabilidade integral e emitido por este comando.
+EOF
+  ;;
+*) usage; exit 2 ;;
+esac
