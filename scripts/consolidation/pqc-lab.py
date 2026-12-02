@@ -342,10 +342,22 @@ def admin_scenario():
         try: revoke(tokens)
         finally: asyncio.run(roles(ids[1:],False))
 
+
+def workload_scenario():
+    rows,_=fixtures(1); tokens=[]
+    try:
+        login_all(rows,tokens)
+        for i in range(35):
+            assert request("GET",A+"/balance/me",token=tokens[0])["balanceCents"]==100000
+            time.sleep(1)
+        print("PASS: 35 consultas autenticadas de saldo no lab")
+    finally:
+        revoke(tokens)
+
 if __name__ == "__main__":
     try:
         mode=sys.argv[1] if len(sys.argv)>1 else "pqc"
-        {"pqc":main,"mfa":mfa_scenario,"cards":card_schedule_scenario,"admin":admin_scenario}[mode]()
+        {"pqc":main,"mfa":mfa_scenario,"cards":card_schedule_scenario,"admin":admin_scenario,"workload":workload_scenario}[mode]()
     except Exception as exc:
         print("FAIL: "+type(exc).__name__+"; validacao local falhou", file=sys.stderr)
         sys.exit(1)
