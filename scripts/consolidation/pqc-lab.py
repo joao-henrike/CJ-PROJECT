@@ -4,8 +4,17 @@ Runs inside the disposable accounts-api container, never the principal."""
 import os, sys, json, secrets, io, contextlib, urllib.request, urllib.error, urllib.parse
 if os.environ.get("CJBANK_DISPOSABLE_LAB") != "1" or os.environ.get("DB_HOST") != "db":
     raise SystemExit("FAIL: execution restricted to disposable lab")
+# The orchestrator supplies ephemeral credentials from the isolated Auth image.
+# Accounts API deliberately does not depend on bcrypt.
+def credentials():
+    if not isinstance(globals().get("FIXTURE_CREDENTIALS"), list) or not FIXTURE_CREDENTIALS:
+        raise RuntimeError("missing fixture credential stream; use scripts/cjbank.sh")
+    password, password_hash = FIXTURE_CREDENTIALS.pop()
+    assert isinstance(password, str) and len(password) >= 32
+    return {"password": password, "password_hash": password_hash}
+
 SEED = r"""
-import asyncio, json, os, sys, bcrypt, asyncmy
+import asyncio, json, os, sys, asyncmy
 async def main():
     rows = json.load(sys.stdin)
     assert os.environ["DB_HOST"] == "db"
@@ -19,7 +28,8 @@ async def main():
                 assert row["username"].startswith("pqc_lab_")
                 await cur.execute("INSERT INTO customers(full_name) VALUES (%s)",(row["name"],))
                 customer = cur.lastrowid
-                hashed = bcrypt.hashpw(row["password"].encode(),bcrypt.gensalt(10)).decode()
+                hashed = row["password_hash"]
+                assert isinstance(hashed, str) and len(hashed) == 60 and hashed.startswith(("$2a$", "$2b$", "$2y$"))
                 await cur.execute("INSERT INTO users(customer_id,username,password_hash,auth_provider) VALUES (%s,%s,%s,'local')",(customer,row["username"],hashed))
                 await cur.execute("INSERT INTO accounts(customer_id,account_number,balance_cents) VALUES (%s,%s,%s)",(customer,row["number"],row["balance"]))
                 result.append(customer)
@@ -109,8 +119,8 @@ def main():
     for label, balance in (("A", 100000), ("B", 50000)):
         suffix = secrets.token_hex(6)
         rows.append({"name": f"LAB PQC {label} {suffix}", "username": f"pqc_lab_{label.lower()}_{suffix}",
-                     "password": secrets.token_urlsafe(32), "number": f"PQC-{suffix}", "balance": balance})
-    ids = container_json("auth-service", SEED, rows)
+                     **credentials(), "number": f"PQC-{suffix}", "balance": balance})
+    ids = container_json("accounts-api", SEED, rows)
     assert len(ids) == 2 and ids[0] != ids[1]
     print("PASS: duas contas ficticias novas no MariaDB local; registros de teste preservados.", flush=True)
     tokens = []
@@ -200,7 +210,7 @@ def fixtures(n):
     rows=[]
     for _ in range(n):
         suffix=secrets.token_hex(6)
-        rows.append({"name":"Synthetic Lab "+suffix,"username":"pqc_lab_"+suffix,"password":secrets.token_urlsafe(32),"number":"LAB-"+suffix,"balance":100000})
+        rows.append({"name":"Synthetic Lab "+suffix,"username":"pqc_lab_"+suffix,**credentials(),"number":"LAB-"+suffix,"balance":100000})
     ids=container_json("accounts-api",SEED,rows)
     assert len(ids)==n and len(set(ids))==n
     return rows,ids
@@ -358,6 +368,12 @@ if __name__ == "__main__":
     try:
         mode=sys.argv[1] if len(sys.argv)>1 else "pqc"
         {"pqc":main,"mfa":mfa_scenario,"cards":card_schedule_scenario,"admin":admin_scenario,"workload":workload_scenario}[mode]()
+    except ModuleNotFoundError as exc:
+        import re
+        name=exc.name or ""
+        safe=name if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*",name) else "desconhecido"
+        print("FAIL: modulo Python ausente: "+safe, file=sys.stderr)
+        sys.exit(1)
     except Exception as exc:
         print("FAIL: "+type(exc).__name__+"; validacao local falhou", file=sys.stderr)
         sys.exit(1)
