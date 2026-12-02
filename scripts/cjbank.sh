@@ -21,7 +21,53 @@ py(){ cached "$PY"; docker run --rm -i --pull never --network none --read-only -
 dc(){ env -i PATH="$PATH" HOME="$HOME" docker compose "$@"; }
 main_dc(){
   [[ -f infra/.env && ! -L infra/.env ]] || die 'infra/.env ausente/invalido'
-  dc --env-file "$ROOT/infra/.env" -f "$ROOT/infra/docker-compose.yml" -f "$ROOT/infra/docker-compose.https.yml" -f "$ROOT/infra/docker-compose.security.yml" -f "$ROOT/infra/docker-compose.pqc.yml" --profile https "$@"
+  dc --env-file "$ROOT/infra/.env" -f "$ROOT/infra/docker-compose.yml" -f "$ROOT/infra/docker-compose.https.yml" -f "$ROOT/infra/docker-compose.security.yml" -f "$ROOT/infra/docker-compose.pqc.yml" -f "$ROOT/infra/docker-compose.runtime.yml" --profile https "$@"
+}
+
+runtime_dc(){
+  main_dc --profile mobile "$@"
+}
+runtime_plan(){
+  runtime_dc config --quiet
+  runtime_dc -f "$ROOT/infra/docker-compose.mobile-web.yml" config --quiet
+  runtime_dc config --format json | py -c '
+import json,sys,urllib.parse
+s=json.load(sys.stdin)["services"]
+g=s["grafana"]; m=s["mobile"]; e=m["environment"]
+assert str(g["user"])=="472" and g["read_only"] and not g.get("privileged")
+assert any(v.get("type")=="volume" and v.get("source")=="grafana_data" and v.get("target")=="/var/lib/grafana" for v in g["volumes"])
+assert not m.get("volumes"),"mobile must use image contents"
+assert e["CJ_MOBILE_TUNNEL"]==e["CJ_MOBILE_CLOUDFLARE"]=="0"
+assert not e["EXPO_TOKEN"] and not e["EXPO_PACKAGER_PROXY_URL"]
+assert e["EXPO_OFFLINE"]=="1"
+url=urllib.parse.urlsplit(e["EXPO_PUBLIC_API_URL"])
+assert url.scheme=="https" and url.hostname=="localhost" and not url.username and not url.password
+assert len(m["ports"])==1 and m["ports"][0]["host_ip"]=="127.0.0.1" and int(m["ports"][0]["published"])==8081
+assert "cloudflared" not in s and "cloudflared-metro" not in s
+print("PASS: Compose permanente, Grafana volume preservado, Metro loopback, sem tunnel ou stub nativo")'
+  local id
+  id=$(main_dc ps -q grafana)
+  if [[ -n "$id" ]]; then
+    # Compare resolved variables with active container, never emit values.
+    { runtime_dc config --format json; docker inspect "$id"; } | py -c '
+import json,sys
+raw=sys.stdin.read(); dec=json.JSONDecoder()
+config,end=dec.raw_decode(raw.lstrip())
+actual=dec.raw_decode(raw.lstrip()[end:].lstrip())[0][0]
+desired=config["services"]["grafana"]
+active=dict(x.split("=",1) for x in actual["Config"]["Env"] if "=" in x)
+diff=[k for k,v in desired["environment"].items() if active.get(k)!=str(v)]
+print("Grafana: variaveis diferentes (somente nomes):",", ".join(sorted(diff)) or "nenhuma")
+print("Grafana: usuario atual:",actual["Config"]["User"])
+print("Grafana: memoria atual:",actual["HostConfig"]["Memory"])
+assert not actual["HostConfig"]["Privileged"]
+if diff: print("REVIEW: nao recriar Grafana antes de revisar divergencias")
+'
+    docker exec "$id" sh -ec 'test -d /var/lib/grafana/plugins/alexanderzobnin-zabbix-app || test -d /usr/share/grafana/plugins/alexanderzobnin-zabbix-app' &&
+      note 'PASS: diretorio plugin Zabbix presente (versao e API ainda requerem teste)' ||
+      note 'REVIEW: plugin Zabbix nao localizado nos caminhos comuns'
+  else note 'INFO: Grafana nao iniciado'; fi
+  note 'PASS: verificacao declarativa; nenhum container recriado'
 }
 new_env(){
   py -c 'import secrets,sys
@@ -211,6 +257,8 @@ CJ-PROJECT - scripts/cjbank.sh
   backend-build               pytest isolado via Compose de teste (build explicito)
   backup                      dumps privados MariaDB e PostgreSQL
   restore-check PASTA         restaura dumps em containers novos sem rede
+  runtime-plan                compara overlays permanentes sem alterar containers
+  mobile-local MODO --confirm recria somente mobile (web ou native), imagem local atual
   mobile-check [IMAGEM]       valida imagem local, sem rede
   mobile-build                constroi imagem Mobile a partir do fonte (build explicito)
   mobile-android IMAGEM       compila debug com toolchain Android local preparada
@@ -399,6 +447,43 @@ restore-check)
   docker exec "$b" psql -U restore_lab -d restore_lab -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'"
   note 'PASS: restore logico isolado; nao certifica RPO/RTO ou recuperacao de volumes'
   ;;
+runtime-plan) runtime_plan ;;
+mobile-local)
+  mode="${2:-}"; [[ "$mode" == web || "$mode" == native ]] || die 'modo web ou native'
+  [[ "${3:-}" == --confirm ]] || die 'use --confirm para recriar apenas mobile'
+  runtime_plan
+  project=$(runtime_dc config --format json | py -c 'import json,sys;print(json.load(sys.stdin)["name"])')
+  for service in cloudflared cloudflared-metro; do
+    [[ -z $(docker ps -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$service") ]] || die 'tunnel ativo; nao alterar mobile'
+  done
+  img=cjbank-mobile-consolidation:local
+  cached "$img"
+  # Refuse stale package manifests and app source; no host npm.
+  docker run --rm --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --mount "type=bind,source=$ROOT/apps/mobile,target=/source,readonly" --entrypoint sh "$img" -ec 'for f in package.json package-lock.json app.json App.js nfc-api.js nfc-api.web.js; do cmp "/source/$f" "/app/$f" || exit 1; done' || die 'imagem Mobile divergente; execute mobile-build explicitamente'
+  mobile_check "$img"
+  old=$(runtime_dc ps -q mobile)
+  if [[ -n "$old" ]]; then
+    old_image=$(docker inspect --format '{{.Image}}' "$old")
+    docker image tag "$old_image" "cjbank-mobile-rollback:$(date +%Y%m%d%H%M%S)"
+  fi
+  # Project image expected by Compose, keep other images and volumes untouched.
+  docker image tag "$img" "$project-mobile:latest"
+  if [[ "$mode" == web ]]; then
+    runtime_dc -f "$ROOT/infra/docker-compose.mobile-web.yml" up -d --no-deps --no-build --pull never mobile
+  else
+    runtime_dc up -d --no-deps --no-build --pull never mobile
+  fi
+  id=$(runtime_dc ps -q mobile)
+  [[ -n "$id" ]] || die 'mobile nao iniciado'
+  for i in {1..60}; do
+    if docker exec "$id" node -e 'fetch("http://127.0.0.1:8081/status",{signal:AbortSignal.timeout(2000)}).then(async r=>{if(!r.ok||!(await r.text()).includes("packager-status:running"))process.exit(1)}).catch(()=>process.exit(1))' >/dev/null 2>&1; then
+      note "PASS: Metro local ($mode); interface, CORS, APIs e NFC ainda requerem teste"
+      exit 0
+    fi
+    sleep 2
+  done
+  die 'Metro nao confirmou readiness; verificar logs locais'
+  ;;
 mobile-check) mobile_check "${2:-cj-project-mobile:latest}" ;;
 mobile-build)
   docker build --pull=false -t cjbank-mobile-consolidation:local "$ROOT/apps/mobile"
@@ -436,7 +521,7 @@ install-build)
 status) main_dc ps -a ;;
 start)
   [[ "${2:-}" == --confirm ]] || die "use start --confirm somente apos consolidar overlays; pode recriar containers"
-  note 'Iniciando stack declarada HTTPS/PQC; nao recupera overlays antigos nem habilita perfis WAN/Mobile'
+  note 'Iniciando stack declarada HTTPS/PQC; usa overlay permanente e nao habilita perfis WAN/Mobile'
   [[ -s infra/.local-ca/server.crt && -s infra/.local-ca/server.key && -s infra/.local-ca/ca.crt ]] || die 'CA/certificados ausentes'
   mkdir -p infra/.autoscaler-metrics
   main_dc config --quiet; main_dc up -d --no-build --pull never --wait --wait-timeout 180 ;;
@@ -448,8 +533,8 @@ audit)
 report)
   cat <<'EOF'
 PENDENTE: incorporar commits locais e alteracoes Mobile, auditor original, script run-cj-bank-tests.
-PENDENTE: recuperar overlays temporarios Grafana/Mobile com inspect sanitizado.
-PENDENTE: executar novos E2E de PQC, MFA, RBAC, cartoes/agendamentos e escala 2->3; nao homologados neste commit.
+PENDENTE: homologar overlays permanentes runtime e mobile-web; preservar configuracao efetiva Grafana.
+HISTORICO: E2E de PQC, MFA, RBAC, cartoes/agendamentos e escala 2->3 aprovados em lab cached em 02/12/2026; repetir em build limpo.
 PENDENTE: containerizar coletor de identidades e controlador autoscaler; nao montar socket em runners.
 PENDENTE: Android SDK/JDK/Gradle em imagem versionada, caches e build real; vulnerabilidades npm.
 PENDENTE: backup completo dos volumes e segredos, recuperacao integral, CI e clone limpo.
