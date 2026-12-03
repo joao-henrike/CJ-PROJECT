@@ -19,12 +19,13 @@ SETS={
 }
 def derive(password,salt):
     return Scrypt(salt=salt,length=32,n=2**17,r=8,p=1).derive(password)
-def digest(stream):
+def digest(stream,sink=None):
     h=hashlib.sha256()
     while True:
         data=stream.read(CHUNK)
         if not data: return h.hexdigest()
         h.update(data)
+        if sink is not None: sink.write(data)
 def expected_manifest(group,hashes):
     return "".join(hashes[f"{group}/{name}"]+"  "+name+"\n" for name in SETS[group]).encode()
 def paths():
@@ -97,7 +98,10 @@ def seal(password):
     out.write(ctx.finalize()); out.write(ctx.tag); out.flush()
     print("PASS: encrypted recovery capsule written; verify independently before accepting",file=sys.stderr)
 
-def verify(password):
+def verify(password,target=None):
+    if target is not None:
+        if not target.is_dir() or any(target.iterdir()): raise ValueError('target must be empty')
+        for group in SETS: (target/group).mkdir(mode=0o700)
     with Path("/capsule").open("rb") as f:
         length=os.fstat(f.fileno()).st_size
         header=f.read(len(MAGIC)+28)
@@ -118,8 +122,17 @@ def verify(password):
                 seen.add(member.name)
                 stream=tar.extractfile(member)
                 if member.name.endswith("/SHA256SUMS"):
-                    manifests[member.name.split("/")[0]]=stream.read(65537)
-                else: hashes[member.name]=digest(stream)
+                    raw=stream.read(65537)
+                    if len(raw)!=member.size or len(raw)>65536: raise ValueError("manifest size")
+                    manifests[member.name.split("/")[0]]=raw
+                    if target is not None:
+                        fd=os.open(target/member.name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+                        with os.fdopen(fd,"wb") as out: out.write(raw)
+                elif target is None:
+                    hashes[member.name]=digest(stream)
+                else:
+                    fd=os.open(target/member.name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+                    with os.fdopen(fd,"wb") as out: hashes[member.name]=digest(stream,out)
         reader.finish()
         if seen!=expected or set(manifests)!=set(SETS):
             raise ValueError("incomplete capsule")
@@ -133,6 +146,11 @@ if __name__=="__main__":
         if not 16<=len(pw)<=4096: raise ValueError("passphrase length")
         if sys.argv[1]=="seal": seal(pw)
         elif sys.argv[1]=="verify": verify(pw)
+        elif sys.argv[1]=="unpack":
+            # First authenticate without writing; repeat authentication on extraction.
+            verify(pw)
+            verify(pw,Path("/target"))
+            print("PASS: backup sets reconstructed in private staging; no active volumes touched")
         else: raise ValueError("mode")
     except Exception as exc:
         print("FAIL recovery capsule:",type(exc).__name__,file=sys.stderr)
