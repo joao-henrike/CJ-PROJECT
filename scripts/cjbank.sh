@@ -257,6 +257,7 @@ CJ-PROJECT - scripts/cjbank.sh
   backend-build               pytest isolado via Compose de teste (build explicito)
   backup                      dumps privados MariaDB e PostgreSQL
   restore-check PASTA         restaura dumps em containers novos sem rede
+  obs-probe                   audita identidade cAdvisor e Prometheus sem socket
   runtime-plan                compara overlays permanentes sem alterar containers
   mobile-local MODO --confirm recria somente mobile (web ou native), imagem local atual
   mobile-check [IMAGEM]       valida imagem local, sem rede
@@ -446,6 +447,15 @@ restore-check)
   docker exec -i "$b" pg_restore -U restore_lab -d restore_lab --exit-on-error --single-transaction --no-owner --no-privileges < "$d/zabbix.dump"
   docker exec "$b" psql -U restore_lab -d restore_lab -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'"
   note 'PASS: restore logico isolado; nao certifica RPO/RTO ou recuperacao de volumes'
+  ;;
+obs-probe)
+  cached "$PY"
+  project=$(main_dc config --format json | py -c 'import json,sys;print(json.load(sys.stdin)["name"])')
+  [[ "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die 'nome de projeto invalido'
+  network="$project"_observability_net
+  [[ $(docker network inspect "$network" --format '{{index .Labels "com.docker.compose.project"}}') == "$project" ]] || die 'rede de observabilidade divergente'
+  docker ps --filter "label=com.docker.compose.project=$project" --no-trunc --format '{{.ID}} {{.Names}}' |
+    docker run --rm -i --pull never --network "$network" --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --memory 128m --pids-limit 32 --mount "type=bind,source=$ROOT/scripts/consolidation/observability-probe.py,target=/probe.py,readonly" --entrypoint python "$PY" /probe.py
   ;;
 runtime-plan) runtime_plan ;;
 mobile-local)
