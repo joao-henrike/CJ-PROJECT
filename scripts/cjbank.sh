@@ -543,7 +543,15 @@ recovery-plan)
   {
     main_dc --profile mobile --profile autoscaling config --format json &&
     docker inspect "${ids[@]}" &&
-    docker volume ls --filter "label=com.docker.compose.project=$project" --format '{{.Name}}'
+    {
+      docker volume ls --filter "label=com.docker.compose.project=$project" --format '{{.Name}}' &&
+      printf '%s\n' '---ALL---' &&
+      docker volume ls --format '{{.Name}}'
+    } | py -c 'import json,sys
+s=sys.stdin.read().splitlines()
+assert s.count("---ALL---")==1
+i=s.index("---ALL---")
+print(json.dumps({"labelled":s[:i],"existing":s[i+1:]}))'
   } | docker run --rm -i --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --memory 128m --pids-limit 32 --mount "type=bind,source=$ROOT/scripts/consolidation/recovery-inventory.py,target=/inventory.py,readonly" --entrypoint python "$PY" /inventory.py
   ;;
 backup) recovery_backup ;;
