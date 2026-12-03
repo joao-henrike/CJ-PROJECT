@@ -6,6 +6,7 @@ import math
 import re
 import sys
 import time
+import urllib.error
 
 spec = importlib.util.spec_from_file_location("probe", "/audit/observability-probe.py")
 probe = importlib.util.module_from_spec(spec)
@@ -133,7 +134,21 @@ def main():
         with probe.OPENER.open(url,timeout=5) as response:
             require(response.status==200)
     check("Alertmanager readiness",lambda: ready("http://alertmanager:9093/-/ready"))
-    check("Loki readiness",lambda: ready("http://loki:3100/ready"))
+    def loki_ready():
+        deadline=time.monotonic()+60
+        attempts=0
+        while True:
+            attempts+=1
+            try:
+                ready("http://loki:3100/ready")
+                return f"HTTP 200 after {attempts} attempt(s)"
+            except urllib.error.HTTPError as exc:
+                # Retry only the explicit transient not-ready status.
+                if exc.code!=503 or time.monotonic()>=deadline:
+                    raise
+                print("INFO: Loki readiness HTTP 503; retrying within startup budget",flush=True)
+                time.sleep(min(5,max(0,deadline-time.monotonic())))
+    check("Loki readiness",loki_ready)
     check("Grafana database health",lambda: require(probe.get("http://grafana:3000/api/health").get("database")=="ok"))
     print("SUMMARY", " ".join(f"{k}={v}" for k,v in COUNTS.items()))
     print("LIMIT: no synthetic traffic, no active alert injection, no dashboard visual or Zabbix API certification.")
