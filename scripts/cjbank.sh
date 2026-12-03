@@ -120,6 +120,12 @@ obs_restore_timer(){
   note 'PASS: timer anterior reativado; conferir snapshot com obs-probe'
 }
 
+advisor_run(){
+  local network="$1"; shift
+  cached "$PY"
+  docker run --rm -i --pull never --network "$network" --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --memory 128m --pids-limit 32 -e PYTHONDONTWRITEBYTECODE=1 --mount "type=bind,source=$ROOT/scripts/autoscale-local.py,target=/policy/autoscale-local.py,readonly" --mount "type=bind,source=$ROOT/scripts/consolidation/autoscale-advisor.py,target=/policy/advisor.py,readonly" --entrypoint python "$PY" /policy/advisor.py "$@"
+}
+
 runtime_dc(){
   main_dc --profile mobile "$@"
 }
@@ -360,6 +366,7 @@ CJ-PROJECT - scripts/cjbank.sh
   obs-live-preflight          valida montagem e permissao de publicacao
   obs-live-migrate --confirm  troca timer legado por coletor Docker
   obs-live-check              verifica duas coletas reais do coletor definitivo
+  autoscale-advisor           avalia escala real em container, sem aplicar/publicar
   obs-live-rollback --confirm restaura timer legado (para o coletor Docker)
   runtime-plan                compara overlays permanentes sem alterar containers
   mobile-local MODO --confirm recria somente mobile (web ou native), imagem local atual
@@ -633,6 +640,134 @@ obs-live-rollback)
   [[ "${2:-}" == --confirm ]] || die 'use --confirm para restaurar o coletor antigo'
   obs_live_mode || die 'coletor live nao configurado'
   obs_restore_timer
+  ;;
+autoscale-advisor)
+  project=$(obs_project)
+  [[ "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die 'projeto invalido'
+  network="${project}_observability_net"
+  [[ $(docker network inspect "$network" --format '{{index .Labels "com.docker.compose.project"}}') == "$project" ]] || die 'rede divergente'
+  started=$(date +%s)
+  config=$(main_dc config --format json | advisor_run none config)
+  inventory=$(main_dc ps --all --format json | advisor_run none inventory)
+  edge=$(main_dc ps -q tls-edge)
+  [[ -n "$edge" && "$edge" != *  cached "$PY"
+  project=$(main_dc config --format json | py -c 'import json,sys;print(json.load(sys.stdin)["name"])')
+  [[ "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die 'nome de projeto invalido'
+  network="$project"_observability_net
+  [[ $(docker network inspect "$network" --format '{{index .Labels "com.docker.compose.project"}}') == "$project" ]] || die 'rede de observabilidade divergente'
+  docker ps --filter "label=com.docker.compose.project=$project" --no-trunc --format '{{.ID}} {{.Names}}' |
+    docker run --rm -i --pull never --network "$network" --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --memory 128m --pids-limit 32 --mount "type=bind,source=$ROOT/scripts/consolidation/observability-probe.py,target=/probe.py,readonly" --entrypoint python "$PY" /probe.py
+  ;;
+runtime-plan) runtime_plan ;;
+mobile-local)
+  mode="${2:-}"; [[ "$mode" == web || "$mode" == native ]] || die 'modo web ou native'
+  [[ "${3:-}" == --confirm ]] || die 'use --confirm para recriar apenas mobile'
+  runtime_plan
+  project=$(runtime_dc config --format json | py -c 'import json,sys;print(json.load(sys.stdin)["name"])')
+  for service in cloudflared cloudflared-metro; do
+    [[ -z $(docker ps -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$service") ]] || die 'tunnel ativo; nao alterar mobile'
+  done
+  img=cjbank-mobile-consolidation:local
+  cached "$img"
+  # Refuse stale package manifests and app source; no host npm.
+  docker run --rm --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --mount "type=bind,source=$ROOT/apps/mobile,target=/source,readonly" --entrypoint sh "$img" -ec 'for f in package.json package-lock.json app.json App.js nfc-api.js nfc-api.web.js; do cmp "/source/$f" "/app/$f" || exit 1; done' || die 'imagem Mobile divergente; execute mobile-build explicitamente'
+  mobile_check "$img"
+  old=$(runtime_dc ps -q mobile)
+  if [[ -n "$old" ]]; then
+    old_image=$(docker inspect --format '{{.Image}}' "$old")
+    docker image tag "$old_image" "cjbank-mobile-rollback:$(date +%Y%m%d%H%M%S)"
+  fi
+  # Project image expected by Compose, keep other images and volumes untouched.
+  docker image tag "$img" "$project-mobile:latest"
+  if [[ "$mode" == web ]]; then
+    runtime_dc -f "$ROOT/infra/docker-compose.mobile-web.yml" up -d --no-deps --no-build --pull never mobile
+  else
+    runtime_dc up -d --no-deps --no-build --pull never mobile
+  fi
+  id=$(runtime_dc ps -q mobile)
+  [[ -n "$id" ]] || die 'mobile nao iniciado'
+  for i in {1..60}; do
+    if docker exec "$id" node -e 'fetch("http://127.0.0.1:8081/status",{signal:AbortSignal.timeout(2000)}).then(async r=>{if(!r.ok||!(await r.text()).includes("packager-status:running"))process.exit(1)}).catch(()=>process.exit(1))' >/dev/null 2>&1; then
+      note "PASS: Metro local ($mode); interface, CORS, APIs e NFC ainda requerem teste"
+      exit 0
+    fi
+    sleep 2
+  done
+  die 'Metro nao confirmou readiness; verificar logs locais'
+  ;;
+mobile-check) mobile_check "${2:-cj-project-mobile:latest}" ;;
+mobile-build)
+  docker build --pull=false -t cjbank-mobile-consolidation:local "$ROOT/apps/mobile"
+  mobile_check cjbank-mobile-consolidation:local ;;
+mobile-android)
+  img="${2:?imagem Android local com SDK/JDK e dependencias Expo}"
+  cached "$img"
+  d=$(mktemp -d "$STATE/android-build-XXXXXXXX")
+  docker run --rm --pull never --network none --security-opt no-new-privileges --mount "type=bind,source=$ROOT/apps/mobile,target=/source,readonly" --mount "type=bind,source=$d,target=/output" --user "$(id -u):$(id -g)" --entrypoint sh "$img" -ec 'command -v java; test -n "$ANDROID_HOME"; test -d /app/node_modules; cd /source; tar --exclude=./node_modules --exclude=./.expo --exclude=./android --exclude=./ios --exclude=./dist -cf - . | tar -xf - -C /output; cp -a /app/node_modules /output/; cd /output; export HOME=/output/.home EXPO_NO_TELEMETRY=1; mkdir -p "$HOME"; ./node_modules/.bin/expo prebuild --platform android --no-install; cd android; ./gradlew --offline --no-daemon --max-workers=2 assembleDebug; test -s app/build/outputs/apk/debug/app-debug.apk'
+  note "PASS: APK debug em $d/android/app/build/outputs/apk/debug/app-debug.apk"
+  ;;
+init-env)
+  git check-ignore -q infra/.env || die 'infra/.env deve ser ignorado'
+  [[ ! -e infra/.env && ! -L infra/.env ]] || die 'infra/.env existente; nao sobrescrever'
+  f=$(mktemp "$STATE/env-XXXXXXXX"); new_env cj-project > "$f"
+  (set -o noclobber; cat "$f" > infra/.env)
+  rm -f "$f"; chmod 600 infra/.env; note 'PASS: .env gerado; integracoes externas permanecem opcionais' ;;
+cert-init)
+  img="${2:?imagem local com bash e openssl}"
+  cached "$img"; git check-ignore -q infra/.local-ca/ca.key || die 'CA deve ser ignorada'
+  [[ ! -L infra/.local-ca && ! -e infra/.local-ca/server.key && ! -e infra/.local-ca/server.crt ]] || die 'certificado existente; nao sobrescrever'
+  docker run --rm --pull never --network none --user "$(id -u):$(id -g)" --mount "type=bind,source=$ROOT,target=/src" -w /src --entrypoint bash "$img" scripts/dev-ca.sh
+  ;;
+install-build)
+  [[ -s infra/.local-ca/server.crt && -s infra/.local-ca/server.key && -s infra/.local-ca/ca.crt ]] || die 'CA/certificados ausentes'
+  project=$(main_dc config --format json | py -c 'import sys,json;print(json.load(sys.stdin)["name"])')
+  [[ -z $(docker ps -aq --filter "label=com.docker.compose.project=$project") ]] || die 'install-build exige projeto novo; nao altera instalacao existente'
+  [[ -z $(docker volume ls -q --filter "label=com.docker.compose.project=$project") ]] || die 'volumes existentes; use restauracao planejada'
+  mkdir -p infra/.autoscaler-metrics
+  mapfile -t services < <(main_dc config --services | grep -vxE 'load-generator|mobile|autoscaler')
+  (( ${#services[@]} > 0 )) || die 'config vazia'
+  main_dc up -d --build --wait --wait-timeout 240 "${services[@]}"
+  note 'Stack nova iniciada; validar CA, observabilidade, Mobile e testes antes de homologar'
+  ;;
+status) main_dc ps -a ;;
+start)
+  [[ "${2:-}" == --confirm ]] || die "use start --confirm somente apos consolidar overlays; pode recriar containers"
+  note 'Iniciando stack declarada HTTPS/PQC; usa overlay permanente e nao habilita perfis WAN/Mobile'
+  [[ -s infra/.local-ca/server.crt && -s infra/.local-ca/server.key && -s infra/.local-ca/ca.crt ]] || die 'CA/certificados ausentes'
+  mkdir -p infra/.autoscaler-metrics
+  main_dc config --quiet; main_dc up -d --no-build --pull never --wait --wait-timeout 180 ;;
+stop) [[ "${2:-}" == --confirm ]] || die "use stop --confirm para parar a stack principal"; main_dc stop ;;
+audit)
+  if [[ -f scripts/audit-cjbank-portability.sh ]]; then bash scripts/audit-cjbank-portability.sh
+  elif [[ -f audit-cjbank-portability.sh ]]; then bash audit-cjbank-portability.sh
+  else die 'auditor ainda precisa ser incorporado do checkpoint local'; fi ;;
+report)
+  cat <<'EOF'
+PENDENTE: incorporar commits locais e alteracoes Mobile, auditor original, script run-cj-bank-tests.
+PENDENTE: homologar overlays permanentes runtime e mobile-web; preservar configuracao efetiva Grafana.
+HISTORICO: E2E de PQC, MFA, RBAC, cartoes/agendamentos e escala 2->3 aprovados em lab cached em 02/12/2026; repetir em build limpo.
+PENDENTE: containerizar coletor de identidades e controlador autoscaler; nao montar socket em runners.
+PENDENTE: Android SDK/JDK/Gradle em imagem versionada, caches e build real; vulnerabilidades npm.
+PENDENTE: backup completo dos volumes e segredos, recuperacao integral, CI e clone limpo.
+PENDENTE: confianca de CA no navegador/dispositivo (fronteira do host), SMTP/OAuth/SMS opcionais.
+Nenhum PASS de portabilidade integral e emitido por este comando.
+EOF
+  ;;
+*) usage; exit 2 ;;
+esac
+\n'* ]] || die 'TLS edge unico nao encontrado'
+  edge_source=$(docker inspect "$edge" --format '{{range .Mounts}}{{if eq .Destination "/etc/nginx/nginx.conf"}}{{.Source}}{{end}}{{end}}')
+  [[ "${edge_source##*/}" == nginx.pqc.conf ]] || die 'TLS edge nao esta em modo PQC'
+  [[ -z $(docker ps -q --filter "label=com.docker.compose.project=$project" --filter 'label=com.docker.compose.service=autoscaler') ]] || die 'autoscaler legado em execucao'
+  db_capacity=$(main_dc exec -T db sh -ec 'export MYSQL_PWD="$MARIADB_ROOT_PASSWORD"; exec mariadb --protocol=socket -uroot -N -e "SELECT @@max_connections"')
+  [[ "$db_capacity" =~ ^[0-9]+$ ]] || die 'limite real de conexoes invalido'
+  printf '%s\n%s\n%s\n%s\n' "$config" "$inventory" "$started" "$db_capacity" | py -c '
+import json,sys
+cfg=json.loads(sys.stdin.readline())
+data=json.loads(sys.stdin.readline())
+data.update(config=cfg,captured_at=int(sys.stdin.readline()),db_capacity=int(sys.stdin.readline()),pqc_edge=True)
+assert cfg["project"]==sys.argv[1]
+print(json.dumps(data))' "$project" | advisor_run "$network" evaluate
   ;;
 obs-probe)
   cached "$PY"
