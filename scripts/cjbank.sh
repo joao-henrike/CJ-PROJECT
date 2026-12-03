@@ -389,6 +389,7 @@ CJ-PROJECT - scripts/cjbank.sh
   obs-probe                   audita identidade cAdvisor e Prometheus sem socket
   obs-audit                   audita metricas reais, targets, regras e readiness
   obs-functional              verifica API Grafana e historico real Zabbix
+  obs-panel-queries           audita consultas Prometheus/Loki dos paineis
   obs-freshness-plan          promtool syntax/fixtures sem alterar runtime
   obs-freshness-activate --confirm ativa regras com recriacao somente Prometheus
   obs-alert-delivery --confirm envia alerta diagnostico local e verifica persistencia
@@ -812,6 +813,14 @@ loki-probe)
   network="$project"_observability_net
   [[ $(docker network inspect "$network" --format '{{index .Labels "com.docker.compose.project"}}') == "$project" ]] || die 'rede de observabilidade divergente'
   docker run --rm --pull never --network "$network" --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --memory 128m --pids-limit 32 -e PYTHONDONTWRITEBYTECODE=1 --mount "type=bind,source=$ROOT/scripts/consolidation/loki-probe.py,target=/probe.py,readonly" --entrypoint python "$PY" /probe.py "$project"
+  ;;
+obs-panel-queries)
+  cached "$PY"
+  project=$(obs_project)
+  [[ "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die 'projeto invalido'
+  network="$project"_observability_net
+  [[ $(docker network inspect "$network" --format '{{index .Labels "com.docker.compose.project"}}') == "$project" ]] || die 'rede divergente'
+  docker run --rm --pull never --network "$network" --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --memory 192m --pids-limit 32 --mount "type=bind,source=$ROOT/scripts/consolidation/panel-query-audit.py,target=/audit.py,readonly" --mount "type=bind,source=$ROOT/monitoring/grafana/provisioning/dashboards/json,target=/dashboards,readonly" --entrypoint python "$PY" /audit.py
   ;;
 obs-functional)
   cached "$PY"
