@@ -1,0 +1,7 @@
+# Explicitly activated after promtool verification; retains the existing TSDB.
+services:
+  prometheus:
+    volumes:
+      - ../monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../monitoring/prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+      - ../monitoring/prometheus/freshness-rules.yml:/etc/prometheus/freshness-rules.yml:ro
