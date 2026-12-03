@@ -25,6 +25,17 @@ for folder, mount in (("infra/.local-ca","/private/ca"),("mitre_webhook_secret",
         if name.startswith(folder+"/"):
             SOURCES[name]=Path(mount)/name.rsplit("/",1)[1]
 
+class PrivateCheckError(ValueError):
+    """Only fixed, non-secret diagnostic codes may be emitted."""
+
+def checked(stage, fn, *args):
+    try:
+        return fn(*args)
+    except PrivateCheckError:
+        raise
+    except Exception as exc:
+        raise PrivateCheckError(stage) from exc
+
 def read_file(p):
     with os.fdopen(os.open(p,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK),"rb") as f:
         before=os.fstat(f.fileno())
@@ -40,8 +51,9 @@ def capture():
     for folder,mount in (("infra/.local-ca","/private/ca"),("mitre_webhook_secret","/private/mitre"),("postgres_monitor_secret","/private/pg")):
         entries={folder+"/"+p.name for p in Path(mount).iterdir()}
         if not entries <= REQUIRED|OPTIONAL:
-            raise ValueError("unclassified private files")
-    out={k:read_file(p) for k,p in SOURCES.items() if k in REQUIRED or p.exists() or p.is_symlink()}
+            # Report only the fixed source category and count, never unknown names.
+            raise PrivateCheckError("UNCLASSIFIED_FILES:"+folder+":"+str(len(entries-(REQUIRED|OPTIONAL))))
+    out={k:checked("READ_SOURCE:"+k,read_file,p) for k,p in SOURCES.items() if k in REQUIRED or p.exists() or p.is_symlink()}
     dirs={}
     for name,mount in (("infra/.local-ca","/private/ca"),("mitre_webhook_secret","/private/mitre"),("postgres_monitor_secret","/private/pg")):
         s=Path(mount).lstat()
@@ -63,19 +75,19 @@ def validate(obj):
         raise ValueError("empty required file")
     for k in ("mitre_webhook_secret/mitre-token","postgres_monitor_secret/postgres-password"):
         if not re.fullmatch(rb"[0-9a-f]{64}",data[k].strip()):
-            raise ValueError("invalid internal credential format")
+            raise PrivateCheckError("CREDENTIAL_FORMAT:"+k)
     for prefix in ("ca","server"):
         root="infra/.local-ca/"+prefix
-        cert=x509.load_pem_x509_certificate(data[root+".crt"])
-        key=serialization.load_pem_private_key(data[root+".key"],password=None)
+        cert=checked("CERT_PARSE:"+prefix,x509.load_pem_x509_certificate,data[root+".crt"])
+        key=checked("KEY_PARSE:"+prefix,serialization.load_pem_private_key,data[root+".key"],None)
         fmt=serialization.PublicFormat.SubjectPublicKeyInfo
         enc=serialization.Encoding.DER
         if key.public_key().public_bytes(enc,fmt)!=cert.public_key().public_bytes(enc,fmt):
-            raise ValueError("certificate/key mismatch")
+            raise PrivateCheckError("CERT_KEY_MISMATCH:"+prefix)
         if prefix=="ca":
             ca=cert
         else:
-            cert.verify_directly_issued_by(ca)
+            checked("SERVER_ISSUER_OR_SIGNATURE",cert.verify_directly_issued_by,ca)
     return len(data)
 
 def derive(password,salt):
@@ -90,23 +102,40 @@ def unlock(blob,password):
     aad=blob[:offset+28]
     return json.loads(AESGCM(derive(password,salt)).decrypt(nonce,blob[offset+28:],aad))
 
+def inspect_inputs():
+    obj=checked("CAPTURE",capture)
+    count=checked("VALIDATE",validate,obj)
+    if checked("RECAPTURE",capture)!=obj:
+        raise PrivateCheckError("INPUTS_CHANGED")
+    return obj,count
+
 def main():
+    mode=sys.argv[1]
+    if mode=="diagnose":
+        obj,count=inspect_inputs()
+        print(f"PASS: {count} private files; inventory, credential formats, certificate pairs and issuer verified")
+        # Exercise exactly the production KDF and AEAD using random test material.
+        salt,nonce=os.urandom(16),os.urandom(12)
+        key=checked("SCRYPT_SELFTEST",derive,os.urandom(32),salt)
+        cipher=AESGCM(key)
+        sample=b"cjbank selftest"
+        if cipher.decrypt(nonce,cipher.encrypt(nonce,sample,MAGIC),MAGIC)!=sample:
+            raise PrivateCheckError("AEAD_SELFTEST")
+        print("PASS: local Scrypt/AES-GCM self-test; no private data exported")
+        return 0
     password=sys.stdin.buffer.readline(4097).rstrip(b"\n")
     if not 16<=len(password)<=4096:
-        raise ValueError("passphrase length")
-    mode=sys.argv[1]
+        raise PrivateCheckError("PASSPHRASE_LENGTH")
     if mode=="seal":
-        obj=capture()
-        count=validate(obj)
-        if capture()!=obj:
-            raise ValueError("private inputs changed")
+        obj,count=inspect_inputs()
         raw=json.dumps(obj,sort_keys=True,separators=(",",":")).encode()
         if len(raw)>MAX:
             raise ValueError("bundle size")
         salt,nonce=os.urandom(16),os.urandom(12)
         aad=MAGIC+salt+nonce
-        blob=aad+AESGCM(derive(password,salt)).encrypt(nonce,raw,aad)
-        if unlock(blob,password)!=obj:
+        key=checked("SCRYPT_SEAL",derive,password,salt)
+        blob=aad+checked("AEAD_SEAL",AESGCM(key).encrypt,nonce,raw,aad)
+        if checked("ROUND_TRIP",unlock,blob,password)!=obj:
             raise ValueError("round-trip failed")
         sys.stdout.buffer.write(blob)
         sys.stdout.buffer.flush()
@@ -114,7 +143,7 @@ def main():
     elif mode=="verify":
         with Path("/bundle").open("rb") as f:
             blob=f.read(MAX+129)
-        count=validate(unlock(blob,password))
+        count=checked("VERIFY_PAYLOAD",validate,checked("AUTHENTICATE_BUNDLE",unlock,blob,password))
         print(f"PASS: authenticated bundle decrypted in memory; {count} files, certificate pairs and internal credential formats")
     else:
         raise ValueError("unknown mode")
@@ -123,6 +152,9 @@ def main():
 if __name__=="__main__":
     try:
         sys.exit(main())
+    except PrivateCheckError as exc:
+        print("FAIL private bundle:",str(exc),file=sys.stderr)
+        sys.exit(1)
     except Exception as exc:
-        print("FAIL private bundle:",type(exc).__name__,file=sys.stderr)
+        print("FAIL private bundle: unexpected",type(exc).__name__,file=sys.stderr)
         sys.exit(1)
