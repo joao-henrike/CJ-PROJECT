@@ -14,7 +14,7 @@ services:
       EXPO_NO_TELEMETRY: "1"
       EXPO_PUBLIC_API_URL: "https://localhost:${HTTPS_PORT:-8443}"
       CI: "1"
-    command: ["sh", "-ec", "exec ./node_modules/.bin/expo start --dev-client --offline --host lan --port 8081"]
+    command: ["sh", "-ec", "exec ./node_modules/.bin/expo start --dev-client --offline --port 8081"]
     # Use the source and dependency lock actually built into the image.
     # No mutable host node_modules, no native NFC stub.
     volumes: !override []
