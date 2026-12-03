@@ -81,7 +81,13 @@ private_backup(){
   note 'LIMIT: nao inclui dumps, volumes de historico, roles/globals ou confianca da CA no sistema operacional.'
 }
 private_check(){
-  local d image private_password=''
+  local d image private_password='' mode="${2:-verify}"
+  local -a restore_flags=()
+  case "$mode" in
+    verify) ;;
+    restore-test) restore_flags=(--tmpfs /restore:rw,nosuid,nodev,noexec,size=16m,mode=0700 --cap-add CHOWN --cap-add FOWNER --cap-add FSETID) ;;
+    *) die 'modo de verificacao invalido' ;;
+  esac
   d=$(realpath -e "${1:?pasta PRIVATE_BACKUP}")
   [[ "$(dirname "$d")" == "$STATE" && "$(basename "$d")" =~ ^private-backup-[A-Za-z0-9]+$ ]] || die 'backup fora do estado privado'
   local f
@@ -89,10 +95,15 @@ private_check(){
   (cd "$d"; sha256sum bundle.cjenc head.txt | cmp - SHA256SUMS; sha256sum -c --strict SHA256SUMS)
   image=$(private_image)
   private_passphrase
-  if ! printf '%s\n' "$private_password" | private_run "$image" verify --mount "type=bind,source=$d/bundle.cjenc,target=/bundle,readonly"; then
+  if ! printf '%s\n' "$private_password" | private_run "$image" "$mode" "${restore_flags[@]}" --mount "type=bind,source=$d/bundle.cjenc,target=/bundle,readonly"; then
     unset private_password
     return 1
   fi
   unset private_password
-  note 'PASS: verificacao autenticada sem extrair arquivos ou alterar a instalacao'
+  if [[ "$mode" == restore-test ]]; then
+    note 'PASS: restore privado em tmpfs descartavel, sem montagem de configuracoes ativas'
+    note 'LIMIT: nao inclui inicializacao funcional dos servicos restaurados'
+  else
+    note 'PASS: verificacao autenticada sem extrair arquivos ou alterar a instalacao'
+  fi
 }
