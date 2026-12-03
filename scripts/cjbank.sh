@@ -355,6 +355,7 @@ CJ-PROJECT - scripts/cjbank.sh
   static                      testes frontend, admin, mobile, autoscaler e Grafana
   backend-build               pytest isolado via Compose de teste (build explicito)
   backup                      dumps privados MariaDB e PostgreSQL
+  recovery-plan               inventaria volumes reais e metodos de recuperacao
   restore-check PASTA         restaura dumps em containers novos sem rede
   obs-probe                   audita identidade cAdvisor e Prometheus sem socket
   obs-audit                   audita metricas reais, targets, regras e readiness
@@ -532,6 +533,18 @@ backend-build)
   [[ -z $(docker ps -aq --filter "label=com.docker.compose.project=$p") ]] || die 'suite ja existe'
   trap 'suite down >/dev/null 2>&1 || true' EXIT
   suite up --build --abort-on-container-exit --exit-code-from backend-tests
+  ;;
+recovery-plan)
+  cached "$PY"
+  project=$(obs_project)
+  [[ "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die 'projeto invalido'
+  mapfile -t ids < <(docker ps -aq --filter "label=com.docker.compose.project=$project")
+  (( ${#ids[@]} > 0 )) || die 'nenhum container encontrado'
+  {
+    main_dc --profile mobile --profile autoscaling config --format json &&
+    docker inspect "${ids[@]}" &&
+    docker volume ls --filter "label=com.docker.compose.project=$project" --format '{{.Name}}'
+  } | docker run --rm -i --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --memory 128m --pids-limit 32 --mount "type=bind,source=$ROOT/scripts/consolidation/recovery-inventory.py,target=/inventory.py,readonly" --entrypoint python "$PY" /inventory.py
   ;;
 backup) recovery_backup ;;
 restore-check) recovery_check "${2:?pasta BACKUP}" ;;
