@@ -73,6 +73,13 @@ worker_start(){
   [[ "$1" == --confirm ]] || die 'use --confirm para iniciar worker dry-run'
   [[ $(id -u) != 0 ]] || die 'execute como usuario normal'
   cached "$PY"
+  command -v flock >/dev/null || die 'flock necessario'
+  local lock="${TMPDIR:-/tmp}/cjbank-scale-$(id -u).lock" project
+  [[ ! -L "$lock" && ( ! -e "$lock" || ( -f "$lock" && -O "$lock" ) ) ]] || die 'lock invalido'
+  exec 9>>"$lock"
+  flock -n 9 || die 'publicador anterior em execucao'
+  project=$(obs_project)
+  [[ -z $(docker ps -q --filter "label=com.docker.compose.project=$project" --filter 'label=com.docker.compose.service=autoscaler') ]] || die 'autoscaler legado ativo'
   obs_live_preflight
   [[ ! -L "$STATE/worker-input" && ! -L "$STATE/worker-runtime.env" ]] || die 'worker state invalido'
   mkdir -m 700 -p "$STATE/worker-input"
