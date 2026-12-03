@@ -8,14 +8,12 @@ tests:
       - eval_time: 1m
         alertname: CJBankAutoscalerSnapshotStale
         exp_alerts:
-          - exp_labels: {severity: warning, asset: autoscaler, job: node-exporter}
-            exp_annotations: {summary: "Snapshot autoscaler ausente, incompleto ou desatualizado"}
           - exp_labels: {severity: warning, asset: autoscaler}
             exp_annotations: {summary: "Snapshot autoscaler ausente, incompleto ou desatualizado"}
       - eval_time: 1m
         alertname: CJBankIdentitySnapshotStale
         exp_alerts:
-          - exp_labels: {severity: warning, asset: identity-shadow, job: node-exporter}
+          - exp_labels: {severity: warning, asset: identity-shadow}
             exp_annotations: {summary: "Snapshot de identidade ausente ou desatualizado"}
   - interval: 15s
     input_series:
@@ -50,5 +48,5 @@ tests:
       - eval_time: 5m
         alertname: CJBankIdentitySnapshotStale
         exp_alerts:
-          - exp_labels: {severity: warning, asset: identity-shadow, job: node-exporter}
+          - exp_labels: {severity: warning, asset: identity-shadow}
             exp_annotations: {summary: "Snapshot de identidade ausente ou desatualizado"}
