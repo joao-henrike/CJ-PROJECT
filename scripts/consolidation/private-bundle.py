@@ -49,12 +49,26 @@ def read_file(p):
             raise ValueError("source changed")
     return {"data":base64.b64encode(data).decode("ascii"),"mode":stat.S_IMODE(before.st_mode),"uid":before.st_uid,"gid":before.st_gid}
 
+def empty_pg_init_temp(folder, path):
+    # The initializer uses mktemp /secrets/.password.XXXXXX.
+    # Never ignore nonempty files, symlinks, or files with unexpected modes.
+    if folder != "postgres_monitor_secret" or not re.fullmatch(r"\.password\.[A-Za-z0-9]{6}",path.name):
+        return False
+    info=path.lstat()
+    return (stat.S_ISREG(info.st_mode) and info.st_size==0
+            and stat.S_IMODE(info.st_mode)==0o600 and info.st_nlink==1)
+
 def capture():
     for folder,mount in (("infra/.local-ca","/private/ca"),("mitre_webhook_secret","/private/mitre"),("postgres_monitor_secret","/private/pg")):
-        entries={folder+"/"+p.name for p in Path(mount).iterdir()}
-        if not entries <= REQUIRED|OPTIONAL:
+        unknown=[]
+        for p in Path(mount).iterdir():
+            if folder+"/"+p.name in REQUIRED|OPTIONAL:
+                continue
+            if not empty_pg_init_temp(folder,p):
+                unknown.append(p)
+        if unknown:
             # Report only the fixed source category and count, never unknown names.
-            raise PrivateCheckError("UNCLASSIFIED_FILES:"+folder+":"+str(len(entries-(REQUIRED|OPTIONAL))))
+            raise PrivateCheckError("UNCLASSIFIED_FILES:"+folder+":"+str(len(unknown)))
     out={k:checked("READ_SOURCE:"+k,read_file,p) for k,p in SOURCES.items() if k in REQUIRED or p.exists() or p.is_symlink()}
     dirs={}
     for name,mount in (("infra/.local-ca","/private/ca"),("mitre_webhook_secret","/private/mitre"),("postgres_monitor_secret","/private/pg")):
