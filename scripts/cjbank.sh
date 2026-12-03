@@ -103,9 +103,9 @@ obs_live_wait(){
           return 0
         fi
       fi
-    else
-      good=0
     fi
+    # A new file may precede the next Prometheus scrape. Count only distinct
+    # confirmed snapshots, without treating scrape propagation as a regression.
     sleep 5
   done
   printf '%s\n' "$result"
