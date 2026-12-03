@@ -15,6 +15,14 @@ private_run(){
   local image="$1" mode="$2"; shift 2
   docker run --rm -i --pull never --network none --read-only --cap-drop ALL --cap-add DAC_OVERRIDE --security-opt no-new-privileges --user 0:0 --memory 384m --pids-limit 32 -e PYTHONDONTWRITEBYTECODE=1 --mount "type=bind,source=$ROOT/scripts/consolidation/private-bundle.py,target=/bundle.py,readonly" "$@" --entrypoint python "$image" /bundle.py "$mode"
 }
+private_inputs(){
+  local mode="$1"
+  private_run "$private_crypto_image" "$mode" \
+    --mount "type=bind,source=$ROOT/infra/.env,target=/private/env,readonly" \
+    --mount "type=bind,source=$ROOT/infra/.local-ca,target=/private/ca,readonly" \
+    --mount "type=volume,source=$private_project""_mitre_webhook_secret,target=/private/mitre,readonly,volume-nocopy" \
+    --mount "type=volume,source=$private_project""_postgres_monitor_secret,target=/private/pg,readonly,volume-nocopy"
+}
 private_preflight(){
   local p key volume id
   [[ -f infra/.env && ! -L infra/.env && -d infra/.local-ca && ! -L infra/.local-ca ]] || die 'configuracao privada ausente ou symlink'
@@ -40,6 +48,7 @@ assert m and all(not x["RW"] for x in m)' "$volume" || die 'writer de credencial
   private_crypto_image=$(private_image)
   docker run --rm --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 --memory 128m --pids-limit 32 --entrypoint python "$private_crypto_image" -c 'from cryptography.hazmat.primitives.ciphers.aead import AESGCM; from cryptography.hazmat.primitives.kdf.scrypt import Scrypt; from cryptography import x509; assert hasattr(x509.Certificate,"verify_directly_issued_by")'
   note 'PASS: configuracoes ignoradas, volumes privados sem writers ativos, criptografia local disponivel'
+  private_inputs diagnose </dev/null
 }
 private_passphrase(){
   [[ -t 0 && -r /dev/tty ]] || die 'terminal interativo necessario; nao passe senha no comando'
@@ -58,11 +67,7 @@ private_backup(){
   [[ "$private_password" == "$confirmation" ]] || die 'confirmacao divergente'
   unset confirmation
   d=$(mktemp -d "$STATE/private-backup-XXXXXXXX")
-  if ! printf '%s\n' "$private_password" | private_run "$private_crypto_image" seal \
-    --mount "type=bind,source=$ROOT/infra/.env,target=/private/env,readonly" \
-    --mount "type=bind,source=$ROOT/infra/.local-ca,target=/private/ca,readonly" \
-    --mount "type=volume,source=$private_project""_mitre_webhook_secret,target=/private/mitre,readonly,volume-nocopy" \
-    --mount "type=volume,source=$private_project""_postgres_monitor_secret,target=/private/pg,readonly,volume-nocopy" > "$d/bundle.cjenc"; then
+  if ! printf '%s\n' "$private_password" | private_inputs seal > "$d/bundle.cjenc"; then
     unset private_password
     note "REVIEW: bundle nao certificado: $d"
     return 1
