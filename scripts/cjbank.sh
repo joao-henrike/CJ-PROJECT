@@ -372,6 +372,7 @@ CJ-PROJECT - scripts/cjbank.sh
   private-backup-plan         verifica configuracoes privadas sem copiar
   private-backup --confirm   cria bundle criptografado, senha interativa
   private-check PASTA        valida bundle criptografado sem extrair
+  private-restore-check PASTA testa restauracao privada em tmpfs descartavel
   restore-check PASTA         restaura dumps em containers novos sem rede
   obs-probe                   audita identidade cAdvisor e Prometheus sem socket
   obs-audit                   audita metricas reais, targets, regras e readiness
@@ -554,6 +555,7 @@ volumes-backup-plan) monitor_preflight ;;
 private-backup-plan) private_preflight ;;
 private-backup) private_backup "${2:-}" ;;
 private-check) private_check "${2:?pasta PRIVATE_BACKUP}" ;;
+private-restore-check) private_check "${2:?pasta PRIVATE_BACKUP}" restore-test ;;
 volumes-restore-check) monitor_restore_check "${2:?pasta MONITOR_BACKUP}" ;;
 volumes-backup) monitor_backup "${2:-}" ;;
 persistence-migrate) persistence_migrate "${2:-}" ;;
