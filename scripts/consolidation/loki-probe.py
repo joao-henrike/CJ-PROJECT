@@ -72,8 +72,12 @@ def main():
             n=len(re.findall(r"\b"+state+r"\b",text,re.I))
             if n:
                 print("Service state",state,n)
-    status, _=request(LOKI+"/metrics")
-    print("Loki /metrics HTTP",status)
+    # Check scrape availability without downloading the potentially large exposition.
+    try:
+        with OPENER.open(LOKI+"/metrics",timeout=10) as response:
+            print("Loki /metrics HTTP",response.status)
+    except urllib.error.HTTPError as exc:
+        print("Loki /metrics HTTP",exc.code)
     query_ok=False
     for window in ("5m","1h"):
         expr='sum by (container) (count_over_time({compose_project="'+project+'",container!=""}['+window+']))'
