@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -39,15 +40,54 @@ def request(url,headers=None,body=None):
         require(len(raw)<=16*1024*1024)
         return json.loads(raw)
 
-def panel_ids(d):
-    result=[]
-    def walk(panels):
-        for panel in panels:
-            result.append(panel["id"])
-            walk(panel.get("panels",[]))
-    walk(d.get("panels",[]))
-    require(len(result)==len(set(result)))
-    return set(result)
+def dashboard_model(doc):
+    """Normalize classic dashboards and Grafana resource v2 (without changing either)."""
+    require(isinstance(doc,dict))
+    if "dashboard" in doc:
+        doc=doc["dashboard"]
+        require(isinstance(doc,dict))
+    panels=[]
+    if doc.get("kind")=="Dashboard" and str(doc.get("apiVersion","")).startswith("dashboard.grafana.app/"):
+        uid=doc["metadata"]["name"]
+        spec=doc["spec"]
+        title=spec["title"]
+        if "elements" in spec:
+            for element in spec["elements"].values():
+                require(element["kind"]=="Panel")
+                p=element["spec"]
+                panels.append((p["id"],p["title"]))
+        else:
+            def walk(items):
+                for p in items:
+                    panels.append((p["id"],p.get("title","")))
+                    walk(p.get("panels",[]))
+            walk(spec["panels"])
+    else:
+        uid=doc["uid"]
+        title=doc["title"]
+        def walk(items):
+            for p in items:
+                panels.append((p["id"],p.get("title","")))
+                walk(p.get("panels",[]))
+        walk(doc["panels"])
+    require(isinstance(uid,str) and bool(uid) and isinstance(title,str) and bool(title))
+    require(panels and all(type(i) is int and i>0 and isinstance(t,str) for i,t in panels))
+    require(len({i for i,t in panels})==len(panels))
+    return uid,title,dict(panels)
+
+def dashboard_selftest():
+    classic={"uid":"test","title":"Test","panels":[{"id":1,"title":"One"},{"id":2,"title":"Two"}]}
+    resource={"apiVersion":"dashboard.grafana.app/v2","kind":"Dashboard","metadata":{"name":"test"},"spec":{"title":"Test","elements":{"panel-1":{"kind":"Panel","spec":{"id":1,"title":"One"}},"panel-2":{"kind":"Panel","spec":{"id":2,"title":"Two"}}}}}
+    require(dashboard_model(classic)==dashboard_model(resource)==dashboard_model({"dashboard":classic}))
+    for invalid in ({"uid":"test","title":"Test","panels":[]},{"uid":"test","title":"Test","panels":[{"id":1},{"id":1}]}):
+        try:
+            dashboard_model(invalid)
+        except ValueError:
+            pass
+        else:
+            raise ValueError("invalid dashboard accepted")
+    print("PASS: classic/v2 normalization, empty and duplicate panel rejection",flush=True)
+
 
 def grafana(config):
     auth=base64.b64encode((config["grafana_user"]+":"+config["grafana_password"]).encode()).decode()
@@ -69,21 +109,55 @@ def grafana(config):
             return "plugin health OK"
         check("Grafana plugin "+uid,health)
     def dashboards():
+        dashboard_selftest()
         paths=sorted(Path("/dashboards").glob("*.json"))
         require(paths)
         count=0
+        passed=0
         uids=set()
         for p in paths:
-            expected=json.loads(p.read_text())
-            uid=expected["uid"]
-            require(isinstance(uid,str) and uid and uid not in uids)
-            uids.add(uid)
-            actual=get("/api/dashboards/uid/"+urllib.parse.quote(uid,safe=""))["dashboard"]
-            require(actual["uid"]==uid and actual["title"]==expected["title"])
-            ids=panel_ids(expected)
-            require(panel_ids(actual)==ids)
-            count+=len(ids)
-        return f"{len(uids)} provisioned dashboards, {count} panel IDs matching source"
+            stage="source"
+            try:
+                source=json.loads(p.read_text())
+                uid,title,panels=dashboard_model(source)
+                require(uid not in uids)
+                uids.add(uid)
+                escaped=urllib.parse.quote(uid,safe="")
+                stage="live-api"
+                if source.get("apiVersion")=="dashboard.grafana.app/v2":
+                    endpoints=(
+                        "/apis/dashboard.grafana.app/v2/namespaces/default/dashboards/"+escaped,
+                        "/api/dashboards/uid/"+escaped,
+                    )
+                else:
+                    endpoints=(
+                        "/api/dashboards/uid/"+escaped,
+                        "/apis/dashboard.grafana.app/v1/namespaces/default/dashboards/"+escaped,
+                    )
+                actual=None
+                last=None
+                for endpoint in endpoints:
+                    try:
+                        actual=dashboard_model(get(endpoint))
+                        break
+                    except urllib.error.HTTPError as exc:
+                        if exc.code not in (400,404,406,501):
+                            raise
+                        last=exc
+                    except (KeyError,TypeError,ValueError) as exc:
+                        last=exc
+                if actual is None:
+                    raise last or ValueError("dashboard unavailable")
+                stage="parity"
+                require(actual==(uid,title,panels))
+                count+=len(panels)
+                passed+=1
+                print("DETAIL: dashboard",p.name,"PASS",len(panels),"panel IDs and titles",flush=True)
+            except Exception as exc:
+                print("DETAIL: dashboard",p.name,"FAIL",stage,type(exc).__name__,flush=True)
+        print(f"DETAIL: dashboard inventory {passed}/{len(paths)} dashboards; {count} matched panels",flush=True)
+        require(passed==len(paths))
+        return f"{passed} provisioned dashboards, {count} panel IDs and titles matching source"
     check("Grafana dashboard inventory",dashboards)
 
 def zabbix(config):
