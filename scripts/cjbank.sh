@@ -327,16 +327,9 @@ static_tests(){
     docker run --rm --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges -e PYTHONDONTWRITEBYTECODE=1 --user "$(id -u):$(id -g)" --tmpfs /tmp:rw,size=64m --mount "type=bind,source=$ROOT,target=/src,readonly" -w /src --entrypoint python "$PY" "$t"
   done
 }
-backup(){
-  local d
-  d=$(mktemp -d "$STATE/backup-XXXXXXXX")
-  main_dc exec -T db sh -ec 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb-dump -uroot --single-transaction --quick --routines --events --triggers --databases "$MARIADB_DATABASE"' > "$d/mariadb.sql"
-  main_dc exec -T zabbix-db sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc --lock-wait-timeout=10s' > "$d/zabbix.dump"
-  [[ -s "$d/mariadb.sql" && -s "$d/zabbix.dump" ]] || die 'dump vazio'
-  git rev-parse HEAD > "$d/head.txt"
-  (cd "$d"; sha256sum mariadb.sql zabbix.dump head.txt > SHA256SUMS; sha256sum -c SHA256SUMS)
-  note "PASS: backups logicos privados $d (nao inclui volumes, CA ou segredos)"
-}
+# Versioned recovery implementation; definitions only.
+source "$ROOT/scripts/consolidation/recovery.sh"
+
 mobile_check(){
   local img="$1"
   cached "$img"
@@ -540,32 +533,9 @@ backend-build)
   trap 'suite down >/dev/null 2>&1 || true' EXIT
   suite up --build --abort-on-container-exit --exit-code-from backend-tests
   ;;
-backup) backup ;;
-restore-check)
-  # Only check our own backup directory; never restore into the principal.
-  d=$(realpath -e "${2:?pasta backup}")
-  [[ "$d" == "$STATE"/backup-* && -d "$d" ]] || die 'backup fora do estado privado'
-  (cd "$d"; sha256sum -c SHA256SUMS)
-  m=$(main_dc images -q db | head -n1); p=$(main_dc images -q zabbix-db | head -n1)
-  [[ -n "$m" && -n "$p" ]] || die 'imagens de banco indisponiveis'
-  cached "$m"; cached "$p"
-  a="cjbank-restore-maria-$RANDOM-$RANDOM"; b="cjbank-restore-pg-$RANDOM-$RANDOM"
-  docker container inspect "$a" >/dev/null 2>&1 && die 'colisao' || true
-  docker container inspect "$b" >/dev/null 2>&1 && die 'colisao' || true
-  password=$(py -c 'import secrets;print(secrets.token_hex(32))')
-  envf=$(mktemp "$STATE/restore-env-XXXXXXXX")
-  printf 'MARIADB_ROOT_PASSWORD=%s\nPOSTGRES_PASSWORD=%s\nPOSTGRES_USER=restore_lab\nPOSTGRES_DB=restore_lab\n' "$password" "$password" > "$envf"
-  trap 'docker rm -f "$a" "$b" >/dev/null 2>&1 || true; rm -f "$envf"' EXIT
-  docker run -d --pull never --network none --name "$a" --memory 1536m --tmpfs /var/lib/mysql:rw,size=1g --tmpfs /docker-entrypoint-initdb.d:rw,size=1m --env-file "$envf" "$m" --event-scheduler=OFF >/dev/null
-  for i in {1..90}; do docker exec "$a" sh -ec 'test "$(cat /proc/1/comm)" = mariadbd && MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -uroot -e "SELECT 1"' >/dev/null 2>&1 && break; sleep 2; done
-  docker exec -i "$a" sh -ec 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot' < "$d/mariadb.sql"
-  docker exec "$a" sh -ec 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb-check -uroot --all-databases'
-  docker run -d --pull never --network none --name "$b" --memory 768m --tmpfs /var/lib/postgresql/data:rw,size=1g --env-file "$envf" "$p" >/dev/null
-  for i in {1..90}; do docker exec "$b" sh -ec 'test "$(cat /proc/1/comm)" = postgres && pg_isready -U restore_lab -d restore_lab' >/dev/null 2>&1 && break; sleep 2; done
-  docker exec -i "$b" pg_restore -U restore_lab -d restore_lab --exit-on-error --single-transaction --no-owner --no-privileges < "$d/zabbix.dump"
-  docker exec "$b" psql -U restore_lab -d restore_lab -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'"
-  note 'PASS: restore logico isolado; nao certifica RPO/RTO ou recuperacao de volumes'
-  ;;
+backup) recovery_backup ;;
+restore-check) recovery_check "${2:?pasta BACKUP}" ;;
+
 obs-shadow-start)
   if obs_live_mode; then die 'coletor live ja configurado; use obs-live-check'; fi
   cached "$PY"
