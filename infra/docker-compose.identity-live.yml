@@ -1,0 +1,16 @@
+# Explicit cutover only; apply after docker-compose.observability.yml.
+# The service retains its Compose identity/name; it now publishes real textfiles.
+# UID/GID come from a generated private env file, never a committed credential.
+services:
+  identity-shadow:
+    user: "${CJ_IDENTITY_UID:?Defina UID do coletor}:${CJ_IDENTITY_GID:?Defina GID do coletor}"
+    command: ["python", "/collector/identity-shadow.py", "publish", "${COMPOSE_PROJECT_NAME:-cj-project}"]
+    tmpfs: !override
+      - /state:rw,nosuid,nodev,noexec,size=4m,uid=${CJ_IDENTITY_UID},gid=${CJ_IDENTITY_GID},mode=0700
+    volumes:
+      - type: bind
+        source: ./.autoscaler-metrics
+        target: /metrics
+        read_only: false
+        bind:
+          create_host_path: false
