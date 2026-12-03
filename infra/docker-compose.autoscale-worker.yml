@@ -1,0 +1,27 @@
+services:
+  autoscale-worker:
+    profiles: [autoscale-worker]
+    image: python:3.12-slim
+    user: "${CJ_WORKER_UID:?}:${CJ_WORKER_GID:?}"
+    working_dir: /policy
+    command: ["python", "/policy/worker.py", "${COMPOSE_PROJECT_NAME:-cj-project}"]
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ../scripts/autoscale-local.py:/policy/autoscale-local.py:ro
+      - ../scripts/consolidation/autoscale-advisor.py:/policy/advisor.py:ro
+      - ../scripts/consolidation/autoscale-worker.py:/policy/worker.py:ro
+      - ${CJ_WORKER_INPUT:?}:/input:ro
+      - ./.autoscaler-metrics:/metrics
+    networks: [observability_net]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 32
+    cpus: 0.5
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "2"}
