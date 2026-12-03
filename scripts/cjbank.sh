@@ -122,8 +122,12 @@ obs_restore_timer(){
 
 advisor_run(){
   local network="$1"; shift
+  local -a metrics_mount=()
+  if [[ "$1" == publish ]]; then
+    metrics_mount=(--mount "type=bind,source=$ROOT/infra/.autoscaler-metrics,target=/metrics")
+  fi
   cached "$PY"
-  docker run --rm -i --pull never --network "$network" --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --memory 128m --pids-limit 32 -e PYTHONDONTWRITEBYTECODE=1 --mount "type=bind,source=$ROOT/scripts/autoscale-local.py,target=/policy/autoscale-local.py,readonly" --mount "type=bind,source=$ROOT/scripts/consolidation/autoscale-advisor.py,target=/policy/advisor.py,readonly" --entrypoint python "$PY" /policy/advisor.py "$@"
+  docker run --rm -i --pull never --network "$network" "${metrics_mount[@]}" --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --memory 128m --pids-limit 32 -e PYTHONDONTWRITEBYTECODE=1 --mount "type=bind,source=$ROOT/scripts/autoscale-local.py,target=/policy/autoscale-local.py,readonly" --mount "type=bind,source=$ROOT/scripts/consolidation/autoscale-advisor.py,target=/policy/advisor.py,readonly" --entrypoint python "$PY" /policy/advisor.py "$@"
 }
 
 runtime_dc(){
@@ -367,6 +371,8 @@ CJ-PROJECT - scripts/cjbank.sh
   obs-live-migrate --confirm  troca timer legado por coletor Docker
   obs-live-check              verifica duas coletas reais do coletor definitivo
   autoscale-advisor           avalia escala real em container, sem aplicar/publicar
+  autoscale-publish --confirm publica snapshot dry-run completo e verifica Prometheus
+  autoscale-watch --confirm   repete coleta dry-run em foreground a cada 90s
   obs-live-rollback --confirm restaura timer legado (para o coletor Docker)
   runtime-plan                compara overlays permanentes sem alterar containers
   mobile-local MODO --confirm recria somente mobile (web ou native), imagem local atual
@@ -641,7 +647,20 @@ obs-live-rollback)
   obs_live_mode || die 'coletor live nao configurado'
   obs_restore_timer
   ;;
-autoscale-advisor)
+autoscale-advisor|autoscale-publish)
+  mode=evaluate
+  if [[ "$cmd" == autoscale-publish ]]; then
+    [[ "${2:-}" == --confirm ]] || die 'use --confirm para publicar apenas dry-run'
+    [[ $(id -u) != 0 ]] || die 'execute como usuario normal'
+    command -v flock >/dev/null || die 'flock necessario para coordenar writer legado'
+    # Same default per-user lock used by the host-side controller.
+    lock="${TMPDIR:-/tmp}/cjbank-scale-$(id -u).lock"
+    [[ ! -L "$lock" && ( ! -e "$lock" || ( -f "$lock" && -O "$lock" ) ) ]] || die 'lock invalido'
+    exec 9>>"$lock"
+    flock -n 9 || die 'outro controlador do usuario em execucao'
+    obs_live_preflight
+    mode=publish
+  fi
   project=$(obs_project)
   [[ "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die 'projeto invalido'
   network="${project}_observability_net"
@@ -662,7 +681,17 @@ cfg=json.loads(sys.stdin.readline())
 data=json.loads(sys.stdin.readline())
 data.update(config=cfg,captured_at=int(sys.stdin.readline()),db_capacity=int(sys.stdin.readline()),pqc_edge=True)
 assert cfg["project"]==sys.argv[1]
-print(json.dumps(data))' "$project" | advisor_run "$network" evaluate
+print(json.dumps(data))' "$project" | advisor_run "$network" "$mode"
+  ;;
+autoscale-watch)
+  [[ "${2:-}" == --confirm ]] || die 'use --confirm para renovar metricas dry-run em foreground'
+  note 'Watch dry-run: Ctrl+C encerra; nunca aplica escala'
+  while true; do
+    if ! bash "$ROOT/scripts/cjbank.sh" autoscale-publish --confirm; then
+      note 'REVIEW: ciclo nao confirmado; verificar logs, nao renovar snapshot artificialmente'
+    fi
+    sleep 90
+  done
   ;;
 obs-probe)
   cached "$PY"
