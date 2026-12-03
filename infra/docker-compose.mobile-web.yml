@@ -3,4 +3,4 @@
 # Native source is never replaced with the stub on disk or by a mount.
 services:
   mobile:
-    command: ["sh", "-ec", "exec ./node_modules/.bin/expo start --web --offline --host lan --port 8081 --no-open"]
+    command: ["sh", "-ec", "exec ./node_modules/.bin/expo start --web --offline --host lan --port 8081"]
