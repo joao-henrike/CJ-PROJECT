@@ -12,12 +12,14 @@ restore_volume_cleanup(){
 restore_volumes_exit(){
   local rc=$?
   trap - EXIT
+  restore_boot_cleanup || rc=1
   restore_volume_cleanup || rc=1
   exit "$rc"
 }
 monitor_restore_check(){
   cached "$PY"
-  local d f key total
+  local d f key total mode="${2:-files}"
+  [[ "$mode" == files || "$mode" == boot ]] || die 'modo restore invalido'
   d=$(realpath -e "${1:?pasta MONITOR_BACKUP}")
   [[ "$(dirname "$d")" == "$STATE" && "$(basename "$d")" =~ ^monitor-backup-[A-Za-z0-9]+$ ]] || die 'backup fora do estado privado'
   local -a files=(head.txt volumes.txt containers.txt)
@@ -28,6 +30,7 @@ monitor_restore_check(){
   printf '%s\n' "${monitor_keys[@]}" | cmp - "$d/volumes.txt" || die 'inventario divergente'
   (cd "$d"; sha256sum "${files[@]}" | cmp - SHA256SUMS; sha256sum -c --strict SHA256SUMS)
   restore_test_volume=''
+  restore_boot_id=''
   restore_test_token=$(py -c 'import secrets;print(secrets.token_hex(16))')
   trap 'restore_volumes_exit' EXIT
   trap 'exit 130' INT
@@ -66,11 +69,17 @@ print(total)' < "$f")
       exec tar --numeric-owner --same-owner --same-permissions --delay-directory-restore -C /target -xzf -
     ' sh "$total" < "$f"
     monitor_volume_tool "$restore_test_volume" tar --numeric-owner -C /source -dzf - < "$f"
+    if [[ "$mode" == boot ]]; then restore_service_boot "$key" "$f"; fi
     restore_volume_cleanup || die 'cleanup do volume de teste falhou'
     restore_test_volume=''
     note "PASS: restored and compared $key (expanded bytes=$total)"
   done
   trap - EXIT INT TERM
   note 'PASS: oito archives restaurados e comparados em volumes descartaveis, sem alterar servicos ativos'
-  note 'LIMIT: teste de arquivos, nao boot funcional de Grafana/Loki/Prometheus ou restore integral.'
+  if [[ "$mode" == boot ]]; then
+    note 'PASS: boot isolado Grafana, Prometheus, Loki e Alertmanager com volumes restaurados'
+    note 'LIMIT: imagens ativas atuais, nao certifica stack inteira, plugins/dashboards renderizados, Alloy ou Zabbix restaurados.'
+  else
+    note 'LIMIT: teste de arquivos, nao boot funcional de Grafana/Loki/Prometheus ou restore integral.'
+  fi
 }
