@@ -1,4 +1,4 @@
-# Segurança — Banco Aurora (laboratório fictício)
+# Segurança — CJ Bank (laboratório fictício)
 
 > **Atualização 14/11/2026:** HTTPS web **local** `https://cjbank.com` confirmado no Debian com CA privada e hostname validado; [guia de HTTPS](../docs/HTTPS_LOCAL_CJBANK.md), [limites de segurança](../docs/SECURITY_BOUNDARIES.md). Os controles históricos do modo HTTP base permanecem documentados.
 

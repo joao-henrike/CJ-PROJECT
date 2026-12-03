@@ -1,4 +1,4 @@
-# Monitoramento e observabilidade — Banco Aurora
+# Monitoramento e observabilidade — CJ Bank
 
 > Manual detalhado preservado. As contagens e evidências datadas não substituem o [inventário atual de dashboards](dashboards/README.md) e [configuração Prometheus](prometheus.md).
 Este documento é a referência operacional central para **métricas, dashboards, alertas, logs, coleta de MariaDB, diagnóstico e autoscaling** do CJ-PROJECT. Ele descreve a configuração presente no repositório, sem tratar componentes planejados como se já estivessem implementados.
@@ -90,7 +90,7 @@ Grafana ── consulta ──> Prometheus
 Grafana ── consulta ──> Loki
 Grafana ── plugin/datasource ──> API Zabbix
 
-MariaDB do Banco Aurora <── consultas de leitura ── Zabbix Agent 2
+MariaDB do CJ Bank <── consultas de leitura ── Zabbix Agent 2
                                               │
                                        Zabbix Server
                                               │
@@ -120,7 +120,7 @@ Com a stack em execução na mesma máquina, os endereços padrão são:
 
 | Serviço | URL local | Uso |
 |---|---|---|
-| Aplicação / firewall | http://127.0.0.1:8080 | Entrada HTTP do Banco Aurora. |
+| Aplicação / firewall | http://127.0.0.1:8080 | Entrada HTTP do CJ Bank. |
 | Gateway standby via firewall | http://127.0.0.1:8090 | Caminho alternativo para testes; failover manual. |
 | Grafana | http://127.0.0.1:3001 | Dashboards e consulta às fontes de dados. |
 | Prometheus | http://127.0.0.1:9090 | Consultas PromQL, targets e alertas. |
@@ -235,11 +235,11 @@ A ausência de dados pode significar: alvo DOWN, intervalo ainda sem amostras, m
 
 ## Dashboard do Grafana
 
-O provisionamento está em **monitoring/grafana/provisioning**. O provider lê arquivos de **monitoring/grafana/provisioning/dashboards/json**, em uma pasta do Grafana chamada **Banco Aurora**.
+O provisionamento está em **monitoring/grafana/provisioning**. O provider lê arquivos de **monitoring/grafana/provisioning/dashboards/json**, em uma pasta do Grafana chamada **CJ Bank**.
 
 Dashboard provisionado atualmente:
 
-- **Banco Aurora — Visão Geral (v0.1)**, definido em **monitoring/grafana/provisioning/dashboards/json/overview.json**.
+- **CJ Bank — Visão Geral (v0.1)**, definido em **monitoring/grafana/provisioning/dashboards/json/overview.json**.
 - Datasource principal do dashboard: Prometheus.
 - Painéis de logs usam Loki.
 - Os painéis mostram disponibilidade, serviços monitorados, taxa de transferências com sucesso, logins malsucedidos, requisições por serviço, duração média das requisições de accounts-api, CPU/memória de containers e logs recentes.
@@ -327,7 +327,7 @@ O detalhe específico do componente está em **monitoring/zabbix/README.md**. Re
 | `db/mariadb/003_zabbix_monitor.sh` | Cria o usuário MariaDB `zbx_monitor` na inicialização de um volume novo. |
 | zabbix-bootstrap | Importa o template, cria/atualiza host e usuário de leitura do Grafana via API. |
 
-Host técnico: **bank-db-mariadb**. Nome visível: **Banco Aurora - MariaDB**. Template oficial: **MySQL by Zabbix agent 2**, com suporte MariaDB, importado de [Zabbix release/7.4](https://github.com/zabbix/zabbix/blob/release/7.4/templates/db/mysql_agent2/template_db_mysql_agent2.yaml).
+Host técnico: **bank-db-mariadb**. Nome visível: **CJ Bank - MariaDB**. Template oficial: **MySQL by Zabbix agent 2**, com suporte MariaDB, importado de [Zabbix release/7.4](https://github.com/zabbix/zabbix/blob/release/7.4/templates/db/mysql_agent2/template_db_mysql_agent2.yaml).
 
 O template fornece, conforme os itens suportados, monitoramento de conexões, estado do servidor, consultas, tabelas temporárias, métricas InnoDB e descoberta de bancos. A presença de template não implica que todos os itens recebam valores; confira os itens suportados no Agent 2.
 
@@ -371,7 +371,7 @@ curl -sS --max-time 20 \
 
 O resultado esperado da API é HTTP 200 com status **OK**. Não imprima nem compartilhe o conteúdo de **infra/.env**.
 
-Para confirmar coleta real, abra Zabbix → Data collection → Hosts (o nome do menu varia pela versão), localize **Banco Aurora - MariaDB** e confira se os itens habilitados recebem valores recentes. Datasource saudável significa que Grafana autentica na API do Zabbix; não prova, sozinho, que todos os itens MariaDB já estão coletando.
+Para confirmar coleta real, abra Zabbix → Data collection → Hosts (o nome do menu varia pela versão), localize **CJ Bank - MariaDB** e confira se os itens habilitados recebem valores recentes. Datasource saudável significa que Grafana autentica na API do Zabbix; não prova, sozinho, que todos os itens MariaDB já estão coletando.
 
 ## Autoscaler opcional
 
@@ -485,7 +485,7 @@ Verifique credenciais, API web, zabbix-bootstrap com saída zero, plugin provisi
 
 ### Zabbix abre, mas faltam valores do MariaDB
 
-Confira o host **Banco Aurora - MariaDB**, o template, estado do Agent 2, conectividade do Agent 2 com `db:3306` e as credenciais/macro `{$MYSQL.*}` do template MySQL/MariaDB. Aguarde pelo menos alguns intervalos de coleta após o bootstrap. Itens sem suporte podem indicar problema no plugin, credencial, grants ou uma métrica que não existe nessa instalação do MariaDB.
+Confira o host **CJ Bank - MariaDB**, o template, estado do Agent 2, conectividade do Agent 2 com `db:3306` e as credenciais/macro `{$MYSQL.*}` do template MySQL/MariaDB. Aguarde pelo menos alguns intervalos de coleta após o bootstrap. Itens sem suporte podem indicar problema no plugin, credencial, grants ou uma métrica que não existe nessa instalação do MariaDB.
 
 ## Segurança, retenção e limites conhecidos
 

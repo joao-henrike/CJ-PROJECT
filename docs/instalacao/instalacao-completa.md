@@ -14,7 +14,7 @@ Depois de preparar a instalação padrão, execute na raiz do clone:
 bash scripts/up-pqc.sh
 ~~~
 
-O modo experimental integra atestação ML-DSA-65 de comprovantes autorizados, teste de ML-KEM-768 e overlay TLS 1.3 híbrido X25519MLKEM768. A negociação deve ser comprovada pelo teste de handshake, depende de OpenSSL compatível e permite fallback clássico para outros clientes. Não é proteção pós-quântica de toda a arquitetura; mTLS, E2EE e KMS permanecem pendentes. Inclui dashboard Grafana **Banco Aurora — Segurança Pós-Quântica** e alerta Prometheus de erros de assinatura. Consulte [implementação, API, verificador e limites](../PQC_IMPLEMENTACAO.md). O start padrão continua disponível, sem modificações compulsórias de certificados ou volumes.
+O modo experimental integra atestação ML-DSA-65 de comprovantes autorizados, teste de ML-KEM-768 e overlay TLS 1.3 híbrido X25519MLKEM768. A negociação deve ser comprovada pelo teste de handshake, depende de OpenSSL compatível e permite fallback clássico para outros clientes. Não é proteção pós-quântica de toda a arquitetura; mTLS, E2EE e KMS permanecem pendentes. Inclui dashboard Grafana **CJ Bank — Segurança Pós-Quântica** e alerta Prometheus de erros de assinatura. Consulte [implementação, API, verificador e limites](../PQC_IMPLEMENTACAO.md). O start padrão continua disponível, sem modificações compulsórias de certificados ou volumes.
 
 ### Concorrência e escalabilidade
 
@@ -402,7 +402,7 @@ No navegador: http://127.0.0.1:9090/targets. Em Graph, consulte up e examine os 
 
 1. Abra http://127.0.0.1:3001, use GRAFANA_ADMIN_USER e GRAFANA_ADMIN_PASSWORD da instalação.
 2. Em Connections / Data sources, confira Prometheus, Loki e Zabbix; use a opção de testar a conexão quando disponível. Não substitua URLs internas por localhost (dentro do container isso aponta para o próprio Grafana).
-3. Em Dashboards, abra a pasta Banco Aurora e confira os quatro dashboards provisionados. Selecione últimos 15–30 minutos e consulte dados após a coleta. O load-generator gera tráfego de exemplo.
+3. Em Dashboards, abra a pasta CJ Bank e confira os quatro dashboards provisionados. Selecione últimos 15–30 minutos e consulte dados após a coleta. O load-generator gera tráfego de exemplo.
 4. Em Explore, escolha Prometheus ou Loki. Para métricas do MariaDB, use o datasource Zabbix; não há dashboard Zabbix dedicado provisionado no conjunto atual.
 
 ~~~bash
@@ -423,10 +423,10 @@ A checagem estática confirma quatro dashboards, 32 painéis e montagem de provi
 
 | Dashboard versionado | Painéis declarados |
 |---|---:|
-| Banco Aurora — Visao Geral (v0.1) | 9 |
-| Banco Aurora — Disponibilidade dos Serviços | 10 |
-| Banco Aurora — Transações Bancárias | 8 |
-| Banco Aurora — Segurança Pós-Quântica | 5 |
+| CJ Bank — Visao Geral (v0.1) | 9 |
+| CJ Bank — Disponibilidade dos Serviços | 10 |
+| CJ Bank — Transações Bancárias | 8 |
+| CJ Bank — Segurança Pós-Quântica | 5 |
 
 Os arquivos ficam em monitoring/grafana/provisioning/dashboards/json; preserve/provisione mudanças no Git. Consulte [Grafana](../../monitoring/grafana/README.md) para mais detalhes.
 
@@ -437,7 +437,7 @@ dc ps -a zabbix-db zabbix-server zabbix-web zabbix-agent2 zabbix-bootstrap
 dc logs --tail=100 zabbix-bootstrap
 ~~~
 
-Abra http://127.0.0.1:8082, entre como Admin com a credencial ZABBIX_ADMIN_PASSWORD. Em Data collection / Hosts, confira Banco Aurora - MariaDB (nome técnico bank-db-mariadb), template MySQL by Zabbix agent 2, agente zabbix-agent2:10050. Em Monitoring / Latest data, filtre o host e confira valores recentes (coleta pode levar alguns intervalos). O usuário zbx_monitor consulta somente as métricas autorizadas; grafana_reader é usado para integração de leitura.
+Abra http://127.0.0.1:8082, entre como Admin com a credencial ZABBIX_ADMIN_PASSWORD. Em Data collection / Hosts, confira CJ Bank - MariaDB (nome técnico bank-db-mariadb), template MySQL by Zabbix agent 2, agente zabbix-agent2:10050. Em Monitoring / Latest data, filtre o host e confira valores recentes (coleta pode levar alguns intervalos). O usuário zbx_monitor consulta somente as métricas autorizadas; grafana_reader é usado para integração de leitura.
 
 O bootstrap deve terminar Exited (0). A main consultada em 17/11 contém a correção que preserva interfaces em host.update e só define interfaces em host.create. Se o erro de interface vinculada a itens aparecer, confira o commit e o código efetivamente executado, não apague o host/volume. A atualização documentada aqui não executou um novo teste desse bootstrap.
 

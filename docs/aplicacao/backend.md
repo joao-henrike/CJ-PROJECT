@@ -3,7 +3,7 @@
 > Manual técnico consolidado preservado. Para configuração atual de pools, réplicas, filas e PQC consulte [escalabilidade](../escalabilidade/README.md) e [PQC](../seguranca/criptografia-pos-quantica.md).
 > **Backend e contratos preservados. Atualização documental 14/11/2026:** entrada externa preferida do laboratório web é `https://cjbank.com` em 127.0.0.1:443 via TLS-edge → firewall:8082 → gateway; os comandos HTTP 8080 abaixo aplicam-se ao **modo Compose base sem HTTPS**. Consulte [guia HTTPS](../HTTPS_LOCAL_CJBANK.md).
 
-Documentação técnica e operacional do backend do **Banco Aurora**, uma aplicação bancária **fictícia para laboratório acadêmico**. O backend atende autenticação, cadastro, contas, extrato, transferências, chaves Pix simuladas e pagamento de contas. Ele usa FastAPI e MariaDB e é executado em serviços isolados por contêiner.
+Documentação técnica e operacional do backend do **CJ Bank**, uma aplicação bancária **fictícia para laboratório acadêmico**. O backend atende autenticação, cadastro, contas, extrato, transferências, chaves Pix simuladas e pagamento de contas. Ele usa FastAPI e MariaDB e é executado em serviços isolados por contêiner.
 
 > **Limite de uso:** este projeto é uma demonstração acadêmica. Contas, CPFs, e-mails e operações de seed são fictícios. Não use dados pessoais reais, credenciais de produção nem dinheiro real. As rotas Pix não se conectam ao SPI/DICT do Banco Central.
 

@@ -1,4 +1,4 @@
-# Banco Aurora — Capacidade e Concorrência
+# CJ Bank — Capacidade e Concorrência
 
 [Catálogo](README.md) · [JSON provisionado](../../../monitoring/grafana/provisioning/dashboards/json/capacity.json)
 

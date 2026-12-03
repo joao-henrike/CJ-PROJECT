@@ -1,8 +1,8 @@
-# Banco Aurora — Disponibilidade dos Serviços
+# CJ Bank — Disponibilidade dos Serviços
 
 [Catálogo](README.md) · [JSON provisionado](../../../monitoring/grafana/provisioning/dashboards/json/disponibilidade-servicos.json)
 
-UID: `banco-aurora-disponibilidade`. Painéis versionados: **10**. As expressões abaixo são declaradas no JSON; dados ausentes não significam zero e configuração não comprova coleta operacional. Contadores reiniciam com processos e não substituem a contabilidade SQL.
+UID: `cj-bank-disponibilidade`. Painéis versionados: **10**. As expressões abaixo são declaradas no JSON; dados ausentes não significam zero e configuração não comprova coleta operacional. Contadores reiniciam com processos e não substituem a contabilidade SQL.
 
 ## 1. Disponibilidade dos canais digitais
 

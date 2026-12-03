@@ -49,7 +49,7 @@ Corrigir a fonte que falhou, testar consulta nativa e só então retestar Grafan
 
 ## 6. Validação de retorno
 
-`api/health` OK, três datasources respondendo, pasta Banco Aurora com painéis carregados, queries reais no período, dados recentes e origem identificada.
+`api/health` OK, três datasources respondendo, pasta CJ Bank com painéis carregados, queries reais no período, dados recentes e origem identificada.
 
 ## 7. Encerramento e pós-incidente
 

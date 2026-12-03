@@ -4,15 +4,15 @@
 
 | Dashboard | UID | Painéis |
 | --- | --- | ---: |
-| [Banco Aurora — Visao Geral (v0.1)](visao-geral.md) | banco-aurora-overview | 9 |
-| [Banco Aurora — Disponibilidade dos Serviços](disponibilidade.md) | banco-aurora-disponibilidade | 10 |
-| [Banco Aurora — Transações Bancárias](transacoes.md) | adrvtvk | 8 |
-| [CJ BANK — Segurança Pós-Quântica](seguranca-pos-quantica.md) | cjbank-pqc-security | 24 |
-| [Banco Aurora — Capacidade e Concorrência](capacidade.md) | cjbank-capacity | 10 |
+| [CJ Bank — Visao Geral (v0.1)](visao-geral.md) | cj-bank-overview | 9 |
+| [CJ Bank — Disponibilidade dos Serviços](disponibilidade.md) | cj-bank-disponibilidade | 10 |
+| [CJ Bank — Transações Bancárias](transacoes.md) | adrvtvk | 8 |
+| [CJ Bank — Segurança Pós-Quântica](seguranca-pos-quantica.md) | cjbank-pqc-security | 24 |
+| [CJ Bank — Capacidade e Concorrência](capacidade.md) | cjbank-capacity | 10 |
 
-| [CJ BANK — Saúde da Observabilidade](../../../monitoring/grafana/provisioning/dashboards/json/observability-health.json) | cjbank-observability-health | 24 |
+| [CJ Bank — Saúde da Observabilidade](../../../monitoring/grafana/provisioning/dashboards/json/observability-health.json) | cjbank-observability-health | 24 |
 
-| [CJ BANK — PostgreSQL do Zabbix](../../../monitoring/grafana/provisioning/dashboards/json/postgres-zabbix.json) | cjbank-postgres-zabbix | 7 |
+| [CJ Bank — PostgreSQL do Zabbix](../../../monitoring/grafana/provisioning/dashboards/json/postgres-zabbix.json) | cjbank-postgres-zabbix | 7 |
 
 | [CJ BANK — Nginx e Borda HTTP](../../../monitoring/grafana/provisioning/dashboards/json/nginx-edge.json) | cjbank-nginx-edge | 10 |
 

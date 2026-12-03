@@ -1,4 +1,4 @@
-# Frontend — Banco Aurora
+# Frontend — CJ Bank
 
 > **Atualizado em 14/11/2026:** operação web local HTTPS validada em `https://cjbank.com`, sem porta na URL; [guia de validações, certificados e histórico](../../docs/HTTPS_LOCAL_CJBANK.md). As telas originais seguem preservadas, sem redesign nesta mudança.
 

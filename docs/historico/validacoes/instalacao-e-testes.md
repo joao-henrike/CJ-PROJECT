@@ -142,7 +142,7 @@ O Compose sobe firewall, gateway e standby manual, frontend, Auth, Accounts, Pay
 | --- | --- | --- |
 | Aplicação CJ Bank — HTTPS local atual | https://cjbank.com | Apenas no Debian configurado com `up-cjbank-local.sh` |
 | Aplicação CJ Bank — base HTTP | http://127.0.0.1:8080 | Frontend/API somente sem overlay HTTPS |
-| Grafana | http://127.0.0.1:3001 | Dashboards (pasta **Banco Aurora**) |
+| Grafana | http://127.0.0.1:3001 | Dashboards (pasta **CJ Bank**) |
 | Prometheus | http://127.0.0.1:9090/targets | Targets |
 | Zabbix Web | http://127.0.0.1:8082 | Monitoramento MariaDB |
 | Alertmanager | http://127.0.0.1:9093 | Alertas |
@@ -171,7 +171,7 @@ Os arquivos no repositório em `monitoring/grafana/provisioning/dashboards/json/
 
 | Dashboard | Arquivo | Painéis |
 | --- | --- | ---: |
-| Banco Aurora — Visão Geral | `overview.json` | 9 |
+| CJ Bank — Visão Geral | `overview.json` | 9 |
 | Disponibilidade dos Serviços | `disponibilidade-servicos.json` | 10 |
 | Transações Bancárias | `transacoes-bancarias.json` | 8 |
 | **Total** | **3 dashboards** | **27** |

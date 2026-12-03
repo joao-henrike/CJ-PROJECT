@@ -1,4 +1,4 @@
-# API Pix — Banco Aurora
+# API Pix — CJ Bank
 
 > **Documentação técnica consolidada (03/11/2026):** [índice atualizado, diagramas Draw.io, operação, serviços, segurança e validação](../README.md). Este guia histórico/especializado permanece disponível e foi preservado.
 

@@ -1,4 +1,4 @@
-# Firewall HTTP do Banco Aurora
+# Firewall HTTP do CJ Bank
 
 > **Atualização de borda em 14/11/2026:** o HTTPS local `https://cjbank.com` termina no `tls-edge`, não neste contêiner; detalhes e evidências em [guia HTTPS](../../docs/HTTPS_LOCAL_CJBANK.md). O modo HTTP base abaixo é mantido para referência histórica.
 

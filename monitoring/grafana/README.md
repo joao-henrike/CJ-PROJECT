@@ -35,16 +35,16 @@ Config do Zabbix: `trends=true`, `trendsFrom=7d`, `trendsRange=4d`, `cacheTTL=1h
 
 ## 3. Dashboards versionados
 
-O [provider](provisioning/dashboards/dashboards.yml) usa nome `Painel de Governanca`, org ID 1, pasta `Banco Aurora`, refresh de arquivo **30s**, caminho `/etc/grafana/provisioning/dashboards/json`, `disableDeletion=false`.
+O [provider](provisioning/dashboards/dashboards.yml) usa nome `Painel de Governanca`, org ID 1, pasta `CJ Bank`, refresh de arquivo **30s**, caminho `/etc/grafana/provisioning/dashboards/json`, `disableDeletion=false`.
 
 | JSON | Título | Painéis | Formato |
 | --- | --- | ---: | --- |
-| [`overview.json`](provisioning/dashboards/json/overview.json) | Banco Aurora — Visao Geral (v0.1) | 9 | Dashboard JSON legado |
-| [`disponibilidade-servicos.json`](provisioning/dashboards/json/disponibilidade-servicos.json) | Banco Aurora — Disponibilidade dos Serviços | 10 | `dashboard.grafana.app/v2` |
-| [`transacoes-bancarias.json`](provisioning/dashboards/json/transacoes-bancarias.json) | Banco Aurora — Transações Bancárias | 8 | `dashboard.grafana.app/v2` |
+| [`overview.json`](provisioning/dashboards/json/overview.json) | CJ Bank — Visao Geral (v0.1) | 9 | Dashboard JSON legado |
+| [`disponibilidade-servicos.json`](provisioning/dashboards/json/disponibilidade-servicos.json) | CJ Bank — Disponibilidade dos Serviços | 10 | `dashboard.grafana.app/v2` |
+| [`transacoes-bancarias.json`](provisioning/dashboards/json/transacoes-bancarias.json) | CJ Bank — Transações Bancárias | 8 | `dashboard.grafana.app/v2` |
 
 | [`pqc-security.json`](provisioning/dashboards/json/pqc-security.json) | CJ BANK — Segurança Pós-Quântica | 24 | Dashboard JSON legado |
-| [`capacity.json`](provisioning/dashboards/json/capacity.json) | Banco Aurora — Capacidade e Concorrência | 10 | Dashboard JSON legado |
+| [`capacity.json`](provisioning/dashboards/json/capacity.json) | CJ Bank — Capacidade e Concorrência | 10 | Dashboard JSON legado |
 | [`observability-health.json`](provisioning/dashboards/json/observability-health.json) | CJ BANK — Saúde da Observabilidade | 24 | Dashboard JSON legado |
 
 | [`postgres-zabbix.json`](provisioning/dashboards/json/postgres-zabbix.json) | CJ BANK — PostgreSQL do Zabbix | 7 | Dashboard JSON legado |
@@ -72,7 +72,7 @@ python3 scripts/validate-grafana-provisioning.py
 # sem colocá-las em URL ou em argumentos de linha de comando.
 ```
 
-Abrir Grafana → **Connections → Data sources** e executar `Save & test` em cada fonte; depois **Dashboards → Banco Aurora** e abrir todos os 109 painéis, conferindo consultas retornando dados no período escolhido. A disponibilidade de `/api/health` não prova que o Zabbix bootstrap terminou.
+Abrir Grafana → **Connections → Data sources** e executar `Save & test` em cada fonte; depois **Dashboards → CJ Bank** e abrir todos os 109 painéis, conferindo consultas retornando dados no período escolhido. A disponibilidade de `/api/health` não prova que o Zabbix bootstrap terminou.
 
 ## 5. Diagnóstico e boas práticas
 

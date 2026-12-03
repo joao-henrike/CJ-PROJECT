@@ -45,7 +45,7 @@ Fonte de regras: [`monitoring/prometheus/alert-rules.yml`](../../monitoring/prom
 
 ### [`monitoring/grafana/provisioning/dashboards/json/overview.json`](../../monitoring/grafana/provisioning/dashboards/json/overview.json)
 
-- Formato: `schema legado`; título: **Banco Aurora — Visao Geral (v0.1)**; painéis definidos: **9**.
+- Formato: `schema legado`; título: **CJ Bank — Visao Geral (v0.1)**; painéis definidos: **9**.
 
 | Painel | Tipo de visualização | Consulta PromQL/LogQL declarada (quando encontrada) |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ Fonte de regras: [`monitoring/prometheus/alert-rules.yml`](../../monitoring/prom
 
 ### [`monitoring/grafana/provisioning/dashboards/json/disponibilidade-servicos.json`](../../monitoring/grafana/provisioning/dashboards/json/disponibilidade-servicos.json)
 
-- Formato: `dashboard.grafana.app/v2`; título: **Banco Aurora — Disponibilidade dos Serviços**; painéis definidos: **10**.
+- Formato: `dashboard.grafana.app/v2`; título: **CJ Bank — Disponibilidade dos Serviços**; painéis definidos: **10**.
 
 | Painel | Tipo de visualização | Consulta PromQL/LogQL declarada (quando encontrada) |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ Fonte de regras: [`monitoring/prometheus/alert-rules.yml`](../../monitoring/prom
 
 ### [`monitoring/grafana/provisioning/dashboards/json/transacoes-bancarias.json`](../../monitoring/grafana/provisioning/dashboards/json/transacoes-bancarias.json)
 
-- Formato: `dashboard.grafana.app/v2`; título: **Banco Aurora — Transações Bancárias**; painéis definidos: **8**.
+- Formato: `dashboard.grafana.app/v2`; título: **CJ Bank — Transações Bancárias**; painéis definidos: **8**.
 
 | Painel | Tipo de visualização | Consulta PromQL/LogQL declarada (quando encontrada) |
 | --- | --- | --- |

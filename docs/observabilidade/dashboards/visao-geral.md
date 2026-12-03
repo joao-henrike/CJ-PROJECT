@@ -1,8 +1,8 @@
-# Banco Aurora — Visao Geral (v0.1)
+# CJ Bank — Visao Geral (v0.1)
 
 [Catálogo](README.md) · [JSON provisionado](../../../monitoring/grafana/provisioning/dashboards/json/overview.json)
 
-UID: `banco-aurora-overview`. Painéis versionados: **9**. As expressões abaixo são declaradas no JSON; dados ausentes não significam zero e configuração não comprova coleta operacional. Contadores reiniciam com processos e não substituem a contabilidade SQL.
+UID: `cj-bank-overview`. Painéis versionados: **9**. As expressões abaixo são declaradas no JSON; dados ausentes não significam zero e configuração não comprova coleta operacional. Contadores reiniciam com processos e não substituem a contabilidade SQL.
 
 ## 1. Disponibilidade dos canais digitais
 

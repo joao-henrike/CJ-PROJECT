@@ -3,7 +3,7 @@ apiVersion: 1
 providers:
   - name: "Painel de Governanca"
     orgId: 1
-    folder: "Banco Aurora"
+    folder: "CJ Bank"
     type: file
     disableDeletion: false
     updateIntervalSeconds: 30

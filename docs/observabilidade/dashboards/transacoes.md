@@ -1,4 +1,4 @@
-# Banco Aurora — Transações Bancárias
+# CJ Bank — Transações Bancárias
 
 [Catálogo](README.md) · [JSON provisionado](../../../monitoring/grafana/provisioning/dashboards/json/transacoes-bancarias.json)
 
