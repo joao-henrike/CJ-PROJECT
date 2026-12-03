@@ -380,6 +380,7 @@ CJ-PROJECT - scripts/cjbank.sh
   restore-roles-check PASTA   reconstrucao e comparacao das roles conhecidas
   recovery-export --confirm DESTINO SQL MONITOR PRIVATE cria capsula externa criptografada
   recovery-capsule-check ARQUIVO verifica capsula autenticada
+  recovery-capsule-unpack --confirm ARQUIVO [IMAGEM] importa em staging privado
   private-backup-plan         verifica configuracoes privadas sem copiar
   private-backup --confirm   cria bundle criptografado, senha interativa
   private-check PASTA        valida bundle criptografado sem extrair
@@ -580,6 +581,7 @@ volumes-boot-check) monitor_restore_check "${2:?pasta MONITOR_BACKUP}" boot ;;
 restore-roles-check) recovery_check "${2:?pasta BACKUP}" roles ;;
 recovery-export) recovery_export "${2:-}" "${3:-}" "${4:-}" "${5:-}" "${6:-}" ;;
 recovery-capsule-check) recovery_capsule_check "${2:?arquivo recovery.cjcap}" ;;
+recovery-capsule-unpack) recovery_capsule_unpack "${2:-}" "${3:-}" "${4:-}" ;;
 volumes-restore-check) monitor_restore_check "${2:?pasta MONITOR_BACKUP}" ;;
 volumes-backup) monitor_backup "${2:-}" ;;
 persistence-migrate) persistence_migrate "${2:-}" ;;
@@ -752,6 +754,7 @@ autoscale-advisor|autoscale-publish|autoscale-capture)
     [[ ! -L "$lock" && ( ! -e "$lock" || ( -f "$lock" && -O "$lock" ) ) ]] || die 'lock invalido'
     exec 9>>"$lock"
     flock -n 9 || die 'outro controlador do usuario em execucao'
+    if worker_active; then die 'worker ativo; use autoscale-feed'; fi
     obs_live_preflight
     mode=publish
   fi
