@@ -73,7 +73,8 @@ recovery_cleanup(){
   if [[ -n "${restore_env:-}" ]]; then rm -f -- "$restore_env"; fi
 }
 recovery_check(){
-  local d f mi pi schema orig_a orig_b password a b started
+  local d f mi pi schema orig_a orig_b password a b started mode="${2:-basic}"
+  [[ "$mode" == basic || "$mode" == roles ]] || die 'modo recovery invalido'
   d=$(realpath -e "${1:?pasta BACKUP gerada pelo comando backup}")
   [[ "$(dirname "$d")" == "$STATE" && "$(basename "$d")" =~ ^backup-[A-Za-z0-9]+$ && -d "$d" ]] || die 'backup fora do estado privado'
   for f in "${recovery_files[@]}" SHA256SUMS; do
@@ -117,9 +118,10 @@ SELECT 'duplicate_idempotency',COUNT(*) FROM (SELECT source_account_id,idempoten
 COMMIT;
 SQL
   note 'PASS: MariaDB importado, inventario de tabelas e ledger conferidos'
+  if [[ "$mode" == roles ]]; then recovery_roles_compare_maria "$a" "$restore_maria" "$schema"; fi
   docker rm -f "$restore_maria" >/dev/null
   restore_maria=''
-  restore_pg=$(docker run -d --pull never --network none --label cjbank.recovery=isolated --memory 768m --cpus 1 --tmpfs /var/lib/postgresql/data:rw,size=1g --env-file "$restore_env" "$pi")
+  restore_pg=$(docker run -d --pull never --network none --label cjbank.recovery=isolated --memory 768m --cpus 1 --tmpfs /var/lib/postgresql/data:rw,size=1g --tmpfs /secrets:rw,nosuid,nodev,noexec,size=1m,mode=0700 --env-file "$restore_env" "$pi")
   recovery_isolated "$restore_pg" /var/lib/postgresql/data
   recovery_wait "$restore_pg" pg
   [[ $(docker exec "$restore_pg" psql -X -U restore_lab -d restore_lab -At -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_catalog.pg_tables WHERE schemaname='public'") == 0 ]] || die 'PostgreSQL restore nao esta vazio'
@@ -130,10 +132,15 @@ print("PASS: arquivo PostgreSQL legivel, objetos:",len(rows))'
   docker exec -i "$restore_pg" pg_restore -U restore_lab -d restore_lab --exit-on-error --single-transaction --no-owner --no-privileges < "$d/zabbix.dump"
   docker exec "$restore_pg" psql -X -U restore_lab -d restore_lab -At -v ON_ERROR_STOP=1 -c "SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname='public' ORDER BY tablename" | cmp - "$d/pg-tables.tsv"
   [[ $(docker exec "$restore_pg" psql -X -U restore_lab -d restore_lab -At -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM pg_index WHERE NOT indisvalid') == 0 ]] || die 'indices invalidos no restore'
+  if [[ "$mode" == roles ]]; then recovery_roles_compare_pg "$b" "$restore_pg"; fi
   docker rm -f "$restore_pg" >/dev/null
   restore_pg=''
   [[ "$(recovery_source db)" == "$a" && "$(recovery_source zabbix-db)" == "$b" ]] || die 'bancos principais mudaram durante o teste'
   note 'PASS: PostgreSQL importado, inventario de tabelas e indices conferidos'
   note "PASS: restore logico isolado em $(($(date +%s)-started))s; bancos principais preservados"
-  note 'LIMIT: nao comprova recuperacao integral, RPO/RTO, roles/grants ou volumes'
+  if [[ "$mode" == roles ]]; then
+    note 'LIMIT: roles dos tres usuarios conhecidos reconstruidas; nao preserva roles/globals arbitrarios, ownership completo, ACLs de outros objetos ou RPO/RTO.'
+  else
+    note 'LIMIT: nao comprova recuperacao integral, RPO/RTO, roles/grants ou volumes'
+  fi
 }
