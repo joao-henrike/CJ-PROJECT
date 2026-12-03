@@ -3,6 +3,7 @@ groups:
     rules:
       - alert: CJBankAutoscalerSnapshotStale
         expr: |
+          count(
           absent(cjbank_autoscaler_cycle_timestamp_seconds{job="node-exporter"})
           or (time() - cjbank_autoscaler_cycle_timestamp_seconds{job="node-exporter"} > 180)
           or (cjbank_autoscaler_cycle_timestamp_seconds{job="node-exporter"} - time() > 5)
@@ -11,6 +12,7 @@ groups:
           or absent(cjbank_autoscaler_dry_run{job="node-exporter"})
           or (cjbank_autoscaler_dry_run{job="node-exporter"} != 1)
           or ((count(cjbank_autoscaler_evaluation_valid{job="node-exporter"} == 1) or vector(0)) != 4)
+          ) > 0
         for: 30s
         labels:
           severity: warning
@@ -19,9 +21,11 @@ groups:
           summary: "Snapshot autoscaler ausente, incompleto ou desatualizado"
       - alert: CJBankIdentitySnapshotStale
         expr: |
+          count(
           absent(cjbank_container_identity_snapshot_timestamp_seconds{job="node-exporter"})
           or (time() - cjbank_container_identity_snapshot_timestamp_seconds{job="node-exporter"} > 120)
           or (cjbank_container_identity_snapshot_timestamp_seconds{job="node-exporter"} - time() > 5)
+          ) > 0
         for: 30s
         labels:
           severity: warning
