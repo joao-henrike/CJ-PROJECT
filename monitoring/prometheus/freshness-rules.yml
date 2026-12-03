@@ -1,0 +1,30 @@
+groups:
+  - name: cjbank_snapshot_freshness
+    rules:
+      - alert: CJBankAutoscalerSnapshotStale
+        expr: |
+          absent(cjbank_autoscaler_cycle_timestamp_seconds{job="node-exporter"})
+          or (time() - cjbank_autoscaler_cycle_timestamp_seconds{job="node-exporter"} > 180)
+          or (cjbank_autoscaler_cycle_timestamp_seconds{job="node-exporter"} - time() > 5)
+          or absent(cjbank_autoscaler_cycle_success{job="node-exporter"})
+          or (cjbank_autoscaler_cycle_success{job="node-exporter"} != 1)
+          or absent(cjbank_autoscaler_dry_run{job="node-exporter"})
+          or (cjbank_autoscaler_dry_run{job="node-exporter"} != 1)
+          or ((count(cjbank_autoscaler_evaluation_valid{job="node-exporter"} == 1) or vector(0)) != 4)
+        for: 30s
+        labels:
+          severity: warning
+          asset: autoscaler
+        annotations:
+          summary: "Snapshot autoscaler ausente, incompleto ou desatualizado"
+      - alert: CJBankIdentitySnapshotStale
+        expr: |
+          absent(cjbank_container_identity_snapshot_timestamp_seconds{job="node-exporter"})
+          or (time() - cjbank_container_identity_snapshot_timestamp_seconds{job="node-exporter"} > 120)
+          or (cjbank_container_identity_snapshot_timestamp_seconds{job="node-exporter"} - time() > 5)
+        for: 30s
+        labels:
+          severity: warning
+          asset: identity-shadow
+        annotations:
+          summary: "Snapshot de identidade ausente ou desatualizado"
