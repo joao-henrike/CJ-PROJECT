@@ -21,7 +21,11 @@ py(){ cached "$PY"; docker run --rm -i --pull never --network none --read-only -
 dc(){ env -i PATH="$PATH" HOME="$HOME" docker compose "$@"; }
 main_dc(){
   [[ -f infra/.env && ! -L infra/.env ]] || die 'infra/.env ausente/invalido'
-  dc --env-file "$ROOT/infra/.env" -f "$ROOT/infra/docker-compose.yml" -f "$ROOT/infra/docker-compose.https.yml" -f "$ROOT/infra/docker-compose.security.yml" -f "$ROOT/infra/docker-compose.pqc.yml" -f "$ROOT/infra/docker-compose.runtime.yml" --profile https "$@"
+  local -a persistence=()
+  if [[ -s "$STATE/persistence.active" && ! -L "$STATE/persistence.active" ]]; then
+    persistence=(-f "$ROOT/infra/docker-compose.persistence.yml")
+  fi
+  dc --env-file "$ROOT/infra/.env" -f "$ROOT/infra/docker-compose.yml" -f "$ROOT/infra/docker-compose.https.yml" -f "$ROOT/infra/docker-compose.security.yml" -f "$ROOT/infra/docker-compose.pqc.yml" -f "$ROOT/infra/docker-compose.runtime.yml" "${persistence[@]}" --profile https "$@"
 }
 
 obs_dc(){
@@ -329,6 +333,7 @@ static_tests(){
 }
 # Versioned recovery implementation; definitions only.
 source "$ROOT/scripts/consolidation/recovery.sh"
+source "$ROOT/scripts/consolidation/persistence-migrate.sh"
 
 mobile_check(){
   local img="$1"
@@ -357,6 +362,7 @@ CJ-PROJECT - scripts/cjbank.sh
   backup                      dumps privados MariaDB e PostgreSQL
   recovery-plan               inventaria volumes reais e metodos de recuperacao
   persistence-plan            valida destinos e overlay de persistencia sem migrar
+  persistence-migrate --confirm migra tres volumes com parada limitada de monitoramento
   restore-check PASTA         restaura dumps em containers novos sem rede
   obs-probe                   audita identidade cAdvisor e Prometheus sem socket
   obs-audit                   audita metricas reais, targets, regras e readiness
@@ -535,6 +541,7 @@ backend-build)
   trap 'suite down >/dev/null 2>&1 || true' EXIT
   suite up --build --abort-on-container-exit --exit-code-from backend-tests
   ;;
+persistence-migrate) persistence_migrate "${2:-}" ;;
 persistence-plan)
   cached "$PY"
   project=$(obs_project)
