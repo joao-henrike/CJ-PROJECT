@@ -1,0 +1,21 @@
+# Candidate persistence overlay. Do NOT apply to a running installation
+# until existing anonymous data has been copied and verified in named volumes.
+# Fresh installation: these volumes are created by Compose.
+volumes:
+  zabbix_snmptraps:
+  zabbix_export:
+  alertmanager_data:
+
+services:
+  zabbix-server:
+    volumes:
+      - zabbix_snmptraps:/var/lib/zabbix/snmptraps
+      - zabbix_export:/var/lib/zabbix/export
+  alertmanager:
+    volumes:
+      - alertmanager_data:/alertmanager
+  postgres-monitor-init:
+    # The initializer runs psql against zabbix-db, not a local server.
+    # Explicitly mask the image's otherwise implicit PGDATA volume.
+    tmpfs:
+      - /var/lib/postgresql/data:rw,nosuid,nodev,noexec,size=16m,mode=0700
