@@ -1,0 +1,4 @@
+route:
+  receiver: restore-sink
+receivers:
+  - name: restore-sink
