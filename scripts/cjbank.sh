@@ -376,6 +376,7 @@ CJ-PROJECT - scripts/cjbank.sh
   restore-check PASTA         restaura dumps em containers novos sem rede
   obs-probe                   audita identidade cAdvisor e Prometheus sem socket
   obs-audit                   audita metricas reais, targets, regras e readiness
+  obs-functional              verifica API Grafana e historico real Zabbix
   loki-probe                  diagnostica readiness e consultas de logs sem expor conteudo
   obs-shadow-start            inicia coletor paralelo sem substituir metricas
   obs-shadow-check            exige paridade em dois snapshots consecutivos distintos
@@ -760,6 +761,24 @@ loki-probe)
   network="$project"_observability_net
   [[ $(docker network inspect "$network" --format '{{index .Labels "com.docker.compose.project"}}') == "$project" ]] || die 'rede de observabilidade divergente'
   docker run --rm --pull never --network "$network" --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --memory 128m --pids-limit 32 -e PYTHONDONTWRITEBYTECODE=1 --mount "type=bind,source=$ROOT/scripts/consolidation/loki-probe.py,target=/probe.py,readonly" --entrypoint python "$PY" /probe.py "$project"
+  ;;
+obs-functional)
+  cached "$PY"
+  project=$(obs_project)
+  [[ "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die 'projeto invalido'
+  network="$project"_observability_net
+  [[ $(docker network inspect "$network" --format '{{index .Labels "com.docker.compose.project"}}') == "$project" ]] || die 'rede divergente'
+  [[ -d "$ROOT/monitoring/grafana/provisioning/dashboards/json" ]] || die 'dashboards ausentes'
+  # Compose secrets are filtered in a no-network container; only the three
+  # needed fields reach the temporary API reader on stdin, never arguments.
+  main_dc config --format json | py -c '
+import json,sys
+env=json.load(sys.stdin)["services"]["grafana"]["environment"]
+keys={"grafana_user":"GF_SECURITY_ADMIN_USER","grafana_password":"GF_SECURITY_ADMIN_PASSWORD","zabbix_password":"ZABBIX_GRAFANA_PASSWORD"}
+out={k:env[v] for k,v in keys.items()}
+assert all(isinstance(v,str) and v for v in out.values())
+print(json.dumps(out))' |
+    docker run --rm -i --pull never --network "$network" --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --memory 128m --pids-limit 32 --mount "type=bind,source=$ROOT/scripts/consolidation/monitoring-functional.py,target=/audit.py,readonly" --mount "type=bind,source=$ROOT/monitoring/grafana/provisioning/dashboards/json,target=/dashboards,readonly" --entrypoint python "$PY" /audit.py
   ;;
 obs-audit)
   cached "$PY"
