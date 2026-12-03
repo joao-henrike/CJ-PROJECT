@@ -21,11 +21,14 @@ py(){ cached "$PY"; docker run --rm -i --pull never --network none --read-only -
 dc(){ env -i PATH="$PATH" HOME="$HOME" docker compose "$@"; }
 main_dc(){
   [[ -f infra/.env && ! -L infra/.env ]] || die 'infra/.env ausente/invalido'
-  local -a persistence=()
+  local -a persistence=() freshness=()
+  if [[ -s "$STATE/freshness.active" && ! -L "$STATE/freshness.active" ]]; then
+    freshness=(-f "$ROOT/infra/docker-compose.freshness.yml")
+  fi
   if [[ -s "$STATE/persistence.active" && ! -L "$STATE/persistence.active" ]]; then
     persistence=(-f "$ROOT/infra/docker-compose.persistence.yml")
   fi
-  dc --env-file "$ROOT/infra/.env" -f "$ROOT/infra/docker-compose.yml" -f "$ROOT/infra/docker-compose.https.yml" -f "$ROOT/infra/docker-compose.security.yml" -f "$ROOT/infra/docker-compose.pqc.yml" -f "$ROOT/infra/docker-compose.runtime.yml" "${persistence[@]}" --profile https "$@"
+  dc --env-file "$ROOT/infra/.env" -f "$ROOT/infra/docker-compose.yml" -f "$ROOT/infra/docker-compose.https.yml" -f "$ROOT/infra/docker-compose.security.yml" -f "$ROOT/infra/docker-compose.pqc.yml" -f "$ROOT/infra/docker-compose.runtime.yml" "${persistence[@]}" "${freshness[@]}" --profile https "$@"
 }
 
 obs_dc(){
@@ -337,6 +340,10 @@ source "$ROOT/scripts/consolidation/persistence-migrate.sh"
 source "$ROOT/scripts/consolidation/volume-backup.sh"
 source "$ROOT/scripts/consolidation/volume-restore.sh"
 source "$ROOT/scripts/consolidation/private-backup.sh"
+source "$ROOT/scripts/consolidation/restore-service-boot.sh"
+source "$ROOT/scripts/consolidation/recovery-roles.sh"
+source "$ROOT/scripts/consolidation/recovery-export.sh"
+source "$ROOT/scripts/consolidation/closing-observability.sh"
 
 mobile_check(){
   local img="$1"
@@ -369,6 +376,10 @@ CJ-PROJECT - scripts/cjbank.sh
   volumes-backup-plan        valida oito volumes e espaco sem parar servicos
   volumes-backup --confirm   arquiva volumes de monitoramento com parada controlada
   volumes-restore-check PASTA testa archives em volumes descartaveis
+  volumes-boot-check PASTA    testa boot isolado de quatro servicos restaurados
+  restore-roles-check PASTA   reconstrucao e comparacao das roles conhecidas
+  recovery-export --confirm DESTINO SQL MONITOR PRIVATE cria capsula externa criptografada
+  recovery-capsule-check ARQUIVO verifica capsula autenticada
   private-backup-plan         verifica configuracoes privadas sem copiar
   private-backup --confirm   cria bundle criptografado, senha interativa
   private-check PASTA        valida bundle criptografado sem extrair
@@ -377,6 +388,14 @@ CJ-PROJECT - scripts/cjbank.sh
   obs-probe                   audita identidade cAdvisor e Prometheus sem socket
   obs-audit                   audita metricas reais, targets, regras e readiness
   obs-functional              verifica API Grafana e historico real Zabbix
+  obs-freshness-plan          promtool syntax/fixtures sem alterar runtime
+  obs-freshness-activate --confirm ativa regras com recriacao somente Prometheus
+  obs-alert-delivery --confirm envia alerta diagnostico local e verifica persistencia
+  autoscale-worker-start --confirm inicia avaliador persistente sem socket
+  autoscale-feed --confirm    publica inventario minimo uma vez
+  autoscale-feed-watch --confirm renova inventario no foreground
+  autoscale-worker-status     status e logs do avaliador
+  autoscale-worker-stop --confirm para somente o avaliador
   loki-probe                  diagnostica readiness e consultas de logs sem expor conteudo
   obs-shadow-start            inicia coletor paralelo sem substituir metricas
   obs-shadow-check            exige paridade em dois snapshots consecutivos distintos
@@ -557,6 +576,10 @@ private-backup-plan) private_preflight ;;
 private-backup) private_backup "${2:-}" ;;
 private-check) private_check "${2:?pasta PRIVATE_BACKUP}" ;;
 private-restore-check) private_check "${2:?pasta PRIVATE_BACKUP}" restore-test ;;
+volumes-boot-check) monitor_restore_check "${2:?pasta MONITOR_BACKUP}" boot ;;
+restore-roles-check) recovery_check "${2:?pasta BACKUP}" roles ;;
+recovery-export) recovery_export "${2:-}" "${3:-}" "${4:-}" "${5:-}" "${6:-}" ;;
+recovery-capsule-check) recovery_capsule_check "${2:?arquivo recovery.cjcap}" ;;
 volumes-restore-check) monitor_restore_check "${2:?pasta MONITOR_BACKUP}" ;;
 volumes-backup) monitor_backup "${2:-}" ;;
 persistence-migrate) persistence_migrate "${2:-}" ;;
@@ -708,9 +731,19 @@ obs-live-rollback)
   obs_live_mode || die 'coletor live nao configurado'
   obs_restore_timer
   ;;
-autoscale-advisor|autoscale-publish)
+obs-freshness-plan) obs_freshness_plan ;;
+obs-freshness-activate) obs_freshness_activate "${2:-}" ;;
+obs-alert-delivery) obs_alert_delivery "${2:-}" ;;
+autoscale-worker-start) worker_start "${2:-}" ;;
+autoscale-feed) worker_feed "${2:-}" ;;
+autoscale-feed-watch) worker_watch "${2:-}" ;;
+autoscale-worker-status) worker_status ;;
+autoscale-worker-stop) worker_stop "${2:-}" ;;
+autoscale-advisor|autoscale-publish|autoscale-capture)
   mode=evaluate
+  if [[ "$cmd" == autoscale-capture ]]; then mode=capture; fi
   if [[ "$cmd" == autoscale-publish ]]; then
+    if worker_active; then die "worker ativo; use autoscale-feed"; fi
     [[ "${2:-}" == --confirm ]] || die 'use --confirm para publicar apenas dry-run'
     [[ $(id -u) != 0 ]] || die 'execute como usuario normal'
     command -v flock >/dev/null || die 'flock necessario para coordenar writer legado'
@@ -729,6 +762,19 @@ autoscale-advisor|autoscale-publish)
   started=$(date +%s)
   config=$(main_dc config --format json | advisor_run none config)
   inventory=$(main_dc ps --all --format json | advisor_run none inventory)
+  for pool_service in auth-service accounts-api; do
+    mapfile -t pool_ids < <(main_dc ps --all -q "$pool_service")
+    (( ${#pool_ids[@]} > 0 )) || die "replicas de $pool_service ausentes"
+    docker inspect "${pool_ids[@]}" | py -c '
+import json,sys
+cfg=json.loads(sys.argv[1]); service=sys.argv[2]
+for row in json.load(sys.stdin):
+    env=dict(x.split("=",1) for x in row["Config"]["Env"] if "=" in x)
+    assert row["Config"]["Labels"]["com.docker.compose.project"]==cfg["project"]
+    assert row["Config"]["Labels"]["com.docker.compose.service"]==service
+    assert int(env["DB_POOL_MAX_SIZE"])==cfg["pools"][service]
+' "$config" "$pool_service" || die "pool real diverge do Compose: $pool_service"
+  done
   edge=$(main_dc ps -q tls-edge)
   [[ "$edge" =~ ^[0-9a-f]{12,64}$ ]] || die 'TLS edge unico nao encontrado'
   edge_source=$(docker inspect "$edge" --format '{{range .Mounts}}{{if eq .Destination "/etc/nginx/nginx.conf"}}{{.Source}}{{end}}{{end}}')
@@ -742,7 +788,9 @@ cfg=json.loads(sys.stdin.readline())
 data=json.loads(sys.stdin.readline())
 data.update(config=cfg,captured_at=int(sys.stdin.readline()),db_capacity=int(sys.stdin.readline()),pqc_edge=True)
 assert cfg["project"]==sys.argv[1]
-print(json.dumps(data))' "$project" | advisor_run "$network" "$mode"
+print(json.dumps(data))' "$project" | {
+    if [[ "$mode" == capture ]]; then cat; else advisor_run "$network" "$mode"; fi
+  }
   ;;
 autoscale-watch)
   [[ "${2:-}" == --confirm ]] || die 'use --confirm para renovar metricas dry-run em foreground'
