@@ -55,3 +55,38 @@ recovery_capsule_check(){
   fi
   unset private_password
 }
+
+recovery_capsule_unpack(){
+  [[ "$1" == --confirm ]] || die 'use --confirm; extrai dumps privados apenas para staging, nao restaura stack'
+  local f image d token private_password=''
+  f=$(realpath -e "${2:?arquivo recovery.cjcap}")
+  [[ -f "$f" && -s "$f" && $(basename "$f") == recovery.cjcap ]] || die 'capsula invalida'
+  image="${3:-}"
+  if [[ -z "$image" ]]; then image=$(private_image); else cached "$image"; fi
+  private_passphrase
+  d=$(mktemp -d "$STATE/import-XXXXXXXX")
+  if ! printf '%s\n' "$private_password" | recovery_capsule_run "$image" unpack --mount "type=bind,source=$f,target=/capsule,readonly" --mount "type=bind,source=$d,target=/target"; then
+    unset private_password
+    note "REVIEW: staging incompleto, nao utilizar: $d"
+    return 1
+  fi
+  unset private_password
+  token="${d##*-}"
+  local group name
+  for group in sql monitor private; do
+    case "$group" in
+      sql) name="backup-$token" ;;
+      monitor) name="monitor-backup-$token" ;;
+      private) name="private-backup-$token" ;;
+    esac
+    [[ ! -e "$STATE/$name" && ! -L "$STATE/$name" ]] || die 'destino de importacao ja existe'
+  done
+  mv -T -- "$d/sql" "$STATE/backup-$token"
+  mv -T -- "$d/monitor" "$STATE/monitor-backup-$token"
+  mv -T -- "$d/private" "$STATE/private-backup-$token"
+  rmdir "$d"
+  note "BACKUP=$STATE/backup-$token"
+  note "MONITOR_BACKUP=$STATE/monitor-backup-$token"
+  note "PRIVATE_BACKUP=$STATE/private-backup-$token"
+  note 'PASS: tres conjuntos privados reconstruidos; nenhuma instalacao ativa alterada'
+}
