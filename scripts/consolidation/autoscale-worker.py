@@ -1,0 +1,32 @@
+"""Persistent dry-run worker. A trusted Docker CLI feeder supplies current minimal facts.
+No socket, no subprocess, no credentials, no scaling; stale input never renews metrics."""
+import json
+from pathlib import Path
+import sys
+import time
+import advisor
+
+def main():
+    project=sys.argv[1]
+    path=Path("/input/inventory.json")
+    previous=0
+    while True:
+        try:
+            if path.is_symlink() or not path.is_file():
+                raise ValueError("no input")
+            with path.open("rb") as f:
+                raw=f.read(32769)
+            if len(raw)>32768: raise ValueError("oversized input")
+            data=json.loads(raw)
+            stamp=data["captured_at"]
+            if data["config"]["project"]!=project or not 0<=time.time()-stamp<=30:
+                raise ValueError("stale or wrong project")
+            if stamp>previous:
+                previous=stamp
+                rc=advisor.evaluate(data,publish=True)
+                print("WORKER: capture",stamp,"result",rc,flush=True)
+        except Exception as exc:
+            print("REVIEW worker:",type(exc).__name__,flush=True)
+        time.sleep(5)
+if __name__=="__main__":
+    main()
