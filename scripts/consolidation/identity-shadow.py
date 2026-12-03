@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CJ Bank shadow identity collector. No Docker socket, no production metric writes."""
+"""CJ Bank identity collector: shadow by default; explicit live textfile mode."""
 import argparse
 import importlib.util
 import json
@@ -83,22 +83,59 @@ def publish(data, target=STATE):
         if os.path.exists(name):
             os.unlink(name)
 
-def loop(project):
+METRICS = Path("/metrics/container-identity.prom")
+def publish_live(data, target=METRICS):
+    """Keep the established metric names and use atomic replacement."""
+    if target.is_symlink() or (target.exists() and not target.is_file()) or not target.parent.is_dir():
+        raise ValueError("invalid textfile path")
+    lines = [
+        "# TYPE cjbank_container_identity_info gauge",
+    ]
+    for row in sorted(data["containers"].values(), key=lambda r: r["id"]):
+        path, name = row["id"], row["container_name"]
+        if not re.fullmatch(r"/[A-Za-z0-9_./:-]+", path) or not probe.NAME.fullmatch(name):
+            raise ValueError("invalid metric label")
+        lines.append(f'cjbank_container_identity_info{{id="{path}",container_name="{name}"}} 1')
+    lines.extend([
+        "# TYPE cjbank_container_identity_snapshot_timestamp_seconds gauge",
+        f'cjbank_container_identity_snapshot_timestamp_seconds {data["timestamp"]:.6f}',
+    ])
+    fd, temporary = tempfile.mkstemp(prefix=".identity-live-", suffix=".tmp", dir=target.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write("\n".join(lines) + "\n")
+            stream.flush()
+            os.fchmod(stream.fileno(), 0o644)
+            os.fsync(stream.fileno())
+        os.replace(temporary, target)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+def loop(project, live=False):
     sequence = 0
+    previous = {}
     while True:
         try:
             rows = probe.get("http://cadvisor:8080/api/v1.2/docker/")
             samples = probe.query('container_last_seen{job="cadvisor"}')
             result = candidate(project, rows, samples)
+            fresh_paths = {r["metric"].get("id") for r in samples if probe.fresh(r)}
+            if any(row["id"] in fresh_paths for cid, row in previous.items() if cid not in result):
+                raise ValueError("previous identity disappeared while still fresh")
             sequence += 1
-            publish({"project": project, "timestamp": time.time(), "sequence": sequence, "containers": result})
-            print("PASS shadow snapshot", sequence, "identities", len(result), flush=True)
+            data = {"project": project, "timestamp": time.time(), "sequence": sequence, "containers": result}
+            if live:
+                publish_live(data)
+            publish(data)
+            previous = result
+            print("PASS live snapshot" if live else "PASS shadow snapshot", sequence, "identities", len(result), flush=True)
         except Exception as exc:
             # Keep the last valid file, but never renew its timestamp on failure.
             print("REVIEW shadow cycle:", type(exc).__name__, flush=True)
         time.sleep(30)
 
-def check(project):
+def check(project, require_live=False):
     expected = {}
     for line in sys.stdin:
         cid, name = line.strip().split()
@@ -121,6 +158,8 @@ def check(project):
     live = probe.query('cjbank_container_identity_info{job="node-exporter"}')
     stamp = probe.query('cjbank_container_identity_snapshot_timestamp_seconds{job="node-exporter"}')
     assert len(stamp) == 1 and probe.fresh(stamp[0], 120)
+    if require_live:
+        assert abs(float(stamp[0]["value"][1]) - data["timestamp"]) < 0.01, "live snapshot not scraped yet"
     current = {(r["metric"].get("id"), r["metric"].get("container_name"))
                for r in live if float(r["value"][1]) == 1}
     shadow = {(r["id"], r["container_name"]) for r in data["containers"].values()}
@@ -131,15 +170,15 @@ def check(project):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("run", "check"))
+    parser.add_argument("mode", choices=("run", "check", "publish", "check-live"))
     parser.add_argument("project")
     args = parser.parse_args()
     if not PROJECT.fullmatch(args.project):
         parser.error("invalid project")
-    if args.mode == "run":
-        loop(args.project)
+    if args.mode in ("run", "publish"):
+        loop(args.project, live=args.mode == "publish")
     else:
-        check(args.project)
+        check(args.project, require_live=args.mode == "check-live")
 
 if __name__ == "__main__":
     try:
