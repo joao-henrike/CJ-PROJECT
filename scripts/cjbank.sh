@@ -36,6 +36,90 @@ obs_shadow_check(){
     docker exec -i "$id" python /collector/identity-shadow.py check "$p"
 }
 
+
+# The legacy timer belongs to the current user. Only this explicit migration
+# may stop it; a failed cutover must not leave two textfile writers running.
+IDENTITY_TIMER=cjbank-container-identity.timer
+IDENTITY_SERVICE=cjbank-container-identity.service
+obs_live_dc(){
+  [[ -f "$STATE/identity-runtime.env" && ! -L "$STATE/identity-runtime.env" ]] || die 'execute obs-live-preflight'
+  obs_dc --env-file "$STATE/identity-runtime.env" -f "$ROOT/infra/docker-compose.identity-live.yml" "$@"
+}
+obs_live_mode(){
+  local id
+  id=$(obs_dc ps -aq identity-shadow)
+  [[ -n "$id" ]] || return 1
+  docker inspect "$id" --format '{{range .Mounts}}{{println .Destination}}{{end}}' | grep -Fxq /metrics
+}
+obs_live_preflight(){
+  cached "$PY"
+  [[ $(id -u) != 0 ]] || die 'execute como usuario normal'
+  local exporter source path tmp project
+  project=$(obs_project)
+  [[ "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die 'projeto invalido'
+  path="$ROOT/infra/.autoscaler-metrics"
+  [[ -d "$path" && ! -L "$path" && $(realpath -e "$path") == "$path" ]] || die 'diretorio de metricas invalido'
+  exporter=$(main_dc ps -q node-exporter)
+  [[ -n "$exporter" ]] || die 'node-exporter nao iniciado'
+  source=$(docker inspect "$exporter" --format '{{range .Mounts}}{{if eq .Destination "/var/lib/node_exporter/textfile"}}{{.Source}}{{end}}{{end}}')
+  [[ "$source" == "$path" ]] || die 'mount real do node-exporter diverge do repositorio'
+  docker run --rm --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --mount "type=bind,source=$path,target=/metrics" --entrypoint python "$PY" -c '
+import os,pathlib,tempfile
+p=pathlib.Path("/metrics/container-identity.prom")
+assert not p.is_symlink() and (not p.exists() or p.is_file())
+fd,name=tempfile.mkstemp(prefix=".identity-permission-",suffix=".tmp",dir=p.parent)
+try:
+    with os.fdopen(fd,"w") as f: f.write("permission probe\n")
+finally:
+    os.unlink(name)
+print("PASS: permissao real de escrita, nenhum arquivo .prom alterado")'
+  [[ ! -L "$STATE/identity-runtime.env" ]] || die 'env local invalido'
+  tmp=$(mktemp "$STATE/identity-env-XXXXXXXX")
+  printf 'CJ_IDENTITY_UID=%s\nCJ_IDENTITY_GID=%s\n' "$(id -u)" "$(id -g)" > "$tmp"
+  mv -f "$tmp" "$STATE/identity-runtime.env"
+  obs_live_dc config --format json | py -c '
+import json,sys
+c=json.load(sys.stdin); s=c["services"]["identity-shadow"]
+assert s["command"][-2:]==["publish",c["name"]]
+assert s["read_only"] and s["user"]!="0:0" and "ALL" in s["cap_drop"]
+assert not s.get("privileged") and not s.get("ports")
+v={x["target"]:x for x in s["volumes"]}
+assert set(v)=={"/collector/identity-shadow.py","/collector/observability-probe.py","/metrics"}
+assert all(v[k]["read_only"] for k in v if k!="/metrics")
+assert not v["/metrics"].get("read_only") and v["/metrics"]["source"]==sys.argv[1]
+print("PASS: overlay de publicacao validado, sem socket, portas ou arquivos secretos")' "$path"
+}
+obs_live_wait(){
+  local p="$1" id="$2" prev=0 good=0 seq result='' i
+  for i in {1..40}; do
+    if result=$(docker ps --filter "label=com.docker.compose.project=$p" --no-trunc --format '{{.ID}} {{.Names}}' |
+      docker exec -i "$id" python /collector/identity-shadow.py check-live "$p" 2>&1); then
+      seq=$(printf '%s\n' "$result" | awk '/^shadow sequence:/ {print $3}')
+      if [[ "$seq" =~ ^[0-9]+$ ]] && (( seq > prev )); then
+        printf '%s\n' "$result"
+        prev=$seq; good=$((good+1))
+        if (( good>=2 )); then
+          note 'PASS: dois snapshots live distintos efetivamente coletados pelo Prometheus'
+          return 0
+        fi
+      fi
+    else
+      good=0
+    fi
+    sleep 5
+  done
+  printf '%s\n' "$result"
+  docker logs --tail 15 "$id" >&2 || true
+  return 1
+}
+obs_restore_timer(){
+  # Stop the new writer first. Never resume the old writer if stopping fails.
+  obs_live_dc stop identity-shadow || { note 'CRITICAL: coletor nao parou; nao reativar timer concorrente'; return 1; }
+  systemctl --user enable --now "$IDENTITY_TIMER" || return 1
+  systemctl --user start "$IDENTITY_SERVICE" || return 1
+  note 'PASS: timer anterior reativado; conferir snapshot com obs-probe'
+}
+
 runtime_dc(){
   main_dc --profile mobile "$@"
 }
@@ -273,6 +357,10 @@ CJ-PROJECT - scripts/cjbank.sh
   obs-shadow-start            inicia coletor paralelo sem substituir metricas
   obs-shadow-check            exige paridade em dois snapshots consecutivos distintos
   obs-shadow-stop             para somente coletor paralelo
+  obs-live-preflight          valida montagem e permissao de publicacao
+  obs-live-migrate --confirm  troca timer legado por coletor Docker
+  obs-live-check              verifica duas coletas reais do coletor definitivo
+  obs-live-rollback --confirm restaura timer legado (para o coletor Docker)
   runtime-plan                compara overlays permanentes sem alterar containers
   mobile-local MODO --confirm recria somente mobile (web ou native), imagem local atual
   mobile-check [IMAGEM]       valida imagem local, sem rede
@@ -464,6 +552,7 @@ restore-check)
   note 'PASS: restore logico isolado; nao certifica RPO/RTO ou recuperacao de volumes'
   ;;
 obs-shadow-start)
+  if obs_live_mode; then die 'coletor live ja configurado; use obs-live-check'; fi
   cached "$PY"
   project=$(obs_project)
   obs_dc config --format json | py -c '
@@ -502,7 +591,48 @@ obs-shadow-check)
   die 'paridade recorrente nao confirmada; manter coletor atual'
   ;;
 obs-shadow-stop)
+  if obs_live_mode; then die 'coletor live configurado; use obs-live-rollback'; fi
   obs_dc stop identity-shadow
+  ;;
+obs-live-preflight)
+  obs_live_preflight
+  note 'PASS: preflight; coletor atual e timer nao alterados'
+  ;;
+obs-live-migrate)
+  [[ "${2:-}" == --confirm ]] || die 'use --confirm para substituir o timer do usuario'
+  if obs_live_mode; then die 'coletor live ja configurado; use obs-live-check'; fi
+  [[ $(systemctl --user is-enabled "$IDENTITY_TIMER") == enabled ]] || die 'timer legado nao esta habilitado'
+  systemctl --user is-active --quiet "$IDENTITY_TIMER" || die 'timer legado nao esta ativo'
+  project=$(obs_project)
+  id=$(obs_dc ps -q identity-shadow)
+  [[ -n "$id" ]] || die 'coletor shadow ausente'
+  obs_shadow_check "$project" "$id"
+  obs_live_preflight
+  # From here a failure attempts a rollback. No volume or principal service is recreated.
+  trap 'rc=$?; trap - EXIT; if (( rc != 0 )); then note "ROLLBACK: restaurando timer anterior"; obs_restore_timer || note "CRITICAL: rollback nao confirmado; verificar estado manualmente"; fi; exit "$rc"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  systemctl --user disable --now "$IDENTITY_TIMER"
+  systemctl --user stop "$IDENTITY_SERVICE"
+  if systemctl --user is-active --quiet "$IDENTITY_TIMER" || systemctl --user is-active --quiet "$IDENTITY_SERVICE"; then die 'writer anterior ainda ativo'; fi
+  obs_live_dc up -d --no-deps --no-build --pull never --force-recreate identity-shadow
+  id=$(obs_live_dc ps -q identity-shadow)
+  [[ -n "$id" ]] || die 'coletor live nao iniciado'
+  obs_live_wait "$project" "$id" || die 'paridade da publicacao nao confirmada'
+  trap - EXIT INT TERM
+  note 'PASS: migracao do coletor; timer legado desabilitado, metricas reais preservadas'
+  ;;
+obs-live-check)
+  obs_live_mode || die 'coletor live nao configurado'
+  if systemctl --user is-active --quiet "$IDENTITY_TIMER" || systemctl --user is-active --quiet "$IDENTITY_SERVICE"; then die 'writer legado ainda ativo'; fi
+  project=$(obs_project); id=$(obs_live_dc ps -q identity-shadow)
+  [[ -n "$id" ]] || die 'coletor live parado'
+  obs_live_wait "$project" "$id" || die 'paridade live nao confirmada'
+  ;;
+obs-live-rollback)
+  [[ "${2:-}" == --confirm ]] || die 'use --confirm para restaurar o coletor antigo'
+  obs_live_mode || die 'coletor live nao configurado'
+  obs_restore_timer
   ;;
 obs-probe)
   cached "$PY"
