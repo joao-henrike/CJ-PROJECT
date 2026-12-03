@@ -3,7 +3,7 @@
 
 Input: minimal facts produced by trusted orchestration for this invocation.
 Uses the existing decision functions and the real Prometheus API.
-Does not overwrite autoscaler.prom until the new writer is homologated.
+Preview by default; explicit publish mode writes only complete dry-run evaluations.
 """
 import importlib.util
 import json
@@ -38,7 +38,7 @@ def sanitize_config(cfg):
         "pools": {s: int(services[s]["environment"]["DB_POOL_MAX_SIZE"]) for s in policy.DB_SERVICES},
     }
 
-def evaluate(data):
+def evaluate(data, publish=False):
     now = time.time()
     age = now - data["captured_at"]
     if not 0 <= age <= 30:
@@ -113,12 +113,39 @@ def evaluate(data):
             print("REVIEW: metrics unavailable for",s,type(exc).__name__)
     r("cycle_success",valid==len(SERVICES))
     print(f"valid evaluations: {valid}/{len(SERVICES)}")
-    # Only preview the exact textfile schema. Do not publish on the main stack.
     rendered=policy.render_metrics(m)
     if not rendered.endswith("\n"):
         raise ValueError("metric rendering failed")
-    print("PASS: real decision preview; no Docker mutation or production metric writes")
-    return 0 if valid==len(SERVICES) else 2
+    if valid != len(SERVICES):
+        print("REVIEW: incomplete evaluation; existing snapshot not renewed")
+        return 2
+    if not publish:
+        print("PASS: real decision preview; no Docker mutation or production metric writes")
+        return 0
+    if not 0 <= time.time() - data["captured_at"] <= 90:
+        raise ValueError("inventory expired before publication")
+    directory=Path("/metrics")
+    target=directory/"autoscaler.prom"
+    if target.is_symlink() or (target.exists() and not target.is_file()):
+        raise ValueError("invalid target")
+    # Keep the capture timestamp rather than presenting old input as fresh.
+    stamp=m[("cycle_timestamp_seconds",None)]
+    policy.publish_metrics(m,directory)
+    print("PASS: atomic dry-run snapshot published",flush=True)
+    deadline=time.monotonic()+45
+    while time.monotonic()<deadline:
+        try:
+            q=lambda metric: policy.query('cjbank_autoscaler_'+metric+'{job="node-exporter"}')
+            if abs(q("cycle_timestamp_seconds")-stamp)<0.001 and q("cycle_success")==1 and q("dry_run")==1:
+                n=policy.query('count(cjbank_autoscaler_evaluation_valid{job="node-exporter"} == 1)')
+                if n==len(SERVICES):
+                    print("PASS: Prometheus confirms current dry-run snapshot, 4/4 valid evaluations")
+                    return 0
+        except (OSError,ValueError,KeyError,RuntimeError):
+            pass
+        time.sleep(3)
+    print("REVIEW: snapshot written but Prometheus confirmation timed out")
+    return 2
 
 def main():
     mode=sys.argv[1]
@@ -128,8 +155,8 @@ def main():
         raw=sys.stdin.read()
         rows=json.loads(raw) if raw.lstrip().startswith("[") else [json.loads(x) for x in raw.splitlines() if x.strip()]
         print(json.dumps({"counts":inventory(raw),"legacy_running":any(r.get("Service")=="autoscaler" and r.get("State")=="running" for r in rows)}))
-    elif mode=="evaluate":
-        return evaluate(json.load(sys.stdin))
+    elif mode in ("evaluate","publish"):
+        return evaluate(json.load(sys.stdin),publish=mode=="publish")
     else:
         raise ValueError("unknown mode")
     return 0
