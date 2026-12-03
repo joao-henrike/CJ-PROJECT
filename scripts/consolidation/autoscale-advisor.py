@@ -60,7 +60,7 @@ def evaluate(data, publish=False):
     r = lambda n,v,s=None: policy.record(m,n,v,s)
     r("dry_run", 1)
     r("cycle_success", 0)
-    r("cycle_timestamp_seconds", now)
+    r("cycle_timestamp_seconds", data["captured_at"])
     memory = policy.query('node_memory_MemAvailable_bytes{job="node-exporter"}')
     memory_age = policy.query('time() - timestamp(node_memory_MemAvailable_bytes{job="node-exporter"})')
     if not 0 <= memory_age <= 45 or memory < 0:
@@ -93,7 +93,17 @@ def evaluate(data, publish=False):
             r("scraped_replicas",scraped,s)
             if scraped != all_targets or scraped != running or not 0 <= scrape_age <= 45:
                 raise ValueError("incomplete discovery")
+            counter='bank_http_workload_requests_total'+selector
+            if policy.query('min(time()-timestamp('+counter+'))')<0:
+                raise ValueError("workload sample in future")
             rps=policy.workload_rps(s,running)
+            if s!="frontend":
+                for metric in ("bank_http_inflight_requests","bank_http_inflight_capacity"):
+                    series=metric+selector
+                    if policy.query('count((time()-timestamp('+series+') >= 0) and (time()-timestamp('+series+') <= 45))')!=running:
+                        raise ValueError("admission samples stale")
+                if policy.query('count(bank_http_inflight_capacity'+selector+' > 0)')!=running:
+                    raise ValueError("invalid admission capacity")
             sat=0.0 if s=="frontend" else policy.backend_saturation(s,running)
             if rps<0 or sat<0:
                 raise ValueError("negative metrics")
