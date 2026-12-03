@@ -24,6 +24,18 @@ main_dc(){
   dc --env-file "$ROOT/infra/.env" -f "$ROOT/infra/docker-compose.yml" -f "$ROOT/infra/docker-compose.https.yml" -f "$ROOT/infra/docker-compose.security.yml" -f "$ROOT/infra/docker-compose.pqc.yml" -f "$ROOT/infra/docker-compose.runtime.yml" --profile https "$@"
 }
 
+obs_dc(){
+  main_dc -f "$ROOT/infra/docker-compose.observability.yml" --profile identity-shadow "$@"
+}
+obs_project(){
+  main_dc config --format json | py -c 'import json,sys; print(json.load(sys.stdin)["name"])'
+}
+obs_shadow_check(){
+  local p="$1" id="$2"
+  docker ps --filter "label=com.docker.compose.project=$p" --no-trunc --format '{{.ID}} {{.Names}}' |
+    docker exec -i "$id" python /collector/identity-shadow.py check "$p"
+}
+
 runtime_dc(){
   main_dc --profile mobile "$@"
 }
@@ -258,6 +270,9 @@ CJ-PROJECT - scripts/cjbank.sh
   backup                      dumps privados MariaDB e PostgreSQL
   restore-check PASTA         restaura dumps em containers novos sem rede
   obs-probe                   audita identidade cAdvisor e Prometheus sem socket
+  obs-shadow-start            inicia coletor paralelo sem substituir metricas
+  obs-shadow-check            exige paridade em dois snapshots consecutivos distintos
+  obs-shadow-stop             para somente coletor paralelo
   runtime-plan                compara overlays permanentes sem alterar containers
   mobile-local MODO --confirm recria somente mobile (web ou native), imagem local atual
   mobile-check [IMAGEM]       valida imagem local, sem rede
@@ -447,6 +462,47 @@ restore-check)
   docker exec -i "$b" pg_restore -U restore_lab -d restore_lab --exit-on-error --single-transaction --no-owner --no-privileges < "$d/zabbix.dump"
   docker exec "$b" psql -U restore_lab -d restore_lab -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM information_schema.tables WHERE table_schema='public'"
   note 'PASS: restore logico isolado; nao certifica RPO/RTO ou recuperacao de volumes'
+  ;;
+obs-shadow-start)
+  cached "$PY"
+  project=$(obs_project)
+  obs_dc config --format json | py -c '
+import json,sys
+c=json.load(sys.stdin); s=c["services"]["identity-shadow"]
+assert s["command"][-1]==c["name"],"COMPOSE_PROJECT_NAME precisa coincidir"
+assert s["read_only"] and str(s["user"])=="65534:65534"
+assert not s.get("privileged") and not s.get("ports") and "ALL" in s["cap_drop"]
+assert all(v["read_only"] and v["target"] in ("/collector/identity-shadow.py","/collector/observability-probe.py") for v in s["volumes"])
+print("PASS: configuracao restrita do coletor paralelo")'
+  obs_dc up -d --no-deps --no-build --pull never identity-shadow
+  note 'Coletor paralelo iniciado; manter systemd atual ate prova de paridade'
+  ;;
+obs-shadow-check)
+  project=$(obs_project)
+  id=$(obs_dc ps -q identity-shadow)
+  [[ -n "$id" ]] || die 'coletor paralelo nao iniciado'
+  prev=0
+  good=0
+  for i in {1..36}; do
+    if result=$(obs_shadow_check "$project" "$id" 2>&1); then
+      seq=$(printf '%s\n' "$result" | awk '/^shadow sequence:/ {print $3}')
+      if [[ "$seq" =~ ^[0-9]+$ ]] && (( seq > prev )); then
+        printf '%s\n' "$result"
+        prev=$seq
+        good=$((good+1))
+        if (( good>=2 )); then note 'PASS: dois snapshots distintos com paridade exata; systemd ainda ativo'; exit 0; fi
+      fi
+    else
+      good=0
+    fi
+    sleep 5
+  done
+  printf '%s\n' "$result"
+  docker logs --tail 12 "$id" >&2
+  die 'paridade recorrente nao confirmada; manter coletor atual'
+  ;;
+obs-shadow-stop)
+  obs_dc stop identity-shadow
   ;;
 obs-probe)
   cached "$PY"
