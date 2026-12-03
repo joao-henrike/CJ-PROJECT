@@ -364,6 +364,7 @@ CJ-PROJECT - scripts/cjbank.sh
   backup                      dumps privados MariaDB e PostgreSQL
   restore-check PASTA         restaura dumps em containers novos sem rede
   obs-probe                   audita identidade cAdvisor e Prometheus sem socket
+  obs-audit                   audita metricas reais, targets, regras e readiness
   obs-shadow-start            inicia coletor paralelo sem substituir metricas
   obs-shadow-check            exige paridade em dois snapshots consecutivos distintos
   obs-shadow-stop             para somente coletor paralelo
@@ -692,6 +693,15 @@ autoscale-watch)
     fi
     sleep 90
   done
+  ;;
+obs-audit)
+  cached "$PY"
+  project=$(obs_project)
+  [[ "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die 'projeto invalido'
+  network="$project"_observability_net
+  [[ $(docker network inspect "$network" --format '{{index .Labels "com.docker.compose.project"}}') == "$project" ]] || die 'rede de observabilidade divergente'
+  docker ps --filter "label=com.docker.compose.project=$project" --no-trunc --format '{{.ID}} {{.Names}}' |
+    docker run --rm -i --pull never --network "$network" --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --memory 128m --pids-limit 32 -e PYTHONDONTWRITEBYTECODE=1 --mount "type=bind,source=$ROOT/scripts/consolidation/observability-probe.py,target=/audit/observability-probe.py,readonly" --mount "type=bind,source=$ROOT/scripts/consolidation/observability-audit.py,target=/audit/audit.py,readonly" --entrypoint python "$PY" /audit/audit.py "$project"
   ;;
 obs-probe)
   cached "$PY"
