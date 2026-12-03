@@ -118,6 +118,44 @@ def unlock(blob,password):
     aad=blob[:offset+28]
     return json.loads(AESGCM(derive(password,salt)).decrypt(nonce,blob[offset+28:],aad))
 
+def restore_test(obj):
+    root=Path("/restore")
+    if not root.is_dir() or any(root.iterdir()):
+        raise PrivateCheckError("RESTORE_ROOT_NOT_EMPTY")
+    # Only the fixed validated relative paths are used. No live mounts.
+    for name in obj["directories"]:
+        (root/name).mkdir(parents=True,mode=0o700)
+    (root/"infra").mkdir(mode=0o700,exist_ok=True)
+    for name,item in obj["files"].items():
+        p=root/name
+        with os.fdopen(os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600),"wb") as f:
+            f.write(base64.b64decode(item["data"],validate=True))
+            os.fchown(f.fileno(),item["uid"],item["gid"])
+            os.fchmod(f.fileno(),item["mode"])
+    for name,item in obj["directories"].items():
+        p=root/name
+        os.chown(p,item["uid"],item["gid"],follow_symlinks=False)
+        os.chmod(p,item["mode"])
+    recovered={"version":1,"files":{},"directories":{}}
+    for name in obj["files"]:
+        recovered["files"][name]=checked("RESTORED_FILE:"+name,read_file,root/name)
+    for name in obj["directories"]:
+        s=(root/name).lstat()
+        if not stat.S_ISDIR(s.st_mode):
+            raise PrivateCheckError("RESTORED_DIRECTORY_TYPE")
+        recovered["directories"][name]={"mode":stat.S_IMODE(s.st_mode),"uid":s.st_uid,"gid":s.st_gid}
+    if recovered!=obj:
+        raise PrivateCheckError("RESTORED_CONTENT_OR_METADATA")
+    count=checked("RESTORED_VALIDATE",validate,recovered)
+    # Exercise the expected reader of both internal credential volumes.
+    for name in ("mitre_webhook_secret/mitre-token","postgres_monitor_secret/postgres-password"):
+        f=recovered["files"][name]
+        d=recovered["directories"][name.split("/")[0]]
+        if (f["uid"],f["gid"],f["mode"])!=(0,65534,0o440) or (d["uid"],d["gid"],d["mode"])!=(0,65534,0o750):
+            raise PrivateCheckError("CREDENTIAL_PERMISSIONS:"+name)
+    print(f"PASS: {count} files restored in isolated tmpfs; exact bytes, UID, GID, modes and certificate validation")
+    print("PASS: internal credential file and directory permission contracts")
+
 def inspect_inputs():
     obj=checked("CAPTURE",capture)
     count=checked("VALIDATE",validate,obj)
@@ -156,11 +194,15 @@ def main():
         sys.stdout.buffer.write(blob)
         sys.stdout.buffer.flush()
         print(f"PASS: {count} private files; authenticated encryption and in-memory round-trip",file=sys.stderr)
-    elif mode=="verify":
+    elif mode in ("verify","restore-test"):
         with Path("/bundle").open("rb") as f:
             blob=f.read(MAX+129)
-        count=checked("VERIFY_PAYLOAD",validate,checked("AUTHENTICATE_BUNDLE",unlock,blob,password))
-        print(f"PASS: authenticated bundle decrypted in memory; {count} files, certificate pairs and internal credential formats")
+        obj=checked("AUTHENTICATE_BUNDLE",unlock,blob,password)
+        count=checked("VERIFY_PAYLOAD",validate,obj)
+        if mode=="restore-test":
+            checked("RESTORE_TEST",restore_test,obj)
+        else:
+            print(f"PASS: authenticated bundle decrypted in memory; {count} files, certificate pairs and internal credential formats")
     else:
         raise ValueError("unknown mode")
     return 0
