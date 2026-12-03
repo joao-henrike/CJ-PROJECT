@@ -59,3 +59,67 @@ obs_alert_delivery(){
   [[ $(persist_mount "$id" /app/output) == "$project"_mitre_audit_events ]] || die 'volume auditoria divergente'
   docker exec -i "$id" python - < "$ROOT/scripts/consolidation/alert-delivery-test.py"
 }
+
+worker_dc(){
+  [[ -f "$STATE/worker-runtime.env" && ! -L "$STATE/worker-runtime.env" ]] || die 'worker nao preparado'
+  main_dc --env-file "$STATE/worker-runtime.env" -f "$ROOT/infra/docker-compose.autoscale-worker.yml" --profile autoscale-worker "$@"
+}
+worker_active(){
+  local project
+  project=$(obs_project)
+  [[ -n $(docker ps -q --filter "label=com.docker.compose.project=$project" --filter 'label=com.docker.compose.service=autoscale-worker') ]]
+}
+worker_start(){
+  [[ "$1" == --confirm ]] || die 'use --confirm para iniciar worker dry-run'
+  [[ $(id -u) != 0 ]] || die 'execute como usuario normal'
+  cached "$PY"
+  obs_live_preflight
+  [[ ! -L "$STATE/worker-input" && ! -L "$STATE/worker-runtime.env" ]] || die 'worker state invalido'
+  mkdir -m 700 -p "$STATE/worker-input"
+  [[ $(realpath -e "$STATE/worker-input") == "$STATE/worker-input" ]] || die 'worker input invalido'
+  [[ "$STATE" != *'$'* && "$STATE" != *$'\n'* && "$STATE" != *"'"* ]] || die 'caminho requer revisao'
+  printf "CJ_WORKER_UID=%s\nCJ_WORKER_GID=%s\nCJ_WORKER_INPUT='%s'\n" "$(id -u)" "$(id -g)" "$STATE/worker-input" > "$STATE/worker-runtime.env"
+  worker_dc config --format json | py -c '
+import json,sys
+s=json.load(sys.stdin)["services"]["autoscale-worker"]
+assert s["read_only"] and "ALL" in s["cap_drop"] and not s.get("privileged") and not s.get("ports") and not s.get("secrets")
+assert set(s.get("environment",{}))=={"PYTHONDONTWRITEBYTECODE","PYTHONUNBUFFERED"}
+v={x["target"]:x for x in s["volumes"]}
+assert set(v)=={"/policy/autoscale-local.py","/policy/advisor.py","/policy/worker.py","/input","/metrics"}
+assert all(x.get("read_only") for k,x in v.items() if k!="/metrics")
+assert set(s["networks"])=={"observability_net"}
+print("PASS: worker sem socket, portas ou segredos")'
+  worker_dc up -d --no-deps --no-build --pull never autoscale-worker
+  note 'PASS: worker iniciado; precisa de inventario renovado por autoscale-feed-watch'
+}
+worker_feed(){
+  [[ "$1" == --confirm ]] || die 'use --confirm'
+  worker_active || die 'worker nao ativo'
+  local tmp
+  [[ -d "$STATE/worker-input" && ! -L "$STATE/worker-input" ]] || die 'worker input invalido'
+  tmp=$(mktemp "$STATE/worker-input/.capture-XXXXXXXX")
+  if bash "$ROOT/scripts/cjbank.sh" autoscale-capture > "$tmp"; then
+    mv -f -- "$tmp" "$STATE/worker-input/inventory.json"
+    note 'PASS: inventario minimo renovado'
+  else
+    rm -f -- "$tmp"
+    return 1
+  fi
+}
+worker_watch(){
+  [[ "$1" == --confirm ]] || die 'use --confirm'
+  note 'Feeder CLI foreground: Ctrl+C encerra; worker nunca renova dados vencidos.'
+  while worker_active; do
+    worker_feed --confirm || note 'REVIEW: inventario nao renovado'
+    sleep 15
+  done
+}
+worker_status(){
+  worker_dc ps autoscale-worker
+  worker_dc logs --tail 15 autoscale-worker
+}
+worker_stop(){
+  [[ "$1" == --confirm ]] || die 'use --confirm'
+  worker_dc stop autoscale-worker
+  note 'PASS: worker parado; snapshots expiram naturalmente'
+}
