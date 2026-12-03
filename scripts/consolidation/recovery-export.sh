@@ -1,0 +1,57 @@
+# Explicit user-selected independent filesystem. All payloads encrypted before
+# writing; no plaintext export and no network. Does not delete source backups.
+recovery_capsule_run(){
+  local image="$1" mode="$2"; shift 2
+  docker run --rm -i --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --memory 384m --pids-limit 32 --mount "type=bind,source=$ROOT/scripts/consolidation/recovery-capsule.py,target=/capsule.py,readonly" "$@" --entrypoint python "$image" /capsule.py "$mode"
+}
+recovery_export(){
+  [[ "$1" == --confirm ]] || die 'uso: recovery-export --confirm DESTINO BACKUP MONITOR_BACKUP PRIVATE_BACKUP'
+  local dest sql mon priv d image private_password='' confirmation=''
+  dest=$(realpath -e "${2:?destino em filesystem independente}")
+  sql=$(realpath -e "${3:?backup SQL}")
+  mon=$(realpath -e "${4:?backup monitoramento}")
+  priv=$(realpath -e "${5:?backup privado}")
+  [[ -d "$dest" && -w "$dest" && "$dest" != / && "$dest" != "$ROOT" && "$dest" != "$ROOT/"* ]] || die 'destino externo invalido'
+  [[ $(stat -c %d "$dest") != "$(stat -c %d "$STATE")" ]] || die 'destino deve estar em filesystem diferente do repositorio'
+  [[ "$(dirname "$sql")" == "$STATE" && "$(basename "$sql")" =~ ^backup-[A-Za-z0-9]+$ ]] || die 'backup SQL invalido'
+  [[ "$(dirname "$mon")" == "$STATE" && "$(basename "$mon")" =~ ^monitor-backup-[A-Za-z0-9]+$ ]] || die 'backup monitoramento invalido'
+  [[ "$(dirname "$priv")" == "$STATE" && "$(basename "$priv")" =~ ^private-backup-[A-Za-z0-9]+$ ]] || die 'backup privado invalido'
+  image=$(private_image)
+  note 'Crie uma frase-senha exclusiva para a capsula externa. A senha do bundle privado interno tambem sera necessaria para recupera-lo.'
+  private_passphrase
+  IFS= read -r -s -p 'Confirme a frase-senha da capsula: ' confirmation </dev/tty || die 'leitura cancelada'
+  printf '\n' >&2
+  [[ "$private_password" == "$confirmation" ]] || die 'confirmacao divergente'
+  unset confirmation
+  d=$(mktemp -d "$dest/cjbank-recovery-XXXXXXXX")
+  if ! printf '%s\n' "$private_password" | recovery_capsule_run "$image" seal \
+    --mount "type=bind,source=$sql,target=/source/sql,readonly" \
+    --mount "type=bind,source=$mon,target=/source/monitor,readonly" \
+    --mount "type=bind,source=$priv,target=/source/private,readonly" > "$d/recovery.cjcap"; then
+    unset private_password
+    note "REVIEW: capsula incompleta: $d"
+    return 1
+  fi
+  if ! printf '%s\n' "$private_password" | recovery_capsule_run "$image" verify --mount "type=bind,source=$d/recovery.cjcap,target=/capsule,readonly"; then
+    unset private_password
+    note "REVIEW: verificacao falhou: $d"
+    return 1
+  fi
+  unset private_password
+  (cd "$d"; sha256sum recovery.cjcap > SHA256SUMS; sha256sum -c --strict SHA256SUMS)
+  sync -f "$d"
+  note "RECOVERY_CAPSULE=$d/recovery.cjcap"
+  note 'PASS: tres backups cifrados e verificados em filesystem diferente'
+  note 'LIMIT: confirme que o destino e outro dispositivo fisico; a capsula ainda exige ferramenta de extracao/reinstalacao homologada.'
+}
+recovery_capsule_check(){
+  local f image private_password=''
+  f=$(realpath -e "${1:?arquivo recovery.cjcap}")
+  [[ -f "$f" && ! -L "$f" && -s "$f" && $(basename "$f") == recovery.cjcap ]] || die 'capsula invalida'
+  image=$(private_image)
+  private_passphrase
+  if ! printf '%s\n' "$private_password" | recovery_capsule_run "$image" verify --mount "type=bind,source=$f,target=/capsule,readonly"; then
+    unset private_password; return 1
+  fi
+  unset private_password
+}
