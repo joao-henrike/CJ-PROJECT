@@ -50,3 +50,41 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning, asset: identity-shadow}
             exp_annotations: {summary: "Snapshot de identidade ausente ou desatualizado"}
+  - interval: 15s
+    input_series:
+      - series: 'cjbank_autoscaler_cycle_timestamp_seconds{job="node-exporter"}'
+        values: '0+0x20'
+      - series: 'cjbank_autoscaler_cycle_success{job="node-exporter"}'
+        values: '1+0x20'
+      - series: 'cjbank_autoscaler_dry_run{job="node-exporter"}'
+        values: '1+0x20'
+      - series: 'cjbank_autoscaler_evaluation_valid{job="node-exporter",service="frontend"}'
+        values: '1+0x20'
+      - series: 'cjbank_autoscaler_evaluation_valid{job="node-exporter",service="auth-service"}'
+        values: '1+0x20'
+      - series: 'cjbank_autoscaler_evaluation_valid{job="node-exporter",service="accounts-api"}'
+        values: '1+0x20'
+      - series: 'cjbank_autoscaler_evaluation_valid{job="node-exporter",service="payments-service"}'
+        values: '1+0x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: CJBankAutoscalerSnapshotStale
+        exp_alerts:
+          - exp_labels: {severity: warning, asset: autoscaler}
+            exp_annotations: {summary: "Snapshot autoscaler ausente, incompleto ou desatualizado"}
+  - interval: 15s
+    input_series:
+      - series: 'cjbank_autoscaler_cycle_timestamp_seconds{job="node-exporter"}'
+        values: '0+15x20'
+      - series: 'cjbank_autoscaler_cycle_success{job="node-exporter"}'
+        values: '1+0x20'
+      - series: 'cjbank_autoscaler_dry_run{job="node-exporter"}'
+        values: '1+0x20'
+      - series: 'cjbank_autoscaler_evaluation_valid{job="node-exporter",service="frontend"}'
+        values: '1+0x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: CJBankAutoscalerSnapshotStale
+        exp_alerts:
+          - exp_labels: {severity: warning, asset: autoscaler}
+            exp_annotations: {summary: "Snapshot autoscaler ausente, incompleto ou desatualizado"}
