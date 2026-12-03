@@ -18,7 +18,9 @@ MAX=4*1024*1024
 REQUIRED={"infra/.env","infra/.local-ca/ca.crt","infra/.local-ca/ca.key",
           "infra/.local-ca/server.crt","infra/.local-ca/server.key",
           "mitre_webhook_secret/mitre-token","postgres_monitor_secret/postgres-password"}
-OPTIONAL={"infra/.local-ca/ca.srl","infra/.local-ca/server.csr","infra/.local-ca/leaf.ext"}
+OPTIONAL={"infra/.local-ca/ca.srl","infra/.local-ca/server.csr","infra/.local-ca/leaf.ext",
+          # Historical environment snapshot: opaque private data, never activated automatically.
+          "infra/.local-ca/env-before-local-cjbank.bak"}
 SOURCES={"infra/.env":Path("/private/env")}
 for folder, mount in (("infra/.local-ca","/private/ca"),("mitre_webhook_secret","/private/mitre"),("postgres_monitor_secret","/private/pg")):
     for name in REQUIRED|OPTIONAL:
