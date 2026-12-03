@@ -1,0 +1,40 @@
+# Shadow only: no Docker socket, no secrets, no production textfile writes.
+# Use with the canonical Compose stack and profile identity-shadow.
+services:
+  identity-shadow:
+    profiles: ["identity-shadow"]
+    image: python:3.12-slim
+    user: "65534:65534"
+    working_dir: /collector
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    command: ["python", "/collector/identity-shadow.py", "run", "${COMPOSE_PROJECT_NAME:-cj-project}"]
+    volumes:
+      - type: bind
+        source: ../scripts/consolidation/identity-shadow.py
+        target: /collector/identity-shadow.py
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../scripts/consolidation/observability-probe.py
+        target: /collector/observability-probe.py
+        read_only: true
+        bind:
+          create_host_path: false
+    tmpfs:
+      - /state:rw,nosuid,nodev,noexec,size=4m,uid=65534,gid=65534,mode=0700
+    networks: [observability_net]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 32
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
