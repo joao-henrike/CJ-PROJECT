@@ -334,6 +334,7 @@ static_tests(){
 # Versioned recovery implementation; definitions only.
 source "$ROOT/scripts/consolidation/recovery.sh"
 source "$ROOT/scripts/consolidation/persistence-migrate.sh"
+source "$ROOT/scripts/consolidation/volume-backup.sh"
 
 mobile_check(){
   local img="$1"
@@ -363,6 +364,8 @@ CJ-PROJECT - scripts/cjbank.sh
   recovery-plan               inventaria volumes reais e metodos de recuperacao
   persistence-plan            valida destinos e overlay de persistencia sem migrar
   persistence-migrate --confirm migra tres volumes com parada limitada de monitoramento
+  volumes-backup-plan        valida oito volumes e espaco sem parar servicos
+  volumes-backup --confirm   arquiva volumes de monitoramento com parada controlada
   restore-check PASTA         restaura dumps em containers novos sem rede
   obs-probe                   audita identidade cAdvisor e Prometheus sem socket
   obs-audit                   audita metricas reais, targets, regras e readiness
@@ -541,6 +544,8 @@ backend-build)
   trap 'suite down >/dev/null 2>&1 || true' EXIT
   suite up --build --abort-on-container-exit --exit-code-from backend-tests
   ;;
+volumes-backup-plan) monitor_preflight ;;
+volumes-backup) monitor_backup "${2:-}" ;;
 persistence-migrate) persistence_migrate "${2:-}" ;;
 persistence-plan)
   cached "$PY"
