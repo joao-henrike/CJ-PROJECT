@@ -356,6 +356,7 @@ CJ-PROJECT - scripts/cjbank.sh
   backend-build               pytest isolado via Compose de teste (build explicito)
   backup                      dumps privados MariaDB e PostgreSQL
   recovery-plan               inventaria volumes reais e metodos de recuperacao
+  persistence-plan            valida destinos e overlay de persistencia sem migrar
   restore-check PASTA         restaura dumps em containers novos sem rede
   obs-probe                   audita identidade cAdvisor e Prometheus sem socket
   obs-audit                   audita metricas reais, targets, regras e readiness
@@ -533,6 +534,48 @@ backend-build)
   [[ -z $(docker ps -aq --filter "label=com.docker.compose.project=$p") ]] || die 'suite ja existe'
   trap 'suite down >/dev/null 2>&1 || true' EXIT
   suite up --build --abort-on-container-exit --exit-code-from backend-tests
+  ;;
+persistence-plan)
+  cached "$PY"
+  project=$(obs_project)
+  main_dc -f "$ROOT/infra/docker-compose.persistence.yml" config --format json | py -c '
+import json,sys
+c=json.load(sys.stdin)
+for service,key,dest in (("zabbix-server","zabbix_snmptraps","/var/lib/zabbix/snmptraps"),("zabbix-server","zabbix_export","/var/lib/zabbix/export"),("alertmanager","alertmanager_data","/alertmanager")):
+    assert key in c["volumes"]
+    matches=[v for v in c["services"][service]["volumes"] if v["target"]==dest]
+    assert len(matches)==1 and matches[0]["type"]=="volume" and matches[0]["source"]==key
+assert any(v.split(":")[0]=="/var/lib/postgresql/data" for v in c["services"]["postgres-monitor-init"]["tmpfs"])
+print("PASS: overlay candidato, tres volumes nomeados e PGDATA temporario")'
+  for service in zabbix-server alertmanager postgres-monitor-init; do
+    id=$(main_dc ps --all -q "$service")
+    [[ "$id" =~ ^[0-9a-f]{12,64}$ ]] || die "container unico esperado: $service"
+    [[ $(docker inspect "$id" --format '{{index .Config.Labels "com.docker.compose.project"}}') == "$project" ]] || die 'projeto divergente'
+    docker inspect "$id" | py -c '
+import json,sys
+c=json.load(sys.stdin)[0]
+targets={"zabbix-server":{"/var/lib/zabbix/snmptraps","/var/lib/zabbix/export"},"alertmanager":{"/alertmanager"},"postgres-monitor-init":{"/var/lib/postgresql/data"}}[sys.argv[1]]
+matches=[m for m in c["Mounts"] if m["Destination"] in targets]
+assert len(matches)==len(targets) and {m["Destination"] for m in matches}==targets
+assert all(m["Type"]=="volume" for m in matches)
+for m in matches: print(sys.argv[1],m["Destination"],m["Name"],c["State"]["Status"])' "$service"
+  done
+  id=$(main_dc ps --all -q postgres-monitor-init)
+  [[ $(docker inspect "$id" --format '{{.State.Status}} {{.State.ExitCode}}') == 'exited 0' ]] || die 'inicializador nao concluiu'
+  volume=$(docker inspect "$id" --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}')
+  [[ "$volume" =~ ^[0-9a-f]{64}$ ]] || die 'volume anonimo esperado'
+  [[ $(docker volume inspect "$volume" --format '{{.Driver}}') == local ]] || die 'driver local esperado'
+  [[ -z $(docker ps -q --filter "volume=$volume") ]] || die 'volume ainda utilizado por container ativo'
+  docker run --rm --pull never --network none --read-only --cap-drop ALL --cap-add DAC_OVERRIDE --security-opt no-new-privileges --user 0:0 --memory 64m --pids-limit 16 --mount "type=volume,source=$volume,target=/check,readonly,volume-nocopy" --entrypoint python "$PY" -c '
+import os
+with os.scandir("/check") as entries:
+    count=sum(1 for _ in entries)
+print("PGDATA init top-level entries:",count)
+if count:
+    print("REVIEW: preservar volume nao vazio; nao descartar")
+    raise SystemExit(2)
+print("PASS: PGDATA anonimo vazio")'
+  note 'PASS: plano declarativo e preflight; nenhum volume migrado ou servico recriado'
   ;;
 recovery-plan)
   cached "$PY"
