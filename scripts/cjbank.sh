@@ -351,6 +351,7 @@ source "$ROOT/scripts/consolidation/finalize-alert.sh"
 source "$ROOT/scripts/consolidation/finalize-recovery.sh"
 source "$ROOT/scripts/consolidation/finalize-r06-r07.sh"
 source "$ROOT/scripts/consolidation/finalize-core-restore.sh"
+source "$ROOT/scripts/consolidation/pqc-log-check.sh"
 
 mobile_check(){
   local img="$1"
@@ -399,6 +400,7 @@ CJ-PROJECT - scripts/cjbank.sh
   obs-audit                   audita metricas reais, targets, regras e readiness
   obs-functional              verifica API Grafana e historico real Zabbix
   obs-panel-queries           audita consultas Prometheus/Loki dos paineis
+  obs-pqc-log-check --confirm testa ingestao de um log diagnostico por replica
   obs-login-metrics-check     testa inicializacao real dos contadores de login
   obs-auth-metrics-deploy --confirm implanta patch local de metricas com rollback
   obs-alert-pipeline --confirm testa Prometheus temporario -> Alertmanager -> MITRE
@@ -760,6 +762,7 @@ obs-freshness-plan) obs_freshness_plan ;;
 obs-freshness-activate) obs_freshness_activate "${2:-}" ;;
 obs-alert-delivery) obs_alert_delivery "${2:-}" "${3:-}" ;;
 obs-login-metrics-check) obs_login_metrics_check ;;
+obs-pqc-log-check) obs_pqc_log_check "${2:-}" ;;
 obs-auth-metrics-deploy) auth_metrics_deploy "${2:-}" ;;
 obs-alert-pipeline) final_alert_pipeline "${2:-}" ;;
 autoscale-feed-timer-start) feed_timer_start "${2:-}" ;;
