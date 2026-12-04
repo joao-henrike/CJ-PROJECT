@@ -54,6 +54,7 @@ recovery_export(){
   unset private_password
   (cd "$d"; sha256sum recovery.cjcap > SHA256SUMS; sha256sum -c --strict SHA256SUMS)
   sync -f "$d"
+  recovery_last_capsule="$d/recovery.cjcap"
   note "RECOVERY_CAPSULE=$d/recovery.cjcap"
   if "$local_stage"; then
     note 'PASS: tres backups cifrados e verificados em staging local'
@@ -113,4 +114,17 @@ recovery_capsule_unpack(){
 recovery_export_local(){
   [[ "$1" == --confirm ]] || die 'use --confirm; capsula local nao substitui backup independente'
   recovery_export --local-stage "$STATE" "$2" "$3" "$4"
+}
+
+recovery_rehearse(){
+  [[ "$1" == --confirm ]] || die 'use --confirm; ensaio criptografado no mesmo disco'
+  local recovery_last_capsule=''
+  recovery_export_local "$1" "$2" "$3" "$4"
+  [[ -n "$recovery_last_capsule" && -s "$recovery_last_capsule" ]] || die 'capsula nao criada'
+  local directory
+  directory=$(dirname "$recovery_last_capsule")
+  (cd "$directory"; sha256sum -c --strict SHA256SUMS)
+  note 'Reintroduza a mesma frase-senha da capsula para testar a importacao.'
+  recovery_capsule_unpack --confirm "$recovery_last_capsule"
+  note 'PASS: ensaio local de exportacao e importacao; copia externa ainda pendente'
 }
