@@ -46,3 +46,27 @@ R06: regras novas testadas e ativas; entrega diagnóstica comprovada; resultados
 R07: roles conhecidas comparadas; restauração de arquivos e boot isolado comprovados; cápsula criada em dispositivo independente, verificada e reimportada; procedimentos documentados; recuperação funcional completa e roles/ACLs adicionais explicitamente tratadas. Não emitir PASS de recuperação integral somente com prontidão de containers.
 
 R08 permanece bloqueada até a revisão e aceite das lacunas de R06/R07. Nenhuma implementação nova deve ser considerada homologada antes dos resultados locais.
+
+## Rodada consolidada de homologação
+
+A entrega diagnóstica direta Alertmanager → MITRE passou no ambiente local, com firing e resolved. A cápsula local também passou: 22 arquivos autenticados, três conjuntos reimportados. Não é necessário repetir a geração da cápsula.
+
+Antes do comando consolidado, encerre o feeder foreground com Ctrl+C. O novo timer systemd do usuário é apenas uma fronteira de orquestração Docker CLI, criada a partir de scripts do projeto. Não recebe segredos, não executa Python no host, não monta socket Docker em containers, não altera linger nem instala pacotes. Depende de gerenciador systemd do usuário ativo. Para operação absolutamente sem systemd, mantenha o feeder foreground.
+
+```bash
+bash scripts/cjbank.sh r06-r07-finalize --confirm CAPSULA SQL:MONITOR:PRIVATE TOKEN_IMPORTADO [DESTINO]
+```
+
+O comando verifica a cápsula já existente, compara os arquivos reimportados, testa o core de APIs sobre o dump reimportado em lab descartável, prepara e testa um patch local de autenticação baseado na imagem ativa, preserva rollback e recria somente auth-service se necessário. Depois agenda o feeder, verifica dois snapshots distintos, executa um Prometheus diagnóstico temporário para testar firing/resolved até MITRE, repete as auditorias e testa consultas dos painéis. A recriação de auth pode causar indisponibilidade breve. O build do patch não instala dependências e depende das imagens locais e do builder Docker.
+
+Relatório privado: `.git/cjbank-ops/closing-r06-r07-*/results.tsv`. Código 0: todos os critérios executados aprovados sem lacunas; 1: falha; 2: revisão ou bloqueio. Os itens ainda dependentes de ações manuais são explicitamente registrados, por isso não se espera código 0 enquanto permanecerem lacunas. Não compartilhar logs que possam conter dados privados.
+
+Quando existir um dispositivo externo montado:
+
+```bash
+bash scripts/cjbank.sh recovery-capsule-copy --confirm CAPSULA DIRETORIO_MONTADO
+```
+
+A cópia preserva os bytes cifrados e verifica SHA-256, sem criar nova cápsula ou pedir novamente as senhas. O operador deve confirmar que o dispositivo é fisicamente independente.
+
+O boot de core usa MariaDB restaurado, imagens locais e credenciais sintéticas, em redes internas e armazenamento tmpfs. Não restaura autenticação de usuários históricos, chaves PQC originais, TLS privado ou toda a observabilidade em uma única stack. O teste Prometheus usa uma regra diagnóstica isolada e não modifica as regras do Prometheus principal. A aprovação visual, recuperação integral com credenciais originais, ACLs/roles adicionais e clone limpo continuam exigindo homologação específica. Não tratar NO_DATA de razão/latência sem eventos como zero.
