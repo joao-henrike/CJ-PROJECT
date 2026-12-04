@@ -352,6 +352,7 @@ source "$ROOT/scripts/consolidation/finalize-recovery.sh"
 source "$ROOT/scripts/consolidation/finalize-r06-r07.sh"
 source "$ROOT/scripts/consolidation/finalize-core-restore.sh"
 source "$ROOT/scripts/consolidation/pqc-log-check.sh"
+source "$ROOT/scripts/consolidation/portability-rehearse.sh"
 
 mobile_check(){
   local img="$1"
@@ -395,6 +396,8 @@ CJ-PROJECT - scripts/cjbank.sh
   private-backup --confirm   cria bundle criptografado, senha interativa
   private-check PASTA        valida bundle criptografado sem extrair
   private-restore-check PASTA testa restauracao privada em tmpfs descartavel
+  private-tls-check PASTA     verifica handshake TLS com CA e folha recuperadas
+  portability-rehearse --confirm [--build] [--ref-local|--ref-published] ensaio clone limpo e core
   restore-check PASTA         restaura dumps em containers novos sem rede
   obs-probe                   audita identidade cAdvisor e Prometheus sem socket
   obs-audit                   audita metricas reais, targets, regras e readiness
@@ -600,6 +603,8 @@ private-backup-plan) private_preflight ;;
 private-backup) private_backup "${2:-}" ;;
 private-check) private_check "${2:?pasta PRIVATE_BACKUP}" ;;
 private-restore-check) private_check "${2:?pasta PRIVATE_BACKUP}" restore-test ;;
+private-tls-check) private_check "${2:?pasta PRIVATE_BACKUP}" tls-test ;;
+portability-rehearse) shift; portability_rehearse "$@" ;;
 volumes-boot-check) monitor_restore_check "${2:?pasta MONITOR_BACKUP}" boot "${3:-}" ;;
 restore-roles-check) recovery_check "${2:?pasta BACKUP}" roles ;;
 recovery-export) recovery_export "${2:-}" "${3:-}" "${4:-}" "${5:-}" "${6:-}" ;;
