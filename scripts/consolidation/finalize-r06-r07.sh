@@ -32,6 +32,8 @@ finalize_r06_r07(){
   # Read-only recovery checks and auth candidate deployment before timer.
   final_step capsule-hash recovery-capsule-hash "$capsule"
   final_step reimport-parity recovery-reimport-compare "$originals" "$imported"
+  [[ "$imported" =~ ^[A-Za-z0-9]+$ ]] || die 'token importado invalido'
+  final_step recovered-core recovery-core-check --confirm "$STATE/backup-$imported"
   final_step auth-metrics obs-auth-metrics-deploy --confirm
   final_step feeder-start autoscale-feed-timer-start --confirm
   final_step feeder-proof autoscale-feed-timer-status
