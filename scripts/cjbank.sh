@@ -376,7 +376,7 @@ CJ-PROJECT - scripts/cjbank.sh
   volumes-backup-plan        valida oito volumes e espaco sem parar servicos
   volumes-backup --confirm   arquiva volumes de monitoramento com parada controlada
   volumes-restore-check PASTA testa archives em volumes descartaveis
-  volumes-boot-check PASTA    testa boot isolado de quatro servicos restaurados
+  volumes-boot-check PASTA [VOLUME] testa boot isolado completo ou selecionado
   restore-roles-check PASTA   reconstrucao e comparacao das roles conhecidas
   recovery-export --confirm DESTINO SQL MONITOR PRIVATE cria capsula externa criptografada
   recovery-capsule-check ARQUIVO verifica capsula autenticada
@@ -579,7 +579,7 @@ private-backup-plan) private_preflight ;;
 private-backup) private_backup "${2:-}" ;;
 private-check) private_check "${2:?pasta PRIVATE_BACKUP}" ;;
 private-restore-check) private_check "${2:?pasta PRIVATE_BACKUP}" restore-test ;;
-volumes-boot-check) monitor_restore_check "${2:?pasta MONITOR_BACKUP}" boot ;;
+volumes-boot-check) monitor_restore_check "${2:?pasta MONITOR_BACKUP}" boot "${3:-}" ;;
 restore-roles-check) recovery_check "${2:?pasta BACKUP}" roles ;;
 recovery-export) recovery_export "${2:-}" "${3:-}" "${4:-}" "${5:-}" "${6:-}" ;;
 recovery-export-local) recovery_export_local "${2:-}" "${3:-}" "${4:-}" "${5:-}" ;;
