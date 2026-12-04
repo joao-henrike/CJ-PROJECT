@@ -10,23 +10,38 @@ def main():
     project=sys.argv[1]
     path=Path("/input/inventory.json")
     previous=0
+    last_notice=None
+    def notice(reason):
+        nonlocal last_notice
+        if reason!=last_notice:
+            print('REVIEW worker:',reason,flush=True)
+            last_notice=reason
     while True:
         try:
             if path.is_symlink() or not path.is_file():
-                raise ValueError("no input")
+                notice("INPUT_MISSING")
+                time.sleep(5)
+                continue
             with path.open("rb") as f:
                 raw=f.read(32769)
             if len(raw)>32768: raise ValueError("oversized input")
             data=json.loads(raw)
             stamp=data["captured_at"]
-            if data["config"]["project"]!=project or not 0<=time.time()-stamp<=30:
-                raise ValueError("stale or wrong project")
+            if data["config"]["project"]!=project:
+                notice("PROJECT_MISMATCH")
+                time.sleep(5)
+                continue
+            if not 0<=time.time()-stamp<=30:
+                notice("INPUT_STALE; last snapshot not renewed")
+                time.sleep(5)
+                continue
             if stamp>previous:
+                last_notice=None
                 previous=stamp
                 rc=advisor.evaluate(data,publish=True)
                 print("WORKER: capture",stamp,"result",rc,flush=True)
         except Exception as exc:
-            print("REVIEW worker:",type(exc).__name__,flush=True)
+            notice(type(exc).__name__)
         time.sleep(5)
 if __name__=="__main__":
     main()
