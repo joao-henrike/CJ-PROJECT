@@ -73,6 +73,7 @@ assert len(m)==1 and m[0]["Type"]=="bind" and not m[0]["RW"] and m[0]["Source"]=
 cmd=c["Config"]["Cmd"] or []
 assert "--config.file=/etc/alertmanager/alertmanager.yml" in cmd or not any(x.startswith("--config.file") for x in cmd)
 ' "$ROOT/monitoring/alertmanager/alertmanager.yml" || die 'configuracao Alertmanager divergente'
+  docker exec "$id" python -c "$(cat "$ROOT/scripts/consolidation/alert-delivery-test.py")" --selftest
   docker exec "$am" cat /etc/alertmanager/alertmanager.yml |
     docker exec -i -e "CJBANK_DIAGNOSTIC_RELOAD=$reload" "$id" python -c "$(cat "$ROOT/scripts/consolidation/alert-delivery-test.py")"
 }
