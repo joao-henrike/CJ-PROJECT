@@ -380,6 +380,7 @@ CJ-PROJECT - scripts/cjbank.sh
   restore-roles-check PASTA   reconstrucao e comparacao das roles conhecidas
   recovery-export --confirm DESTINO SQL MONITOR PRIVATE cria capsula externa criptografada
   recovery-capsule-check ARQUIVO verifica capsula autenticada
+  recovery-export-local --confirm SQL MONITOR PRIVATE cria capsula de teste no mesmo disco
   recovery-capsule-unpack --confirm ARQUIVO [IMAGEM] importa em staging privado
   private-backup-plan         verifica configuracoes privadas sem copiar
   private-backup --confirm   cria bundle criptografado, senha interativa
@@ -581,6 +582,7 @@ private-restore-check) private_check "${2:?pasta PRIVATE_BACKUP}" restore-test ;
 volumes-boot-check) monitor_restore_check "${2:?pasta MONITOR_BACKUP}" boot ;;
 restore-roles-check) recovery_check "${2:?pasta BACKUP}" roles ;;
 recovery-export) recovery_export "${2:-}" "${3:-}" "${4:-}" "${5:-}" "${6:-}" ;;
+recovery-export-local) recovery_export_local "${2:-}" "${3:-}" "${4:-}" "${5:-}" ;;
 recovery-capsule-check) recovery_capsule_check "${2:?arquivo recovery.cjcap}" ;;
 recovery-capsule-unpack) recovery_capsule_unpack "${2:-}" "${3:-}" "${4:-}" ;;
 volumes-restore-check) monitor_restore_check "${2:?pasta MONITOR_BACKUP}" ;;
