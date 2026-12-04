@@ -75,7 +75,7 @@ assert "--config.file=/etc/alertmanager/alertmanager.yml" in cmd or not any(x.st
 ' "$ROOT/monitoring/alertmanager/alertmanager.yml" || die 'configuracao Alertmanager divergente'
   docker exec "$id" python -c "$(cat "$ROOT/scripts/consolidation/alert-delivery-test.py")" --selftest
   docker exec "$am" cat /etc/alertmanager/alertmanager.yml |
-    docker exec -i -e "CJBANK_DIAGNOSTIC_RELOAD=$reload" "$id" python -c "$(cat "$ROOT/scripts/consolidation/alert-delivery-test.py")"
+    docker exec -i -e "CJBANK_DIAGNOSTIC_RELOAD=$reload" -e "CJBANK_ALERT_VALIDATE_ONLY=${CJBANK_ALERT_VALIDATE_ONLY:-0}" "$id" python -c "$(cat "$ROOT/scripts/consolidation/alert-delivery-test.py")"
 }
 
 worker_dc(){
