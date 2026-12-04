@@ -26,7 +26,7 @@ console.log("PASS:",count,"tracked mobile files match current source");'
   git rev-parse HEAD > "$d/head.txt"
   docker image inspect "$img" --format '{{.Id}}' > "$d/image.txt"
   docker run --rm --pull never --network none --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --memory 3g --pids-limit 256 \
-    -e HOME=/tmp/cj-home -e CI=1 -e EXPO_OFFLINE=1 -e EXPO_NO_TELEMETRY=1 -e EXPO_PUBLIC_API_URL=https://localhost:8443 \
+    -e HOME=/tmp/cj-home -e CI=1 -e EXPO_OFFLINE=1 -e EXPO_NO_TELEMETRY=1 -e EXPO_NO_DOTENV=1 -e EXPO_PUBLIC_API_URL=https://localhost:8443 \
     --mount "type=bind,source=$d,target=/output" --entrypoint sh "$img" -ec '
 mkdir -p "$HOME" /tmp/cj-work
 cp -R /app/. /tmp/cj-work/
