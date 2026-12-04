@@ -353,6 +353,8 @@ source "$ROOT/scripts/consolidation/finalize-r06-r07.sh"
 source "$ROOT/scripts/consolidation/finalize-core-restore.sh"
 source "$ROOT/scripts/consolidation/pqc-log-check.sh"
 source "$ROOT/scripts/consolidation/portability-rehearse.sh"
+source "$ROOT/scripts/consolidation/mobile-artifacts.sh"
+source "$ROOT/scripts/consolidation/release-preflight.sh"
 
 mobile_check(){
   local img="$1"
@@ -398,6 +400,12 @@ CJ-PROJECT - scripts/cjbank.sh
   private-restore-check PASTA testa restauracao privada em tmpfs descartavel
   private-tls-check PASTA     verifica handshake TLS com CA e folha recuperadas
   portability-rehearse --confirm [--build] [--ref-local|--ref-published] ensaio clone limpo e core
+  mobile-bundles [IMAGEM]     exporta Web e bundle Android offline
+  mobile-native-plan [IMAGEM] gera projeto Android e valida manifesto/politicas TLS
+  docs-inventory-plan         gera README/inventario candidatos sem alterar fonte
+  consolidation-ci            testes estaticos em containers, sem deploy
+  release-plan                inventario privado de divergencias e arquivos proibidos
+
   restore-check PASTA         restaura dumps em containers novos sem rede
   obs-probe                   audita identidade cAdvisor e Prometheus sem socket
   obs-audit                   audita metricas reais, targets, regras e readiness
@@ -605,6 +613,12 @@ private-check) private_check "${2:?pasta PRIVATE_BACKUP}" ;;
 private-restore-check) private_check "${2:?pasta PRIVATE_BACKUP}" restore-test ;;
 private-tls-check) private_check "${2:?pasta PRIVATE_BACKUP}" tls-test ;;
 portability-rehearse) shift; portability_rehearse "$@" ;;
+mobile-bundles) mobile_artifacts bundles "${2:-cjbank-mobile-consolidation:local}" ;;
+mobile-native-plan) mobile_artifacts native-plan "${2:-cjbank-mobile-consolidation:local}" ;;
+docs-inventory-plan) cached "$PY"; docs_inventory_plan ;;
+consolidation-ci) consolidation_ci ;;
+release-plan) release_plan ;;
+
 volumes-boot-check) monitor_restore_check "${2:?pasta MONITOR_BACKUP}" boot "${3:-}" ;;
 restore-roles-check) recovery_check "${2:?pasta BACKUP}" roles ;;
 recovery-export) recovery_export "${2:-}" "${3:-}" "${4:-}" "${5:-}" "${6:-}" ;;
@@ -983,16 +997,8 @@ audit)
   elif [[ -f audit-cjbank-portability.sh ]]; then bash audit-cjbank-portability.sh
   else die 'auditor ainda precisa ser incorporado do checkpoint local'; fi ;;
 report)
-  cat <<'EOF'
-PENDENTE: incorporar commits locais e alteracoes Mobile, auditor original, script run-cj-bank-tests.
-PENDENTE: homologar overlays permanentes runtime e mobile-web; preservar configuracao efetiva Grafana.
-HISTORICO: E2E de PQC, MFA, RBAC, cartoes/agendamentos e escala 2->3 aprovados em lab cached em 02/12/2026; repetir em build limpo.
-PENDENTE: containerizar coletor de identidades e controlador autoscaler; nao montar socket em runners.
-PENDENTE: Android SDK/JDK/Gradle em imagem versionada, caches e build real; vulnerabilidades npm.
-PENDENTE: backup completo dos volumes e segredos, recuperacao integral, CI e clone limpo.
-PENDENTE: confianca de CA no navegador/dispositivo (fronteira do host), SMTP/OAuth/SMS opcionais.
-Nenhum PASS de portabilidade integral e emitido por este comando.
-EOF
+  cat "$ROOT/docs/referencia/status-consolidacao.md"
+  note 'LIMIT: resumo versionado; executar testes atuais para homologar o HEAD.'
   ;;
 *) usage; exit 2 ;;
 esac
