@@ -85,7 +85,7 @@ private_check(){
   local -a restore_flags=()
   case "$mode" in
     verify) ;;
-    restore-test) restore_flags=(--tmpfs /restore:rw,nosuid,nodev,noexec,size=16m,mode=0700 --cap-add CHOWN --cap-add FOWNER --cap-add FSETID) ;;
+    restore-test|tls-test) restore_flags=(--tmpfs /restore:rw,nosuid,nodev,noexec,size=16m,mode=0700 --cap-add CHOWN --cap-add FOWNER --cap-add FSETID) ;;
     *) die 'modo de verificacao invalido' ;;
   esac
   d=$(realpath -e "${1:?pasta PRIVATE_BACKUP}")
@@ -100,7 +100,7 @@ private_check(){
     return 1
   fi
   unset private_password
-  if [[ "$mode" == restore-test ]]; then
+  if [[ "$mode" == restore-test || "$mode" == tls-test ]]; then
     note 'PASS: restore privado em tmpfs descartavel, sem montagem de configuracoes ativas'
     note 'LIMIT: nao inclui inicializacao funcional dos servicos restaurados'
   else
