@@ -243,6 +243,7 @@ print(json.dumps({"name":project,"services":out,"networks":{n:{"driver":"bridge"
   dc -p "$p" --env-file "$d/lab.env" -f "$d/compose.json" --profile load --profile metrics config --quiet
   printf '%s\n' "$p" > "$STATE/last-lab"
   note "PASS: lab preparado $p; sem portas, volumes compartilhados ou redes externas"
+  prepared_lab="$p"
   [[ "$mode" == prepare ]] && return 0
   lab_select "$p"
   [[ -z $(docker ps -aq --filter "label=com.docker.compose.project=$p") ]] || die 'projeto ja existe'
@@ -349,6 +350,7 @@ source "$ROOT/scripts/consolidation/finalize-auth.sh"
 source "$ROOT/scripts/consolidation/finalize-alert.sh"
 source "$ROOT/scripts/consolidation/finalize-recovery.sh"
 source "$ROOT/scripts/consolidation/finalize-r06-r07.sh"
+source "$ROOT/scripts/consolidation/finalize-core-restore.sh"
 
 mobile_check(){
   local img="$1"
@@ -406,6 +408,7 @@ CJ-PROJECT - scripts/cjbank.sh
   recovery-capsule-hash ARQUIVO verifica manifesto da capsula existente
   recovery-capsule-copy --confirm ARQUIVO DESTINO copia capsula para outro filesystem
   recovery-reimport-compare SQL:MONITOR:PRIVATE IMPORTADO compara os 22 arquivos
+  recovery-core-check --confirm SQL testa boot de APIs com dump reimportado em lab
   r06-r07-finalize --confirm CAPSULA SQL:MONITOR:PRIVATE IMPORTADO [DESTINO] auditoria consolidada
   obs-freshness-plan          promtool syntax/fixtures sem alterar runtime
   obs-freshness-activate --confirm ativa regras com recriacao somente Prometheus
@@ -765,6 +768,7 @@ autoscale-feed-timer-stop) feed_timer_stop "${2:-}" ;;
 recovery-capsule-hash) final_capsule_manifest "${2:?capsula}" ;;
 recovery-capsule-copy) final_capsule_copy "${2:-}" "${3:-}" "${4:-}" ;;
 recovery-reimport-compare) final_reimport_compare "${2:-}" "${3:-}" ;;
+recovery-core-check) recovered_core_check "${2:-}" "${3:-}" ;;
 r06-r07-finalize) finalize_r06_r07 "${2:-}" "${3:-}" "${4:-}" "${5:-}" "${6:-}" ;;
 autoscale-worker-start) worker_start "${2:-}" ;;
 autoscale-feed) worker_feed "${2:-}" ;;
