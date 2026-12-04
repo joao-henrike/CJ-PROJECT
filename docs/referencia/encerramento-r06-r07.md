@@ -70,3 +70,40 @@ bash scripts/cjbank.sh recovery-capsule-copy --confirm CAPSULA DIRETORIO_MONTADO
 A cópia preserva os bytes cifrados e verifica SHA-256, sem criar nova cápsula ou pedir novamente as senhas. O operador deve confirmar que o dispositivo é fisicamente independente.
 
 O boot de core usa MariaDB restaurado, imagens locais e credenciais sintéticas, em redes internas e armazenamento tmpfs. Não restaura autenticação de usuários históricos, chaves PQC originais, TLS privado ou toda a observabilidade em uma única stack. O teste Prometheus usa uma regra diagnóstica isolada e não modifica as regras do Prometheus principal. A aprovação visual, recuperação integral com credenciais originais, ACLs/roles adicionais e clone limpo continuam exigindo homologação específica. Não tratar NO_DATA de razão/latência sem eventos como zero.
+
+## Evidências posteriores à rodada consolidada — estado homologado localmente
+
+Resultados informados pelo operador em 03–04/12/2026 (não são execução de CI nem certificação de clone limpo):
+
+- Relatório consolidado: 11 PASS, 0 FAIL, 1 REVIEW, 4 BLOCKED.
+- Núcleo bancário restaurado: oito serviços saudáveis, quatro respostas HTTP 200 e sete invariantes do ledger sem inconsistências antes e depois do boot.
+- Imagem de autenticação corrigida: teste do candidato e exposição dos dois contadores nas duas réplicas ativas aprovados, imagem anterior preservada.
+- Timer de usuário ativo: duas capturas distintas confirmadas pelo Prometheus, sem terminal foreground.
+- Caminho de alerta diagnóstico Prometheus temporário → Alertmanager → MITRE aprovado para firing e resolved.
+- Auditoria integrada 25/25, 24 targets UP, 19 regras saudáveis, 34/34 identidades, quatro avaliações dry-run; auditoria funcional 8/8, nove dashboards e 109 painéis correspondentes, 57 itens MariaDB habilitados e suportados.
+- Três conjuntos reimportados com 22/22 arquivos idênticos aos originais; os quatro serviços de monitoramento testados em boot isolado passaram.
+- Reteste posterior de consultas: DATA=67, ZERO=32, NO_EVENTS=8, NO_MATCH=2, NO_DATA=0, REVIEW=0, FAIL=0. As duas réplicas accounts-api emitiram marcadores diagnósticos de nível info e ambos foram localizados no Loki pelo seletor e parser esperados. Nenhum erro real de assinatura foi provocado.
+
+### Revalidação sem nova implantação
+
+```bash
+bash scripts/cjbank.sh autoscale-feed-timer-status &&
+bash scripts/cjbank.sh obs-live-check &&
+bash scripts/cjbank.sh obs-audit &&
+bash scripts/cjbank.sh obs-functional &&
+bash scripts/cjbank.sh obs-pqc-log-check --confirm &&
+bash scripts/cjbank.sh obs-panel-queries
+```
+
+O teste de logs grava marcadores explicitamente diagnósticos. Sua evidência é limitada à janela observada; em nova janela ociosa, ausência de registros da fonte pode exigir repetir o diagnóstico, sem fabricar eventos de erro. O resultado não certifica renderização visual.
+
+### Portas de aceite restantes
+
+| Porta | Evidência necessária |
+|---|---|
+| R06 visual | Inspecionar os nove dashboards no navegador, sem erros de carregamento; registrar resultados dos painéis e distinguir vazio legítimo de erro. |
+| R06 reinicialização | Após reinicialização planejada e início da sessão do usuário, confirmar timer ativo, dois novos snapshots e auditoria integrada. Não afirmar operação antes do login nem habilitar linger automaticamente. |
+| R07 cópia independente | Copiar cápsula cifrada já existente e manifesto para outro dispositivo físico, verificar bytes/hash e confirmar independência. |
+| R07 recuperação integral | Ensaio separado de clone limpo e recuperação da stack completa, incluindo TLS e configurações privadas originais, dependências/imagens, roles e ACLs aplicáveis e RPO/RTO. Os ensaios parciais aprovados não substituem essa prova. |
+
+Não é necessário repetir os backups, o deploy de autenticação ou o restore do núcleo somente por causa destas portas. Não desinstalar a instalação existente. O código e a documentação podem ser versionados; segredos e backups não devem ser enviados ao GitHub. R06 aprovada no escopo automatizado, R07 aprovada nos ensaios parciais; certificação integral permanece aberta.
