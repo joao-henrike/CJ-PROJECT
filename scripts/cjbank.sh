@@ -381,6 +381,7 @@ CJ-PROJECT - scripts/cjbank.sh
   recovery-export --confirm DESTINO SQL MONITOR PRIVATE cria capsula externa criptografada
   recovery-capsule-check ARQUIVO verifica capsula autenticada
   recovery-export-local --confirm SQL MONITOR PRIVATE cria capsula de teste no mesmo disco
+  recovery-rehearse --confirm SQL MONITOR PRIVATE cria, verifica e reimporta capsula local
   recovery-capsule-unpack --confirm ARQUIVO [IMAGEM] importa em staging privado
   private-backup-plan         verifica configuracoes privadas sem copiar
   private-backup --confirm   cria bundle criptografado, senha interativa
@@ -394,7 +395,7 @@ CJ-PROJECT - scripts/cjbank.sh
   obs-login-metrics-check     testa inicializacao real dos contadores de login
   obs-freshness-plan          promtool syntax/fixtures sem alterar runtime
   obs-freshness-activate --confirm ativa regras com recriacao somente Prometheus
-  obs-alert-delivery --confirm envia alerta diagnostico local e verifica persistencia
+  obs-alert-delivery --confirm [--reload-config] testa entrega local e permite reload explicito
   autoscale-worker-start --confirm inicia avaliador persistente sem socket
   autoscale-feed --confirm    publica inventario minimo uma vez
   autoscale-feed-watch --confirm renova inventario no foreground
@@ -584,6 +585,7 @@ volumes-boot-check) monitor_restore_check "${2:?pasta MONITOR_BACKUP}" boot "${3
 restore-roles-check) recovery_check "${2:?pasta BACKUP}" roles ;;
 recovery-export) recovery_export "${2:-}" "${3:-}" "${4:-}" "${5:-}" "${6:-}" ;;
 recovery-export-local) recovery_export_local "${2:-}" "${3:-}" "${4:-}" "${5:-}" ;;
+recovery-rehearse) recovery_rehearse "${2:-}" "${3:-}" "${4:-}" "${5:-}" ;;
 recovery-capsule-check) recovery_capsule_check "${2:?arquivo recovery.cjcap}" ;;
 recovery-capsule-unpack) recovery_capsule_unpack "${2:-}" "${3:-}" "${4:-}" ;;
 volumes-restore-check) monitor_restore_check "${2:?pasta MONITOR_BACKUP}" ;;
@@ -739,7 +741,7 @@ obs-live-rollback)
   ;;
 obs-freshness-plan) obs_freshness_plan ;;
 obs-freshness-activate) obs_freshness_activate "${2:-}" ;;
-obs-alert-delivery) obs_alert_delivery "${2:-}" ;;
+obs-alert-delivery) obs_alert_delivery "${2:-}" "${3:-}" ;;
 obs-login-metrics-check) obs_login_metrics_check ;;
 autoscale-worker-start) worker_start "${2:-}" ;;
 autoscale-feed) worker_feed "${2:-}" ;;
