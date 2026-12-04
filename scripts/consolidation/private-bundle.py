@@ -156,6 +156,41 @@ def restore_test(obj):
     print(f"PASS: {count} files restored in isolated tmpfs; exact bytes, UID, GID, modes and certificate validation")
     print("PASS: internal credential file and directory permission contracts")
 
+def restored_tls_test(obj):
+    import ssl
+    restore_test(obj)
+    ca=Path("/restore/infra/.local-ca")
+    server=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server.minimum_version=ssl.TLSVersion.TLSv1_3
+    server.load_cert_chain(str(ca/"server.crt"),str(ca/"server.key"))
+    client=ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    client.minimum_version=ssl.TLSVersion.TLSv1_3
+    client.load_verify_locations(cafile=str(ca/"ca.crt"))
+    ci,co,si,so=(ssl.MemoryBIO() for _ in range(4))
+    c=client.wrap_bio(ci,co,server_side=False,server_hostname="localhost")
+    s=server.wrap_bio(si,so,server_side=True)
+    done=[False,False]
+    for _ in range(32):
+        for i,peer in enumerate((c,s)):
+            if not done[i]:
+                try:
+                    peer.do_handshake()
+                    done[i]=True
+                except ssl.SSLWantReadError:
+                    pass
+        if co.pending: si.write(co.read())
+        if so.pending: ci.write(so.read())
+        if all(done): break
+    if not all(done) or c.version()!="TLSv1.3" or s.version()!="TLSv1.3":
+        raise PrivateCheckError("TLS_HANDSHAKE")
+    payload=b"CJBANK restore diagnostic"
+    c.write(payload)
+    si.write(co.read())
+    if s.read(len(payload))!=payload:
+        raise PrivateCheckError("TLS_PAYLOAD")
+    print("PASS: restored original CA and leaf completed verified TLS 1.3 localhost handshake and encrypted round-trip using memory BIO")
+    print("LIMIT: Python/OpenSSL TLS test, not live Nginx, browser trust or hybrid ML-KEM negotiation")
+
 def inspect_inputs():
     obj=checked("CAPTURE",capture)
     count=checked("VALIDATE",validate,obj)
@@ -194,12 +229,14 @@ def main():
         sys.stdout.buffer.write(blob)
         sys.stdout.buffer.flush()
         print(f"PASS: {count} private files; authenticated encryption and in-memory round-trip",file=sys.stderr)
-    elif mode in ("verify","restore-test"):
+    elif mode in ("verify","restore-test","tls-test"):
         with Path("/bundle").open("rb") as f:
             blob=f.read(MAX+129)
         obj=checked("AUTHENTICATE_BUNDLE",unlock,blob,password)
         count=checked("VERIFY_PAYLOAD",validate,obj)
-        if mode=="restore-test":
+        if mode=="tls-test":
+            checked("RESTORED_TLS",restored_tls_test,obj)
+        elif mode=="restore-test":
             checked("RESTORE_TEST",restore_test,obj)
         else:
             print(f"PASS: authenticated bundle decrypted in memory; {count} files, certificate pairs and internal credential formats")
