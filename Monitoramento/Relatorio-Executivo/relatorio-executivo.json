@@ -1,0 +1,2421 @@
+{
+  "id": null,
+  "uid": "aurora-visao-executiva",
+  "title": "Banco Aurora · Monitoramento Executivo",
+  "description": "Painel de governança em cibersegurança. Todos os dados vêm do Prometheus do ambiente: disponibilidade (up), latência e erros (bank_*), certificados (blackbox) e alertas (ALERTS). Riscos e ações são derivados dos alertas: risco crítico = alerta critical ativo; ação vencida = alerta disparado há mais de 30 minutos (SLA de tratamento).",
+  "tags": [
+    "cjbank",
+    "governanca"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "30s",
+  "liveNow": false,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "15s",
+      "30s",
+      "1m",
+      "5m",
+      "15m"
+    ]
+  },
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "templating": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "Dashboards CJ BANK",
+      "type": "dashboards",
+      "tags": [
+        "cjbank"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "icon": "external link"
+    }
+  ],
+  "panels": [
+    {
+      "id": 19,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "html",
+        "content": "<div style=\"text-align:center; padding-top:4px;\"><div style=\"font-size:42px; font-weight:800; letter-spacing:6px; line-height:1.1; color:#8AB8FF; text-shadow:0 0 18px rgba(87,148,242,0.55);\">MONITORAMENTO EXECUTIVO</div><div style=\"font-size:17px; letter-spacing:3px; margin-top:8px; color:#c7d0d9;\">PAINEL DE GOVERNANÇA EM CIBERSEGURANÇA · BANCO AURORA</div></div>",
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        }
+      }
+    },
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Indicadores principais",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Saúde geral",
+      "description": "Estável: nenhum alerta. Atenção: alerta warning ativo. Crítico: alerta critical ativo.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(clamp_max(count(ALERTS{alertstate=\"firing\",severity=\"critical\"}), 1) * 2 or clamp_max(count(ALERTS{alertstate=\"firing\"}), 1) or vector(0))",
+          "legendFormat": "",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              },
+              {
+                "value": 1,
+                "color": "#FF9830"
+              },
+              {
+                "value": 2,
+                "color": "#F2495C"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Estável",
+                  "color": "#73BF69",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Atenção",
+                  "color": "#FF9830",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Crítico",
+                  "color": "#F2495C",
+                  "index": 2
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Uptime (período)",
+      "description": "Média do up dos serviços de aplicação no intervalo selecionado. Meta: 99,5%.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 5,
+        "y": 5,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "avg(up{job=~\"frontend|auth-service|accounts-api|payments-service\"}) * 100",
+          "legendFormat": "",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#F2495C",
+                "value": null
+              },
+              {
+                "value": 99,
+                "color": "#FF9830"
+              },
+              {
+                "value": 99.5,
+                "color": "#73BF69"
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "mean"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Riscos críticos",
+      "description": "Alertas de severidade critical disparados agora.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 5,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(ALERTS{alertstate=\"firing\",severity=\"critical\"}) or vector(0)",
+          "legendFormat": "",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              },
+              {
+                "value": 1,
+                "color": "#F2495C"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Incidentes abertos",
+      "description": "Alertas disparados agora (qualquer severidade).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 5,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)",
+          "legendFormat": "",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              },
+              {
+                "value": 1,
+                "color": "#FF9830"
+              },
+              {
+                "value": 3,
+                "color": "#F2495C"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Ações vencidas",
+      "description": "Alertas ativos há mais de 30 minutos sem resolução (SLA de tratamento estourado).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 5,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(((time() - ALERTS_FOR_STATE) > 1800) and ignoring (alertstate) ALERTS{alertstate=\"firing\"}) or vector(0)",
+          "legendFormat": "",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              },
+              {
+                "value": 1,
+                "color": "#F2495C"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "Tendência",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Disponibilidade por serviço (janela de 5 min)",
+      "description": "Percentual de réplicas respondendo, em média móvel de 5 minutos. Linha tracejada vermelha: meta de 99,5%. Quedas indicam serviço fora do ar.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 8,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "avg by (job) (avg_over_time(up{job=~\"frontend|auth-service|accounts-api|payments-service\"}[5m])) * 100",
+          "legendFormat": "{{job}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "value": 99.5,
+                "color": "#F2495C"
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": true,
+            "lineInterpolation": "stepAfter",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "axisSoftMin": 90,
+            "axisSoftMax": 100
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "min",
+            "mean",
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "asc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Incidentes por severidade",
+      "description": "Comparação entre alertas abertos agora e regras distintas que dispararam no período.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 10,
+        "w": 8,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count by (severity) (ALERTS{alertstate=\"firing\"}) or (label_replace(vector(0), \"severity\", \"critical\", \"\", \"\") or label_replace(vector(0), \"severity\", \"warning\", \"\", \"\"))",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count by (severity) (count by (alertname, severity) (count_over_time(ALERTS{alertstate=\"firing\"}[$__range]))) or (label_replace(vector(0), \"severity\", \"critical\", \"\", \"\") or label_replace(vector(0), \"severity\", \"warning\", \"\", \"\"))",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false,
+            "filterable": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Severidade"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "gradient"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "critical": {
+                        "text": "CRÍTICO",
+                        "color": "#F2495C",
+                        "index": 0
+                      },
+                      "warning": {
+                        "text": "ATENÇÃO",
+                        "color": "#FF9830",
+                        "index": 1
+                      },
+                      "info": {
+                        "text": "INFO",
+                        "color": "#5794F2",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Abertos agora"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 10
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Disparados no período"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 16
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8AB8FF"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": []
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "severity": "Severidade",
+              "Value #A": "Abertos agora",
+              "Value #B": "Disparados no período"
+            },
+            "indexByName": {
+              "severity": 0,
+              "Value #A": 1,
+              "Value #B": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Evolução das ações",
+      "description": "Quantidade de alertas por situação ao longo do tempo.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 10,
+        "w": 8,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)",
+          "legendFormat": "Em aberto",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(ALERTS{alertstate=\"pending\"}) or vector(0)",
+          "legendFormat": "Em observação (pendente)",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(((time() - ALERTS_FOR_STATE) > 1800) and ignoring (alertstate) ALERTS{alertstate=\"firing\"}) or vector(0)",
+          "legendFormat": "Vencidas (SLA 30 min)",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 18,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": true,
+            "lineInterpolation": "smooth",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Em aberto"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Em observação (pendente)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Vencidas (SLA 30 min)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "row",
+      "title": "Riscos e exposição",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Heatmap de riscos · probabilidade × impacto",
+      "description": "Matriz 5×5 com a quantidade de ativos em cada posição. Probabilidade: percentual do período em que o ativo ficou em alerta (1: até 1%, 2: até 5%, 3: até 15%, 4: até 30%, 5: acima de 30%). Impacto: maior severidade disparada (critical = 5, warning = 3, info = 2). Cor da célula: zona de risco probabilidade × impacto (verde até 4, amarelo até 9, laranja até 14, vermelho a partir de 15).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "label_replace(label_replace(vector(10), \"probabilidade\", \"1 Rara\", \"\", \"\"), \"impacto\", \"1 Mínimo\", \"\", \"\") or label_replace(label_replace(((count((clamp_max(sum by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) * 15 / $__range_s * 100, 100) > 0 <= 1) and on (ativo) (count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"info\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) unless on (ativo) (count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"critical\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) or count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"warning\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\"))))) or vector(0)) + 20), \"probabilidade\", \"1 Rara\", \"\", \"\"), \"impacto\", \"2 Baixo\", \"\", \"\") or label_replace(label_replace(((count((clamp_max(sum by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) * 15 / $__range_s * 100, 100) > 0 <= 1) and on (ativo) (count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"warning\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) unless on (ativo) count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"critical\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")))) or vector(0)) + 30), \"probabilidade\", \"1 Rara\", \"\", \"\"), \"impacto\", \"3 Médio\", \"\", \"\") or label_replace(label_replace(vector(40), \"probabilidade\", \"1 Rara\", \"\", \"\"), \"impacto\", \"4 Alto\", \"\", \"\") or label_replace(label_replace(((count((clamp_max(sum by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) * 15 / $__range_s * 100, 100) > 0 <= 1) and on (ativo) count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"critical\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\"))) or vector(0)) + 50), \"probabilidade\", \"1 Rara\", \"\", \"\"), \"impacto\", \"5 Crítico\", \"\", \"\") or label_replace(label_replace(vector(20), \"probabilidade\", \"2 Improvável\", \"\", \"\"), \"impacto\", \"1 Mínimo\", \"\", \"\") or label_replace(label_replace(((count((clamp_max(sum by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) * 15 / $__range_s * 100, 100) > 1 <= 5) and on (ativo) (count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"info\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) unless on (ativo) (count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"critical\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) or count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"warning\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\"))))) or vector(0)) + 40), \"probabilidade\", \"2 Improvável\", \"\", \"\"), \"impacto\", \"2 Baixo\", \"\", \"\") or label_replace(label_replace(((count((clamp_max(sum by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) * 15 / $__range_s * 100, 100) > 1 <= 5) and on (ativo) (count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"warning\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) unless on (ativo) count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"critical\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")))) or vector(0)) + 60), \"probabilidade\", \"2 Improvável\", \"\", \"\"), \"impacto\", \"3 Médio\", \"\", \"\") or label_replace(label_replace(vector(80), \"probabilidade\", \"2 Improvável\", \"\", \"\"), \"impacto\", \"4 Alto\", \"\", \"\") or label_replace(label_replace(((count((clamp_max(sum by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) * 15 / $__range_s * 100, 100) > 1 <= 5) and on (ativo) count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"critical\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\"))) or vector(0)) + 100), \"probabilidade\", \"2 Improvável\", \"\", \"\"), \"impacto\", \"5 Crítico\", \"\", \"\") or label_replace(label_replace(vector(30), \"probabilidade\", \"3 Possível\", \"\", \"\"), \"impacto\", \"1 Mínimo\", \"\", \"\") or label_replace(label_replace(((count((clamp_max(sum by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) * 15 / $__range_s * 100, 100) > 5 <= 15) and on (ativo) (count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"info\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) unless on (ativo) (count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"critical\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) or count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"warning\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\"))))) or vector(0)) + 60), \"probabilidade\", \"3 Possível\", \"\", \"\"), \"impacto\", \"2 Baixo\", \"\", \"\") or label_replace(label_replace(((count((clamp_max(sum by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) * 15 / $__range_s * 100, 100) > 5 <= 15) and on (ativo) (count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"warning\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) unless on (ativo) count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"critical\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")))) or vector(0)) + 90), \"probabilidade\", \"3 Possível\", \"\", \"\"), \"impacto\", \"3 Médio\", \"\", \"\") or label_replace(label_replace(vector(120), \"probabilidade\", \"3 Possível\", \"\", \"\"), \"impacto\", \"4 Alto\", \"\", \"\") or label_replace(label_replace(((count((clamp_max(sum by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) * 15 / $__range_s * 100, 100) > 5 <= 15) and on (ativo) count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"critical\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\"))) or vector(0)) + 150), \"probabilidade\", \"3 Possível\", \"\", \"\"), \"impacto\", \"5 Crítico\", \"\", \"\") or label_replace(label_replace(vector(40), \"probabilidade\", \"4 Provável\", \"\", \"\"), \"impacto\", \"1 Mínimo\", \"\", \"\") or label_replace(label_replace(((count((clamp_max(sum by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) * 15 / $__range_s * 100, 100) > 15 <= 30) and on (ativo) (count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"info\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) unless on (ativo) (count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"critical\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) or count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"warning\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\"))))) or vector(0)) + 80), \"probabilidade\", \"4 Provável\", \"\", \"\"), \"impacto\", \"2 Baixo\", \"\", \"\") or label_replace(label_replace(((count((clamp_max(sum by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) * 15 / $__range_s * 100, 100) > 15 <= 30) and on (ativo) (count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"warning\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) unless on (ativo) count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"critical\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")))) or vector(0)) + 120), \"probabilidade\", \"4 Provável\", \"\", \"\"), \"impacto\", \"3 Médio\", \"\", \"\") or label_replace(label_replace(vector(160), \"probabilidade\", \"4 Provável\", \"\", \"\"), \"impacto\", \"4 Alto\", \"\", \"\") or label_replace(label_replace(((count((clamp_max(sum by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) * 15 / $__range_s * 100, 100) > 15 <= 30) and on (ativo) count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"critical\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\"))) or vector(0)) + 200), \"probabilidade\", \"4 Provável\", \"\", \"\"), \"impacto\", \"5 Crítico\", \"\", \"\") or label_replace(label_replace(vector(50), \"probabilidade\", \"5 Frequente\", \"\", \"\"), \"impacto\", \"1 Mínimo\", \"\", \"\") or label_replace(label_replace(((count((clamp_max(sum by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) * 15 / $__range_s * 100, 100) > 30 <= 1000) and on (ativo) (count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"info\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) unless on (ativo) (count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"critical\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) or count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"warning\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\"))))) or vector(0)) + 100), \"probabilidade\", \"5 Frequente\", \"\", \"\"), \"impacto\", \"2 Baixo\", \"\", \"\") or label_replace(label_replace(((count((clamp_max(sum by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) * 15 / $__range_s * 100, 100) > 30 <= 1000) and on (ativo) (count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"warning\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) unless on (ativo) count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"critical\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")))) or vector(0)) + 150), \"probabilidade\", \"5 Frequente\", \"\", \"\"), \"impacto\", \"3 Médio\", \"\", \"\") or label_replace(label_replace(vector(200), \"probabilidade\", \"5 Frequente\", \"\", \"\"), \"impacto\", \"4 Alto\", \"\", \"\") or label_replace(label_replace(((count((clamp_max(sum by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) * 15 / $__range_s * 100, 100) > 30 <= 1000) and on (ativo) count by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\",severity=\"critical\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\"))) or vector(0)) + 250), \"probabilidade\", \"5 Frequente\", \"\", \"\"), \"impacto\", \"5 Crítico\", \"\", \"\")",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false,
+            "filterable": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byType",
+              "options": "number"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "10": {
+                        "text": "·",
+                        "color": "rgba(115, 191, 105, 0.18)",
+                        "index": 0
+                      },
+                      "11": {
+                        "text": "1",
+                        "color": "#73BF69",
+                        "index": 1
+                      },
+                      "12": {
+                        "text": "2",
+                        "color": "#73BF69",
+                        "index": 2
+                      },
+                      "13": {
+                        "text": "3",
+                        "color": "#73BF69",
+                        "index": 3
+                      },
+                      "14": {
+                        "text": "4",
+                        "color": "#73BF69",
+                        "index": 4
+                      },
+                      "15": {
+                        "text": "5",
+                        "color": "#73BF69",
+                        "index": 5
+                      },
+                      "16": {
+                        "text": "6",
+                        "color": "#73BF69",
+                        "index": 6
+                      },
+                      "17": {
+                        "text": "7",
+                        "color": "#73BF69",
+                        "index": 7
+                      },
+                      "18": {
+                        "text": "8",
+                        "color": "#73BF69",
+                        "index": 8
+                      },
+                      "19": {
+                        "text": "9",
+                        "color": "#73BF69",
+                        "index": 9
+                      },
+                      "20": {
+                        "text": "·",
+                        "color": "rgba(115, 191, 105, 0.18)",
+                        "index": 50
+                      },
+                      "21": {
+                        "text": "1",
+                        "color": "#73BF69",
+                        "index": 51
+                      },
+                      "22": {
+                        "text": "2",
+                        "color": "#73BF69",
+                        "index": 52
+                      },
+                      "23": {
+                        "text": "3",
+                        "color": "#73BF69",
+                        "index": 53
+                      },
+                      "24": {
+                        "text": "4",
+                        "color": "#73BF69",
+                        "index": 54
+                      },
+                      "25": {
+                        "text": "5",
+                        "color": "#73BF69",
+                        "index": 55
+                      },
+                      "26": {
+                        "text": "6",
+                        "color": "#73BF69",
+                        "index": 56
+                      },
+                      "27": {
+                        "text": "7",
+                        "color": "#73BF69",
+                        "index": 57
+                      },
+                      "28": {
+                        "text": "8",
+                        "color": "#73BF69",
+                        "index": 58
+                      },
+                      "29": {
+                        "text": "9",
+                        "color": "#73BF69",
+                        "index": 59
+                      },
+                      "30": {
+                        "text": "·",
+                        "color": "rgba(115, 191, 105, 0.18)",
+                        "index": 100
+                      },
+                      "31": {
+                        "text": "1",
+                        "color": "#73BF69",
+                        "index": 101
+                      },
+                      "32": {
+                        "text": "2",
+                        "color": "#73BF69",
+                        "index": 102
+                      },
+                      "33": {
+                        "text": "3",
+                        "color": "#73BF69",
+                        "index": 103
+                      },
+                      "34": {
+                        "text": "4",
+                        "color": "#73BF69",
+                        "index": 104
+                      },
+                      "35": {
+                        "text": "5",
+                        "color": "#73BF69",
+                        "index": 105
+                      },
+                      "36": {
+                        "text": "6",
+                        "color": "#73BF69",
+                        "index": 106
+                      },
+                      "37": {
+                        "text": "7",
+                        "color": "#73BF69",
+                        "index": 107
+                      },
+                      "38": {
+                        "text": "8",
+                        "color": "#73BF69",
+                        "index": 108
+                      },
+                      "39": {
+                        "text": "9",
+                        "color": "#73BF69",
+                        "index": 109
+                      },
+                      "40": {
+                        "text": "·",
+                        "color": "rgba(115, 191, 105, 0.18)",
+                        "index": 150
+                      },
+                      "41": {
+                        "text": "1",
+                        "color": "#73BF69",
+                        "index": 151
+                      },
+                      "42": {
+                        "text": "2",
+                        "color": "#73BF69",
+                        "index": 152
+                      },
+                      "43": {
+                        "text": "3",
+                        "color": "#73BF69",
+                        "index": 153
+                      },
+                      "44": {
+                        "text": "4",
+                        "color": "#73BF69",
+                        "index": 154
+                      },
+                      "45": {
+                        "text": "5",
+                        "color": "#73BF69",
+                        "index": 155
+                      },
+                      "46": {
+                        "text": "6",
+                        "color": "#73BF69",
+                        "index": 156
+                      },
+                      "47": {
+                        "text": "7",
+                        "color": "#73BF69",
+                        "index": 157
+                      },
+                      "48": {
+                        "text": "8",
+                        "color": "#73BF69",
+                        "index": 158
+                      },
+                      "49": {
+                        "text": "9",
+                        "color": "#73BF69",
+                        "index": 159
+                      },
+                      "50": {
+                        "text": "·",
+                        "color": "rgba(250, 222, 42, 0.18)",
+                        "index": 200
+                      },
+                      "51": {
+                        "text": "1",
+                        "color": "#FADE2A",
+                        "index": 201
+                      },
+                      "52": {
+                        "text": "2",
+                        "color": "#FADE2A",
+                        "index": 202
+                      },
+                      "53": {
+                        "text": "3",
+                        "color": "#FADE2A",
+                        "index": 203
+                      },
+                      "54": {
+                        "text": "4",
+                        "color": "#FADE2A",
+                        "index": 204
+                      },
+                      "55": {
+                        "text": "5",
+                        "color": "#FADE2A",
+                        "index": 205
+                      },
+                      "56": {
+                        "text": "6",
+                        "color": "#FADE2A",
+                        "index": 206
+                      },
+                      "57": {
+                        "text": "7",
+                        "color": "#FADE2A",
+                        "index": 207
+                      },
+                      "58": {
+                        "text": "8",
+                        "color": "#FADE2A",
+                        "index": 208
+                      },
+                      "59": {
+                        "text": "9",
+                        "color": "#FADE2A",
+                        "index": 209
+                      },
+                      "60": {
+                        "text": "·",
+                        "color": "rgba(250, 222, 42, 0.18)",
+                        "index": 110
+                      },
+                      "61": {
+                        "text": "1",
+                        "color": "#FADE2A",
+                        "index": 111
+                      },
+                      "62": {
+                        "text": "2",
+                        "color": "#FADE2A",
+                        "index": 112
+                      },
+                      "63": {
+                        "text": "3",
+                        "color": "#FADE2A",
+                        "index": 113
+                      },
+                      "64": {
+                        "text": "4",
+                        "color": "#FADE2A",
+                        "index": 114
+                      },
+                      "65": {
+                        "text": "5",
+                        "color": "#FADE2A",
+                        "index": 115
+                      },
+                      "66": {
+                        "text": "6",
+                        "color": "#FADE2A",
+                        "index": 116
+                      },
+                      "67": {
+                        "text": "7",
+                        "color": "#FADE2A",
+                        "index": 117
+                      },
+                      "68": {
+                        "text": "8",
+                        "color": "#FADE2A",
+                        "index": 118
+                      },
+                      "69": {
+                        "text": "9",
+                        "color": "#FADE2A",
+                        "index": 119
+                      },
+                      "80": {
+                        "text": "·",
+                        "color": "rgba(250, 222, 42, 0.18)",
+                        "index": 160
+                      },
+                      "81": {
+                        "text": "1",
+                        "color": "#FADE2A",
+                        "index": 161
+                      },
+                      "82": {
+                        "text": "2",
+                        "color": "#FADE2A",
+                        "index": 162
+                      },
+                      "83": {
+                        "text": "3",
+                        "color": "#FADE2A",
+                        "index": 163
+                      },
+                      "84": {
+                        "text": "4",
+                        "color": "#FADE2A",
+                        "index": 164
+                      },
+                      "85": {
+                        "text": "5",
+                        "color": "#FADE2A",
+                        "index": 165
+                      },
+                      "86": {
+                        "text": "6",
+                        "color": "#FADE2A",
+                        "index": 166
+                      },
+                      "87": {
+                        "text": "7",
+                        "color": "#FADE2A",
+                        "index": 167
+                      },
+                      "88": {
+                        "text": "8",
+                        "color": "#FADE2A",
+                        "index": 168
+                      },
+                      "89": {
+                        "text": "9",
+                        "color": "#FADE2A",
+                        "index": 169
+                      },
+                      "100": {
+                        "text": "·",
+                        "color": "rgba(255, 152, 48, 0.2)",
+                        "index": 210
+                      },
+                      "101": {
+                        "text": "1",
+                        "color": "#FF9830",
+                        "index": 211
+                      },
+                      "102": {
+                        "text": "2",
+                        "color": "#FF9830",
+                        "index": 212
+                      },
+                      "103": {
+                        "text": "3",
+                        "color": "#FF9830",
+                        "index": 213
+                      },
+                      "104": {
+                        "text": "4",
+                        "color": "#FF9830",
+                        "index": 214
+                      },
+                      "105": {
+                        "text": "5",
+                        "color": "#FF9830",
+                        "index": 215
+                      },
+                      "106": {
+                        "text": "6",
+                        "color": "#FF9830",
+                        "index": 216
+                      },
+                      "107": {
+                        "text": "7",
+                        "color": "#FF9830",
+                        "index": 217
+                      },
+                      "108": {
+                        "text": "8",
+                        "color": "#FF9830",
+                        "index": 218
+                      },
+                      "109": {
+                        "text": "9",
+                        "color": "#FF9830",
+                        "index": 219
+                      },
+                      "90": {
+                        "text": "·",
+                        "color": "rgba(250, 222, 42, 0.18)",
+                        "index": 120
+                      },
+                      "91": {
+                        "text": "1",
+                        "color": "#FADE2A",
+                        "index": 121
+                      },
+                      "92": {
+                        "text": "2",
+                        "color": "#FADE2A",
+                        "index": 122
+                      },
+                      "93": {
+                        "text": "3",
+                        "color": "#FADE2A",
+                        "index": 123
+                      },
+                      "94": {
+                        "text": "4",
+                        "color": "#FADE2A",
+                        "index": 124
+                      },
+                      "95": {
+                        "text": "5",
+                        "color": "#FADE2A",
+                        "index": 125
+                      },
+                      "96": {
+                        "text": "6",
+                        "color": "#FADE2A",
+                        "index": 126
+                      },
+                      "97": {
+                        "text": "7",
+                        "color": "#FADE2A",
+                        "index": 127
+                      },
+                      "98": {
+                        "text": "8",
+                        "color": "#FADE2A",
+                        "index": 128
+                      },
+                      "99": {
+                        "text": "9",
+                        "color": "#FADE2A",
+                        "index": 129
+                      },
+                      "120": {
+                        "text": "·",
+                        "color": "rgba(255, 152, 48, 0.2)",
+                        "index": 170
+                      },
+                      "121": {
+                        "text": "1",
+                        "color": "#FF9830",
+                        "index": 171
+                      },
+                      "122": {
+                        "text": "2",
+                        "color": "#FF9830",
+                        "index": 172
+                      },
+                      "123": {
+                        "text": "3",
+                        "color": "#FF9830",
+                        "index": 173
+                      },
+                      "124": {
+                        "text": "4",
+                        "color": "#FF9830",
+                        "index": 174
+                      },
+                      "125": {
+                        "text": "5",
+                        "color": "#FF9830",
+                        "index": 175
+                      },
+                      "126": {
+                        "text": "6",
+                        "color": "#FF9830",
+                        "index": 176
+                      },
+                      "127": {
+                        "text": "7",
+                        "color": "#FF9830",
+                        "index": 177
+                      },
+                      "128": {
+                        "text": "8",
+                        "color": "#FF9830",
+                        "index": 178
+                      },
+                      "129": {
+                        "text": "9",
+                        "color": "#FF9830",
+                        "index": 179
+                      },
+                      "150": {
+                        "text": "·",
+                        "color": "rgba(242, 73, 92, 0.22)",
+                        "index": 220
+                      },
+                      "151": {
+                        "text": "1",
+                        "color": "#F2495C",
+                        "index": 221
+                      },
+                      "152": {
+                        "text": "2",
+                        "color": "#F2495C",
+                        "index": 222
+                      },
+                      "153": {
+                        "text": "3",
+                        "color": "#F2495C",
+                        "index": 223
+                      },
+                      "154": {
+                        "text": "4",
+                        "color": "#F2495C",
+                        "index": 224
+                      },
+                      "155": {
+                        "text": "5",
+                        "color": "#F2495C",
+                        "index": 225
+                      },
+                      "156": {
+                        "text": "6",
+                        "color": "#F2495C",
+                        "index": 226
+                      },
+                      "157": {
+                        "text": "7",
+                        "color": "#F2495C",
+                        "index": 227
+                      },
+                      "158": {
+                        "text": "8",
+                        "color": "#F2495C",
+                        "index": 228
+                      },
+                      "159": {
+                        "text": "9",
+                        "color": "#F2495C",
+                        "index": 229
+                      },
+                      "160": {
+                        "text": "·",
+                        "color": "rgba(242, 73, 92, 0.22)",
+                        "index": 180
+                      },
+                      "161": {
+                        "text": "1",
+                        "color": "#F2495C",
+                        "index": 181
+                      },
+                      "162": {
+                        "text": "2",
+                        "color": "#F2495C",
+                        "index": 182
+                      },
+                      "163": {
+                        "text": "3",
+                        "color": "#F2495C",
+                        "index": 183
+                      },
+                      "164": {
+                        "text": "4",
+                        "color": "#F2495C",
+                        "index": 184
+                      },
+                      "165": {
+                        "text": "5",
+                        "color": "#F2495C",
+                        "index": 185
+                      },
+                      "166": {
+                        "text": "6",
+                        "color": "#F2495C",
+                        "index": 186
+                      },
+                      "167": {
+                        "text": "7",
+                        "color": "#F2495C",
+                        "index": 187
+                      },
+                      "168": {
+                        "text": "8",
+                        "color": "#F2495C",
+                        "index": 188
+                      },
+                      "169": {
+                        "text": "9",
+                        "color": "#F2495C",
+                        "index": 189
+                      },
+                      "200": {
+                        "text": "·",
+                        "color": "rgba(242, 73, 92, 0.22)",
+                        "index": 230
+                      },
+                      "201": {
+                        "text": "1",
+                        "color": "#F2495C",
+                        "index": 231
+                      },
+                      "202": {
+                        "text": "2",
+                        "color": "#F2495C",
+                        "index": 232
+                      },
+                      "203": {
+                        "text": "3",
+                        "color": "#F2495C",
+                        "index": 233
+                      },
+                      "204": {
+                        "text": "4",
+                        "color": "#F2495C",
+                        "index": 234
+                      },
+                      "205": {
+                        "text": "5",
+                        "color": "#F2495C",
+                        "index": 235
+                      },
+                      "206": {
+                        "text": "6",
+                        "color": "#F2495C",
+                        "index": 236
+                      },
+                      "207": {
+                        "text": "7",
+                        "color": "#F2495C",
+                        "index": 237
+                      },
+                      "208": {
+                        "text": "8",
+                        "color": "#F2495C",
+                        "index": 238
+                      },
+                      "209": {
+                        "text": "9",
+                        "color": "#F2495C",
+                        "index": 239
+                      },
+                      "250": {
+                        "text": "·",
+                        "color": "rgba(242, 73, 92, 0.22)",
+                        "index": 240
+                      },
+                      "251": {
+                        "text": "1",
+                        "color": "#F2495C",
+                        "index": 241
+                      },
+                      "252": {
+                        "text": "2",
+                        "color": "#F2495C",
+                        "index": 242
+                      },
+                      "253": {
+                        "text": "3",
+                        "color": "#F2495C",
+                        "index": 243
+                      },
+                      "254": {
+                        "text": "4",
+                        "color": "#F2495C",
+                        "index": 244
+                      },
+                      "255": {
+                        "text": "5",
+                        "color": "#F2495C",
+                        "index": 245
+                      },
+                      "256": {
+                        "text": "6",
+                        "color": "#F2495C",
+                        "index": 246
+                      },
+                      "257": {
+                        "text": "7",
+                        "color": "#F2495C",
+                        "index": 247
+                      },
+                      "258": {
+                        "text": "8",
+                        "color": "#F2495C",
+                        "index": 248
+                      },
+                      "259": {
+                        "text": "9",
+                        "color": "#F2495C",
+                        "index": 249
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Impacto ↓ / Probabilidade →"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 135
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": []
+      },
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "columnField": "probabilidade",
+            "rowField": "impacto",
+            "valueField": "Value",
+            "emptyValue": "null"
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "impacto\\probabilidade",
+                "desc": true
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {},
+            "renameByName": {
+              "impacto\\probabilidade": "Impacto ↓ / Probabilidade →"
+            },
+            "indexByName": {
+              "impacto\\probabilidade": 0,
+              "1 Rara": 1,
+              "2 Improvável": 2,
+              "3 Possível": 3,
+              "4 Provável": 4,
+              "5 Frequente": 5
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "Vulnerabilidades e exposição (última hora)",
+      "description": "Superfície exposta medida pelo ambiente: certificado TLS da borda, tentativas negadas e falhas.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 21,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "min((probe_ssl_earliest_cert_expiry - time()) / 86400)",
+          "legendFormat": "Certificado expira em (dias)",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(bank_login_attempts_total{result=\"failure\"}[1h])) or vector(0)",
+          "legendFormat": "Falhas de login",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(bank_http_requests_total{status=~\"401|403\"}[1h])) or vector(0)",
+          "legendFormat": "Acessos negados 401/403",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(bank_http_requests_total{status=~\"5..\"}[1h])) or vector(0)",
+          "legendFormat": "Erros 5xx",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(increase(bank_http_overload_rejections_total[1h])) or vector(0)",
+          "legendFormat": "Rejeições por sobrecarga",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "F",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(probe_success{job=~\"blackbox-tls|blackbox-bank-https\"} == 0) or vector(0)",
+          "legendFormat": "Sondas HTTPS falhando",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              },
+              {
+                "value": 1,
+                "color": "#FF9830"
+              },
+              {
+                "value": 20,
+                "color": "#F2495C"
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Certificado expira em (dias)"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#F2495C",
+                      "value": null
+                    },
+                    {
+                      "value": 15,
+                      "color": "#FF9830"
+                    },
+                    {
+                      "value": 30,
+                      "color": "#73BF69"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value_and_name",
+        "orientation": "horizontal",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 14,
+      "type": "bargauge",
+      "title": "Top 5 ativos críticos",
+      "description": "Ativos com mais tempo em alerta no período (minutos somados das regras disparadas).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 21,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "topk(5, sum by (ativo) (sum by (ativo) (label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\"}[$__range]), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\")) * 15 / 60 or label_replace(label_replace(group by (job) (up{job=~\"frontend|auth-service|accounts-api|payments-service\"}) * 0, \"ativo\", \"$1\", \"job\", \"(.+)\"), \"severity\", \"\", \"\", \"\")))",
+          "legendFormat": "{{ativo}}",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "m",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5794F2",
+                "value": null
+              },
+              {
+                "value": 10,
+                "color": "#FF9830"
+              },
+              {
+                "value": 60,
+                "color": "#F2495C"
+              }
+            ]
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "maxVizHeight": 28
+      }
+    },
+    {
+      "id": 15,
+      "type": "row",
+      "title": "Conformidade e plano de ação",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 16,
+      "type": "gauge",
+      "title": "Conformidade com as metas",
+      "description": "Média das quatro metas operacionais ao lado (disponibilidade, latência, erros 5xx e alvos UP).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 4,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(((count(avg by (job) (avg_over_time(up{job=~\"frontend|auth-service|accounts-api|payments-service\"}[$__range])) >= 0.995) or vector(0)) / count(avg by (job) (up{job=~\"frontend|auth-service|accounts-api|payments-service\"})) * 100) + ((count(histogram_quantile(0.95, sum by (le, servico) (rate(bank_http_request_duration_seconds_bucket[5m]))) < 1) or vector(0)) / count(sum by (servico) (rate(bank_http_request_duration_seconds_count[5m]))) * 100) + ((count((sum by (servico) (rate(bank_http_requests_total{status=~\"5..\"}[5m])) or sum by (servico) (rate(bank_http_requests_total[5m])) * 0) / sum by (servico) (rate(bank_http_requests_total[5m])) < 0.01) or vector(0)) / count(sum by (servico) (rate(bank_http_requests_total[5m]))) * 100) + (count(up == 1) / count(up) * 100)) / 4",
+          "legendFormat": "",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#F2495C",
+                "value": null
+              },
+              {
+                "value": 75,
+                "color": "#FF9830"
+              },
+              {
+                "value": 100,
+                "color": "#73BF69"
+              }
+            ]
+          },
+          "decimals": 0,
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdMarkers": true,
+        "showThresholdLabels": false
+      }
+    },
+    {
+      "id": 17,
+      "type": "bargauge",
+      "title": "Metas operacionais",
+      "description": "Percentual de serviços dentro de cada meta.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 31,
+        "w": 6,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(count(avg by (job) (avg_over_time(up{job=~\"frontend|auth-service|accounts-api|payments-service\"}[$__range])) >= 0.995) or vector(0)) / count(avg by (job) (up{job=~\"frontend|auth-service|accounts-api|payments-service\"})) * 100",
+          "legendFormat": "Disponibilidade ≥ 99,5%",
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(count(histogram_quantile(0.95, sum by (le, servico) (rate(bank_http_request_duration_seconds_bucket[5m]))) < 1) or vector(0)) / count(sum by (servico) (rate(bank_http_request_duration_seconds_count[5m]))) * 100",
+          "legendFormat": "Latência P95 < 1 s",
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(count((sum by (servico) (rate(bank_http_requests_total{status=~\"5..\"}[5m])) or sum by (servico) (rate(bank_http_requests_total[5m])) * 0) / sum by (servico) (rate(bank_http_requests_total[5m])) < 0.01) or vector(0)) / count(sum by (servico) (rate(bank_http_requests_total[5m]))) * 100",
+          "legendFormat": "Erros 5xx < 1%",
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(up == 1) / count(up) * 100",
+          "legendFormat": "Alvos monitorados UP",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#F2495C",
+                "value": null
+              },
+              {
+                "value": 75,
+                "color": "#FF9830"
+              },
+              {
+                "value": 100,
+                "color": "#73BF69"
+              }
+            ]
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "top",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "maxVizHeight": 28
+      }
+    },
+    {
+      "id": 18,
+      "type": "table",
+      "title": "Plano de ação · responsáveis e prazos",
+      "description": "Ações pendentes (alertas disparados), a equipe responsável pelo ativo e o tempo restante do SLA de 30 min. Responsáveis definidos neste dashboard pelo mapa ativo → equipe (editável na consulta).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 31,
+        "w": 14,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "time() - label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((ALERTS_FOR_STATE and ignoring (alertstate) ALERTS{alertstate=\"firing\"}), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\"), \"responsavel\", \"SOC (triagem)\", \"\", \"\"), \"responsavel\", \"Equipe Frontend\", \"ativo\", \"frontend\"), \"responsavel\", \"Equipe Backend\", \"ativo\", \"auth-service|accounts-api|payments-service\"), \"responsavel\", \"Equipe Banco de Dados\", \"ativo\", \"db|mariadb|mysql.*|zabbix.*|postgres.*\"), \"responsavel\", \"Equipe Infraestrutura e Redes\", \"ativo\", \"firewall|gateway.*|tls-edge|nginx.*|blackbox.*\"), \"responsavel\", \"Equipe Observabilidade\", \"ativo\", \"node-exporter|cadvisor|prometheus|alertmanager|grafana|loki|alloy|mitre.*\") or (label_replace(label_replace(vector(0), \"alertname\", \"Nenhuma ação pendente\", \"\", \"\"), \"responsavel\", \"-\", \"\", \"\") unless on () count(ALERTS{alertstate=\"firing\"}))",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "1800 - (time() - label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((ALERTS_FOR_STATE and ignoring (alertstate) ALERTS{alertstate=\"firing\"}), \"ativo\", \"regra $1\", \"alertname\", \"(.+)\"), \"ativo\", \"accounts-api\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"ativo\", \"$1\", \"job\", \"(.+)\"), \"ativo\", \"$1\", \"servico\", \"(.+)\"), \"ativo\", \"$1\", \"asset\", \"(.+)\"), \"responsavel\", \"SOC (triagem)\", \"\", \"\"), \"responsavel\", \"Equipe Frontend\", \"ativo\", \"frontend\"), \"responsavel\", \"Equipe Backend\", \"ativo\", \"auth-service|accounts-api|payments-service\"), \"responsavel\", \"Equipe Banco de Dados\", \"ativo\", \"db|mariadb|mysql.*|zabbix.*|postgres.*\"), \"responsavel\", \"Equipe Infraestrutura e Redes\", \"ativo\", \"firewall|gateway.*|tls-edge|nginx.*|blackbox.*\"), \"responsavel\", \"Equipe Observabilidade\", \"ativo\", \"node-exporter|cadvisor|prometheus|alertmanager|grafana|loki|alloy|mitre.*\"))",
+          "legendFormat": "",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false,
+            "filterable": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Severidade"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "gradient"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "critical": {
+                        "text": "CRÍTICO",
+                        "color": "#F2495C",
+                        "index": 0
+                      },
+                      "warning": {
+                        "text": "ATENÇÃO",
+                        "color": "#FF9830",
+                        "index": 1
+                      },
+                      "info": {
+                        "text": "INFO",
+                        "color": "#5794F2",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Responsável"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Aberto há"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Prazo (SLA 30 min)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 135
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#F2495C",
+                      "value": null
+                    },
+                    {
+                      "value": 0.001,
+                      "color": "#FF9830"
+                    },
+                    {
+                      "value": 900,
+                      "color": "#73BF69"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "range",
+                    "options": {
+                      "from": -1000000000000.0,
+                      "to": 0,
+                      "result": {
+                        "text": "VENCIDO",
+                        "color": "#F2495C",
+                        "index": 0
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        },
+        "sortBy": [
+          {
+            "displayName": "Prazo (SLA 30 min)",
+            "desc": false
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "alertstate": true,
+              "component": true,
+              "asset": true,
+              "servico": true,
+              "job": true,
+              "name": true,
+              "rota": true,
+              "status": true,
+              "instance": true
+            },
+            "renameByName": {
+              "severity": "Severidade",
+              "alertname": "Ação pendente (alerta)",
+              "ativo": "Ativo",
+              "responsavel": "Responsável",
+              "Value #A": "Aberto há",
+              "Value #B": "Prazo (SLA 30 min)"
+            },
+            "indexByName": {
+              "severity": 0,
+              "alertname": 1,
+              "ativo": 2,
+              "responsavel": 3,
+              "Value #A": 4,
+              "Value #B": 5
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
