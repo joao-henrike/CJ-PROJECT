@@ -17,7 +17,7 @@ feed_timer_start(){
   mkdir -p -m 700 "$dir"
   for unit in "$name.service" "$name.timer"; do
     [[ ! -L "$dir/$unit" ]] || die 'unit invalida'
-    current=$(systemctl --user show "$unit" -p FragmentPath --value)
+    current=$(systemctl --user show "$unit" -p FragmentPath --value 2>/dev/null || true)
     if [[ -n "$current" ]]; then
       [[ $(realpath -e "$current") == "$dir/$unit" ]] || die 'unit existente pertence a outro projeto'
     fi
@@ -44,7 +44,8 @@ Unit=$name.service
 [Install]
 WantedBy=timers.target
 EOF
-  systemctl --user link "$dir/$name.service"
+  current=$(systemctl --user show "$name.service" -p FragmentPath --value 2>/dev/null || true)
+  if [[ -z "$current" ]]; then systemctl --user link "$dir/$name.service"; fi
   systemctl --user daemon-reload
   systemctl --user enable --now "$dir/$name.timer"
   systemctl --user is-active --quiet "$name.timer"
