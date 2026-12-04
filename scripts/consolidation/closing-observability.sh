@@ -57,7 +57,19 @@ obs_alert_delivery(){
   [[ "$id" =~ ^[0-9a-f]{12,64}$ ]] || die 'receiver unico esperado'
   [[ $(docker inspect "$id" --format '{{.State.Health.Status}}') == healthy ]] || die 'receiver nao saudavel'
   [[ $(persist_mount "$id" /app/output) == "$project"_mitre_audit_events ]] || die 'volume auditoria divergente'
-  docker exec -i "$id" python - < "$ROOT/scripts/consolidation/alert-delivery-test.py"
+  local am
+  am=$(main_dc ps -q alertmanager)
+  [[ "$am" =~ ^[0-9a-f]{12,64}$ ]] || die 'Alertmanager unico esperado'
+  docker inspect "$am" | py -c '
+import json,sys
+c=json.load(sys.stdin)[0]
+m=[x for x in c["Mounts"] if x["Destination"]=="/etc/alertmanager/alertmanager.yml"]
+assert len(m)==1 and m[0]["Type"]=="bind" and not m[0]["RW"] and m[0]["Source"]==sys.argv[1]
+cmd=c["Config"]["Cmd"] or []
+assert "--config.file=/etc/alertmanager/alertmanager.yml" in cmd or not any(x.startswith("--config.file") for x in cmd)
+' "$ROOT/monitoring/alertmanager/alertmanager.yml" || die 'configuracao Alertmanager divergente'
+  docker exec "$am" cat /etc/alertmanager/alertmanager.yml |
+    docker exec -i "$id" python -c "$(cat "$ROOT/scripts/consolidation/alert-delivery-test.py")"
 }
 
 worker_dc(){
