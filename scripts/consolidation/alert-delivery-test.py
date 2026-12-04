@@ -28,10 +28,21 @@ def validate_config(cfg,redacted=False):
         raise DiagnosticError("RECEIVER_NAMES")
     def configured(receiver):
         return {k:v for k,v in receiver.items() if k!="name" and v not in (None,[],{})}
-    if configured(receivers["default-log"]):
+    def shape(fields):
+        # Only field names from the known API schema, types and list lengths;
+        # never print receiver content, URLs, credentials or arbitrary keys.
+        import re
+        for key,value in sorted(fields.items()):
+            label=key if re.fullmatch(r"[a-z][a-z0-9_]{0,63}",key) else "unknown_field"
+            size=len(value) if isinstance(value,(dict,list)) else 0
+            print("DETAIL: receiver field",label,"type",type(value).__name__,"entries",size,flush=True)
+    default=configured(receivers["default-log"])
+    if default:
+        shape(default)
         raise DiagnosticError("DEFAULT_RECEIVER_NOT_EMPTY")
     receiver=configured(receivers["mitre-correlator"])
-    if set(receiver)!={"webhook_configs"} or len(receiver["webhook_configs"])!=1:
+    if set(receiver)!={"webhook_configs"} or not isinstance(receiver["webhook_configs"],list) or len(receiver["webhook_configs"])!=1:
+        shape(receiver)
         raise DiagnosticError("MITRE_RECEIVER_SHAPE")
     webhook=receiver["webhook_configs"][0]
     url=webhook.get("url")
@@ -50,8 +61,15 @@ def main():
     validate_config(yaml.safe_load(raw))
     print("PASS: mounted Alertmanager config contains only the internal MITRE receiver",flush=True)
     status=json.loads(req("/api/v2/status"))
-    url=validate_config(yaml.safe_load(status["config"]["original"]),redacted=True)
-    if url=="<secret>":
+    try:
+        url=validate_config(yaml.safe_load(status["config"]["original"]),redacted=True)
+    except DiagnosticError as exc:
+        if os.environ.get("CJBANK_DIAGNOSTIC_RELOAD")!="1":
+            print("REVIEW: active configuration differs from verified mounted configuration; no alert sent",flush=True)
+            raise
+        print("REVIEW: active receiver contract differs; explicit reload of verified local configuration requested",flush=True)
+        url=None
+    if url in (None,"<secret>"):
         # A redacted status cannot establish the actual webhook destination.
         # Reload only the already verified mounted configuration, on explicit
         # diagnostic invocation, then re-check the running receiver structure.
@@ -60,7 +78,7 @@ def main():
             if response.status!=200: raise DiagnosticError("RELOAD_STATUS")
         status=json.loads(req("/api/v2/status"))
         validate_config(yaml.safe_load(status["config"]["original"]),redacted=True)
-        print("PASS: verified local configuration reloaded; API masks webhook URL",flush=True)
+        print("PASS: verified local configuration reloaded; active receiver contract checked",flush=True)
     else:
         print("PASS: live internal webhook URL verified",flush=True)
     path=Path(os.environ.get("MITRE_EVENTS_FILE","/app/output/events.jsonl"))
