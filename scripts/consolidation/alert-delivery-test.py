@@ -27,7 +27,15 @@ def validate_config(cfg,redacted=False):
     if len(cfg["receivers"])!=2 or set(receivers)!={"default-log","mitre-correlator"}:
         raise DiagnosticError("RECEIVER_NAMES")
     def configured(receiver):
-        return {k:v for k,v in receiver.items() if k!="name" and v not in (None,[],{})}
+        fields={k:v for k,v in receiver.items() if k!="name" and v not in (None,[],{})}
+        # The running API adds receiver metadata. Only accept a flat label map
+        # in that representation; never skip arbitrary notification fields.
+        if redacted and "labels" in fields:
+            labels=fields["labels"]
+            if not isinstance(labels,dict) or not all(isinstance(k,str) and isinstance(v,str) for k,v in labels.items()):
+                raise DiagnosticError("RECEIVER_LABELS_TYPE")
+            del fields["labels"]
+        return fields
     def shape(fields):
         # Only field names from the known API schema, types and list lengths;
         # never print receiver content, URLs, credentials or arbitrary keys.
@@ -53,6 +61,33 @@ def validate_config(cfg,redacted=False):
             raise DiagnosticError("WEBHOOK_URL")
     return url
 
+def receiver_selftest():
+    import copy
+    config={"receivers":[{"name":"default-log"},{"name":"mitre-correlator","webhook_configs":[{"url":"http://mitre-receiver:8000/webhook/alertmanager","send_resolved":True}]}]}
+    validate_config(config)
+    runtime=copy.deepcopy(config)
+    for receiver in runtime["receivers"]:
+        receiver["labels"]={"receiver":receiver["name"]}
+    validate_config(runtime,redacted=True)
+    for field,value in (("email_configs",[{"to":"invalid"}]),("unknown_configs",[{}]),("labels",{"invalid":{"nested":True}})):
+        bad=copy.deepcopy(runtime)
+        bad["receivers"][0][field]=value
+        try:
+            validate_config(bad,redacted=True)
+        except DiagnosticError:
+            pass
+        else:
+            raise DiagnosticError("SELFTEST_UNSAFE_RECEIVER")
+    bad=copy.deepcopy(runtime)
+    bad["receivers"][1]["webhook_configs"][0]["url"]="http://invalid.invalid/"
+    try:
+        validate_config(bad,redacted=True)
+    except DiagnosticError:
+        pass
+    else:
+        raise DiagnosticError("SELFTEST_EXTERNAL_WEBHOOK")
+    print("PASS: receiver metadata accepted; unknown integrations and external webhook rejected",flush=True)
+
 def main():
     # stdin is the actual Alertmanager config read from its container.
     raw=sys.stdin.read(262145)
@@ -70,6 +105,8 @@ def main():
         print("REVIEW: active receiver contract differs; explicit reload of verified local configuration requested",flush=True)
         url=None
     if url in (None,"<secret>"):
+        if os.environ.get("CJBANK_DIAGNOSTIC_RELOAD")!="1":
+            raise DiagnosticError("RELOAD_CONFIRMATION_REQUIRED")
         # A redacted status cannot establish the actual webhook destination.
         # Reload only the already verified mounted configuration, on explicit
         # diagnostic invocation, then re-check the running receiver structure.
@@ -114,7 +151,11 @@ def main():
     print("PASS: local Alertmanager -> MITRE firing/resolved; no external receivers")
     print("LIMIT: direct diagnostic injection, not a Prometheus-originated alert; diagnostic events retained")
 if __name__=="__main__":
-    try: main()
+    try:
+        if sys.argv[1:]==["--selftest"]:
+            receiver_selftest()
+        else:
+            main()
     except DiagnosticError as exc:
         print("FAIL diagnostic delivery:",str(exc),file=sys.stderr)
         sys.exit(1)
