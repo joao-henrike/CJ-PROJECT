@@ -19,25 +19,56 @@ def req(path,payload=None):
         return response.read(2*1024*1024)
 def iso(t):
     return datetime.datetime.fromtimestamp(t,datetime.timezone.utc).isoformat()
-def main():
-    # Confirm no external receivers in active configuration before injecting.
-    status=json.loads(req("/api/v2/status"))
-    cfg=yaml.safe_load(status["config"]["original"])
+class DiagnosticError(ValueError):
+    pass
+
+def validate_config(cfg,redacted=False):
     receivers={x["name"]:x for x in cfg["receivers"]}
-    if set(receivers)!={"default-log","mitre-correlator"} or set(receivers["default-log"])!={"name"}:
-        raise ValueError("unexpected receivers")
-    receiver=receivers["mitre-correlator"]
-    if set(receiver)!={"name","webhook_configs"} or len(receiver["webhook_configs"])!=1:
-        raise ValueError("unexpected receiver configuration")
+    if len(cfg["receivers"])!=2 or set(receivers)!={"default-log","mitre-correlator"}:
+        raise DiagnosticError("RECEIVER_NAMES")
+    def configured(receiver):
+        return {k:v for k,v in receiver.items() if k!="name" and v not in (None,[],{})}
+    if configured(receivers["default-log"]):
+        raise DiagnosticError("DEFAULT_RECEIVER_NOT_EMPTY")
+    receiver=configured(receivers["mitre-correlator"])
+    if set(receiver)!={"webhook_configs"} or len(receiver["webhook_configs"])!=1:
+        raise DiagnosticError("MITRE_RECEIVER_SHAPE")
     webhook=receiver["webhook_configs"][0]
-    if webhook.get("url")!="http://mitre-receiver:8000/webhook/alertmanager" or webhook.get("send_resolved") is not True:
-        raise ValueError("unexpected webhook")
+    url=webhook.get("url")
+    if webhook.get("url_file") or webhook.get("send_resolved") is not True:
+        raise DiagnosticError("WEBHOOK_SETTINGS")
+    if url!="http://mitre-receiver:8000/webhook/alertmanager":
+        if not (redacted and url=="<secret>"):
+            raise DiagnosticError("WEBHOOK_URL")
+    return url
+
+def main():
+    # stdin is the actual Alertmanager config read from its container.
+    raw=sys.stdin.read(262145)
+    if not raw or len(raw)>262144:
+        raise DiagnosticError("SOURCE_CONFIG_SIZE")
+    validate_config(yaml.safe_load(raw))
+    print("PASS: mounted Alertmanager config contains only the internal MITRE receiver",flush=True)
+    status=json.loads(req("/api/v2/status"))
+    url=validate_config(yaml.safe_load(status["config"]["original"]),redacted=True)
+    if url=="<secret>":
+        # A redacted status cannot establish the actual webhook destination.
+        # Reload only the already verified mounted configuration, on explicit
+        # diagnostic invocation, then re-check the running receiver structure.
+        reload_req=urllib.request.Request(BASE+"/-/reload",data=b"",method="POST")
+        with OPENER.open(reload_req,timeout=10) as response:
+            if response.status!=200: raise DiagnosticError("RELOAD_STATUS")
+        status=json.loads(req("/api/v2/status"))
+        validate_config(yaml.safe_load(status["config"]["original"]),redacted=True)
+        print("PASS: verified local configuration reloaded; API masks webhook URL",flush=True)
+    else:
+        print("PASS: live internal webhook URL verified",flush=True)
     path=Path(os.environ.get("MITRE_EVENTS_FILE","/app/output/events.jsonl"))
     offset=path.stat().st_size if path.exists() else 0
     token=secrets.token_hex(8)
     name="CJBankDiagnostic_"+token
     labels={"alertname":name,"severity":"info","asset":"cjbank-diagnostic","purpose":"diagnostic-test"}
-    start=time.time()
+    start=time.time()-5
     def send(end):
         req("/api/v2/alerts",[{"labels":labels,"annotations":{"summary":"CJ Bank local diagnostic only"},"startsAt":iso(start),"endsAt":iso(end)}])
     def wait(state):
@@ -66,6 +97,9 @@ def main():
     print("LIMIT: direct diagnostic injection, not a Prometheus-originated alert; diagnostic events retained")
 if __name__=="__main__":
     try: main()
+    except DiagnosticError as exc:
+        print("FAIL diagnostic delivery:",str(exc),file=sys.stderr)
+        sys.exit(1)
     except Exception as exc:
         print("FAIL diagnostic delivery:",type(exc).__name__,file=sys.stderr)
         sys.exit(1)
