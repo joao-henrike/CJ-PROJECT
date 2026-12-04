@@ -391,6 +391,7 @@ CJ-PROJECT - scripts/cjbank.sh
   obs-audit                   audita metricas reais, targets, regras e readiness
   obs-functional              verifica API Grafana e historico real Zabbix
   obs-panel-queries           audita consultas Prometheus/Loki dos paineis
+  obs-login-metrics-check     testa inicializacao real dos contadores de login
   obs-freshness-plan          promtool syntax/fixtures sem alterar runtime
   obs-freshness-activate --confirm ativa regras com recriacao somente Prometheus
   obs-alert-delivery --confirm envia alerta diagnostico local e verifica persistencia
@@ -739,6 +740,7 @@ obs-live-rollback)
 obs-freshness-plan) obs_freshness_plan ;;
 obs-freshness-activate) obs_freshness_activate "${2:-}" ;;
 obs-alert-delivery) obs_alert_delivery "${2:-}" ;;
+obs-login-metrics-check) obs_login_metrics_check ;;
 autoscale-worker-start) worker_start "${2:-}" ;;
 autoscale-feed) worker_feed "${2:-}" ;;
 autoscale-feed-watch) worker_watch "${2:-}" ;;
