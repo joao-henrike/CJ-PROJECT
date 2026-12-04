@@ -1,0 +1,33 @@
+name: Consolidation static gate
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/**'
+      - 'infra/**'
+      - 'apps/**'
+      - 'monitoring/**'
+      - 'docs/**'
+      - '.github/workflows/consolidation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  static-containerized:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Provision test images explicitly
+        run: |
+          docker pull python:3.12-slim
+          docker pull node:22-bookworm-slim
+      - name: Validate versioned scripts and static contracts
+        run: bash scripts/cjbank.sh consolidation-ci
+      - name: Verify tracked inventory candidate
+        run: bash scripts/cjbank.sh docs-inventory-plan
