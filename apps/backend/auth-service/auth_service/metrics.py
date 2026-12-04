@@ -11,6 +11,10 @@ class PrometheusAuthMetrics:
             ["result"],
             registry=registry,
         )
+        # Expose the bounded login outcomes even before the first attempt.
+        # A newly started process has zero events, not a missing time series.
+        for result in ("success", "failure"):
+            self._logins.labels(result=result)
         self._signups = Counter(
             "bank_signups_total",
             "Total de cadastros de novos clientes, por metodo e resultado",
