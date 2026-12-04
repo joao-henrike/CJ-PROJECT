@@ -344,6 +344,11 @@ source "$ROOT/scripts/consolidation/restore-service-boot.sh"
 source "$ROOT/scripts/consolidation/recovery-roles.sh"
 source "$ROOT/scripts/consolidation/recovery-export.sh"
 source "$ROOT/scripts/consolidation/closing-observability.sh"
+source "$ROOT/scripts/consolidation/finalize-feeder.sh"
+source "$ROOT/scripts/consolidation/finalize-auth.sh"
+source "$ROOT/scripts/consolidation/finalize-alert.sh"
+source "$ROOT/scripts/consolidation/finalize-recovery.sh"
+source "$ROOT/scripts/consolidation/finalize-r06-r07.sh"
 
 mobile_check(){
   local img="$1"
@@ -393,6 +398,15 @@ CJ-PROJECT - scripts/cjbank.sh
   obs-functional              verifica API Grafana e historico real Zabbix
   obs-panel-queries           audita consultas Prometheus/Loki dos paineis
   obs-login-metrics-check     testa inicializacao real dos contadores de login
+  obs-auth-metrics-deploy --confirm implanta patch local de metricas com rollback
+  obs-alert-pipeline --confirm testa Prometheus temporario -> Alertmanager -> MITRE
+  autoscale-feed-timer-start --confirm agenda apenas o feeder CLI via systemd usuario
+  autoscale-feed-timer-status verifica timer e dois snapshots distintos
+  autoscale-feed-timer-stop --confirm para timer do projeto
+  recovery-capsule-hash ARQUIVO verifica manifesto da capsula existente
+  recovery-capsule-copy --confirm ARQUIVO DESTINO copia capsula para outro filesystem
+  recovery-reimport-compare SQL:MONITOR:PRIVATE IMPORTADO compara os 22 arquivos
+  r06-r07-finalize --confirm CAPSULA SQL:MONITOR:PRIVATE IMPORTADO [DESTINO] auditoria consolidada
   obs-freshness-plan          promtool syntax/fixtures sem alterar runtime
   obs-freshness-activate --confirm ativa regras com recriacao somente Prometheus
   obs-alert-delivery --confirm [--reload-config] testa entrega local e permite reload explicito
@@ -743,6 +757,15 @@ obs-freshness-plan) obs_freshness_plan ;;
 obs-freshness-activate) obs_freshness_activate "${2:-}" ;;
 obs-alert-delivery) obs_alert_delivery "${2:-}" "${3:-}" ;;
 obs-login-metrics-check) obs_login_metrics_check ;;
+obs-auth-metrics-deploy) auth_metrics_deploy "${2:-}" ;;
+obs-alert-pipeline) final_alert_pipeline "${2:-}" ;;
+autoscale-feed-timer-start) feed_timer_start "${2:-}" ;;
+autoscale-feed-timer-status) feed_timer_status ;;
+autoscale-feed-timer-stop) feed_timer_stop "${2:-}" ;;
+recovery-capsule-hash) final_capsule_manifest "${2:?capsula}" ;;
+recovery-capsule-copy) final_capsule_copy "${2:-}" "${3:-}" "${4:-}" ;;
+recovery-reimport-compare) final_reimport_compare "${2:-}" "${3:-}" ;;
+r06-r07-finalize) finalize_r06_r07 "${2:-}" "${3:-}" "${4:-}" "${5:-}" "${6:-}" ;;
 autoscale-worker-start) worker_start "${2:-}" ;;
 autoscale-feed) worker_feed "${2:-}" ;;
 autoscale-feed-watch) worker_watch "${2:-}" ;;
