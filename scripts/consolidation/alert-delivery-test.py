@@ -118,6 +118,9 @@ def main():
         print("PASS: verified local configuration reloaded; active receiver contract checked",flush=True)
     else:
         print("PASS: live internal webhook URL verified",flush=True)
+    if os.environ.get("CJBANK_ALERT_VALIDATE_ONLY")=="1":
+        print("PASS: receiver contract only; no alert injected",flush=True)
+        return
     path=Path(os.environ.get("MITRE_EVENTS_FILE","/app/output/events.jsonl"))
     offset=path.stat().st_size if path.exists() else 0
     token=secrets.token_hex(8)
