@@ -18,7 +18,10 @@ restore_volumes_exit(){
 }
 monitor_restore_check(){
   cached "$PY"
-  local d f key total mode="${2:-files}"
+  local d f key total mode="${2:-files}" selected="${3:-}"
+  if [[ -n "$selected" ]]; then
+    [[ "$mode" == boot && "$selected" =~ ^(grafana_data|prometheus_data|loki_data|alertmanager_data)$ ]] || die "servico de boot invalido"
+  fi
   [[ "$mode" == files || "$mode" == boot ]] || die 'modo restore invalido'
   d=$(realpath -e "${1:?pasta MONITOR_BACKUP}")
   [[ "$(dirname "$d")" == "$STATE" && "$(basename "$d")" =~ ^monitor-backup-[A-Za-z0-9]+$ ]] || die 'backup fora do estado privado'
@@ -31,11 +34,13 @@ monitor_restore_check(){
   (cd "$d"; sha256sum "${files[@]}" | cmp - SHA256SUMS; sha256sum -c --strict SHA256SUMS)
   restore_test_volume=''
   restore_boot_id=''
+  restore_boot_network=''
   restore_test_token=$(py -c 'import secrets;print(secrets.token_hex(16))')
   trap 'restore_volumes_exit' EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
   for key in "${monitor_keys[@]}"; do
+    if [[ -n "$selected" && "$selected" != "$key" ]]; then continue; fi
     f="$d/$key.tar.gz"
     # Reject unsafe names, special files and unexpectedly large expansions.
     total=$(py -c '
@@ -75,6 +80,10 @@ print(total)' < "$f")
     note "PASS: restored and compared $key (expanded bytes=$total)"
   done
   trap - EXIT INT TERM
+  if [[ -n "$selected" ]]; then
+    note "PASS: restore e boot isolado selecionado: $selected; demais archives tiveram hashes verificados"
+    return 0
+  fi
   note 'PASS: oito archives restaurados e comparados em volumes descartaveis, sem alterar servicos ativos'
   if [[ "$mode" == boot ]]; then
     note 'PASS: boot isolado Grafana, Prometheus, Loki e Alertmanager com volumes restaurados'
