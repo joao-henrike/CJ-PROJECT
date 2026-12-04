@@ -101,9 +101,12 @@ def zero_counter_proof(metric,window,now,minimum_labels):
     up=instance_samples('up{job="accounts-api"}',now)
     if len(up)<2 or not all(v==1 for samples in up.values() for v in samples.values()):
         return False
+    up_age=instance_samples('time() - timestamp(up{job="accounts-api"})',now)
+    metric_age=instance_samples("max by(instance) (time() - timestamp("+metric+"))",now)
     coverage=instance_samples("count by(instance) (rate("+metric+"["+window+"]))",now)
     rates=instance_samples("sum by(instance) (rate("+metric+"["+window+"]))",now)
-    if set(up)!=set(coverage) or set(up)!=set(rates): return False
+    if any(set(rows)!=set(up) for rows in (up_age,metric_age,coverage,rates)): return False
+    if not all(0<=v<=45 for rows in (up_age,metric_age) for samples in rows.values() for v in samples.values()): return False
     if not all(v>=minimum_labels for samples in coverage.values() for v in samples.values()): return False
     return all(v==0 for samples in rates.values() for v in samples.values())
 
@@ -119,7 +122,7 @@ def explain_empty(filename,pid,ref,typ,q,now):
     window=ratio.get((filename,pid))
     if window and ref=="A":
         expected='100 * sum(rate(bank_transfers_total{status="success"}['+window+'])) / (sum(rate(bank_transfers_total['+window+'])) > 0)'
-        if expr==expected and zero_counter_proof('bank_transfers_total{job="accounts-api"}',window,now,2):
+        if expr==expected and classify(prom_range('bank_transfers_total{job!="accounts-api"}',now))=="NO_DATA" and zero_counter_proof('bank_transfers_total{job="accounts-api"}',window,now,2):
             return "NO_EVENTS","transfer denominator zero on all observed healthy replicas"
     if filename!="pqc-security.json": return "NO_DATA","unexplained absence"
     if pid==7 and ref=="A":
