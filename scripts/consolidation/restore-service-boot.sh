@@ -6,9 +6,23 @@ restore_boot_cleanup(){
     docker rm -f "$restore_boot_id" >/dev/null || return 1
     restore_boot_id=''
   fi
+  if [[ -n "${restore_boot_network:-}" ]]; then
+    [[ $(docker network inspect "$restore_boot_network" --format '{{index .Labels "cjbank.restore-test"}}' 2>/dev/null) == "$restore_test_token" ]] || return 1
+    docker network rm "$restore_boot_network" >/dev/null || return 1
+    restore_boot_network=''
+  fi
+}
+restore_boot_diagnose(){
+  local id="$1"
+  docker inspect "$id" --format 'RESTORE BOOT: status={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}'
+  docker logs --tail 100 "$id" 2>&1 | py -c '
+import sys
+raw=sys.stdin.read().lower()
+patterns={"no_private_ip":("no private ip","no usable address","failed to get final advertise address"),"permission":("permission denied","read-only file system"),"config":("error parsing config","yaml:","failed to validate config"),"storage":("no space left","failed to open","corrupt"),"ring":("error initialising module","error initializing module","ring has no","empty ring"),"bind":("address already in use","cannot assign requested address")}
+print("RESTORE BOOT log categories:",", ".join(k for k,v in patterns.items() if any(x in raw for x in v)) or "unclassified")' || true
 }
 restore_service_boot(){
-  local key="$1" archive="$2" service target port probe img id user stamp
+  local key="$1" archive="$2" service target port probe img id user stamp boot_network=none
   local -a flags=() args=()
   case "$key" in
     grafana_data)
@@ -37,18 +51,29 @@ restore_service_boot(){
   [[ "$id" =~ ^[0-9a-f]{12,64}$ ]] || die "servico unico esperado: $service"
   img=$(docker inspect "$id" --format '{{.Image}}')
   cached "$img"
-  restore_boot_id=$(docker run -d --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 1g --cpus 1 --pids-limit 256 --tmpfs /tmp:rw,nosuid,nodev,size=64m --label "cjbank.restore-test=$restore_test_token" --mount "type=volume,source=$restore_test_volume,target=$target,volume-nocopy" "${flags[@]}" "$img" "${args[@]}")
+  if [[ "$service" == loki ]]; then
+    # Loki's ring requires a usable private interface in single-binary mode.
+    # The bridge is dedicated to this test, internal and never joined to live services.
+    local candidate="cjbank-restore-net-$restore_test_token"
+    if docker network inspect "$candidate" >/dev/null 2>&1; then die 'colisao de rede de restore'; fi
+    docker network create --driver bridge --internal --label "cjbank.restore-test=$restore_test_token" "$candidate" >/dev/null
+    restore_boot_network="$candidate"
+    [[ $(docker network inspect "$candidate" --format '{{.Internal}} {{index .Labels "cjbank.restore-test"}}') == "true $restore_test_token" ]] || die 'rede restore invalida'
+    boot_network="$candidate"
+  fi
+  restore_boot_id=$(docker run -d --pull never --network "$boot_network" --read-only --cap-drop ALL --security-opt no-new-privileges --memory 1g --cpus 1 --pids-limit 256 --tmpfs /tmp:rw,nosuid,nodev,size=64m --label "cjbank.restore-test=$restore_test_token" --mount "type=volume,source=$restore_test_volume,target=$target,volume-nocopy" "${flags[@]}" "$img" "${args[@]}")
   docker inspect "$restore_boot_id" | py -c '
 import json,sys
 c=json.load(sys.stdin)[0]
 h=c["HostConfig"]
-assert h["NetworkMode"]=="none" and not h.get("PortBindings") and not h.get("Privileged")
+assert h["NetworkMode"]==sys.argv[3] and not h.get("PortBindings") and not h.get("Privileged")
+assert set(c["NetworkSettings"]["Networks"])=={sys.argv[3]}
 v=[m for m in c["Mounts"] if m["Type"]=="volume"]
 assert len(v)==1 and v[0]["Name"]==sys.argv[1] and v[0]["Destination"]==sys.argv[2]
 assert all(m["Type"]!="bind" or not m["RW"] for m in c["Mounts"])
-print("PASS: boot isolado sem porta publicada ou volume principal")' "$restore_test_volume" "$target"
+print("PASS: boot isolado sem porta publicada ou volume principal")' "$restore_test_volume" "$target" "$boot_network"
   stamp=$(stat -c %Y "$archive")
-  docker run --rm --pull never --network "container:$restore_boot_id" --read-only --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 --memory 64m --pids-limit 16 --entrypoint python "$PY" -c '
+  if ! docker run --rm --pull never --network "container:$restore_boot_id" --read-only --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 --memory 64m --pids-limit 16 --entrypoint python "$PY" -c '
 import json,sys,time,urllib.parse,urllib.request
 service,port,path,stamp=sys.argv[1:]
 base="http://127.0.0.1:"+port
@@ -74,6 +99,9 @@ for _ in range(60):
         break
     except (OSError,ValueError,KeyError,AssertionError):
         time.sleep(2)
-else: raise SystemExit("FAIL isolated service readiness/history timeout")' "$service" "$port" "$probe" "$stamp"
+else: raise SystemExit("FAIL isolated service readiness/history timeout")' "$service" "$port" "$probe" "$stamp"; then
+    restore_boot_diagnose "$restore_boot_id"
+    return 1
+  fi
   restore_boot_cleanup || die 'cleanup boot isolado falhou'
 }
