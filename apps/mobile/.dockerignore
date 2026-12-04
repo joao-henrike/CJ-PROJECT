@@ -5,3 +5,17 @@ ios
 dist
 web-build
 npm-debug.log*
+
+# Keep private configuration and signing material out of the build context.
+.git
+.env
+.env.*
+**/.env
+**/.env.*
+**/*.key
+**/*.pem
+**/*.p12
+**/*.jks
+**/*.keystore
+**/*.apk
+**/*.aab
