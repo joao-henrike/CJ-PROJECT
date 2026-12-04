@@ -48,6 +48,7 @@ portability_rehearse(){
   # Do not start this configuration: fixed ports/subnets and host exporters
   # belong to the installed workstation, not to a parallel isolated lab.
   p="cjbank-portability-${d##*-}"
+  p="${p,,}"
   new_env "$p" > "$d/synthetic.env"
   printf 'CJ_IDENTITY_UID=%s\nCJ_IDENTITY_GID=%s\nCJ_WORKER_UID=%s\nCJ_WORKER_GID=%s\nCJ_WORKER_INPUT=%s\n' "$(id -u)" "$(id -g)" "$(id -u)" "$(id -g)" "$d/worker-input" >> "$d/synthetic.env"
   mkdir -m 700 "$d/worker-input"
