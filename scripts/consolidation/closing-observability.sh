@@ -142,3 +142,23 @@ worker_stop(){
   worker_dc stop autoscale-worker
   note 'PASS: worker parado; snapshots expiram naturalmente'
 }
+
+obs_login_metrics_check(){
+  local -a ids
+  mapfile -t ids < <(main_dc ps -q auth-service)
+  (( ${#ids[@]} > 0 )) || die 'auth-service ausente'
+  local image
+  image=$(docker inspect "${ids[0]}" --format '{{.Image}}')
+  cached "$image"
+  docker run --rm --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 --memory 128m --pids-limit 32 -e PYTHONDONTWRITEBYTECODE=1 --mount "type=bind,source=$ROOT/apps/backend/auth-service/auth_service/metrics.py,target=/metrics-test.py,readonly" --entrypoint python "$image" -c '
+import runpy
+from prometheus_client import CollectorRegistry
+c=runpy.run_path("/metrics-test.py")["PrometheusAuthMetrics"]
+r=CollectorRegistry(); m=c(r)
+sample=lambda label:r.get_sample_value("bank_login_attempts_total",{"result":label})
+assert sample("success")==0 and sample("failure")==0
+m.login_attempt("failure")
+assert sample("failure")==1 and sample("success")==0
+print("PASS: source login counters exist at zero and increment only on explicit event; no live traffic")'
+  note 'LIMIT: teste do fonte em imagem local; requer build e homologacao antes de atualizar replicas'
+}
