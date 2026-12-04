@@ -51,7 +51,12 @@ else: raise SystemExit(1)' &&
 }
 obs_alert_delivery(){
   [[ "$1" == --confirm ]] || die 'use --confirm; grava dois eventos diagnosticos no MITRE'
-  local id project
+  local id project reload=0
+  case "${2:-}" in
+    "") ;;
+    --reload-config) reload=1 ;;
+    *) die 'opcao de diagnostico invalida' ;;
+  esac
   project=$(obs_project)
   id=$(main_dc ps -q mitre-receiver)
   [[ "$id" =~ ^[0-9a-f]{12,64}$ ]] || die 'receiver unico esperado'
@@ -69,7 +74,7 @@ cmd=c["Config"]["Cmd"] or []
 assert "--config.file=/etc/alertmanager/alertmanager.yml" in cmd or not any(x.startswith("--config.file") for x in cmd)
 ' "$ROOT/monitoring/alertmanager/alertmanager.yml" || die 'configuracao Alertmanager divergente'
   docker exec "$am" cat /etc/alertmanager/alertmanager.yml |
-    docker exec -i "$id" python -c "$(cat "$ROOT/scripts/consolidation/alert-delivery-test.py")"
+    docker exec -i -e "CJBANK_DIAGNOSTIC_RELOAD=$reload" "$id" python -c "$(cat "$ROOT/scripts/consolidation/alert-delivery-test.py")"
 }
 
 worker_dc(){
