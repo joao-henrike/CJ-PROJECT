@@ -15,8 +15,19 @@ portability_rehearse(){
   done
   local d clone head published selected count tracked untracked p
   head=$(git rev-parse HEAD)
-  published=$(git rev-parse --verify refs/remotes/origin/engineering/consolidacao-portabilidade) || die 'atualize primeiro a referencia remota com git fetch'
-  [[ "$head" =~ ^[0-9a-f]{40}$ && "$published" =~ ^[0-9a-f]{40}$ ]] || die 'refs invalidas'
+  # A single-branch clone may fetch into FETCH_HEAD without maintaining
+  # this remote-tracking ref. Do not mistake FETCH_HEAD for a verified branch.
+  published=$(git rev-parse --verify --quiet 'refs/remotes/origin/engineering/consolidacao-portabilidade^{commit}' || true)
+  [[ "$head" =~ ^[0-9a-f]{40}$ ]] || die 'HEAD invalido'
+  if [[ -z "$published" ]]; then
+    if [[ "$selection" == published ]]; then
+      die 'ref publicada ausente: git fetch origin refs/heads/engineering/consolidacao-portabilidade:refs/remotes/origin/engineering/consolidacao-portabilidade'
+    fi
+    published=UNKNOWN
+    note 'REVIEW: referencia remota nao registrada; ensaio local permitido, publicacao nao certificada'
+  else
+    [[ "$published" =~ ^[0-9a-f]{40}$ ]] || die 'ref publicada invalida'
+  fi
   d=$(mktemp -d "$STATE/portability-XXXXXXXX")
   clone="$d/checkout"
   selected="$head"; [[ "$selection" != published ]] || selected="$published"
@@ -26,7 +37,9 @@ portability_rehearse(){
   note "PORTABILITY_REPORT=$d"
   note "SOURCE=$selected mode=$selection"
   note "LOCAL_STATUS tracked_lines=$tracked untracked_files=$untracked"
-  if git merge-base --is-ancestor "$head" "$published"; then
+  if [[ "$published" == UNKNOWN ]]; then
+    note 'REVIEW: comparacao com branch remota indisponivel'
+  elif git merge-base --is-ancestor "$head" "$published"; then
     note 'PASS: commit local disponivel na referencia remota obtida'
   else
     count=$(git rev-list --count "$published..$head")
