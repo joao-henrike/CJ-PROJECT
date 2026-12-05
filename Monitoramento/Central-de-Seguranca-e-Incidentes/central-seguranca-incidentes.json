@@ -1,888 +1,2119 @@
 {
-  "id": null,
-  "uid": "banco-aurora-central-incidentes",
-  "title": "Banco Aurora — Central de Segurança e Incidentes",
-  "description": "Visão centralizada de alertas, autenticação, indisponibilidade, erros e incidentes simulados com Prometheus e Loki.",
-  "tags": [
-    "banco-aurora",
-    "seguranca",
-    "incidentes",
-    "disponibilidade"
-  ],
-  "timezone": "browser",
-  "schemaVersion": 39,
-  "version": 1,
-  "refresh": "10s",
-  "time": {
-    "from": "now-1h",
-    "to": "now"
+  "apiVersion": "dashboard.grafana.app/v2",
+  "kind": "Dashboard",
+  "metadata": {
+    "name": "aurora-seguranca-incidentes"
   },
-  "editable": true,
-  "graphTooltip": 1,
-  "panels": [
-    {
-      "id": 1,
-      "title": "Alertas ativos",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 6,
-        "h": 5
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)",
-          "instant": true,
-          "range": false,
-          "legendFormat": "{{alertname}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 3
-              }
-            ]
+  "spec": {
+    "annotations": [
+      {
+        "kind": "AnnotationQuery",
+        "spec": {
+          "builtIn": true,
+          "enable": true,
+          "hide": true,
+          "iconColor": "rgba(0, 211, 255, 1)",
+          "name": "Annotations & Alerts",
+          "query": {
+            "datasource": {
+              "name": "-- Grafana --"
+            },
+            "group": "grafana",
+            "kind": "DataQuery",
+            "spec": {},
+            "version": "v0"
           }
-        },
-        "overrides": []
+        }
+      }
+    ],
+    "cursorSync": "Crosshair",
+    "description": "Dashboard 3 do Painel de Governança: eventos por fonte, tentativas de autenticação malsucedidas, alertas por criticidade, incidentes por categoria e status, MTTD e MTTR, timeline de incidentes, top origens de eventos suspeitos e casos de uso de detecção disparados. Incidente = disparo de uma regra de alerta do Prometheus.",
+    "editable": true,
+    "elements": {
+      "panel-1": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "",
+          "id": 1,
+          "links": [],
+          "title": "",
+          "transparent": true,
+          "vizConfig": {
+            "group": "text",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              },
+              "options": {
+                "code": {
+                  "language": "plaintext",
+                  "showLineNumbers": false,
+                  "showMiniMap": false
+                },
+                "content": "<div style=\"text-align:center; padding-top:4px;\"><div style=\"font-size:42px; font-weight:800; letter-spacing:6px; line-height:1.1; color:#8AB8FF; text-shadow:0 0 18px rgba(87,148,242,0.55);\">SEGURANÇA E INCIDENTES</div><div style=\"font-size:17px; letter-spacing:3px; margin-top:8px; color:#c7d0d9;\">PAINEL DE GOVERNANÇA EM CIBERSEGURANÇA · BANCO AURORA</div></div>",
+                "mode": "html"
+              }
+            },
+            "version": "13.2.4"
+          }
+        }
       },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "auto",
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto"
+      "panel-10": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "label_replace(count by (categoria) (label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(ALERTS{alertstate=\"firing\"}, \"categoria\", \"Outros\", \"\", \"\"), \"categoria\", \"Disponibilidade\", \"alertname\", \"ServicoIndisponivel|ServidorIndisponivel|ApplicationTargetsMissing\"), \"categoria\", \"Autenticação\", \"alertname\", \"PicoDeAutenticacoesMalsucedidas\"), \"categoria\", \"Transacional\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"categoria\", \"Desempenho\", \"alertname\", \"TaxaDeErrosHTTPAlta|AltaLatenciaAPI\"), \"categoria\", \"Capacidade\", \"alertname\", \"ContainerAltoUsoCPU|BackendAdmissionSaturation|BackendDatabasePoolTimeout\"), \"categoria\", \"Monitoramento\", \"alertname\", \"ObservabilityScrapeUnavailable|ZabbixPostgresUnavailable|NginxStatusUnavailable\"), \"categoria\", \"Criptografia e TLS\", \"alertname\", \"PQCReceiptSigningErrors|TLSProbeUnavailable|TLSCertificateExpiring\"), \"tecnica\", \"Sem mapeamento\", \"\", \"\"), \"tecnica\", \"T1499 Endpoint Denial of Service\", \"alertname\", \"ServicoIndisponivel|TaxaDeErrosHTTPAlta|AltaLatenciaAPI\"), \"tecnica\", \"T1489 Service Stop\", \"alertname\", \"ServidorIndisponivel\"), \"tecnica\", \"T1110 Brute Force\", \"alertname\", \"PicoDeAutenticacoesMalsucedidas\"), \"tecnica\", \"T1496 Resource Hijacking\", \"alertname\", \"ContainerAltoUsoCPU\"), \"tecnica\", \"T1562.001 Impair Defenses\", \"alertname\", \"ObservabilityScrapeUnavailable|ZabbixPostgresUnavailable|NginxStatusUnavailable\")), \"status\", \"Aberto\", \"\", \"\") or label_replace(count by (categoria) (label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(ALERTS{alertstate=\"pending\"}, \"categoria\", \"Outros\", \"\", \"\"), \"categoria\", \"Disponibilidade\", \"alertname\", \"ServicoIndisponivel|ServidorIndisponivel|ApplicationTargetsMissing\"), \"categoria\", \"Autenticação\", \"alertname\", \"PicoDeAutenticacoesMalsucedidas\"), \"categoria\", \"Transacional\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"categoria\", \"Desempenho\", \"alertname\", \"TaxaDeErrosHTTPAlta|AltaLatenciaAPI\"), \"categoria\", \"Capacidade\", \"alertname\", \"ContainerAltoUsoCPU|BackendAdmissionSaturation|BackendDatabasePoolTimeout\"), \"categoria\", \"Monitoramento\", \"alertname\", \"ObservabilityScrapeUnavailable|ZabbixPostgresUnavailable|NginxStatusUnavailable\"), \"categoria\", \"Criptografia e TLS\", \"alertname\", \"PQCReceiptSigningErrors|TLSProbeUnavailable|TLSCertificateExpiring\"), \"tecnica\", \"Sem mapeamento\", \"\", \"\"), \"tecnica\", \"T1499 Endpoint Denial of Service\", \"alertname\", \"ServicoIndisponivel|TaxaDeErrosHTTPAlta|AltaLatenciaAPI\"), \"tecnica\", \"T1489 Service Stop\", \"alertname\", \"ServidorIndisponivel\"), \"tecnica\", \"T1110 Brute Force\", \"alertname\", \"PicoDeAutenticacoesMalsucedidas\"), \"tecnica\", \"T1496 Resource Hijacking\", \"alertname\", \"ContainerAltoUsoCPU\"), \"tecnica\", \"T1562.001 Impair Defenses\", \"alertname\", \"ObservabilityScrapeUnavailable|ZabbixPostgresUnavailable|NginxStatusUnavailable\")), \"status\", \"Em observação\", \"\", \"\") or label_replace(count by (categoria) (label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace((count_over_time(ALERTS{alertstate=\"firing\"}[$__range]) unless on (alertname, instance, job, servico, name) ALERTS{alertstate=\"firing\"}), \"categoria\", \"Outros\", \"\", \"\"), \"categoria\", \"Disponibilidade\", \"alertname\", \"ServicoIndisponivel|ServidorIndisponivel|ApplicationTargetsMissing\"), \"categoria\", \"Autenticação\", \"alertname\", \"PicoDeAutenticacoesMalsucedidas\"), \"categoria\", \"Transacional\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"categoria\", \"Desempenho\", \"alertname\", \"TaxaDeErrosHTTPAlta|AltaLatenciaAPI\"), \"categoria\", \"Capacidade\", \"alertname\", \"ContainerAltoUsoCPU|BackendAdmissionSaturation|BackendDatabasePoolTimeout\"), \"categoria\", \"Monitoramento\", \"alertname\", \"ObservabilityScrapeUnavailable|ZabbixPostgresUnavailable|NginxStatusUnavailable\"), \"categoria\", \"Criptografia e TLS\", \"alertname\", \"PQCReceiptSigningErrors|TLSProbeUnavailable|TLSCertificateExpiring\"), \"tecnica\", \"Sem mapeamento\", \"\", \"\"), \"tecnica\", \"T1499 Endpoint Denial of Service\", \"alertname\", \"ServicoIndisponivel|TaxaDeErrosHTTPAlta|AltaLatenciaAPI\"), \"tecnica\", \"T1489 Service Stop\", \"alertname\", \"ServidorIndisponivel\"), \"tecnica\", \"T1110 Brute Force\", \"alertname\", \"PicoDeAutenticacoesMalsucedidas\"), \"tecnica\", \"T1496 Resource Hijacking\", \"alertname\", \"ContainerAltoUsoCPU\"), \"tecnica\", \"T1562.001 Impair Defenses\", \"alertname\", \"ObservabilityScrapeUnavailable|ZabbixPostgresUnavailable|NginxStatusUnavailable\")), \"status\", \"Fechado\", \"\", \"\") or (label_replace(label_replace(vector(0), \"categoria\", \"Sem incidentes no período\", \"\", \"\"), \"status\", \"Fechado\", \"\", \"\") unless on () count(count_over_time(ALERTS{alertstate=\"firing\"}[$__range]) or ALERTS{alertstate=\"pending\"}))",
+                        "format": "table",
+                        "instant": true,
+                        "legendFormat": "",
+                        "range": false
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": [
+                {
+                  "group": "groupingToMatrix",
+                  "kind": "Transformation",
+                  "spec": {
+                    "options": {
+                      "columnField": "status",
+                      "emptyValue": "zero",
+                      "rowField": "categoria",
+                      "valueField": "Value"
+                    }
+                  }
+                },
+                {
+                  "group": "organize",
+                  "kind": "Transformation",
+                  "spec": {
+                    "options": {
+                      "excludeByName": {},
+                      "indexByName": {
+                        "Aberto": 1,
+                        "Em observação": 2,
+                        "Fechado": 3,
+                        "categoria\\status": 0
+                      },
+                      "renameByName": {
+                        "categoria\\status": "Categoria"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "description": "Aberto: disparado agora. Em observação: condição detectada, aguardando confirmação. Fechado: disparou no período e já foi resolvido.",
+          "id": 10,
+          "links": [],
+          "title": "Incidentes por categoria e status",
+          "vizConfig": {
+            "group": "table",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "custom": {
+                    "align": "auto",
+                    "cellOptions": {
+                      "type": "auto"
+                    },
+                    "filterable": false,
+                    "footer": {
+                      "reducers": []
+                    },
+                    "inspect": false
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": 0
+                      },
+                      {
+                        "color": "red",
+                        "value": 80
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byType",
+                      "options": "number"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "mode": "gradient",
+                          "type": "color-background"
+                        }
+                      },
+                      {
+                        "id": "custom.align",
+                        "value": "center"
+                      },
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "rgba(80, 90, 110, 0.25)",
+                              "value": 0
+                            },
+                            {
+                              "color": "#5794F2",
+                              "value": 1
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "mappings",
+                        "value": [
+                          {
+                            "options": {
+                              "0": {
+                                "color": "rgba(80, 90, 110, 0.25)",
+                                "index": 0,
+                                "text": "·"
+                              }
+                            },
+                            "type": "value"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Aberto"
+                    },
+                    "properties": [
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "rgba(80, 90, 110, 0.25)",
+                              "value": 0
+                            },
+                            {
+                              "color": "#F2495C",
+                              "value": 1
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Em observação"
+                    },
+                    "properties": [
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "rgba(80, 90, 110, 0.25)",
+                              "value": 0
+                            },
+                            {
+                              "color": "#FF9830",
+                              "value": 1
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Fechado"
+                    },
+                    "properties": [
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "rgba(80, 90, 110, 0.25)",
+                              "value": 0
+                            },
+                            {
+                              "color": "#73BF69",
+                              "value": 1
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Categoria"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.width",
+                        "value": 170
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "cellHeight": "sm",
+                "showHeader": true,
+                "sortBy": []
+              }
+            },
+            "version": "13.2.4"
+          }
+        }
+      },
+      "panel-12": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (alertname, severity) (min_over_time(timestamp(ALERTS{alertstate=\"firing\"})[$__range:15s])) * 1000, \"categoria\", \"Outros\", \"\", \"\"), \"categoria\", \"Disponibilidade\", \"alertname\", \"ServicoIndisponivel|ServidorIndisponivel|ApplicationTargetsMissing\"), \"categoria\", \"Autenticação\", \"alertname\", \"PicoDeAutenticacoesMalsucedidas\"), \"categoria\", \"Transacional\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"categoria\", \"Desempenho\", \"alertname\", \"TaxaDeErrosHTTPAlta|AltaLatenciaAPI\"), \"categoria\", \"Capacidade\", \"alertname\", \"ContainerAltoUsoCPU|BackendAdmissionSaturation|BackendDatabasePoolTimeout\"), \"categoria\", \"Monitoramento\", \"alertname\", \"ObservabilityScrapeUnavailable|ZabbixPostgresUnavailable|NginxStatusUnavailable\"), \"categoria\", \"Criptografia e TLS\", \"alertname\", \"PQCReceiptSigningErrors|TLSProbeUnavailable|TLSCertificateExpiring\"), \"tecnica\", \"Sem mapeamento\", \"\", \"\"), \"tecnica\", \"T1499 Endpoint Denial of Service\", \"alertname\", \"ServicoIndisponivel|TaxaDeErrosHTTPAlta|AltaLatenciaAPI\"), \"tecnica\", \"T1489 Service Stop\", \"alertname\", \"ServidorIndisponivel\"), \"tecnica\", \"T1110 Brute Force\", \"alertname\", \"PicoDeAutenticacoesMalsucedidas\"), \"tecnica\", \"T1496 Resource Hijacking\", \"alertname\", \"ContainerAltoUsoCPU\"), \"tecnica\", \"T1562.001 Impair Defenses\", \"alertname\", \"ObservabilityScrapeUnavailable|ZabbixPostgresUnavailable|NginxStatusUnavailable\") or (label_replace(vector(0), \"alertname\", \"Nenhum incidente no período\", \"\", \"\") unless on () count(count_over_time(ALERTS{alertstate=\"firing\"}[$__range])))",
+                        "format": "table",
+                        "instant": true,
+                        "legendFormat": "",
+                        "range": false
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (alertname, severity) (max_over_time(timestamp(ALERTS{alertstate=\"firing\"})[$__range:15s])) * 1000, \"categoria\", \"Outros\", \"\", \"\"), \"categoria\", \"Disponibilidade\", \"alertname\", \"ServicoIndisponivel|ServidorIndisponivel|ApplicationTargetsMissing\"), \"categoria\", \"Autenticação\", \"alertname\", \"PicoDeAutenticacoesMalsucedidas\"), \"categoria\", \"Transacional\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"categoria\", \"Desempenho\", \"alertname\", \"TaxaDeErrosHTTPAlta|AltaLatenciaAPI\"), \"categoria\", \"Capacidade\", \"alertname\", \"ContainerAltoUsoCPU|BackendAdmissionSaturation|BackendDatabasePoolTimeout\"), \"categoria\", \"Monitoramento\", \"alertname\", \"ObservabilityScrapeUnavailable|ZabbixPostgresUnavailable|NginxStatusUnavailable\"), \"categoria\", \"Criptografia e TLS\", \"alertname\", \"PQCReceiptSigningErrors|TLSProbeUnavailable|TLSCertificateExpiring\"), \"tecnica\", \"Sem mapeamento\", \"\", \"\"), \"tecnica\", \"T1499 Endpoint Denial of Service\", \"alertname\", \"ServicoIndisponivel|TaxaDeErrosHTTPAlta|AltaLatenciaAPI\"), \"tecnica\", \"T1489 Service Stop\", \"alertname\", \"ServidorIndisponivel\"), \"tecnica\", \"T1110 Brute Force\", \"alertname\", \"PicoDeAutenticacoesMalsucedidas\"), \"tecnica\", \"T1496 Resource Hijacking\", \"alertname\", \"ContainerAltoUsoCPU\"), \"tecnica\", \"T1562.001 Impair Defenses\", \"alertname\", \"ObservabilityScrapeUnavailable|ZabbixPostgresUnavailable|NginxStatusUnavailable\")",
+                        "format": "table",
+                        "instant": true,
+                        "legendFormat": "",
+                        "range": false
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (alertname, severity) (max_over_time(timestamp(ALERTS{alertstate=\"firing\"})[$__range:15s]) - min_over_time(timestamp(ALERTS{alertstate=\"firing\"})[$__range:15s]) + 15), \"categoria\", \"Outros\", \"\", \"\"), \"categoria\", \"Disponibilidade\", \"alertname\", \"ServicoIndisponivel|ServidorIndisponivel|ApplicationTargetsMissing\"), \"categoria\", \"Autenticação\", \"alertname\", \"PicoDeAutenticacoesMalsucedidas\"), \"categoria\", \"Transacional\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"categoria\", \"Desempenho\", \"alertname\", \"TaxaDeErrosHTTPAlta|AltaLatenciaAPI\"), \"categoria\", \"Capacidade\", \"alertname\", \"ContainerAltoUsoCPU|BackendAdmissionSaturation|BackendDatabasePoolTimeout\"), \"categoria\", \"Monitoramento\", \"alertname\", \"ObservabilityScrapeUnavailable|ZabbixPostgresUnavailable|NginxStatusUnavailable\"), \"categoria\", \"Criptografia e TLS\", \"alertname\", \"PQCReceiptSigningErrors|TLSProbeUnavailable|TLSCertificateExpiring\"), \"tecnica\", \"Sem mapeamento\", \"\", \"\"), \"tecnica\", \"T1499 Endpoint Denial of Service\", \"alertname\", \"ServicoIndisponivel|TaxaDeErrosHTTPAlta|AltaLatenciaAPI\"), \"tecnica\", \"T1489 Service Stop\", \"alertname\", \"ServidorIndisponivel\"), \"tecnica\", \"T1110 Brute Force\", \"alertname\", \"PicoDeAutenticacoesMalsucedidas\"), \"tecnica\", \"T1496 Resource Hijacking\", \"alertname\", \"ContainerAltoUsoCPU\"), \"tecnica\", \"T1562.001 Impair Defenses\", \"alertname\", \"ObservabilityScrapeUnavailable|ZabbixPostgresUnavailable|NginxStatusUnavailable\")",
+                        "format": "table",
+                        "instant": true,
+                        "legendFormat": "",
+                        "range": false
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "C"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(max by (alertname, severity) (ALERTS{alertstate=\"firing\"}) or max by (alertname, severity) (count_over_time(ALERTS{alertstate=\"firing\"}[$__range])) * 0, \"categoria\", \"Outros\", \"\", \"\"), \"categoria\", \"Disponibilidade\", \"alertname\", \"ServicoIndisponivel|ServidorIndisponivel|ApplicationTargetsMissing\"), \"categoria\", \"Autenticação\", \"alertname\", \"PicoDeAutenticacoesMalsucedidas\"), \"categoria\", \"Transacional\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"categoria\", \"Desempenho\", \"alertname\", \"TaxaDeErrosHTTPAlta|AltaLatenciaAPI\"), \"categoria\", \"Capacidade\", \"alertname\", \"ContainerAltoUsoCPU|BackendAdmissionSaturation|BackendDatabasePoolTimeout\"), \"categoria\", \"Monitoramento\", \"alertname\", \"ObservabilityScrapeUnavailable|ZabbixPostgresUnavailable|NginxStatusUnavailable\"), \"categoria\", \"Criptografia e TLS\", \"alertname\", \"PQCReceiptSigningErrors|TLSProbeUnavailable|TLSCertificateExpiring\"), \"tecnica\", \"Sem mapeamento\", \"\", \"\"), \"tecnica\", \"T1499 Endpoint Denial of Service\", \"alertname\", \"ServicoIndisponivel|TaxaDeErrosHTTPAlta|AltaLatenciaAPI\"), \"tecnica\", \"T1489 Service Stop\", \"alertname\", \"ServidorIndisponivel\"), \"tecnica\", \"T1110 Brute Force\", \"alertname\", \"PicoDeAutenticacoesMalsucedidas\"), \"tecnica\", \"T1496 Resource Hijacking\", \"alertname\", \"ContainerAltoUsoCPU\"), \"tecnica\", \"T1562.001 Impair Defenses\", \"alertname\", \"ObservabilityScrapeUnavailable|ZabbixPostgresUnavailable|NginxStatusUnavailable\")",
+                        "format": "table",
+                        "instant": true,
+                        "legendFormat": "",
+                        "range": false
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "D"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": [
+                {
+                  "group": "merge",
+                  "kind": "Transformation",
+                  "spec": {
+                    "options": {}
+                  }
+                },
+                {
+                  "group": "organize",
+                  "kind": "Transformation",
+                  "spec": {
+                    "options": {
+                      "excludeByName": {
+                        "Time": true,
+                        "tecnica": true
+                      },
+                      "indexByName": {
+                        "Value #A": 0,
+                        "Value #B": 1,
+                        "Value #C": 2,
+                        "Value #D": 3,
+                        "alertname": 5,
+                        "categoria": 6,
+                        "severity": 4
+                      },
+                      "renameByName": {
+                        "Value #A": "Início",
+                        "Value #B": "Último registro",
+                        "Value #C": "Duração",
+                        "Value #D": "Status",
+                        "alertname": "Incidente (regra de detecção)",
+                        "categoria": "Categoria",
+                        "severity": "Severidade"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "description": "Incidentes do período em ordem cronológica (mais recente no topo): quando começou, último registro, duração, se ainda está aberto, severidade e categoria. Disparos repetidos da mesma regra no período aparecem somados numa linha.",
+          "id": 12,
+          "links": [],
+          "title": "Timeline de incidentes",
+          "vizConfig": {
+            "group": "table",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "custom": {
+                    "align": "auto",
+                    "cellOptions": {
+                      "type": "auto"
+                    },
+                    "filterable": false,
+                    "footer": {
+                      "reducers": []
+                    },
+                    "inspect": false
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": 0
+                      },
+                      {
+                        "color": "red",
+                        "value": 80
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Início"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "dateTimeAsLocal"
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 170
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Último registro"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "dateTimeAsLocal"
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 170
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Duração"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "s"
+                      },
+                      {
+                        "id": "decimals",
+                        "value": 0
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 110
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Status"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "mode": "gradient",
+                          "type": "color-background"
+                        }
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 110
+                      },
+                      {
+                        "id": "mappings",
+                        "value": [
+                          {
+                            "options": {
+                              "0": {
+                                "color": "#73BF69",
+                                "index": 1,
+                                "text": "FECHADO"
+                              },
+                              "1": {
+                                "color": "#F2495C",
+                                "index": 0,
+                                "text": "ABERTO"
+                              }
+                            },
+                            "type": "value"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Severidade"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "mode": "gradient",
+                          "type": "color-background"
+                        }
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 110
+                      },
+                      {
+                        "id": "mappings",
+                        "value": [
+                          {
+                            "options": {
+                              "critical": {
+                                "color": "#F2495C",
+                                "index": 0,
+                                "text": "CRÍTICO"
+                              },
+                              "info": {
+                                "color": "#5794F2",
+                                "index": 2,
+                                "text": "INFO"
+                              },
+                              "warning": {
+                                "color": "#FF9830",
+                                "index": 1,
+                                "text": "ATENÇÃO"
+                              }
+                            },
+                            "type": "value"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Categoria"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.width",
+                        "value": 160
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "cellHeight": "sm",
+                "showHeader": true,
+                "sortBy": [
+                  {
+                    "desc": true,
+                    "displayName": "Início"
+                  }
+                ]
+              }
+            },
+            "version": "13.2.4"
+          }
+        }
+      },
+      "panel-14": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "topk(10, round(sum by (servico, rota, status) (increase(bank_http_requests_total{status=~\"401|403|429\"}[$__range])) > 0)) or (label_replace(vector(0), \"servico\", \"Nenhum evento suspeito no período\", \"\", \"\") unless on () count(increase(bank_http_requests_total{status=~\"401|403|429\"}[$__range]) > 0))",
+                        "format": "table",
+                        "instant": true,
+                        "legendFormat": "",
+                        "range": false
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "topk(10, 100 * sum by (servico, rota, status) (increase(bank_http_requests_total{status=~\"401|403|429\"}[$__range])) / scalar(sum(sum by (servico, rota, status) (increase(bank_http_requests_total{status=~\"401|403|429\"}[$__range]))) > 0))",
+                        "format": "table",
+                        "instant": true,
+                        "legendFormat": "",
+                        "range": false
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": [
+                {
+                  "group": "merge",
+                  "kind": "Transformation",
+                  "spec": {
+                    "options": {}
+                  }
+                },
+                {
+                  "group": "organize",
+                  "kind": "Transformation",
+                  "spec": {
+                    "options": {
+                      "excludeByName": {
+                        "Time": true
+                      },
+                      "indexByName": {
+                        "Value #A": 3,
+                        "Value #B": 4,
+                        "rota": 1,
+                        "servico": 0,
+                        "status": 2
+                      },
+                      "renameByName": {
+                        "Value #A": "Eventos",
+                        "Value #B": "% do total",
+                        "rota": "Rota",
+                        "servico": "Serviço de origem",
+                        "status": "Tipo de evento"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "description": "Ranking das combinações serviço, rota e código HTTP com mais respostas 401, 403 e 429 no período, e a participação de cada uma no total. Por desenho, as métricas não guardam IP de cliente (dado pessoal).",
+          "id": 14,
+          "links": [],
+          "title": "Top origens de eventos suspeitos",
+          "vizConfig": {
+            "group": "table",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "custom": {
+                    "align": "auto",
+                    "cellOptions": {
+                      "type": "auto"
+                    },
+                    "filterable": false,
+                    "footer": {
+                      "reducers": []
+                    },
+                    "inspect": false
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": 0
+                      },
+                      {
+                        "color": "red",
+                        "value": 80
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Tipo de evento"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.width",
+                        "value": 170
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "mode": "gradient",
+                          "type": "color-background"
+                        }
+                      },
+                      {
+                        "id": "mappings",
+                        "value": [
+                          {
+                            "options": {
+                              "401": {
+                                "color": "#FF9830",
+                                "index": 0,
+                                "text": "Não autenticado (401)"
+                              },
+                              "403": {
+                                "color": "#F2495C",
+                                "index": 1,
+                                "text": "Acesso negado (403)"
+                              },
+                              "429": {
+                                "color": "#B877D9",
+                                "index": 2,
+                                "text": "Limite excedido (429)"
+                              }
+                            },
+                            "type": "value"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Serviço de origem"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.width",
+                        "value": 150
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Eventos"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "short"
+                      },
+                      {
+                        "id": "decimals",
+                        "value": 0
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 90
+                      },
+                      {
+                        "id": "thresholds",
+                        "value": {
+                          "mode": "absolute",
+                          "steps": [
+                            {
+                              "color": "#5794F2",
+                              "value": 0
+                            },
+                            {
+                              "color": "#FF9830",
+                              "value": 20
+                            },
+                            {
+                              "color": "#F2495C",
+                              "value": 100
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "type": "color-text"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "% do total"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "percent"
+                      },
+                      {
+                        "id": "decimals",
+                        "value": 1
+                      },
+                      {
+                        "id": "min",
+                        "value": 0
+                      },
+                      {
+                        "id": "max",
+                        "value": 100
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 150
+                      },
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "#FF9830",
+                          "mode": "fixed"
+                        }
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "mode": "basic",
+                          "type": "gauge",
+                          "valueDisplayMode": "text"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "cellHeight": "sm",
+                "showHeader": true,
+                "sortBy": [
+                  {
+                    "desc": true,
+                    "displayName": "Eventos"
+                  }
+                ]
+              }
+            },
+            "version": "13.2.4"
+          }
+        }
+      },
+      "panel-15": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "sort_desc(sum by (alertname, categoria, tecnica) (label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(label_replace(count_over_time(ALERTS{alertstate=\"firing\"}[$__range]), \"categoria\", \"Outros\", \"\", \"\"), \"categoria\", \"Disponibilidade\", \"alertname\", \"ServicoIndisponivel|ServidorIndisponivel|ApplicationTargetsMissing\"), \"categoria\", \"Autenticação\", \"alertname\", \"PicoDeAutenticacoesMalsucedidas\"), \"categoria\", \"Transacional\", \"alertname\", \"TaxaDeErroAltaTransferencias\"), \"categoria\", \"Desempenho\", \"alertname\", \"TaxaDeErrosHTTPAlta|AltaLatenciaAPI\"), \"categoria\", \"Capacidade\", \"alertname\", \"ContainerAltoUsoCPU|BackendAdmissionSaturation|BackendDatabasePoolTimeout\"), \"categoria\", \"Monitoramento\", \"alertname\", \"ObservabilityScrapeUnavailable|ZabbixPostgresUnavailable|NginxStatusUnavailable\"), \"categoria\", \"Criptografia e TLS\", \"alertname\", \"PQCReceiptSigningErrors|TLSProbeUnavailable|TLSCertificateExpiring\"), \"tecnica\", \"Sem mapeamento\", \"\", \"\"), \"tecnica\", \"T1499 Endpoint Denial of Service\", \"alertname\", \"ServicoIndisponivel|TaxaDeErrosHTTPAlta|AltaLatenciaAPI\"), \"tecnica\", \"T1489 Service Stop\", \"alertname\", \"ServidorIndisponivel\"), \"tecnica\", \"T1110 Brute Force\", \"alertname\", \"PicoDeAutenticacoesMalsucedidas\"), \"tecnica\", \"T1496 Resource Hijacking\", \"alertname\", \"ContainerAltoUsoCPU\"), \"tecnica\", \"T1562.001 Impair Defenses\", \"alertname\", \"ObservabilityScrapeUnavailable|ZabbixPostgresUnavailable|NginxStatusUnavailable\")) * 15 / 60) or (label_replace(vector(0), \"alertname\", \"Nenhum caso de uso disparado no período\", \"\", \"\") unless on () count(count_over_time(ALERTS{alertstate=\"firing\"}[$__range])))",
+                        "format": "table",
+                        "instant": true,
+                        "legendFormat": "",
+                        "range": false
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": [
+                {
+                  "group": "organize",
+                  "kind": "Transformation",
+                  "spec": {
+                    "options": {
+                      "excludeByName": {
+                        "Time": true
+                      },
+                      "indexByName": {
+                        "Value": 3,
+                        "alertname": 0,
+                        "categoria": 1,
+                        "tecnica": 2
+                      },
+                      "renameByName": {
+                        "Value": "Minutos em disparo",
+                        "alertname": "Caso de uso (regra)",
+                        "categoria": "Categoria",
+                        "tecnica": "Técnica MITRE ATT&CK"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "description": "Regras de detecção que dispararam no período, com a técnica MITRE ATT&CK associada (mapeamento provisório do projeto: sinal operacional não comprova ataque) e o tempo em disparo.",
+          "id": 15,
+          "links": [],
+          "title": "Casos de uso de detecção disparados",
+          "vizConfig": {
+            "group": "table",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "custom": {
+                    "align": "auto",
+                    "cellOptions": {
+                      "type": "auto"
+                    },
+                    "filterable": false,
+                    "footer": {
+                      "reducers": []
+                    },
+                    "inspect": false
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": 0
+                      },
+                      {
+                        "color": "red",
+                        "value": 80
+                      }
+                    ]
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Minutos em disparo"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "m"
+                      },
+                      {
+                        "id": "decimals",
+                        "value": 1
+                      },
+                      {
+                        "id": "custom.width",
+                        "value": 150
+                      },
+                      {
+                        "id": "custom.cellOptions",
+                        "value": {
+                          "mode": "basic",
+                          "type": "gauge",
+                          "valueDisplayMode": "text"
+                        }
+                      },
+                      {
+                        "id": "min",
+                        "value": 0
+                      },
+                      {
+                        "id": "max",
+                        "value": 60
+                      },
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "#FF9830",
+                          "mode": "fixed"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Caso de uso (regra)"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.width",
+                        "value": 220
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Categoria"
+                    },
+                    "properties": [
+                      {
+                        "id": "custom.width",
+                        "value": 120
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "cellHeight": "sm",
+                "showHeader": true,
+                "sortBy": [
+                  {
+                    "desc": true,
+                    "displayName": "Minutos em disparo"
+                  }
+                ]
+              }
+            },
+            "version": "13.2.4"
+          }
+        }
+      },
+      "panel-3": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "sum((count_over_time(ALERTS{alertstate=\"pending\"}[$__range]) and on (alertname, instance, job, servico, name) count_over_time(ALERTS{alertstate=\"firing\"}[$__range]))) * 15 / clamp_min(count(count_over_time(ALERTS{alertstate=\"firing\"}[$__range])), 1)",
+                        "instant": false,
+                        "legendFormat": "",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "Tempo médio entre a condição anormal começar (alerta pendente) e o alerta disparar, nos incidentes do período. Meta: até 2 min. Estimativa pela avaliação das regras a cada 15 s.",
+          "id": 3,
+          "links": [],
+          "title": "MTTD · tempo médio para detectar",
+          "vizConfig": {
+            "group": "stat",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "decimals": 0,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "#73BF69",
+                        "value": 0
+                      },
+                      {
+                        "color": "#FF9830",
+                        "value": 120
+                      },
+                      {
+                        "color": "#F2495C",
+                        "value": 300
+                      }
+                    ]
+                  },
+                  "unit": "s"
+                },
+                "overrides": []
+              },
+              "options": {
+                "colorMode": "background",
+                "graphMode": "area",
+                "justifyMode": "center",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "value",
+                "wideLayout": true
+              }
+            },
+            "version": "13.2.4"
+          }
+        }
+      },
+      "panel-4": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "sum(count_over_time(ALERTS{alertstate=\"firing\"}[$__range])) * 15 / clamp_min(count(count_over_time(ALERTS{alertstate=\"firing\"}[$__range])), 1)",
+                        "instant": false,
+                        "legendFormat": "",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "Tempo médio que cada incidente do período ficou disparado até ser resolvido (abertos contam até agora). Meta: até 15 min. SLA: 30 min.",
+          "id": 4,
+          "links": [],
+          "title": "MTTR · tempo médio para resolver",
+          "vizConfig": {
+            "group": "stat",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "decimals": 0,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "#73BF69",
+                        "value": 0
+                      },
+                      {
+                        "color": "#FF9830",
+                        "value": 900
+                      },
+                      {
+                        "color": "#F2495C",
+                        "value": 1800
+                      }
+                    ]
+                  },
+                  "unit": "s"
+                },
+                "overrides": []
+              },
+              "options": {
+                "colorMode": "background",
+                "graphMode": "area",
+                "justifyMode": "center",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "textMode": "value",
+                "wideLayout": true
+              }
+            },
+            "version": "13.2.4"
+          }
+        }
+      },
+      "panel-6": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "sum(rate(bank_http_requests_total{status=~\"401|403\"}[$__rate_interval])) * 60",
+                        "instant": false,
+                        "legendFormat": "APIs · acesso negado 401/403",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "sum(rate(bank_http_requests_total{status=\"429\"}[$__rate_interval])) * 60",
+                        "instant": false,
+                        "legendFormat": "Firewall/APIs · limite excedido 429",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "sum(rate(bank_http_overload_rejections_total[$__rate_interval])) * 60",
+                        "instant": false,
+                        "legendFormat": "Backend · rejeição por sobrecarga",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "C"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "sum(rate(cjbank_pqc_receipts_total{result=\"error\"}[$__rate_interval])) * 60",
+                        "instant": false,
+                        "legendFormat": "PQC · falha de assinatura",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "D"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "100 * sum(rate(bank_transfers_total{status=\"failed\"}[5m])) / (sum(rate(bank_transfers_total[5m])) > 0)",
+                        "instant": false,
+                        "legendFormat": "Transferências sem sucesso (%)",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "E"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "Eventos de segurança por minuto, separados pela fonte (APIs, firewall, backend e PQC), no eixo da esquerda. No eixo da direita, a linha tracejada vermelha mostra o percentual de transferências sem sucesso (janela de 5 min); o alerta TaxaDeErroAltaTransferencias dispara acima de 20%.",
+          "id": 6,
+          "links": [],
+          "title": "Eventos por fonte",
+          "vizConfig": {
+            "group": "timeseries",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "axisSoftMin": 0,
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 18,
+                    "gradientMode": "opacity",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "smooth",
+                    "lineWidth": 2,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": true,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": 0
+                      },
+                      {
+                        "color": "red",
+                        "value": 80
+                      }
+                    ]
+                  },
+                  "unit": "short"
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Transferências sem sucesso (%)"
+                    },
+                    "properties": [
+                      {
+                        "id": "unit",
+                        "value": "percent"
+                      },
+                      {
+                        "id": "decimals",
+                        "value": 1
+                      },
+                      {
+                        "id": "min",
+                        "value": 0
+                      },
+                      {
+                        "id": "max",
+                        "value": 100
+                      },
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "#F2495C",
+                          "mode": "fixed"
+                        }
+                      },
+                      {
+                        "id": "custom.axisPlacement",
+                        "value": "right"
+                      },
+                      {
+                        "id": "custom.axisLabel",
+                        "value": "% sem sucesso"
+                      },
+                      {
+                        "id": "custom.fillOpacity",
+                        "value": 15
+                      },
+                      {
+                        "id": "custom.lineWidth",
+                        "value": 3
+                      },
+                      {
+                        "id": "custom.lineStyle",
+                        "value": {
+                          "fill": "solid"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "mean",
+                    "max"
+                  ],
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              }
+            },
+            "version": "13.2.4"
+          }
+        }
+      },
+      "panel-7": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "sum(rate(bank_login_attempts_total{result=\"failure\"}[$__rate_interval])) * 60",
+                        "instant": false,
+                        "legendFormat": "Falhas de login",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "Falhas de login por minuto no auth-service. Linha tracejada: limite do alerta de força bruta PicoDeAutenticacoesMalsucedidas (30 falhas/min).",
+          "id": 7,
+          "links": [],
+          "title": "Tentativas de autenticação malsucedidas",
+          "vizConfig": {
+            "group": "timeseries",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "axisSoftMin": 0,
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 18,
+                    "gradientMode": "opacity",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "smooth",
+                    "lineWidth": 2,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": true,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "dashed"
+                    }
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "transparent",
+                        "value": 0
+                      },
+                      {
+                        "color": "#F2495C",
+                        "value": 30
+                      }
+                    ]
+                  },
+                  "unit": "short"
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Falhas de login"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "#F2495C",
+                          "mode": "fixed"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "sum",
+                    "max",
+                    "lastNotNull"
+                  ],
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              }
+            },
+            "version": "13.2.4"
+          }
+        }
+      },
+      "panel-9": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "prometheus"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "expr": "label_replace(label_replace((count by (severity) (ALERTS{alertstate=\"firing\"}) or (label_replace(vector(0), \"severity\", \"critical\", \"\", \"\") or label_replace(vector(0), \"severity\", \"warning\", \"\", \"\"))), \"severity\", \"Crítico\", \"severity\", \"critical\"), \"severity\", \"Atenção\", \"severity\", \"warning\")",
+                        "instant": false,
+                        "legendFormat": "{{severity}}",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "Quantidade de alertas disparados ao longo do tempo, por criticidade.",
+          "id": 9,
+          "links": [],
+          "title": "Alertas por criticidade",
+          "vizConfig": {
+            "group": "timeseries",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 18,
+                    "gradientMode": "opacity",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "smooth",
+                    "lineWidth": 2,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": true,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": 0
+                      },
+                      {
+                        "color": "red",
+                        "value": 80
+                      }
+                    ]
+                  },
+                  "unit": "none"
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Crítico"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "#F2495C",
+                          "mode": "fixed"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "Atenção"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "#FF9830",
+                          "mode": "fixed"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "max",
+                    "lastNotNull"
+                  ],
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              }
+            },
+            "version": "13.2.4"
+          }
+        }
       }
     },
-    {
-      "id": 2,
-      "title": "Alertas críticos ativos",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 6,
-        "y": 0,
-        "w": 6,
-        "h": 5
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "count(ALERTS{alertstate=\"firing\",severity=\"critical\"}) or vector(0)",
-          "instant": true,
-          "range": false,
-          "legendFormat": "{{alertname}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
+    "layout": {
+      "kind": "RowsLayout",
+      "spec": {
+        "rows": [
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "collapse": false,
+              "hideHeader": true,
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-1"
+                        },
+                        "height": 4,
+                        "width": 24,
+                        "x": 0,
+                        "y": 0
+                      }
+                    }
+                  ]
+                }
               },
-              {
-                "color": "yellow",
-                "value": 1
+              "title": ""
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "collapse": false,
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-3"
+                        },
+                        "height": 4,
+                        "width": 12,
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-4"
+                        },
+                        "height": 4,
+                        "width": 12,
+                        "x": 12,
+                        "y": 0
+                      }
+                    }
+                  ]
+                }
               },
-              {
-                "color": "red",
-                "value": 3
-              }
-            ]
+              "title": "MTTD e MTTR"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "collapse": false,
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-6"
+                        },
+                        "height": 10,
+                        "width": 12,
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-7"
+                        },
+                        "height": 10,
+                        "width": 12,
+                        "x": 12,
+                        "y": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Eventos por fonte e autenticação"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "collapse": false,
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-9"
+                        },
+                        "height": 9,
+                        "width": 12,
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-10"
+                        },
+                        "height": 9,
+                        "width": 12,
+                        "x": 12,
+                        "y": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Alertas e incidentes"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "collapse": false,
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-12"
+                        },
+                        "height": 9,
+                        "width": 24,
+                        "x": 0,
+                        "y": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Timeline de incidentes"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "collapse": false,
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-14"
+                        },
+                        "height": 10,
+                        "width": 12,
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-15"
+                        },
+                        "height": 10,
+                        "width": 12,
+                        "x": 12,
+                        "y": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              "title": "Origens suspeitas e casos de uso disparados"
+            }
           }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "auto",
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto"
+        ]
       }
     },
-    {
-      "id": 3,
-      "title": "Serviços indisponíveis",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 6,
-        "h": 5
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(up{job=~\"frontend|auth-service|accounts-api|payments-service\"} == bool 0)",
-          "instant": true,
-          "range": false,
-          "legendFormat": "{{alertname}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 3
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "auto",
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto"
+    "links": [
+      {
+        "asDropdown": false,
+        "icon": "external link",
+        "includeVars": false,
+        "keepTime": true,
+        "tags": [
+          "cjbank"
+        ],
+        "targetBlank": false,
+        "title": "Dashboards CJ BANK",
+        "tooltip": "",
+        "type": "dashboards"
       }
+    ],
+    "liveNow": false,
+    "preload": false,
+    "tags": [
+      "cjbank",
+      "governanca",
+      "projeto-integrador-iv",
+      "cenario-banco"
+    ],
+    "timeSettings": {
+      "autoRefresh": "30s",
+      "autoRefreshIntervals": [
+        "15s",
+        "30s",
+        "1m",
+        "5m",
+        "15m"
+      ],
+      "fiscalYearStartMonth": 0,
+      "from": "now-6h",
+      "hideTimepicker": false,
+      "timezone": "browser",
+      "to": "now"
     },
-    {
-      "id": 4,
-      "title": "Falhas de login (15 min)",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 18,
-        "y": 0,
-        "w": 6,
-        "h": 5
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(increase(bank_login_attempts_total{result=\"failure\"}[15m])) or vector(0)",
-          "instant": true,
-          "range": false,
-          "legendFormat": "{{alertname}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 3
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "auto",
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto"
-      }
-    },
-    {
-      "id": 5,
-      "title": "Alertas por nome e severidade",
-      "type": "table",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 5,
-        "w": 12,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "ALERTS{alertstate=\"firing\"}",
-          "instant": true,
-          "range": false,
-          "legendFormat": "{{alertname}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 3
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "showHeader": true
-      }
-    },
-    {
-      "id": 6,
-      "title": "Linha temporal dos alertas",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 5,
-        "w": 12,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "max by (alertname,severity) (ALERTS{alertstate=\"firing\"})",
-          "instant": false,
-          "range": true,
-          "legendFormat": "{{alertname}} ({{severity}})"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 3
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      }
-    },
-    {
-      "id": 7,
-      "title": "Falhas de autenticação por minuto",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 12,
-        "w": 12,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(rate(bank_login_attempts_total{result=\"failure\"}[5m])) * 60",
-          "instant": false,
-          "range": true,
-          "legendFormat": "Falhas/minuto"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 3
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      }
-    },
-    {
-      "id": 8,
-      "title": "Disponibilidade por serviço",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 12,
-        "w": 12,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "up{job=~\"frontend|auth-service|accounts-api|payments-service\"}",
-          "instant": false,
-          "range": true,
-          "legendFormat": "{{job}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 3
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      }
-    },
-    {
-      "id": 9,
-      "title": "Erros HTTP 5xx por minuto",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 19,
-        "w": 12,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(rate(bank_http_requests_total{status=~\"5..\"}[5m])) * 60",
-          "instant": false,
-          "range": true,
-          "legendFormat": "Erros/minuto"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 3
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      }
-    },
-    {
-      "id": 10,
-      "title": "Transferências rejeitadas (15 min)",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 19,
-        "w": 6,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(increase(bank_transfers_total{status=\"failed\"}[15m])) or vector(0)",
-          "instant": true,
-          "range": false,
-          "legendFormat": "{{alertname}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 3
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "auto",
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto"
-      }
-    },
-    {
-      "id": 11,
-      "title": "Pagamentos rejeitados (15 min)",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 18,
-        "y": 19,
-        "w": 6,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(increase(bank_payments_total{status=\"failed\"}[15m])) or vector(0)",
-          "instant": true,
-          "range": false,
-          "legendFormat": "{{alertname}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 3
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "orientation": "auto",
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto"
-      }
-    },
-    {
-      "id": 12,
-      "title": "Eventos suspeitos — logs",
-      "type": "logs",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 26,
-        "w": 12,
-        "h": 9
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "{job=\"containers\"} |~ \"(?i)(unauthoriz|forbidden|invalid.token|brute.force|suspicious|login.failed|authentication.failed|permission.denied|rate.limit)\"",
-          "queryType": "range"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 3
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "showTime": true,
-        "showLabels": true,
-        "wrapLogMessage": true,
-        "enableLogDetails": true,
-        "sortOrder": "Descending"
-      }
-    },
-    {
-      "id": 13,
-      "title": "Erros críticos — logs",
-      "type": "logs",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 26,
-        "w": 12,
-        "h": 9
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "{job=\"containers\"} |~ \"(?i)(critical|fatal|panic|traceback|exception|error|failed)\"",
-          "queryType": "range"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 3
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "showTime": true,
-        "showLabels": true,
-        "wrapLogMessage": true,
-        "enableLogDetails": true,
-        "sortOrder": "Descending"
-      }
-    },
-    {
-      "id": 14,
-      "title": "Linha temporal de eventos suspeitos",
-      "type": "timeseries",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 35,
-        "w": 12,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(count_over_time({job=\"containers\"} |~ \"(?i)(unauthoriz|forbidden|invalid.token|brute.force|suspicious|login.failed|authentication.failed|permission.denied|rate.limit)\" [1m]))",
-          "queryType": "range"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 3
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      }
-    },
-    {
-      "id": 15,
-      "title": "Linha temporal de erros críticos",
-      "type": "timeseries",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 35,
-        "w": 12,
-        "h": 7
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(count_over_time({job=\"containers\"} |~ \"(?i)(critical|fatal|panic|traceback|exception|error|failed)\" [1m]))",
-          "queryType": "range"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 1
-              },
-              {
-                "color": "red",
-                "value": 3
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        }
-      }
-    }
-  ]
+    "title": "Banco Aurora · Segurança e Incidentes",
+    "variables": []
+  }
 }
