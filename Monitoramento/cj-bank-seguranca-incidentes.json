@@ -2,7 +2,7 @@
   "apiVersion": "dashboard.grafana.app/v2",
   "kind": "Dashboard",
   "metadata": {
-    "name": "aurora-seguranca-incidentes"
+    "name": "cj-bank-seguranca"
   },
   "spec": {
     "annotations": [
@@ -60,7 +60,7 @@
                   "showLineNumbers": false,
                   "showMiniMap": false
                 },
-                "content": "<div style=\"text-align:center; padding-top:4px;\"><div style=\"font-size:42px; font-weight:800; letter-spacing:6px; line-height:1.1; color:#8AB8FF; text-shadow:0 0 18px rgba(87,148,242,0.55);\">SEGURANÇA E INCIDENTES</div><div style=\"font-size:17px; letter-spacing:3px; margin-top:8px; color:#c7d0d9;\">PAINEL DE GOVERNANÇA EM CIBERSEGURANÇA · BANCO AURORA</div></div>",
+                "content": "<div style=\"text-align:center; padding-top:4px;\"><div style=\"font-size:42px; font-weight:800; letter-spacing:6px; line-height:1.1; color:#8AB8FF; text-shadow:0 0 18px rgba(87,148,242,0.55);\">SEGURANÇA E INCIDENTES</div><div style=\"font-size:17px; letter-spacing:3px; margin-top:8px; color:#c7d0d9;\">PAINEL DE GOVERNANÇA EM CIBERSEGURANÇA · CJ BANK</div></div>",
                 "mode": "html"
               }
             },
@@ -677,7 +677,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "topk(10, round(sum by (servico, rota, status) (increase(bank_http_requests_total{status=~\"401|403|429\"}[$__range])) > 0)) or (label_replace(vector(0), \"servico\", \"Nenhum evento suspeito no período\", \"\", \"\") unless on () count(increase(bank_http_requests_total{status=~\"401|403|429\"}[$__range]) > 0))",
+                        "expr": "topk(10, round(sum by (servico, rota, status) (increase(bank_http_requests_total{status=~\"401|403|429\"}[$__range]))) >= 1) or (label_replace(vector(0), \"servico\", \"Nenhum evento suspeito no período\", \"\", \"\") unless on () count(round(sum by (servico, rota, status) (increase(bank_http_requests_total{status=~\"401|403|429\"}[$__range]))) >= 1))",
                         "format": "table",
                         "instant": true,
                         "legendFormat": "",
@@ -699,7 +699,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "expr": "topk(10, 100 * sum by (servico, rota, status) (increase(bank_http_requests_total{status=~\"401|403|429\"}[$__range])) / scalar(sum(sum by (servico, rota, status) (increase(bank_http_requests_total{status=~\"401|403|429\"}[$__range]))) > 0))",
+                        "expr": "topk(10, 100 * (round(sum by (servico, rota, status) (increase(bank_http_requests_total{status=~\"401|403|429\"}[$__range]))) >= 1) / scalar(sum(round(sum by (servico, rota, status) (increase(bank_http_requests_total{status=~\"401|403|429\"}[$__range]))) >= 1)))",
                         "format": "table",
                         "instant": true,
                         "legendFormat": "",
@@ -1214,6 +1214,212 @@
                 "showPercentChange": false,
                 "textMode": "value",
                 "wideLayout": true
+              }
+            },
+            "version": "13.2.4"
+          }
+        }
+      },
+      "panel-30": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "loki"
+                      },
+                      "group": "loki",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "sum by (container) (count_over_time({job=\"containers\", container=~\"auth-service|accounts-api|payments-service\"} | json | level=~\"warn|error|fatal\" [$__auto]))",
+                        "legendFormat": "{{container}} · avisos e erros",
+                        "queryType": "range"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "loki"
+                      },
+                      "group": "loki",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "sum by (container) (count_over_time({job=\"containers\", container=~\"firewall|gateway\"} | json | status >= 400 [$__auto]))",
+                        "legendFormat": "{{container}} · respostas 4xx/5xx",
+                        "queryType": "range"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "Eventos registrados nos logs centralizados (Loki), por fonte: avisos, erros e falhas das APIs (campo level dos logs JSON) e respostas 4xx/5xx do firewall e do gateway (logs de acesso do Nginx).",
+          "id": 16,
+          "links": [],
+          "title": "Eventos por fonte nos logs (Loki)",
+          "vizConfig": {
+            "group": "timeseries",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "axisSoftMin": 0,
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "bars",
+                    "fillOpacity": 70,
+                    "gradientMode": "opacity",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "linear",
+                    "lineWidth": 2,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "showValues": false,
+                    "spanNulls": false,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": 0
+                      },
+                      {
+                        "color": "red",
+                        "value": 80
+                      }
+                    ]
+                  },
+                  "unit": "short"
+                },
+                "overrides": []
+              },
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "sum",
+                    "max"
+                  ],
+                  "displayMode": "table",
+                  "placement": "right",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              }
+            },
+            "version": "13.2.4"
+          }
+        }
+      },
+      "panel-32": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "loki"
+                      },
+                      "group": "loki",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "{job=\"containers\", container=~\"auth-service|accounts-api|payments-service\"} | json | event=~\"login_attempt|transfer_attempt|payment_attempt|admin_permission_denied|pqc_receipt_error|unhandled_error\" | result!=\"success\"",
+                        "legendFormat": "",
+                        "queryType": "range"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "Eventos de log que sustentam os casos de uso: falhas de login, transferências e pagamentos recusados, permissão administrativa negada, erro de assinatura PQC e erros não tratados.",
+          "id": 18,
+          "links": [],
+          "title": "Evidências dos casos de uso (logs das APIs)",
+          "vizConfig": {
+            "group": "logs",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              },
+              "options": {
+                "dedupStrategy": "none",
+                "enableInfiniteScrolling": false,
+                "enableLogDetails": true,
+                "prettifyLogMessage": false,
+                "showCommonLabels": false,
+                "showControls": false,
+                "showFieldSelector": false,
+                "showLabels": false,
+                "showLevel": true,
+                "showTime": true,
+                "sortOrder": "Descending",
+                "timestampResolution": "ms",
+                "unwrappedColumns": false,
+                "wrapLogMessage": true
               }
             },
             "version": "13.2.4"
@@ -1958,6 +2164,19 @@
                         "x": 12,
                         "y": 0
                       }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-30"
+                        },
+                        "height": 9,
+                        "width": 24,
+                        "x": 0,
+                        "y": 10
+                      }
                     }
                   ]
                 }
@@ -2065,6 +2284,19 @@
                         "x": 12,
                         "y": 0
                       }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-32"
+                        },
+                        "height": 7,
+                        "width": 24,
+                        "x": 0,
+                        "y": 10
+                      }
                     }
                   ]
                 }
@@ -2075,21 +2307,7 @@
         ]
       }
     },
-    "links": [
-      {
-        "asDropdown": false,
-        "icon": "external link",
-        "includeVars": false,
-        "keepTime": true,
-        "tags": [
-          "cjbank"
-        ],
-        "targetBlank": false,
-        "title": "Dashboards CJ BANK",
-        "tooltip": "",
-        "type": "dashboards"
-      }
-    ],
+    "links": [],
     "liveNow": false,
     "preload": false,
     "tags": [
@@ -2113,7 +2331,7 @@
       "timezone": "browser",
       "to": "now"
     },
-    "title": "Banco Aurora · Segurança e Incidentes",
+    "title": "CJ Bank · Segurança e Incidentes-1",
     "variables": []
   }
 }
