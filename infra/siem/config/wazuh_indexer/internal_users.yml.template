@@ -12,3 +12,9 @@ kibanaserver:
   hash: "__DASHBOARD_HASH__"
   reserved: true
   description: "CJ Bank SIEM dashboard service account"
+grafana_siem_reader:
+  hash: "__GRAFANA_HASH__"
+  reserved: false
+  backend_roles:
+    - "readall"
+  description: "Read-only Grafana access to CJ Bank SIEM alerts"

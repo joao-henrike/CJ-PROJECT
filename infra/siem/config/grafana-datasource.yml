@@ -1,0 +1,23 @@
+apiVersion: 1
+datasources:
+  - name: Wazuh SIEM
+    uid: wazuh
+    type: grafana-opensearch-datasource
+    access: proxy
+    url: https://wazuh.indexer:9200
+    basicAuth: true
+    basicAuthUser: grafana_siem_reader
+    isDefault: false
+    editable: false
+    jsonData:
+      database: "wazuh-alerts-*"
+      timeField: "timestamp"
+      flavor: "opensearch"
+      version: "2.13.0"
+      tlsAuthWithCACert: true
+      logMessageField: "full_log"
+      logLevelField: "rule.level"
+      maxConcurrentShardRequests: 5
+    secureJsonData:
+      basicAuthPassword: "$WAZUH_GRAFANA_PASSWORD"
+      tlsCACert: "$__file{/etc/grafana/siem/root-ca.pem}"

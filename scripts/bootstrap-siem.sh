@@ -19,6 +19,7 @@ if [[ ! -s "$ENV_FILE" ]]; then
 WAZUH_INDEXER_PASSWORD=$(openssl rand -hex 32)
 WAZUH_DASHBOARD_PASSWORD=$(openssl rand -hex 32)
 WAZUH_API_PASSWORD=$(openssl rand -hex 32)
+WAZUH_GRAFANA_PASSWORD=$(openssl rand -hex 32)
 EOF
   chmod 600 "$ENV_FILE"
 fi
@@ -33,11 +34,12 @@ hash_password() {
 if [[ ! -s "$SIEM_DIR/config/wazuh_indexer/internal_users.yml" ]]; then
   ADMIN_HASH="$(hash_password "$WAZUH_INDEXER_PASSWORD")"
   DASHBOARD_HASH="$(hash_password "$WAZUH_DASHBOARD_PASSWORD")"
-  python3 - "$INDEXER_TEMPLATE" "$SIEM_DIR/config/wazuh_indexer/internal_users.yml" "$ADMIN_HASH" "$DASHBOARD_HASH" <<'PY'
+  GRAFANA_HASH="$(hash_password "$WAZUH_GRAFANA_PASSWORD")"
+  python3 - "$INDEXER_TEMPLATE" "$SIEM_DIR/config/wazuh_indexer/internal_users.yml" "$ADMIN_HASH" "$DASHBOARD_HASH" "$GRAFANA_HASH" <<'PY'
 from pathlib import Path
 import sys
-src, dst, admin_hash, dashboard_hash = sys.argv[1:]
-data = Path(src).read_text().replace("__ADMIN_HASH__", admin_hash).replace("__DASHBOARD_HASH__", dashboard_hash)
+src, dst, admin_hash, dashboard_hash, grafana_hash = sys.argv[1:]
+data = Path(src).read_text().replace("__ADMIN_HASH__", admin_hash).replace("__DASHBOARD_HASH__", dashboard_hash).replace("__GRAFANA_HASH__", grafana_hash)
 Path(dst).write_text(data)
 PY
   chmod 600 "$SIEM_DIR/config/wazuh_indexer/internal_users.yml"
