@@ -18,3 +18,5 @@ Navegação por tema. Consulte os arquivos-fonte e as limitações antes de decl
 - [catalogo de metricas](catalogo-de-metricas.md)
 - [catalogo de alertas](catalogo-de-alertas.md)
 - [dashboards](dashboards/README.md)
+
+- [SIEM Wazuh](siem-wazuh.md)
