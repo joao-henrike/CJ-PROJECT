@@ -53,7 +53,7 @@ As regras são heurísticas sobre texto de log, não prova de ataque. Ajuste os 
 - Wazuh Dashboard: investigação de alertas, inventário, SCA, FIM e vulnerabilidades.
 - Prometheus/cAdvisor: continuam monitorando disponibilidade e consumo dos containers SIEM.
 - Wazuh Manager → Alertmanager API → mitre-receiver: eventos correlacionados de nível 8+ entram no mesmo pipeline de alertas e enriquecimento MITRE ATT&CK.
-- Grafana: recebe um datasource OpenSearch chamado Wazuh SIEM, com o usuário grafana_siem_reader e papel readall, para consultar wazuh-alerts-* sem reutilizar a conta admin. O Dashboard Wazuh continua disponível para gestão de agentes e investigação detalhada. Não confunda logs no Loki com alertas correlacionados do Wazuh.
+- Grafana: recebe um datasource OpenSearch chamado Wazuh SIEM, com o usuário grafana_siem_reader e papel readall, para consultar wazuh-alerts-4.x-* sem reutilizar a conta admin. O Dashboard Wazuh continua disponível para gestão de agentes e investigação detalhada. Não confunda logs no Loki com alertas correlacionados do Wazuh.
 
 ## Validação funcional obrigatória
 
@@ -77,6 +77,6 @@ Depois do enrollment do agente, confirme-o como Active no Dashboard, gere evento
 
 - Implantação single-node: sem HA do Manager/Indexer.
 - O agente do host é etapa separada; o Compose não instala software no host.
-- O Alertmanager continua roteando alertas Prometheus; não há ponte Wazuh→Alertmanager configurada nesta entrega.
+- Alertmanager não envia e-mail/webhook externo por padrão; a integração SIEM→Alertmanager→MITRE é interna ao Compose. Configure destinos externos somente com credenciais e políticas aprovadas.
 - O SIEM não substitui trilhas de auditoria transacionais da aplicação nem controles antifraude.
 - Planejar retenção, snapshots/backup do Indexer, RBAC de analistas, exportação de evidências e revisão de regras antes de produção.
