@@ -1,0 +1,8 @@
+<group name="cjbank,">
+  <rule id="100100" level="7"><match>invalid credentials|login failed|authentication failed|invalid password</match><description>CJ Bank: authentication failure signal</description><group>authentication_failed,</group><mitre><id>T1110</id></mitre></rule>
+  <rule id="100101" level="12" frequency="5" timeframe="120"><if_matched_sid>100100</if_matched_sid><description>CJ Bank: repeated authentication failures may indicate brute force</description><group>authentication_failed,brute_force,</group><mitre><id>T1110</id></mitre></rule>
+  <rule id="100102" level="12"><match>../|%2e%2e|/etc/passwd|/proc/self/environ</match><description>CJ Bank: possible path traversal or sensitive file probing</description><group>web,attack,</group><mitre><id>T1190</id></mitre></rule>
+  <rule id="100103" level="12"><match>union select|sleep\([0-9]+\)|information_schema|or 1=1</match><description>CJ Bank: possible SQL injection payload in application log</description><group>web,attack,sql_injection,</group><mitre><id>T1190</id></mitre></rule>
+  <rule id="100104" level="8"><match>jwt expired|invalid token|invalid signature|token verification failed</match><description>CJ Bank: token validation failure signal</description><group>authentication,token,</group><mitre><id>T1550</id></mitre></rule>
+  <rule id="100105" level="10"><match>permission denied|access denied|forbidden</match><description>CJ Bank: access control denial signal</description><group>access_control,</group></rule>
+</group>
