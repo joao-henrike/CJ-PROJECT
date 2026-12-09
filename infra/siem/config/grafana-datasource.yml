@@ -10,10 +10,10 @@ datasources:
     isDefault: false
     editable: false
     jsonData:
-      database: "wazuh-alerts-*"
+      database: "wazuh-alerts-4.x-*"
       timeField: "timestamp"
       flavor: "opensearch"
-      version: "2.13.0"
+      version: "2.19.7"
       tlsAuthWithCACert: true
       logMessageField: "full_log"
       logLevelField: "rule.level"
