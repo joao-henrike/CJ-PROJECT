@@ -1303,6 +1303,175 @@ a {
 
 
 /* =========================================================
+   INPUTS PADRONIZADOS - PERFIL E SEGURANÇA
+========================================================= */
+
+.profile-input-field {
+    width: 100%;
+    min-width: 0;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+
+    gap: 8px;
+
+    padding: 15px 17px;
+
+    border: 1px solid var(--gray-200);
+    border-radius: 10px;
+
+    background: var(--white);
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        background 0.2s ease;
+}
+
+.profile-input-label {
+    display: block;
+
+    color: var(--gray-700);
+
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.bank-input,
+.form-group input {
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+
+    padding: 0 13px;
+
+    border: 1px solid var(--gray-300);
+    border-radius: 9px;
+
+    outline: none;
+
+    color: var(--gray-800);
+    background: #fbfcfe;
+
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        background 0.2s ease;
+}
+
+.bank-input::placeholder,
+.form-group input::placeholder {
+    color: var(--gray-400);
+    font-weight: 400;
+}
+
+.bank-input:hover,
+.form-group input:hover {
+    border-color: #b8c9dc;
+}
+
+.bank-input:focus,
+.form-group input:focus {
+    border-color: var(--blue-500);
+
+    background: var(--white);
+
+    box-shadow:
+        0 0 0 3px rgba(8, 120, 209, 0.10);
+}
+
+.bank-input:disabled,
+.form-group input:disabled {
+    cursor: not-allowed;
+
+    opacity: 0.65;
+
+    background: var(--gray-100);
+}
+
+.bank-input:invalid:not(:placeholder-shown) {
+    border-color: var(--red);
+}
+
+/* Campos de códigos SMS e autenticador */
+
+.bank-input[autocomplete="one-time-code"] {
+    height: 50px;
+
+    text-align: center;
+
+    font-size: 14px;
+    font-weight: 700;
+
+    letter-spacing: 3px;
+
+    color: var(--blue-900);
+
+    background: var(--blue-50);
+}
+
+.bank-input[autocomplete="one-time-code"]:focus {
+    background: var(--white);
+}
+
+/* Organização dos campos de contato */
+
+.security-contact-form {
+    align-items: stretch;
+}
+
+.security-contact-form .profile-input-field {
+    background: var(--white);
+}
+
+.security-contact-form > button {
+    justify-self: start;
+}
+
+/* Organização dos campos de verificação */
+
+.extended-security-card > .profile-input-field {
+    margin-bottom: 12px;
+}
+
+.extended-security-card > .profile-input-field .bank-input {
+    margin-top: 2px;
+}
+
+/* Botões desabilitados */
+
+.primary-button:disabled,
+.secondary-button:disabled,
+.bank-input:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+/* Responsividade */
+
+@media (max-width: 700px) {
+    .profile-input-field {
+        padding: 13px;
+    }
+
+    .bank-input,
+    .form-group input {
+        height: 45px;
+        font-size: 13px;
+    }
+
+    .bank-input[autocomplete="one-time-code"] {
+        height: 48px;
+        letter-spacing: 6px;
+    }
+}
+
+/* =========================================================
    FOOTER
 ========================================================= */
 
@@ -1522,4 +1691,4 @@ a {
         width: 50px;
         height: 50px;
     }
-}
+}

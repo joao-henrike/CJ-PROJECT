@@ -22,7 +22,7 @@ Ciclo: escolhe um dos usuários de seed `cliente1` a `cliente5`, faz POST `/api/
 | `PORT` | Não necessário | Não expõe listener HTTP |
 | Rede | `client_net`, `internal: true` | Não recebe dados diretamente do DB |
 
-Com `REQUEST_INTERVAL_MS=1000` os ciclos podem se sobrepor se a execução anterior demorar: revise esse comportamento antes de usar como medição de carga. Este tráfego pode gerar HTTP 422 e alertas de erro legítimos para simulação.
+Com `REQUEST_INTERVAL_MS=5382` os ciclos podem se sobrepor se a execução anterior demorar: revise esse comportamento antes de usar como medição de carga. Este tráfego pode gerar HTTP 422 e alertas de erro legítimos para simulação.
 
 ## Operação sem interromper o resto
 

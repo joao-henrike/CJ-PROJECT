@@ -48,6 +48,19 @@ document.addEventListener('DOMContentLoaded', () => {
     return String(name || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part.charAt(0).toUpperCase()).join('') || 'CA';
   }
 
+function money(value) {
+    const cents = Number(value);
+
+    if (!Number.isFinite(cents)) {
+        return 'R$ 0,00';
+    }
+
+    return (cents / 100).toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL'
+    });
+}
+
   function setLoadError(error) {
     const container = qs('.profile-content');
     if (!container) return;
@@ -315,24 +328,47 @@ document.addEventListener('DOMContentLoaded', () => {
     return button;
   }
 
+  
   function fieldLabel(labelText, input) {
     const label = document.createElement('label');
-    label.className = 'profile-field';
+    label.className = 'profile-input-field';
     const caption = document.createElement('span');
+    caption.className = 'profile-input-label';
     caption.textContent = labelText;
     label.append(caption, input);
     return label;
   }
 
-  function makeInput(type, value, placeholder, autocomplete) {
+
+  
+function makeInput(type, value, placeholder, autocomplete) {
     const input = document.createElement('input');
+
     input.type = type;
+    input.className = 'bank-input';
+
     input.value = value || '';
     input.placeholder = placeholder || '';
-    if (autocomplete) input.autocomplete = autocomplete;
+
+    if (autocomplete) {
+        input.autocomplete = autocomplete;
+    }
+
     input.maxLength = type === 'email' ? 160 : 16;
+
+    if (autocomplete === 'one-time-code') {
+        input.inputMode = 'numeric';
+        input.maxLength = 6;
+        input.pattern = '[0-9]{6}';
+    }
+
+    if (type === 'email') {
+        input.spellcheck = false;
+    }
+
     return input;
-  }
+}
+
 
   function sectionHeading(titleText, descriptionText) {
     const block = document.createElement('div');
