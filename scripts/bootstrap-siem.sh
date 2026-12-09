@@ -16,10 +16,10 @@ chmod 700 "$SIEM_DIR" "$CERT_DIR"
 if [[ ! -s "$ENV_FILE" ]]; then
   umask 077
   cat > "$ENV_FILE" <<EOF
-WAZUH_INDEXER_PASSWORD=$(openssl rand -hex 32)
-WAZUH_DASHBOARD_PASSWORD=$(openssl rand -hex 32)
-WAZUH_API_PASSWORD=$(openssl rand -hex 32)
-WAZUH_GRAFANA_PASSWORD=$(openssl rand -hex 32)
+WAZUH_INDEXER_PASSWORD=$(python3 -c 'import secrets,string; a=string.ascii_letters+string.digits+"_@%+="; p=[secrets.choice(string.ascii_uppercase),secrets.choice(string.ascii_lowercase),secrets.choice(string.digits),secrets.choice("_@%+=")]+[secrets.choice(a) for _ in range(44)]; secrets.SystemRandom().shuffle(p); print("".join(p))')
+WAZUH_DASHBOARD_PASSWORD=$(python3 -c 'import secrets,string; a=string.ascii_letters+string.digits+"_@%+="; p=[secrets.choice(string.ascii_uppercase),secrets.choice(string.ascii_lowercase),secrets.choice(string.digits),secrets.choice("_@%+=")]+[secrets.choice(a) for _ in range(44)]; secrets.SystemRandom().shuffle(p); print("".join(p))')
+WAZUH_API_PASSWORD=$(python3 -c 'import secrets,string; a=string.ascii_letters+string.digits+"_@%+="; p=[secrets.choice(string.ascii_uppercase),secrets.choice(string.ascii_lowercase),secrets.choice(string.digits),secrets.choice("_@%+=")]+[secrets.choice(a) for _ in range(44)]; secrets.SystemRandom().shuffle(p); print("".join(p))')
+WAZUH_GRAFANA_PASSWORD=$(python3 -c 'import secrets,string; a=string.ascii_letters+string.digits+"_@%+="; p=[secrets.choice(string.ascii_uppercase),secrets.choice(string.ascii_lowercase),secrets.choice(string.digits),secrets.choice("_@%+=")]+[secrets.choice(a) for _ in range(44)]; secrets.SystemRandom().shuffle(p); print("".join(p))')
 EOF
   chmod 600 "$ENV_FILE"
 fi

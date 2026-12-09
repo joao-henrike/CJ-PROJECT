@@ -144,6 +144,13 @@ services:
       driver: json-file
       options: {max-size: "10m", max-file: "3"}
 
+  grafana:
+    environment:
+      WAZUH_GRAFANA_PASSWORD: "${WAZUH_GRAFANA_PASSWORD:?Execute scripts/bootstrap-siem.sh primeiro}"
+    volumes:
+      - ./siem/config/grafana-datasource.yml:/etc/grafana/provisioning/datasources/siem.yml:ro
+      - ./siem/config/wazuh_indexer_ssl_certs/root-ca.pem:/etc/grafana/siem/root-ca.pem:ro
+
 volumes:
   wazuh_indexer_data:
   wazuh_api_configuration:
@@ -159,10 +166,3 @@ volumes:
   filebeat_var:
   wazuh_dashboard_config:
   wazuh_dashboard_custom:
-
-# Provision the Wazuh Indexer as a read-only Grafana data source.
-services:
-  grafana:
-    volumes:
-      - ./siem/config/grafana-datasource.yml:/etc/grafana/provisioning/datasources/siem.yml:ro
-      - ./siem/config/wazuh_indexer_ssl_certs/root-ca.pem:/etc/grafana/siem/root-ca.pem:ro
