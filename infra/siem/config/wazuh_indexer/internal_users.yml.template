@@ -1,0 +1,14 @@
+---
+_meta:
+  type: "internalusers"
+  config_version: 2
+admin:
+  hash: "__ADMIN_HASH__"
+  reserved: true
+  backend_roles:
+    - "admin"
+  description: "CJ Bank SIEM administrator"
+kibanaserver:
+  hash: "__DASHBOARD_HASH__"
+  reserved: true
+  description: "CJ Bank SIEM dashboard service account"
