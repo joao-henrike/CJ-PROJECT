@@ -33,3 +33,10 @@ apps/mobile/.expo/
 
 # Local autoscaler metrics (real runtime snapshots)
 infra/.autoscaler-metrics/
+
+# Wazuh SIEM: credentials, generated certificates and private keys
+infra/siem/.env
+infra/siem/config/wazuh_indexer/internal_users.yml
+infra/siem/config/wazuh_dashboard/wazuh.yml
+infra/siem/config/wazuh_indexer_ssl_certs/*
+!infra/siem/config/wazuh_indexer_ssl_certs/.gitkeep

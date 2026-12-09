@@ -81,3 +81,7 @@ O catálogo completo com todas as 23 entradas, versões, porta/rede/env/volume e
 ## 7. Segurança e recuperação
 
 Nunca tornar `infra/.env` público, abrir o TLS de laboratório na Internet ou montar o socket Docker sem necessidade. Logs e arquivos de backup exigem controle de acesso. Ao ocorrer falha, preserve containers/volumes, capture logs e consulte [runbooks](../docs/runbooks/README.md) e [playbooks](../docs/playbooks/README.md).
+
+## 8. SIEM opcional (Wazuh)
+
+O Wazuh fica em docker-compose.siem.yml, isolado na rede observability_net e habilitado somente com o perfil siem. Consulte o guia em ../docs/observabilidade/siem-wazuh.md. O bootstrap gera certificados e segredos locais; nunca versione infra/siem/.env, hashes internos ou certificados privados.
