@@ -159,7 +159,7 @@ async function consultarBackend() {
         usuario: { nome: profile.fullName || sessionStorage.getItem('bankCustomerName') || 'Cliente Aurora' },
         conta: {
             tipo: 'Conta corrente',
-            agencia: 'Não informada pelo backend',
+            agencia: '001',
             numero: String(profile.account.accountNumber || ''),
             saldo: Number(profile.account.balanceCents || 0) / 100
         },
@@ -531,7 +531,7 @@ function renderizarConta(conta) {
     }
 
     if (elementos.moeda) {
-        elementos.moeda.textContent = 'R$';
+        elementos.moeda.textContent = '';
     }
 }
 

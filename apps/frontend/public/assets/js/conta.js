@@ -69,7 +69,7 @@
     if (blocked) blocked.textContent = 'Não informado';
     if (total) total.textContent = 'Não disponível';
     text('.account-data-item:nth-child(1) strong', 'Cliente #' + state.profile.customerId);
-    text('.account-data-item:nth-child(2) strong', 'Não informada');
+    text('.account-data-item:nth-child(2) strong', '001');
     text('.account-data-item:nth-child(3) strong', state.account.accountNumber);
     text('.account-data-item:nth-child(4) strong', 'Conta corrente');
     text('.account-page .profile-name', state.profile.fullName);
@@ -149,7 +149,6 @@
         amount.className = 'transaction-amount ' + (tx.status === 'failed' ? 'negative' : tx.nature === 'CREDITO' ? 'positive' : 'negative');
         amount.textContent = (tx.nature === 'CREDITO' ? '+ ' : '− ') + money(tx.amountCents);
         row.appendChild(amount);
-        addCell(row, 'after-balance', 'Não informado');
         const action = document.createElement('button');
         action.type = 'button';
         action.className = 'transaction-action';
@@ -232,7 +231,7 @@
       dateTime(tx.createdAt),
       tx.kind === 'payment' ? 'Pagamento' : 'Transferência',
       tx.nature === 'CREDITO' ? 'Entrada' : 'Saída',
-      'Não informado pelo backend'
+      'Não informado'
     ];
     values.forEach((node, i) => { if (detailValues[i] !== undefined) node.textContent = detailValues[i]; });
     modal.hidden = false;

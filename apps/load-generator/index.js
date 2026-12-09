@@ -1,7 +1,7 @@
 'use strict';
 
 const GATEWAY_URL = process.env.GATEWAY_URL || 'http://gateway';
-const INTERVAL_MS = Number(process.env.REQUEST_INTERVAL_MS || 2500);
+const INTERVAL_MS = 5382;;
 
 const TEST_USERS = ['cliente1', 'cliente2', 'cliente3', 'cliente4', 'cliente5'];
 const ACCOUNT_NUMBERS = {
@@ -89,15 +89,15 @@ async function cycle() {
   if (action < 0.7) {
     const ownAccount = ACCOUNT_NUMBERS[username];
     const dest = pick(Object.values(ACCOUNT_NUMBERS).filter((a) => a !== ownAccount));
-    const forceInsufficientFunds = Math.random() < 0.15; // gera falhas realistas de saldo
+    const forceInsufficientFunds = Math.random() < 0.057; // gera falhas realistas de saldo
     const amountCents = forceInsufficientFunds
-      ? randomAmountCents(5000000, 9000000)
+      ? randomAmountCents(3000000, 10000000)
       : randomAmountCents(500, 50000);
     const result = await transfer(token, dest, amountCents);
     log('load_transfer', { username, dest, amountCents, ok: result.ok, error: result.body.error });
   } else if (action < 0.9) {
     const biller = pick(BILLERS);
-    const amountCents = randomAmountCents(2000, 30000);
+    const amountCents = randomAmountCents(1000, 20000);
     const result = await pay(token, biller, amountCents);
     log('load_payment', { username, biller, amountCents, ok: result.ok, error: result.body.error });
   } else {
