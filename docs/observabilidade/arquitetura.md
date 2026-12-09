@@ -85,3 +85,12 @@ curl -fsS http://127.0.0.1:3100/ready
 ```
 
 Conferir targets por instância, erro de scrape, alertas efetivamente disparados, permissões do datasource Zabbix, saúde das URLs e volume/retention do Loki. Não considere disponibilidade comprovada apenas por arquivos de configuração. Consulte [runbook](../operacao/manual-operacional.md) e os guias existentes [monitoring](../../monitoring/README.md) / [Zabbix](../../monitoring/zabbix/README.md).
+
+
+## SIEM/XDR — Wazuh (perfil opcional)
+
+A branch de integração adiciona Wazuh 4.14.11 em três containers: Manager, Indexer e Dashboard. O overlay infra/docker-compose.siem.yml usa apenas observability_net; não conecta o SIEM ao plano transacional nem monta o Docker socket. O Dashboard usa 127.0.0.1:5602 para não conflitar com tls-edge na 443. O Manager publica 1514/1515 somente em loopback para o agente do host.
+
+Fluxo de segurança: Wazuh Agent no host → Wazuh Manager → Wazuh Indexer → Wazuh Dashboard. Em paralelo, Alloy continua encaminhando os mesmos logs Docker ao Loki. Grafana recebe um datasource OpenSearch somente leitura para os índices wazuh-alerts-4.x-*; cAdvisor/Prometheus seguem coletando métricas dos containers.
+
+O SIEM é opcional devido ao consumo do Indexer. Inicialização, requisitos, agente do host e validação estão em [SIEM Wazuh](siem-wazuh.md). A presença dos serviços/configurações no repositório não comprova coleta de eventos no host: o agente precisa ser instalado/enrolado e o fluxo testado.

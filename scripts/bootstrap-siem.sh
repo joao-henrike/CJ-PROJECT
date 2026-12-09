@@ -13,6 +13,10 @@ command -v python3 >/dev/null || { echo "Python 3 não encontrado." >&2; exit 1;
 test -s infra/.env || { echo "Crie infra/.env a partir de infra/.env.example antes de continuar." >&2; exit 1; }
 mkdir -p "$CERT_DIR"
 chmod 700 "$SIEM_DIR" "$CERT_DIR"
+if [[ ! -s "$ENV_FILE" && ( -s "$SIEM_DIR/config/wazuh_indexer/internal_users.yml" || -s "$SIEM_DIR/config/wazuh_dashboard/wazuh.yml" || -s "$CERT_DIR/root-ca.pem" ) ]]; then
+  echo "Credenciais locais ausentes, mas a configuração/certificados SIEM já existem. Restaure infra/siem/.env do backup; não gere credenciais novas sobre volumes existentes." >&2
+  exit 1
+fi
 if [[ ! -s "$ENV_FILE" ]]; then
   umask 077
   cat > "$ENV_FILE" <<EOF

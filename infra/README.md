@@ -65,6 +65,9 @@ Volumes nomeados: `mariadb_data`, `zabbix_db_data`, `prometheus_data`, `grafana_
 | `127.0.0.1:3307` | MariaDB `3306` | Diagnóstico local |
 | `127.0.0.1:18080` | cAdvisor `8080` | Containers |
 | `127.0.0.1:9100` | Node Exporter `9100` | Host |
+| `127.0.0.1:5602` | Wazuh Dashboard `5601` | SIEM opcional (`--profile siem`) |
+| `127.0.0.1:1514` | Wazuh Agent `1514/TCP` | Comunicação local do agente |
+| `127.0.0.1:1515` | Wazuh enrollment `1515/TCP` | Enrollment local do agente |
 
 No modo HTTPS o firewall deixa de expor 8080/8090; internamente `tls-edge:443 → firewall:8082 → gateway:80`.
 
@@ -85,3 +88,7 @@ Nunca tornar `infra/.env` público, abrir o TLS de laboratório na Internet ou m
 ## 8. SIEM opcional (Wazuh)
 
 O Wazuh fica em docker-compose.siem.yml, isolado na rede observability_net e habilitado somente com o perfil siem. Consulte o guia em ../docs/observabilidade/siem-wazuh.md. O bootstrap gera certificados e segredos locais; nunca versione infra/siem/.env, hashes internos ou certificados privados.
+
+### Ativar o SIEM
+
+Depois de preparar o ambiente, execute `bash scripts/bootstrap-siem.sh` e `bash scripts/up-siem.sh`. Para detalhes de requisitos, coleta e validação, consulte `docs/observabilidade/siem-wazuh.md`. Não use `docker compose down -v`: o Indexer guarda eventos em volume persistente.
