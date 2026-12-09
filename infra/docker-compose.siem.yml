@@ -85,6 +85,7 @@ services:
       - ./siem/config/wazuh_indexer_ssl_certs/wazuh.manager-key.pem:/etc/ssl/filebeat.key:ro
       - ./siem/config/wazuh_manager.conf:/wazuh-config-mount/etc/ossec.conf:ro
       - ./siem/rules/local_rules.xml:/var/ossec/etc/rules/local_rules.xml:ro
+      - ./siem/integrations/custom-alertmanager:/var/ossec/integrations/custom-alertmanager:ro
     healthcheck:
       test: ["CMD", "/var/ossec/bin/wazuh-control", "status"]
       interval: 15s

@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Forward Wazuh high-severity alerts to Alertmanager's v2 API."""
+import json
+import sys
+import urllib.error
+import urllib.request
+
+
+def main() -> int:
+    if len(sys.argv) < 4:
+        print("usage: custom-alertmanager <alert-file> <api-key> <hook-url>", file=sys.stderr)
+        return 2
+
+    alert_path, _api_key, hook_url = sys.argv[1:4]
+    try:
+        with open(alert_path, "r", encoding="utf-8") as stream:
+            event = json.load(stream)
+
+        rule = event.get("rule") or {}
+        agent = event.get("agent") or {}
+        level = int(rule.get("level") or 0)
+        rule_id = str(rule.get("id") or "unknown")
+        description = str(rule.get("description") or "Wazuh security event")
+        timestamp = str(event.get("timestamp") or "")
+        if not timestamp:
+            raise ValueError("Wazuh alert has no timestamp")
+
+        labels = {
+            "alertname": "WazuhSecurityEvent",
+            "severity": "critical" if level >= 12 else "warning",
+            "source": "wazuh",
+            "service": str(agent.get("name") or "cjbank-host"),
+            "wazuh_rule_id": rule_id,
+        }
+        annotations = {
+            "summary": description[:500],
+            "wazuh_alert_id": str(event.get("id") or ""),
+            "agent": str(agent.get("name") or "manager"),
+            "full_log": str(event.get("full_log") or "")[:1500],
+        }
+        payload = [{
+            "labels": labels,
+            "annotations": annotations,
+            "startsAt": timestamp,
+            "generatorURL": "https://localhost:5602",
+        }]
+        request = urllib.request.Request(
+            hook_url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=8) as response:
+            if response.status not in (200, 201, 202):
+                raise RuntimeError(f"Alertmanager returned HTTP {response.status}")
+        return 0
+    except (OSError, ValueError, KeyError, urllib.error.URLError, RuntimeError) as error:
+        print(f"custom-alertmanager: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
