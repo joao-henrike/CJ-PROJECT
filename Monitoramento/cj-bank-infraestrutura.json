@@ -2,27 +2,41 @@
   "apiVersion": "dashboard.grafana.app/v2",
   "kind": "Dashboard",
   "metadata": {
-    "name": "cj-bank-infraestrutura"
+    "name": "cj-bank-infraestrutura",
+    "namespace": "default",
+    "uid": "5e318c0f-3d6a-420a-9d93-c8e4e85dfacd",
+    "resourceVersion": "1796821670521997",
+    "generation": 3,
+    "creationTimestamp": "2026-12-07T18:15:46Z",
+    "labels": {
+      "grafana.app/deprecatedInternalID": "4283058386046976"
+    },
+    "annotations": {
+      "grafana.app/createdBy": "user:eg69bivwawlq8a",
+      "grafana.app/saved-from-ui": "Grafana v13.2.4 (0e79aef9d9)",
+      "grafana.app/updatedBy": "user:eg69bivwawlq8a",
+      "grafana.app/updatedTimestamp": "2026-12-09T13:07:50Z"
+    }
   },
   "spec": {
     "annotations": [
       {
         "kind": "AnnotationQuery",
         "spec": {
-          "builtIn": true,
+          "query": {
+            "kind": "DataQuery",
+            "group": "grafana",
+            "version": "v0",
+            "datasource": {
+              "name": "-- Grafana --"
+            },
+            "spec": {}
+          },
           "enable": true,
           "hide": true,
           "iconColor": "rgba(0, 211, 255, 1)",
           "name": "Annotations & Alerts",
-          "query": {
-            "datasource": {
-              "name": "-- Grafana --"
-            },
-            "group": "grafana",
-            "kind": "DataQuery",
-            "spec": {},
-            "version": "v0"
-          }
+          "builtIn": true
         }
       }
     ],
@@ -32,6 +46,10 @@
       "panel-10": {
         "kind": "Panel",
         "spec": {
+          "id": 10,
+          "title": "Erros HTTP por Serviço (4xx/5xx)",
+          "description": "",
+          "links": [],
           "data": {
             "kind": "QueryGroup",
             "spec": {
@@ -39,39 +57,62 @@
                 {
                   "kind": "PanelQuery",
                   "spec": {
-                    "hidden": false,
                     "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
                       "datasource": {
                         "name": "Prometheus"
                       },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
                       "spec": {
                         "editorMode": "code",
                         "expr": "sum by (job, status) (\n  rate(bank_http_request_duration_seconds_count{\n    job=~\"auth-service|accounts-api|payments-service|frontend\",\n    status=~\"[45]..\"\n  }[5m])\n)",
                         "legendFormat": "{{job}} - HTTP {{status}}",
                         "range": true
-                      },
-                      "version": "v0"
+                      }
                     },
-                    "refId": "A"
+                    "refId": "A",
+                    "hidden": false
                   }
                 }
               ],
-              "queryOptions": {},
-              "transformations": []
+              "transformations": [],
+              "queryOptions": {}
             }
           },
-          "description": "",
-          "id": 10,
-          "links": [],
-          "title": "Erros HTTP por Serviço (4xx/5xx)",
           "vizConfig": {
-            "group": "timeseries",
             "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.2.4",
             "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "single",
+                  "sort": "none"
+                }
+              },
               "fieldConfig": {
                 "defaults": {
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
                   "color": {
                     "mode": "palette-classic",
                     "seriesBy": "max"
@@ -112,44 +153,21 @@
                     "thresholdsStyle": {
                       "mode": "off"
                     }
-                  },
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "green",
-                        "value": 0
-                      },
-                      {
-                        "color": "red",
-                        "value": 80
-                      }
-                    ]
                   }
                 },
                 "overrides": []
-              },
-              "options": {
-                "legend": {
-                  "calcs": [],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "hideZeros": false,
-                  "mode": "single",
-                  "sort": "none"
-                }
               }
-            },
-            "version": "13.2.4"
+            }
           }
         }
       },
       "panel-100": {
         "kind": "Panel",
         "spec": {
+          "id": 20,
+          "title": "CPU do host",
+          "description": "Meta: abaixo de 70%.",
+          "links": [],
           "data": {
             "kind": "QueryGroup",
             "spec": {
@@ -157,64 +175,34 @@
                 {
                   "kind": "PanelQuery",
                   "spec": {
-                    "hidden": false,
                     "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
                       "datasource": {
                         "name": "prometheus"
                       },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
                       "spec": {
                         "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval])))",
                         "instant": false,
                         "legendFormat": "",
                         "range": true
-                      },
-                      "version": "v0"
+                      }
                     },
-                    "refId": "A"
+                    "refId": "A",
+                    "hidden": false
                   }
                 }
               ],
-              "queryOptions": {},
-              "transformations": []
+              "transformations": [],
+              "queryOptions": {}
             }
           },
-          "description": "Meta: abaixo de 70%.",
-          "id": 20,
-          "links": [],
-          "title": "CPU do host",
           "vizConfig": {
-            "group": "stat",
             "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.2.4",
             "spec": {
-              "fieldConfig": {
-                "defaults": {
-                  "color": {
-                    "mode": "thresholds"
-                  },
-                  "decimals": 1,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "#73BF69",
-                        "value": 0
-                      },
-                      {
-                        "color": "#FF9830",
-                        "value": 70
-                      },
-                      {
-                        "color": "#F2495C",
-                        "value": 90
-                      }
-                    ]
-                  },
-                  "unit": "percent"
-                },
-                "overrides": []
-              },
               "options": {
                 "colorMode": "background",
                 "graphMode": "area",
@@ -231,15 +219,45 @@
                 "showPercentChange": false,
                 "textMode": "value",
                 "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "decimals": 1,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "#73BF69"
+                      },
+                      {
+                        "value": 70,
+                        "color": "#FF9830"
+                      },
+                      {
+                        "value": 90,
+                        "color": "#F2495C"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
               }
-            },
-            "version": "13.2.4"
+            }
           }
         }
       },
       "panel-101": {
         "kind": "Panel",
         "spec": {
+          "id": 21,
+          "title": "Memória do host",
+          "description": "Meta: abaixo de 75%.",
+          "links": [],
           "data": {
             "kind": "QueryGroup",
             "spec": {
@@ -247,64 +265,34 @@
                 {
                   "kind": "PanelQuery",
                   "spec": {
-                    "hidden": false,
                     "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
                       "datasource": {
                         "name": "prometheus"
                       },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
                       "spec": {
                         "expr": "100 * (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes))",
                         "instant": false,
                         "legendFormat": "",
                         "range": true
-                      },
-                      "version": "v0"
+                      }
                     },
-                    "refId": "A"
+                    "refId": "A",
+                    "hidden": false
                   }
                 }
               ],
-              "queryOptions": {},
-              "transformations": []
+              "transformations": [],
+              "queryOptions": {}
             }
           },
-          "description": "Meta: abaixo de 75%.",
-          "id": 21,
-          "links": [],
-          "title": "Memória do host",
           "vizConfig": {
-            "group": "stat",
             "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.2.4",
             "spec": {
-              "fieldConfig": {
-                "defaults": {
-                  "color": {
-                    "mode": "thresholds"
-                  },
-                  "decimals": 1,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "#73BF69",
-                        "value": 0
-                      },
-                      {
-                        "color": "#FF9830",
-                        "value": 75
-                      },
-                      {
-                        "color": "#F2495C",
-                        "value": 90
-                      }
-                    ]
-                  },
-                  "unit": "percent"
-                },
-                "overrides": []
-              },
               "options": {
                 "colorMode": "background",
                 "graphMode": "area",
@@ -321,15 +309,45 @@
                 "showPercentChange": false,
                 "textMode": "value",
                 "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "decimals": 1,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "#73BF69"
+                      },
+                      {
+                        "value": 75,
+                        "color": "#FF9830"
+                      },
+                      {
+                        "value": 90,
+                        "color": "#F2495C"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
               }
-            },
-            "version": "13.2.4"
+            }
           }
         }
       },
       "panel-102": {
         "kind": "Panel",
         "spec": {
+          "id": 22,
+          "title": "Latência P95 (pior serviço)",
+          "description": "Maior P95 entre os serviços. Meta: abaixo de 0,5 s. Alerta acima de 1 s.",
+          "links": [],
           "data": {
             "kind": "QueryGroup",
             "spec": {
@@ -337,64 +355,34 @@
                 {
                   "kind": "PanelQuery",
                   "spec": {
-                    "hidden": false,
                     "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
                       "datasource": {
                         "name": "prometheus"
                       },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
                       "spec": {
                         "expr": "max(histogram_quantile(0.95, sum by (le, servico) (rate(bank_http_request_duration_seconds_bucket[5m]))))",
                         "instant": false,
                         "legendFormat": "",
                         "range": true
-                      },
-                      "version": "v0"
+                      }
                     },
-                    "refId": "A"
+                    "refId": "A",
+                    "hidden": false
                   }
                 }
               ],
-              "queryOptions": {},
-              "transformations": []
+              "transformations": [],
+              "queryOptions": {}
             }
           },
-          "description": "Maior P95 entre os serviços. Meta: abaixo de 0,5 s. Alerta acima de 1 s.",
-          "id": 22,
-          "links": [],
-          "title": "Latência P95 (pior serviço)",
           "vizConfig": {
-            "group": "stat",
             "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.2.4",
             "spec": {
-              "fieldConfig": {
-                "defaults": {
-                  "color": {
-                    "mode": "thresholds"
-                  },
-                  "decimals": 2,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "#73BF69",
-                        "value": 0
-                      },
-                      {
-                        "color": "#FF9830",
-                        "value": 0.5
-                      },
-                      {
-                        "color": "#F2495C",
-                        "value": 1
-                      }
-                    ]
-                  },
-                  "unit": "s"
-                },
-                "overrides": []
-              },
               "options": {
                 "colorMode": "background",
                 "graphMode": "area",
@@ -411,15 +399,45 @@
                 "showPercentChange": false,
                 "textMode": "value",
                 "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "s",
+                  "decimals": 2,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "#73BF69"
+                      },
+                      {
+                        "value": 0.5,
+                        "color": "#FF9830"
+                      },
+                      {
+                        "value": 1,
+                        "color": "#F2495C"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
               }
-            },
-            "version": "13.2.4"
+            }
           }
         }
       },
       "panel-103": {
         "kind": "Panel",
         "spec": {
+          "id": 23,
+          "title": "Dias até o disco encher",
+          "description": "Previsão linear pelo consumo das últimas 6 horas. Valor muito alto indica consumo estável.",
+          "links": [],
           "data": {
             "kind": "QueryGroup",
             "spec": {
@@ -427,64 +445,34 @@
                 {
                   "kind": "PanelQuery",
                   "spec": {
-                    "hidden": false,
                     "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
                       "datasource": {
                         "name": "prometheus"
                       },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
                       "spec": {
                         "expr": "min(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|ramfs|fuse.*\",mountpoint!~\"/(run|boot/efi|var/lib/docker/.+)\",mountpoint=\"/\"} / clamp_min(-deriv(node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|ramfs|fuse.*\",mountpoint!~\"/(run|boot/efi|var/lib/docker/.+)\",mountpoint=\"/\"}[6h]), 1) / 86400)",
                         "instant": false,
                         "legendFormat": "",
                         "range": true
-                      },
-                      "version": "v0"
+                      }
                     },
-                    "refId": "A"
+                    "refId": "A",
+                    "hidden": false
                   }
                 }
               ],
-              "queryOptions": {},
-              "transformations": []
+              "transformations": [],
+              "queryOptions": {}
             }
           },
-          "description": "Previsão linear pelo consumo das últimas 6 horas. Valor muito alto indica consumo estável.",
-          "id": 23,
-          "links": [],
-          "title": "Dias até o disco encher",
           "vizConfig": {
-            "group": "stat",
             "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.2.4",
             "spec": {
-              "fieldConfig": {
-                "defaults": {
-                  "color": {
-                    "mode": "thresholds"
-                  },
-                  "decimals": 0,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "#F2495C",
-                        "value": 0
-                      },
-                      {
-                        "color": "#FF9830",
-                        "value": 7
-                      },
-                      {
-                        "color": "#73BF69",
-                        "value": 30
-                      }
-                    ]
-                  },
-                  "unit": "d"
-                },
-                "overrides": []
-              },
               "options": {
                 "colorMode": "background",
                 "graphMode": "none",
@@ -501,15 +489,45 @@
                 "showPercentChange": false,
                 "textMode": "value",
                 "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "d",
+                  "decimals": 0,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "#F2495C"
+                      },
+                      {
+                        "value": 7,
+                        "color": "#FF9830"
+                      },
+                      {
+                        "value": 30,
+                        "color": "#73BF69"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
               }
-            },
-            "version": "13.2.4"
+            }
           }
         }
       },
       "panel-104": {
         "kind": "Panel",
         "spec": {
+          "id": 24,
+          "title": "Host · CPU, memória e disco",
+          "description": "Uso do host ao longo do tempo. Linhas tracejadas: atenção em 70% e crítico em 90%.",
+          "links": [],
           "data": {
             "kind": "QueryGroup",
             "spec": {
@@ -517,81 +535,113 @@
                 {
                   "kind": "PanelQuery",
                   "spec": {
-                    "hidden": false,
                     "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
                       "datasource": {
                         "name": "prometheus"
                       },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
                       "spec": {
                         "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval])))",
                         "instant": false,
                         "legendFormat": "CPU",
                         "range": true
-                      },
-                      "version": "v0"
+                      }
                     },
-                    "refId": "A"
+                    "refId": "A",
+                    "hidden": false
                   }
                 },
                 {
                   "kind": "PanelQuery",
                   "spec": {
-                    "hidden": false,
                     "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
                       "datasource": {
                         "name": "prometheus"
                       },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
                       "spec": {
                         "expr": "100 * (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes))",
                         "instant": false,
                         "legendFormat": "Memória",
                         "range": true
-                      },
-                      "version": "v0"
+                      }
                     },
-                    "refId": "B"
+                    "refId": "B",
+                    "hidden": false
                   }
                 },
                 {
                   "kind": "PanelQuery",
                   "spec": {
-                    "hidden": false,
                     "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
                       "datasource": {
                         "name": "prometheus"
                       },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
                       "spec": {
                         "expr": "max(100 * (1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|ramfs|fuse.*\",mountpoint!~\"/(run|boot/efi|var/lib/docker/.+)\",mountpoint=\"/\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|ramfs|fuse.*\",mountpoint!~\"/(run|boot/efi|var/lib/docker/.+)\",mountpoint=\"/\"}))",
                         "instant": false,
                         "legendFormat": "Disco raiz",
                         "range": true
-                      },
-                      "version": "v0"
+                      }
                     },
-                    "refId": "C"
+                    "refId": "C",
+                    "hidden": false
                   }
                 }
               ],
-              "queryOptions": {},
-              "transformations": []
+              "transformations": [],
+              "queryOptions": {}
             }
           },
-          "description": "Uso do host ao longo do tempo. Linhas tracejadas: atenção em 70% e crítico em 90%.",
-          "id": 24,
-          "links": [],
-          "title": "Host · CPU, memória e disco",
           "vizConfig": {
-            "group": "timeseries",
             "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.2.4",
             "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "mean",
+                    "max",
+                    "lastNotNull"
+                  ],
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
               "fieldConfig": {
                 "defaults": {
+                  "unit": "percent",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "transparent"
+                      },
+                      {
+                        "value": 70,
+                        "color": "#FF9830"
+                      },
+                      {
+                        "value": 90,
+                        "color": "#F2495C"
+                      }
+                    ]
+                  },
                   "color": {
                     "mode": "palette-classic"
                   },
@@ -630,25 +680,7 @@
                     "thresholdsStyle": {
                       "mode": "dashed"
                     }
-                  },
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "transparent",
-                        "value": 0
-                      },
-                      {
-                        "color": "#FF9830",
-                        "value": 70
-                      },
-                      {
-                        "color": "#F2495C",
-                        "value": 90
-                      }
-                    ]
-                  },
-                  "unit": "percent"
+                  }
                 },
                 "overrides": [
                   {
@@ -697,130 +729,18 @@
                     ]
                   }
                 ]
-              },
-              "options": {
-                "legend": {
-                  "calcs": [
-                    "mean",
-                    "max",
-                    "lastNotNull"
-                  ],
-                  "displayMode": "table",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "hideZeros": false,
-                  "mode": "multi",
-                  "sort": "desc"
-                }
               }
-            },
-            "version": "13.2.4"
-          }
-        }
-      },
-      "panel-105": {
-        "kind": "Panel",
-        "spec": {
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "hidden": false,
-                    "query": {
-                      "datasource": {
-                        "name": "prometheus"
-                      },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
-                      "spec": {
-                        "expr": "avg by (job) (avg_over_time(up{job=~\"frontend|auth-service|accounts-api|payments-service\"}[$__range])) * 100",
-                        "instant": true,
-                        "legendFormat": "{{job}}",
-                        "range": false
-                      },
-                      "version": "v0"
-                    },
-                    "refId": "A"
-                  }
-                }
-              ],
-              "queryOptions": {},
-              "transformations": []
             }
-          },
-          "description": "Meta: 99,5%. Abaixo de 99% fica vermelho.",
-          "id": 25,
-          "links": [],
-          "title": "Uptime por serviço (período)",
-          "vizConfig": {
-            "group": "bargauge",
-            "kind": "VizConfig",
-            "spec": {
-              "fieldConfig": {
-                "defaults": {
-                  "color": {
-                    "mode": "thresholds"
-                  },
-                  "max": 100,
-                  "min": 90,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "#F2495C",
-                        "value": 0
-                      },
-                      {
-                        "color": "#FF9830",
-                        "value": 99
-                      },
-                      {
-                        "color": "#73BF69",
-                        "value": 99.5
-                      }
-                    ]
-                  },
-                  "unit": "percent"
-                },
-                "overrides": []
-              },
-              "options": {
-                "displayMode": "gradient",
-                "legend": {
-                  "calcs": [],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": false
-                },
-                "maxVizHeight": 28,
-                "minVizHeight": 16,
-                "minVizWidth": 8,
-                "namePlacement": "top",
-                "orientation": "horizontal",
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "showUnfilled": true,
-                "sizing": "auto",
-                "valueMode": "color"
-              }
-            },
-            "version": "13.2.4"
           }
         }
       },
       "panel-106": {
         "kind": "Panel",
         "spec": {
+          "id": 26,
+          "title": "Disponibilidade ao longo do tempo · verde = no ar, vermelho = fora do ar",
+          "description": "Cada faixa é um serviço do banco; o tempo corre da esquerda para a direita. Verde: o serviço respondeu ao Prometheus. Vermelho: não respondeu (fora do ar). Cinza: sem coleta naquele momento. Passe o mouse sobre um trecho para ver o início e a duração.",
+          "links": [],
           "data": {
             "kind": "QueryGroup",
             "spec": {
@@ -828,98 +748,34 @@
                 {
                   "kind": "PanelQuery",
                   "spec": {
-                    "hidden": false,
                     "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
                       "datasource": {
                         "name": "prometheus"
                       },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
                       "spec": {
                         "expr": "min by (servico) (label_replace(label_replace(label_replace(label_replace(min by (job) (up{job=~\"frontend|auth-service|accounts-api|payments-service\"}), \"servico\", \"Site (frontend)\", \"job\", \"frontend\"), \"servico\", \"Login (auth-service)\", \"job\", \"auth-service\"), \"servico\", \"Contas e PIX (accounts-api)\", \"job\", \"accounts-api\"), \"servico\", \"Pagamentos (payments-service)\", \"job\", \"payments-service\"))",
                         "instant": false,
                         "legendFormat": "{{servico}}",
                         "range": true
-                      },
-                      "version": "v0"
+                      }
                     },
-                    "refId": "A"
+                    "refId": "A",
+                    "hidden": false
                   }
                 }
               ],
-              "queryOptions": {},
-              "transformations": []
+              "transformations": [],
+              "queryOptions": {}
             }
           },
-          "description": "Cada faixa é um serviço do banco; o tempo corre da esquerda para a direita. Verde: o serviço respondeu ao Prometheus. Vermelho: não respondeu (fora do ar). Cinza: sem coleta naquele momento. Passe o mouse sobre um trecho para ver o início e a duração.",
-          "id": 26,
-          "links": [],
-          "title": "Disponibilidade ao longo do tempo · verde = no ar, vermelho = fora do ar",
           "vizConfig": {
-            "group": "state-timeline",
             "kind": "VizConfig",
+            "group": "state-timeline",
+            "version": "13.2.4",
             "spec": {
-              "fieldConfig": {
-                "defaults": {
-                  "color": {
-                    "mode": "thresholds"
-                  },
-                  "custom": {
-                    "axisPlacement": "auto",
-                    "fillOpacity": 90,
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "insertNulls": false,
-                    "lineWidth": 1,
-                    "spanNulls": false
-                  },
-                  "mappings": [
-                    {
-                      "options": {
-                        "0": {
-                          "color": "#F2495C",
-                          "index": 1,
-                          "text": "FORA DO AR"
-                        },
-                        "1": {
-                          "color": "#73BF69",
-                          "index": 0,
-                          "text": "NO AR"
-                        }
-                      },
-                      "type": "value"
-                    },
-                    {
-                      "options": {
-                        "match": "null",
-                        "result": {
-                          "color": "#8e8e8e",
-                          "index": 2,
-                          "text": "SEM COLETA"
-                        }
-                      },
-                      "type": "special"
-                    }
-                  ],
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "#F2495C",
-                        "value": 0
-                      },
-                      {
-                        "color": "#73BF69",
-                        "value": 1
-                      }
-                    ]
-                  }
-                },
-                "overrides": []
-              },
               "options": {
                 "alignValue": "center",
                 "legend": {
@@ -935,15 +791,79 @@
                   "mode": "single",
                   "sort": "none"
                 }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "mappings": [
+                    {
+                      "type": "value",
+                      "options": {
+                        "0": {
+                          "text": "FORA DO AR",
+                          "color": "#F2495C",
+                          "index": 1
+                        },
+                        "1": {
+                          "text": "NO AR",
+                          "color": "#73BF69",
+                          "index": 0
+                        }
+                      }
+                    },
+                    {
+                      "type": "special",
+                      "options": {
+                        "match": "null",
+                        "result": {
+                          "text": "SEM COLETA",
+                          "color": "#8e8e8e",
+                          "index": 2
+                        }
+                      }
+                    }
+                  ],
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "#F2495C"
+                      },
+                      {
+                        "value": 1,
+                        "color": "#73BF69"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "custom": {
+                    "axisPlacement": "auto",
+                    "fillOpacity": 90,
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineWidth": 1,
+                    "spanNulls": false
+                  }
+                },
+                "overrides": []
               }
-            },
-            "version": "13.2.4"
+            }
           }
         }
       },
       "panel-107": {
         "kind": "Panel",
         "spec": {
+          "id": 27,
+          "title": "Latência P95 e tempo médio por serviço",
+          "description": "P95 (linha cheia) e tempo médio (tracejado). Linha vermelha: limite de 1 s do alerta AltaLatenciaAPI.",
+          "links": [],
           "data": {
             "kind": "QueryGroup",
             "spec": {
@@ -951,60 +871,87 @@
                 {
                   "kind": "PanelQuery",
                   "spec": {
-                    "hidden": false,
                     "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
                       "datasource": {
                         "name": "prometheus"
                       },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
                       "spec": {
                         "expr": "histogram_quantile(0.95, sum by (le, servico) (rate(bank_http_request_duration_seconds_bucket[$__rate_interval])))",
                         "instant": false,
                         "legendFormat": "P95 · {{servico}}",
                         "range": true
-                      },
-                      "version": "v0"
+                      }
                     },
-                    "refId": "A"
+                    "refId": "A",
+                    "hidden": false
                   }
                 },
                 {
                   "kind": "PanelQuery",
                   "spec": {
-                    "hidden": false,
                     "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
                       "datasource": {
                         "name": "prometheus"
                       },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
                       "spec": {
                         "expr": "sum by (servico) (rate(bank_http_request_duration_seconds_sum[5m])) / (sum by (servico) (rate(bank_http_request_duration_seconds_count[5m])) > 0)",
                         "instant": false,
                         "legendFormat": "média · {{servico}}",
                         "range": true
-                      },
-                      "version": "v0"
+                      }
                     },
-                    "refId": "B"
+                    "refId": "B",
+                    "hidden": false
                   }
                 }
               ],
-              "queryOptions": {},
-              "transformations": []
+              "transformations": [],
+              "queryOptions": {}
             }
           },
-          "description": "P95 (linha cheia) e tempo médio (tracejado). Linha vermelha: limite de 1 s do alerta AltaLatenciaAPI.",
-          "id": 27,
-          "links": [],
-          "title": "Latência P95 e tempo médio por serviço",
           "vizConfig": {
-            "group": "timeseries",
             "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.2.4",
             "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "mean",
+                    "max"
+                  ],
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
               "fieldConfig": {
                 "defaults": {
+                  "unit": "s",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "transparent"
+                      },
+                      {
+                        "value": 1,
+                        "color": "#F2495C"
+                      }
+                    ]
+                  },
                   "color": {
                     "mode": "palette-classic"
                   },
@@ -1042,21 +989,7 @@
                     "thresholdsStyle": {
                       "mode": "dashed"
                     }
-                  },
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "transparent",
-                        "value": 0
-                      },
-                      {
-                        "color": "#F2495C",
-                        "value": 1
-                      }
-                    ]
-                  },
-                  "unit": "s"
+                  }
                 },
                 "overrides": [
                   {
@@ -1064,8 +997,7 @@
                       "id": "byRegexp",
                       "options": "média.*"
                     },
-                    "properties": [
-                      {
+                    "properties": [                      {
                         "id": "custom.lineStyle",
                         "value": {
                           "dash": [
@@ -1082,173 +1014,31 @@
                     ]
                   }
                 ]
-              },
-              "options": {
-                "legend": {
-                  "calcs": [
-                    "mean",
-                    "max"
-                  ],
-                  "displayMode": "table",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "hideZeros": false,
-                  "mode": "multi",
-                  "sort": "desc"
-                }
               }
-            },
-            "version": "13.2.4"
-          }
-        }
-      },
-      "panel-108": {
-        "kind": "Panel",
-        "spec": {
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "hidden": false,
-                    "query": {
-                      "datasource": {
-                        "name": "prometheus"
-                      },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
-                      "spec": {
-                        "expr": "max by (servico) (bank_http_inflight_requests / bank_http_inflight_capacity) * 100",
-                        "instant": false,
-                        "legendFormat": "{{servico}}",
-                        "range": true
-                      },
-                      "version": "v0"
-                    },
-                    "refId": "A"
-                  }
-                }
-              ],
-              "queryOptions": {},
-              "transformations": []
             }
-          },
-          "description": "Requisições em atendimento ÷ capacidade de admissão. Linha tracejada: limite de 85% do alerta BackendAdmissionSaturation.",
-          "id": 28,
-          "links": [],
-          "title": "Saturação da capacidade por serviço",
-          "vizConfig": {
-            "group": "timeseries",
-            "kind": "VizConfig",
-            "spec": {
-              "fieldConfig": {
-                "defaults": {
-                  "color": {
-                    "mode": "palette-classic"
-                  },
-                  "custom": {
-                    "axisBorderShow": false,
-                    "axisCenteredZero": false,
-                    "axisColorMode": "text",
-                    "axisLabel": "",
-                    "axisPlacement": "auto",
-                    "axisSoftMax": 100,
-                    "axisSoftMin": 0,
-                    "barAlignment": 0,
-                    "barWidthFactor": 0.6,
-                    "drawStyle": "line",
-                    "fillOpacity": 18,
-                    "gradientMode": "opacity",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "insertNulls": false,
-                    "lineInterpolation": "smooth",
-                    "lineWidth": 2,
-                    "pointSize": 5,
-                    "scaleDistribution": {
-                      "type": "linear"
-                    },
-                    "showPoints": "never",
-                    "showValues": false,
-                    "spanNulls": true,
-                    "stacking": {
-                      "group": "A",
-                      "mode": "none"
-                    },
-                    "thresholdsStyle": {
-                      "mode": "dashed"
-                    }
-                  },
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "transparent",
-                        "value": 0
-                      },
-                      {
-                        "color": "#F2495C",
-                        "value": 85
-                      }
-                    ]
-                  },
-                  "unit": "percent"
-                },
-                "overrides": []
-              },
-              "options": {
-                "legend": {
-                  "calcs": [
-                    "mean",
-                    "max",
-                    "lastNotNull"
-                  ],
-                  "displayMode": "table",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "hideZeros": false,
-                  "mode": "multi",
-                  "sort": "desc"
-                }
-              }
-            },
-            "version": "13.2.4"
           }
         }
       },
       "panel-11": {
         "kind": "Panel",
         "spec": {
+          "id": 11,
+          "title": "",
+          "description": "",
+          "links": [],
           "data": {
             "kind": "QueryGroup",
             "spec": {
               "queries": [],
-              "queryOptions": {},
-              "transformations": []
+              "transformations": [],
+              "queryOptions": {}
             }
           },
-          "description": "",
-          "id": 11,
-          "links": [],
-          "title": "",
-          "transparent": true,
           "vizConfig": {
-            "group": "text",
             "kind": "VizConfig",
+            "group": "text",
+            "version": "13.2.4",
             "spec": {
-              "fieldConfig": {
-                "defaults": {},
-                "overrides": []
-              },
               "options": {
                 "code": {
                   "language": "plaintext",
@@ -1257,15 +1047,23 @@
                 },
                 "content": "<div style=\"text-align:center; padding-top:4px;\"><div style=\"font-size:42px; font-weight:800; letter-spacing:6px; line-height:1.1; color:#8AB8FF; text-shadow:0 0 18px rgba(87,148,242,0.55);\">INFRAESTRUTURA E OBSERVABILIDADE</div><div style=\"font-size:17px; letter-spacing:3px; margin-top:8px; color:#c7d0d9;\">CENTRO DE OPERAÇÕES · HOSTS, CONTÊINERES E SERVIÇOS · CJ BANK</div></div>",
                 "mode": "html"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
               }
-            },
-            "version": "13.2.4"
-          }
+            }
+          },
+          "transparent": true
         }
       },
       "panel-12": {
         "kind": "Panel",
         "spec": {
+          "id": 12,
+          "title": "Serviços da aplicação",
+          "description": "UP quando todas as réplicas do serviço respondem; DOWN quando alguma réplica caiu.",
+          "links": [],
           "data": {
             "kind": "QueryGroup",
             "spec": {
@@ -1273,77 +1071,35 @@
                 {
                   "kind": "PanelQuery",
                   "spec": {
-                    "hidden": false,
                     "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
                       "datasource": {
                         "name": "prometheus"
                       },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
                       "spec": {
                         "editorMode": "code",
                         "expr": "min by (job) (up{job=~\"frontend|auth-service|accounts-api|payments-service\"})\nor label_replace(vector(0), \"job\", \"frontend\", \"\", \"\")\nor label_replace(vector(0), \"job\", \"auth-service\", \"\", \"\")\nor label_replace(vector(0), \"job\", \"accounts-api\", \"\", \"\")\nor label_replace(vector(0), \"job\", \"payments-service\", \"\", \"\")",
                         "instant": true,
                         "legendFormat": "{{job}}",
                         "range": false
-                      },
-                      "version": "v0"
+                      }
                     },
-                    "refId": "A"
+                    "refId": "A",
+                    "hidden": false
                   }
                 }
               ],
-              "queryOptions": {},
-              "transformations": []
+              "transformations": [],
+              "queryOptions": {}
             }
           },
-          "description": "UP quando todas as réplicas do serviço respondem; DOWN quando alguma réplica caiu.",
-          "id": 12,
-          "links": [],
-          "title": "Serviços da aplicação",
           "vizConfig": {
-            "group": "stat",
             "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.2.4",
             "spec": {
-              "fieldConfig": {
-                "defaults": {
-                  "color": {
-                    "mode": "thresholds"
-                  },
-                  "mappings": [
-                    {
-                      "options": {
-                        "0": {
-                          "color": "#F2495C",
-                          "index": 1,
-                          "text": "DOWN"
-                        },
-                        "1": {
-                          "color": "#73BF69",
-                          "index": 0,
-                          "text": "UP"
-                        }
-                      },
-                      "type": "value"
-                    }
-                  ],
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "#F2495C",
-                        "value": 0
-                      },
-                      {
-                        "color": "#73BF69",
-                        "value": 1
-                      }
-                    ]
-                  },
-                  "unit": "none"
-                },
-                "overrides": []
-              },
               "options": {
                 "colorMode": "background",
                 "graphMode": "none",
@@ -1360,15 +1116,57 @@
                 "showPercentChange": false,
                 "textMode": "value_and_name",
                 "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "none",
+                  "mappings": [
+                    {
+                      "type": "value",
+                      "options": {
+                        "0": {
+                          "text": "DOWN",
+                          "color": "#F2495C",
+                          "index": 1
+                        },
+                        "1": {
+                          "text": "UP",
+                          "color": "#73BF69",
+                          "index": 0
+                        }
+                      }
+                    }
+                  ],
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "#F2495C"
+                      },
+                      {
+                        "value": 1,
+                        "color": "#73BF69"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
               }
-            },
-            "version": "13.2.4"
+            }
           }
         }
       },
       "panel-13": {
         "kind": "Panel",
         "spec": {
+          "id": 13,
+          "title": "Serviços UP",
+          "description": "Réplicas de aplicação respondendo.",
+          "links": [],
           "data": {
             "kind": "QueryGroup",
             "spec": {
@@ -1376,59 +1174,34 @@
                 {
                   "kind": "PanelQuery",
                   "spec": {
-                    "hidden": false,
                     "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
                       "datasource": {
                         "name": "prometheus"
                       },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
                       "spec": {
                         "expr": "count(up{job=~\"frontend|auth-service|accounts-api|payments-service\"} == 1) or vector(0)",
                         "instant": false,
                         "legendFormat": "",
                         "range": true
-                      },
-                      "version": "v0"
+                      }
                     },
-                    "refId": "A"
+                    "refId": "A",
+                    "hidden": false
                   }
                 }
               ],
-              "queryOptions": {},
-              "transformations": []
+              "transformations": [],
+              "queryOptions": {}
             }
           },
-          "description": "Réplicas de aplicação respondendo.",
-          "id": 13,
-          "links": [],
-          "title": "Serviços UP",
           "vizConfig": {
-            "group": "stat",
             "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.2.4",
             "spec": {
-              "fieldConfig": {
-                "defaults": {
-                  "color": {
-                    "mode": "thresholds"
-                  },
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "#F2495C",
-                        "value": 0
-                      },
-                      {
-                        "color": "#73BF69",
-                        "value": 4
-                      }
-                    ]
-                  },
-                  "unit": "none"
-                },
-                "overrides": []
-              },
               "options": {
                 "colorMode": "background",
                 "graphMode": "none",
@@ -1445,15 +1218,40 @@
                 "showPercentChange": false,
                 "textMode": "value",
                 "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "none",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "#F2495C"
+                      },
+                      {
+                        "value": 4,
+                        "color": "#73BF69"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
               }
-            },
-            "version": "13.2.4"
+            }
           }
         }
       },
       "panel-15": {
         "kind": "Panel",
         "spec": {
+          "id": 15,
+          "title": "Disponibilidade",
+          "description": "Média do período. Meta: 99,5%.",
+          "links": [],
           "data": {
             "kind": "QueryGroup",
             "spec": {
@@ -1461,66 +1259,34 @@
                 {
                   "kind": "PanelQuery",
                   "spec": {
-                    "hidden": false,
                     "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
                       "datasource": {
                         "name": "prometheus"
                       },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
                       "spec": {
                         "expr": "avg(up{job=~\"frontend|auth-service|accounts-api|payments-service\"}) * 100",
                         "instant": false,
                         "legendFormat": "",
                         "range": true
-                      },
-                      "version": "v0"
+                      }
                     },
-                    "refId": "A"
+                    "refId": "A",
+                    "hidden": false
                   }
                 }
               ],
-              "queryOptions": {},
-              "transformations": []
+              "transformations": [],
+              "queryOptions": {}
             }
           },
-          "description": "Média do período. Meta: 99,5%.",
-          "id": 15,
-          "links": [],
-          "title": "Disponibilidade",
           "vizConfig": {
-            "group": "stat",
             "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.2.4",
             "spec": {
-              "fieldConfig": {
-                "defaults": {
-                  "color": {
-                    "mode": "thresholds"
-                  },
-                  "decimals": 2,
-                  "max": 100,
-                  "min": 0,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "#F2495C",
-                        "value": 0
-                      },
-                      {
-                        "color": "#FF9830",
-                        "value": 99
-                      },
-                      {
-                        "color": "#73BF69",
-                        "value": 99.5
-                      }
-                    ]
-                  },
-                  "unit": "percent"
-                },
-                "overrides": []
-              },
               "options": {
                 "colorMode": "background",
                 "graphMode": "area",
@@ -1537,104 +1303,47 @@
                 "showPercentChange": false,
                 "textMode": "value",
                 "wideLayout": true
-              }
-            },
-            "version": "13.2.4"
-          }
-        }
-      },
-      "panel-16": {
-        "kind": "Panel",
-        "spec": {
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "hidden": false,
-                    "query": {
-                      "datasource": {
-                        "name": "prometheus"
-                      },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
-                      "spec": {
-                        "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)",
-                        "instant": false,
-                        "legendFormat": "",
-                        "range": true
-                      },
-                      "version": "v0"
-                    },
-                    "refId": "A"
-                  }
-                }
-              ],
-              "queryOptions": {},
-              "transformations": []
-            }
-          },
-          "description": "",
-          "id": 16,
-          "links": [],
-          "title": "Alertas ativos",
-          "vizConfig": {
-            "group": "stat",
-            "kind": "VizConfig",
-            "spec": {
+              },
               "fieldConfig": {
                 "defaults": {
-                  "color": {
-                    "mode": "thresholds"
-                  },
+                  "unit": "percent",
+                  "decimals": 2,
+                  "min": 0,
+                  "max": 100,
                   "thresholds": {
                     "mode": "absolute",
                     "steps": [
                       {
-                        "color": "#73BF69",
-                        "value": 0
+                        "value": 0,
+                        "color": "#F2495C"
                       },
                       {
-                        "color": "#FF9830",
-                        "value": 1
+                        "value": 99,
+                        "color": "#FF9830"
                       },
                       {
-                        "color": "#F2495C",
-                        "value": 3
+                        "value": 99.5,
+                        "color": "#73BF69"
                       }
                     ]
                   },
-                  "unit": "none"
+                  "color": {
+                    "mode": "thresholds"
+                  }
                 },
                 "overrides": []
-              },
-              "options": {
-                "colorMode": "background",
-                "graphMode": "area",
-                "justifyMode": "center",
-                "orientation": "auto",
-                "percentChangeColorMode": "standard",
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "showPercentChange": false,
-                "textMode": "value",
-                "wideLayout": true
               }
-            },
-            "version": "13.2.4"
+            }
           }
         }
       },
       "panel-17": {
         "kind": "Panel",
         "spec": {
+          "id": 17,
+          "title": "Disco raiz",
+          "description": "Meta: abaixo de 75%. Vermelho a partir de 90%.",
+          "links": [],
           "data": {
             "kind": "QueryGroup",
             "spec": {
@@ -1642,67 +1351,35 @@
                 {
                   "kind": "PanelQuery",
                   "spec": {
-                    "hidden": false,
                     "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
                       "datasource": {
                         "name": "prometheus"
                       },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
                       "spec": {
                         "editorMode": "code",
                         "expr": "max(100 * (1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|ramfs|fuse.*\",mountpoint!~\"/(run|boot/efi|var/lib/docker/.+)\",mountpoint=\"/\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs|ramfs|fuse.*\",mountpoint!~\"/(run|boot/efi|var/lib/docker/.+)\",mountpoint=\"/\"}))",
                         "instant": false,
                         "legendFormat": "",
                         "range": true
-                      },
-                      "version": "v0"
+                      }
                     },
-                    "refId": "A"
+                    "refId": "A",
+                    "hidden": false
                   }
                 }
               ],
-              "queryOptions": {},
-              "transformations": []
+              "transformations": [],
+              "queryOptions": {}
             }
           },
-          "description": "Meta: abaixo de 75%. Vermelho a partir de 90%.",
-          "id": 17,
-          "links": [],
-          "title": "Disco raiz",
           "vizConfig": {
-            "group": "gauge",
             "kind": "VizConfig",
+            "group": "gauge",
+            "version": "13.2.4",
             "spec": {
-              "fieldConfig": {
-                "defaults": {
-                  "color": {
-                    "mode": "thresholds"
-                  },
-                  "decimals": 1,
-                  "max": 100,
-                  "min": 0,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "#73BF69",
-                        "value": 0
-                      },
-                      {
-                        "color": "#FF9830",
-                        "value": 75
-                      },
-                      {
-                        "color": "#F2495C",
-                        "value": 90
-                      }
-                    ]
-                  },
-                  "unit": "percent"
-                },
-                "overrides": []
-              },
               "options": {
                 "barShape": "flat",
                 "barWidthFactor": 0.5,
@@ -1730,15 +1407,47 @@
                 "sizing": "auto",
                 "sparkline": false,
                 "textMode": "auto"
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "percent",
+                  "decimals": 1,
+                  "min": 0,
+                  "max": 100,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "#73BF69"
+                      },
+                      {
+                        "value": 75,
+                        "color": "#FF9830"
+                      },
+                      {
+                        "value": 90,
+                        "color": "#F2495C"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds"
+                  }
+                },
+                "overrides": []
               }
-            },
-            "version": "13.2.4"
+            }
           }
         }
       },
       "panel-18": {
         "kind": "Panel",
         "spec": {
+          "id": 18,
+          "title": "CPU por contêiner (top 8)",
+          "description": "Percentual de um núcleo usado por contêiner. Linha tracejada: limite de 90% do alerta ContainerAltoUsoCPU.",
+          "links": [],
           "data": {
             "kind": "QueryGroup",
             "spec": {
@@ -1746,37 +1455,65 @@
                 {
                   "kind": "PanelQuery",
                   "spec": {
-                    "hidden": false,
                     "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
                       "datasource": {
                         "name": "Prometheus"
                       },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
                       "spec": {
                         "expr": "topk(8, label_replace(100 * sum by (name) (rate(container_cpu_usage_seconds_total{name=~\".*-(firewall|gateway|gateway-standby|frontend|auth-service|accounts-api|payments-service|load-generator|db|zabbix-db|zabbix-server|zabbix-web|zabbix-agent2|zabbix-bootstrap|zabbix-db-monitor-setup|prometheus|alertmanager|node-exporter|cadvisor|grafana|loki|alloy|autoscaler)-[0-9]+\"}[5m])), \"conteiner\", \"$1-$2\", \"name\", \".*-(firewall|gateway|gateway-standby|frontend|auth-service|accounts-api|payments-service|load-generator|db|zabbix-db|zabbix-server|zabbix-web|zabbix-agent2|zabbix-bootstrap|zabbix-db-monitor-setup|prometheus|alertmanager|node-exporter|cadvisor|grafana|loki|alloy|autoscaler)-([0-9]+)\"))",
                         "legendFormat": "{{conteiner}}"
-                      },
-                      "version": "v0"
+                      }
                     },
-                    "refId": "A"
+                    "refId": "A",
+                    "hidden": false
                   }
                 }
               ],
-              "queryOptions": {},
-              "transformations": []
+              "transformations": [],
+              "queryOptions": {}
             }
           },
-          "description": "Percentual de um núcleo usado por contêiner. Linha tracejada: limite de 90% do alerta ContainerAltoUsoCPU.",
-          "id": 18,
-          "links": [],
-          "title": "CPU por contêiner (top 8)",
           "vizConfig": {
-            "group": "timeseries",
             "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.2.4",
             "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [
+                    "mean",
+                    "max"
+                  ],
+                  "displayMode": "table",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
               "fieldConfig": {
                 "defaults": {
+                  "unit": "percent",
+                  "decimals": 1,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "transparent"
+                      },
+                      {
+                        "value": 90,
+                        "color": "#F2495C"
+                      }
+                    ]
+                  },
                   "color": {
                     "mode": "palette-classic"
                   },
@@ -1814,25 +1551,54 @@
                     "thresholdsStyle": {
                       "mode": "dashed"
                     }
-                  },
-                  "decimals": 1,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "transparent",
-                        "value": 0
-                      },
-                      {
-                        "color": "#F2495C",
-                        "value": 90
-                      }
-                    ]
-                  },
-                  "unit": "percent"
+                  }
                 },
                 "overrides": []
-              },
+              }
+            }
+          }
+        }
+      },
+      "panel-19": {
+        "kind": "Panel",
+        "spec": {
+          "id": 19,
+          "title": "Memória por contêiner (top 8)",
+          "description": "Memória usada por contêiner (os 8 maiores).",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "Prometheus"
+                      },
+                      "spec": {
+                        "expr": "topk(8, label_replace(sum by (name) (container_memory_usage_bytes{name=~\".*-(firewall|gateway|gateway-standby|frontend|auth-service|accounts-api|payments-service|load-generator|db|zabbix-db|zabbix-server|zabbix-web|zabbix-agent2|zabbix-bootstrap|zabbix-db-monitor-setup|prometheus|alertmanager|node-exporter|cadvisor|grafana|loki|alloy|autoscaler)-[0-9]+\"}), \"conteiner\", \"$1-$2\", \"name\", \".*-(firewall|gateway|gateway-standby|frontend|auth-service|accounts-api|payments-service|load-generator|db|zabbix-db|zabbix-server|zabbix-web|zabbix-agent2|zabbix-bootstrap|zabbix-db-monitor-setup|prometheus|alertmanager|node-exporter|cadvisor|grafana|loki|alloy|autoscaler)-([0-9]+)\"))",
+                        "legendFormat": "{{conteiner}}"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.2.4",
+            "spec": {
               "options": {
                 "legend": {
                   "calcs": [
@@ -1848,53 +1614,19 @@
                   "mode": "multi",
                   "sort": "desc"
                 }
-              }
-            },
-            "version": "13.2.4"
-          }
-        }
-      },
-      "panel-19": {
-        "kind": "Panel",
-        "spec": {
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "hidden": false,
-                    "query": {
-                      "datasource": {
-                        "name": "Prometheus"
-                      },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
-                      "spec": {
-                        "expr": "topk(8, label_replace(sum by (name) (container_memory_usage_bytes{name=~\".*-(firewall|gateway|gateway-standby|frontend|auth-service|accounts-api|payments-service|load-generator|db|zabbix-db|zabbix-server|zabbix-web|zabbix-agent2|zabbix-bootstrap|zabbix-db-monitor-setup|prometheus|alertmanager|node-exporter|cadvisor|grafana|loki|alloy|autoscaler)-[0-9]+\"}), \"conteiner\", \"$1-$2\", \"name\", \".*-(firewall|gateway|gateway-standby|frontend|auth-service|accounts-api|payments-service|load-generator|db|zabbix-db|zabbix-server|zabbix-web|zabbix-agent2|zabbix-bootstrap|zabbix-db-monitor-setup|prometheus|alertmanager|node-exporter|cadvisor|grafana|loki|alloy|autoscaler)-([0-9]+)\"))",
-                        "legendFormat": "{{conteiner}}"
-                      },
-                      "version": "v0"
-                    },
-                    "refId": "A"
-                  }
-                }
-              ],
-              "queryOptions": {},
-              "transformations": []
-            }
-          },
-          "description": "Memória usada por contêiner (os 8 maiores).",
-          "id": 19,
-          "links": [],
-          "title": "Memória por contêiner (top 8)",
-          "vizConfig": {
-            "group": "timeseries",
-            "kind": "VizConfig",
-            "spec": {
+              },
               "fieldConfig": {
                 "defaults": {
+                  "unit": "bytes",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "#73BF69"
+                      }
+                    ]
+                  },
                   "color": {
                     "mode": "palette-classic"
                   },
@@ -1931,44 +1663,21 @@
                     "thresholdsStyle": {
                       "mode": "off"
                     }
-                  },
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "#73BF69",
-                        "value": 0
-                      }
-                    ]
-                  },
-                  "unit": "bytes"
+                  }
                 },
                 "overrides": []
-              },
-              "options": {
-                "legend": {
-                  "calcs": [
-                    "mean",
-                    "max"
-                  ],
-                  "displayMode": "table",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "hideZeros": false,
-                  "mode": "multi",
-                  "sort": "desc"
-                }
               }
-            },
-            "version": "13.2.4"
+            }
           }
         }
       },
       "panel-5": {
         "kind": "Panel",
         "spec": {
+          "id": 5,
+          "title": "Taxa de requisicoes por servico",
+          "description": "",
+          "links": [],
           "data": {
             "kind": "QueryGroup",
             "spec": {
@@ -1976,37 +1685,61 @@
                 {
                   "kind": "PanelQuery",
                   "spec": {
-                    "hidden": false,
                     "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
                       "datasource": {
                         "name": "Prometheus"
                       },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
                       "spec": {
                         "expr": "sum by (servico) (rate(bank_http_requests_total[1m]))",
                         "legendFormat": "{{servico}}"
-                      },
-                      "version": "v0"
+                      }
                     },
-                    "refId": "A"
+                    "refId": "A",
+                    "hidden": false
                   }
                 }
               ],
-              "queryOptions": {},
-              "transformations": []
+              "transformations": [],
+              "queryOptions": {}
             }
           },
-          "description": "",
-          "id": 5,
-          "links": [],
-          "title": "Taxa de requisicoes por servico",
           "vizConfig": {
-            "group": "timeseries",
             "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.2.4",
             "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "single",
+                  "sort": "none"
+                }
+              },
               "fieldConfig": {
                 "defaults": {
+                  "unit": "reqps",
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
                   "color": {
                     "mode": "palette-classic",
                     "seriesBy": "max"
@@ -2047,24 +1780,54 @@
                     "thresholdsStyle": {
                       "mode": "off"
                     }
-                  },
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "green",
-                        "value": 0
-                      },
-                      {
-                        "color": "red",
-                        "value": 80
-                      }
-                    ]
-                  },
-                  "unit": "reqps"
+                  }
                 },
                 "overrides": []
-              },
+              }
+            }
+          }
+        }
+      },
+      "panel-6": {
+        "kind": "Panel",
+        "spec": {
+          "id": 6,
+          "title": "Tempo medio de resposta da API (accounts-api)",
+          "description": "",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "prometheus",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "Prometheus"
+                      },
+                      "spec": {
+                        "expr": "sum(rate(bank_http_request_duration_seconds_sum{job=\"accounts-api\"}[5m])) / (sum(rate(bank_http_request_duration_seconds_count{job=\"accounts-api\"}[5m])) > 0)",
+                        "legendFormat": "tempo medio (s)"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.2.4",
+            "spec": {
               "options": {
                 "legend": {
                   "calcs": [],
@@ -2077,53 +1840,27 @@
                   "mode": "single",
                   "sort": "none"
                 }
-              }
-            },
-            "version": "13.2.4"
-          }
-        }
-      },
-      "panel-6": {
-        "kind": "Panel",
-        "spec": {
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "hidden": false,
-                    "query": {
-                      "datasource": {
-                        "name": "Prometheus"
-                      },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
-                      "spec": {
-                        "expr": "sum(rate(bank_http_request_duration_seconds_sum{job=\"accounts-api\"}[5m])) / (sum(rate(bank_http_request_duration_seconds_count{job=\"accounts-api\"}[5m])) > 0)",
-                        "legendFormat": "tempo medio (s)"
-                      },
-                      "version": "v0"
-                    },
-                    "refId": "A"
-                  }
-                }
-              ],
-              "queryOptions": {},
-              "transformations": []
-            }
-          },
-          "description": "",
-          "id": 6,
-          "links": [],
-          "title": "Tempo medio de resposta da API (accounts-api)",
-          "vizConfig": {
-            "group": "timeseries",
-            "kind": "VizConfig",
-            "spec": {
+              },
               "fieldConfig": {
                 "defaults": {
+                  "unit": "s",
+                  "thresholds": {
+                    "mode": "percentage",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 40,
+                        "color": "#EAB839"
+                      },
+                      {
+                        "value": 60,
+                        "color": "red"
+                      }
+                    ]
+                  },
                   "color": {
                     "mode": "continuous-GrYlRd",
                     "seriesBy": "last"
@@ -2164,43 +1901,11 @@
                     "thresholdsStyle": {
                       "mode": "off"
                     }
-                  },
-                  "thresholds": {
-                    "mode": "percentage",
-                    "steps": [
-                      {
-                        "color": "green",
-                        "value": 0
-                      },
-                      {
-                        "color": "#EAB839",
-                        "value": 40
-                      },
-                      {
-                        "color": "red",
-                        "value": 60
-                      }
-                    ]
-                  },
-                  "unit": "s"
+                  }
                 },
                 "overrides": []
-              },
-              "options": {
-                "legend": {
-                  "calcs": [],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "hideZeros": false,
-                  "mode": "single",
-                  "sort": "none"
-                }
               }
-            },
-            "version": "13.2.4"
+            }
           }
         }
       }
@@ -2212,261 +1917,221 @@
           {
             "kind": "GridLayoutItem",
             "spec": {
+              "x": 0,
+              "y": 0,
+              "width": 24,
+              "height": 4,
               "element": {
                 "kind": "ElementReference",
                 "name": "panel-11"
-              },
-              "height": 4,
-              "width": 24,
-              "x": 0,
-              "y": 0
+              }
             }
           },
           {
             "kind": "GridLayoutItem",
             "spec": {
+              "x": 0,
+              "y": 4,
+              "width": 12,
+              "height": 5,
               "element": {
                 "kind": "ElementReference",
                 "name": "panel-12"
-              },
-              "height": 5,
-              "width": 12,
-              "x": 0,
-              "y": 4
+              }
             }
           },
           {
             "kind": "GridLayoutItem",
             "spec": {
+              "x": 12,
+              "y": 4,
+              "width": 3,
+              "height": 5,
               "element": {
                 "kind": "ElementReference",
                 "name": "panel-13"
-              },
-              "height": 5,
-              "width": 3,
-              "x": 12,
-              "y": 4
+              }
             }
           },
           {
             "kind": "GridLayoutItem",
             "spec": {
+              "x": 15,
+              "y": 4,
+              "width": 3,
+              "height": 5,
               "element": {
                 "kind": "ElementReference",
                 "name": "panel-15"
-              },
-              "height": 5,
-              "width": 3,
-              "x": 15,
-              "y": 4
+              }
             }
           },
           {
             "kind": "GridLayoutItem",
             "spec": {
+              "x": 18,
+              "y": 4,
+              "width": 6,
+              "height": 5,
               "element": {
                 "kind": "ElementReference",
                 "name": "panel-17"
-              },
-              "height": 5,
-              "width": 3,
-              "x": 18,
-              "y": 4
+              }
             }
           },
           {
             "kind": "GridLayoutItem",
             "spec": {
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-16"
-              },
-              "height": 5,
-              "width": 3,
-              "x": 21,
-              "y": 4
-            }
-          },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
+              "x": 0,
+              "y": 9,
+              "width": 12,
+              "height": 10,
               "element": {
                 "kind": "ElementReference",
                 "name": "panel-18"
-              },
-              "height": 10,
-              "width": 12,
-              "x": 0,
-              "y": 9
+              }
             }
           },
           {
             "kind": "GridLayoutItem",
             "spec": {
+              "x": 12,
+              "y": 9,              "width": 12,
+              "height": 10,
               "element": {
                 "kind": "ElementReference",
                 "name": "panel-19"
-              },
-              "height": 10,
-              "width": 12,
-              "x": 12,
-              "y": 9
+              }
             }
           },
           {
             "kind": "GridLayoutItem",
             "spec": {
+              "x": 0,
+              "y": 19,
+              "width": 12,
+              "height": 8,
               "element": {
                 "kind": "ElementReference",
                 "name": "panel-5"
-              },
-              "height": 8,
-              "width": 12,
-              "x": 0,
-              "y": 19
+              }
             }
           },
           {
             "kind": "GridLayoutItem",
             "spec": {
+              "x": 12,
+              "y": 19,
+              "width": 12,
+              "height": 8,
               "element": {
                 "kind": "ElementReference",
                 "name": "panel-6"
-              },
-              "height": 8,
-              "width": 12,
-              "x": 12,
-              "y": 19
+              }
             }
           },
           {
             "kind": "GridLayoutItem",
             "spec": {
+              "x": 0,
+              "y": 27,
+              "width": 24,
+              "height": 8,
               "element": {
                 "kind": "ElementReference",
                 "name": "panel-10"
-              },
-              "height": 8,
-              "width": 24,
-              "x": 0,
-              "y": 27
+              }
             }
           },
           {
             "kind": "GridLayoutItem",
             "spec": {
+              "x": 0,
+              "y": 35,
+              "width": 6,
+              "height": 4,
               "element": {
                 "kind": "ElementReference",
                 "name": "panel-100"
-              },
-              "height": 4,
-              "width": 6,
-              "x": 0,
-              "y": 35
+              }
             }
           },
           {
             "kind": "GridLayoutItem",
             "spec": {
+              "x": 6,
+              "y": 35,
+              "width": 6,
+              "height": 4,
               "element": {
                 "kind": "ElementReference",
                 "name": "panel-101"
-              },
-              "height": 4,
-              "width": 6,
-              "x": 6,
-              "y": 35
+              }
             }
           },
           {
             "kind": "GridLayoutItem",
             "spec": {
+              "x": 12,
+              "y": 35,
+              "width": 6,
+              "height": 4,
               "element": {
                 "kind": "ElementReference",
                 "name": "panel-102"
-              },
-              "height": 4,
-              "width": 6,
-              "x": 12,
-              "y": 35
+              }
             }
           },
           {
             "kind": "GridLayoutItem",
             "spec": {
+              "x": 18,
+              "y": 35,
+              "width": 6,
+              "height": 4,
               "element": {
                 "kind": "ElementReference",
                 "name": "panel-103"
-              },
-              "height": 4,
-              "width": 6,
-              "x": 18,
-              "y": 35
+              }
             }
           },
           {
             "kind": "GridLayoutItem",
             "spec": {
+              "x": 0,
+              "y": 39,
+              "width": 12,
+              "height": 8,
               "element": {
                 "kind": "ElementReference",
                 "name": "panel-104"
-              },
-              "height": 8,
-              "width": 12,
-              "x": 0,
-              "y": 39
+              }
             }
           },
           {
             "kind": "GridLayoutItem",
             "spec": {
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-105"
-              },
-              "height": 8,
-              "width": 12,
               "x": 12,
-              "y": 39
-            }
-          },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-106"
-              },
-              "height": 8,
+              "y": 39,
               "width": 12,
-              "x": 0,
-              "y": 47
-            }
-          },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
+              "height": 8,
               "element": {
                 "kind": "ElementReference",
                 "name": "panel-107"
-              },
-              "height": 8,
-              "width": 12,
-              "x": 12,
-              "y": 47
+              }
             }
           },
           {
             "kind": "GridLayoutItem",
             "spec": {
+              "x": 0,
+              "y": 47,
+              "width": 24,
+              "height": 7,
               "element": {
                 "kind": "ElementReference",
-                "name": "panel-108"
-              },
-              "height": 8,
-              "width": 24,
-              "x": 0,
-              "y": 55
+                "name": "panel-106"
+              }
             }
           }
         ]
@@ -2480,6 +2145,9 @@
       "cenario-banco"
     ],
     "timeSettings": {
+      "timezone": "browser",
+      "from": "now-5m",
+      "to": "now",
       "autoRefresh": "10s",
       "autoRefreshIntervals": [
         "5s",
@@ -2493,11 +2161,8 @@
         "2h",
         "1d"
       ],
-      "fiscalYearStartMonth": 0,
-      "from": "now-5m",
       "hideTimepicker": false,
-      "timezone": "browser",
-      "to": "now"
+      "fiscalYearStartMonth": 0
     },
     "title": "CJ Bank · Infraestrutura",
     "variables": []
