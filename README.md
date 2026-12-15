@@ -15,6 +15,10 @@
 
 # CJ BANK
 
+> **English overview for engineering reviewers:** CJ Bank is an academic distributed banking simulation, not a production banking service. It uses three Python/FastAPI APIs, MariaDB transactional state, a Docker Compose topology with six networks, authentication and authorization controls, and an observability stack with 42 configured Grafana panels and ten Prometheus rules. The architecture explores atomic financial operations, idempotency, concurrency controls, network segmentation and experimental post-quantum cryptography. These counts describe versioned configuration, not measured production throughput or availability.
+>
+> **Review path:** [Architecture](docs/arquitetura/README.md) · [Transactional integrity](docs/dados/integridade-transacional.md) · [Threat model](docs/seguranca/modelo-de-ameacas.md) · [Observability](docs/observabilidade/README.md) · [Documentation](docs/README.md). The detailed Portuguese documentation below is retained.
+
 **Plataforma bancária de simulação, sistemas distribuídos e governança em cibersegurança.**
 
 <p align="center">
